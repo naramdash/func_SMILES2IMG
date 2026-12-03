@@ -39,13 +39,11 @@ public static partial class WordStructureManager
             }
             catch { }
 
-            using var form = MolstarForm.Rent("Word", initialPdb);
-            var result = DialogHelper.ShowModalDialog(form, GetHwnd(app));
-
-            if (result == DialogResult.OK && (form.ResultImageBytes != null || form.ResultGlbBytes != null))
-            {
-                ApplyMolstarInsert(app, form);
-            }
+            MolstarSessionManager.ShowInsertDialog(
+                "Word",
+                initialPdb,
+                GetHwnd(app),
+                form => ApplyMolstarInsert(app, form));
         }
         catch (Exception ex)
         {
@@ -76,39 +74,20 @@ public static partial class WordStructureManager
                 title = targetShape.Title;
             }
 
-            var meta = MolstarSessionManager.ParseAltText(altText, title);
-            if (meta == null)
-            {
-                DialogHelper.ShowInfo(
-                    "The selected object is not a Mol* 3D structure object.\nPlease select a Mol* structure image or 3D model first.",
-                    GetHwnd(app));
-                return;
-            }
-
-            string? snapshotJson = MolstarSessionManager.LoadLocalCache(meta.Id);
-            if (string.IsNullOrEmpty(snapshotJson) && app.ActiveDocument != null)
-            {
-                try
+            MolstarSessionManager.ShowEditDialog(
+                "Word",
+                altText,
+                title,
+                () => GetOwnerDocument(targetInline, targetShape, app),
+                GetHwnd(app),
+                "The selected object is not a Mol* 3D structure object.\nPlease select a Mol* structure image or 3D model first.",
+                (form, meta) =>
                 {
-                    snapshotJson = MolstarSessionManager.LoadFromCustomXmlParts(app.ActiveDocument, meta.Id);
-                }
-                catch { }
-            }
-
-            using var form = MolstarForm.Rent("Word", meta.Pdb, snapshotJson);
-            var result = DialogHelper.ShowModalDialog(form, GetHwnd(app));
-
-            if (result == DialogResult.OK && (form.ResultImageBytes != null || form.ResultGlbBytes != null))
-            {
-                if (targetInline != null)
-                {
-                    ApplyMolstarReplaceInline(app, targetInline, form, meta);
-                }
-                else if (targetShape != null)
-                {
-                    ApplyMolstarReplaceShape(app, targetShape, form, meta);
-                }
-            }
+                    if (targetInline != null)
+                        ApplyMolstarReplaceInline(app, targetInline, form, meta);
+                    else if (targetShape != null)
+                        ApplyMolstarReplaceShape(app, targetShape, form, meta);
+                });
         }
         catch (Exception ex)
         {
@@ -145,9 +124,21 @@ public static partial class WordStructureManager
         FinalizeMolstarShape(newShape, meta);
     }
 
+    private static MSWord.Document? GetOwnerDocument(MSWord.InlineShape? inlineShape, MSWord.Shape? shape, MSWord.Application app)
+    {
+        try
+        {
+            if (shape?.Parent is MSWord.Document docFromShape) return docFromShape;
+            if (inlineShape?.Range?.Document is MSWord.Document docFromInline) return docFromInline;
+        }
+        catch { }
+        try { return app.Documents.Count > 0 ? app.ActiveDocument : null; } catch { return null; }
+    }
+
     private static void ApplyMolstarReplaceInline(MSWord.Application app, MSWord.InlineShape oldShape, MolstarForm form, MolstarMetadata oldMeta)
     {
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(app.Documents.Count > 0 ? app.ActiveDocument : null, form, oldMeta.Id);
+        var ownerDoc = GetOwnerDocument(oldShape, null, app);
+        var meta = MolstarSessionManager.BuildAndPersistMetadata(ownerDoc, form, oldMeta.Id);
         var oldWidth = oldShape.Width;
         var range = oldShape.Range;
 
@@ -183,30 +174,19 @@ public static partial class WordStructureManager
 
     private static void ApplyMolstarReplaceShape(MSWord.Application app, MSWord.Shape oldShape, MolstarForm form, MolstarMetadata oldMeta)
     {
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(app.Documents.Count > 0 ? app.ActiveDocument : null, form, oldMeta.Id);
         var doc = (MSWord.Document)oldShape.Parent;
+        var meta = MolstarSessionManager.BuildAndPersistMetadata(doc, form, oldMeta.Id);
         float oldLeft = oldShape.Left;
         float oldTop = oldShape.Top;
         float oldWidth = oldShape.Width;
         float oldHeight = oldShape.Height;
-        oldShape.Delete();
 
-        dynamic? newShape = null;
-        if (form.ResultMode == "3dmodel" && form.ResultGlbBytes is { Length: > 0 } glbBytes)
+        // Add-Then-Configure-Then-Delete: never lose the original shape if insertion fails.
+        dynamic? newShape = MolstarSessionManager.TryAdd3DModelShape<object>(meta, form, tempGlb =>
         {
-            try
-            {
-                newShape = StructureMetadata.WithTempFile<dynamic>(glbBytes, $"molstar_{meta.Id}", "glb", tempGlb =>
-                {
-                    dynamic shapes = doc.Shapes;
-                    return shapes.Add3DModel(tempGlb, false, true, oldLeft, oldTop, oldWidth, oldHeight);
-                });
-            }
-            catch
-            {
-                meta.Mode = "image";
-            }
-        }
+            dynamic shapes = doc.Shapes;
+            return (object)shapes.Add3DModel(tempGlb, false, true, oldLeft, oldTop, oldWidth, oldHeight);
+        });
 
         if (newShape is null && form.ResultImageBytes is { Length: > 0 } imageBytes)
         {
@@ -224,30 +204,19 @@ public static partial class WordStructureManager
             });
         }
 
-        FinalizeMolstarShape(newShape, meta);
-    }
-
-    private static dynamic? TryAddMolstarInline3DModel(Func<MSWord.InlineShapes> getInlineShapes, MSWord.Range anchorRange, MolstarMetadata meta, MolstarForm form)
-    {
-        if (form.ResultMode != "3dmodel" || form.ResultGlbBytes == null || form.ResultGlbBytes.Length == 0)
+        if (newShape is not null)
         {
-            return null;
-        }
-
-        try
-        {
-            return StructureMetadata.WithTempFile<dynamic>(form.ResultGlbBytes, $"molstar_{meta.Id}", "glb", tempGlb =>
-            {
-                dynamic inlineShapes = getInlineShapes();
-                return inlineShapes.Add3DModel(tempGlb, false, true, anchorRange);
-            });
-        }
-        catch
-        {
-            meta.Mode = "image";
-            return null;
+            FinalizeMolstarShape(newShape, meta);
+            try { oldShape.Delete(); } catch { }
         }
     }
+
+    private static dynamic? TryAddMolstarInline3DModel(Func<MSWord.InlineShapes> getInlineShapes, MSWord.Range anchorRange, MolstarMetadata meta, MolstarForm form) =>
+        MolstarSessionManager.TryAdd3DModelShape<object>(meta, form, tempGlb =>
+        {
+            dynamic inlineShapes = getInlineShapes();
+            return (object)inlineShapes.Add3DModel(tempGlb, false, true, anchorRange);
+        });
 
     private static void FinalizeMolstarShape(dynamic? newShape, MolstarMetadata meta)
     {

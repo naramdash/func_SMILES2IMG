@@ -21,11 +21,15 @@
   </ItemGroup>
 
   <Target Name="CopyToDistribution" AfterTargets="Build">
-    <MakeDir Directories="$(DistributionRoot)/x64/Word;$(DistributionRoot)/x86/Word" />
+    <PropertyGroup>
+      <NativeBitness Condition="'$(NativeBitness)' == ''">All</NativeBitness>
+    </PropertyGroup>
+    <MakeDir Directories="$(DistributionRoot)/x64/Word" Condition="'$(NativeBitness)' != 'x86'" />
+    <MakeDir Directories="$(DistributionRoot)/x86/Word" Condition="'$(NativeBitness)' != 'x64'" />
     <ItemGroup>
-      <OutputFiles Include="$(TargetDir)*.dll" />
+      <OutputFiles Include="$(TargetDir)*.dll" Exclude="$(TargetDir)Microsoft.Web.WebView2.Wpf.dll" />
     </ItemGroup>
-    <Copy SourceFiles="@(OutputFiles)" DestinationFolder="$(DistributionRoot)/x64/Word" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(OutputFiles)" DestinationFolder="$(DistributionRoot)/x86/Word" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(OutputFiles)" DestinationFolder="$(DistributionRoot)/x64/Word" SkipUnchangedFiles="true" Condition="'$(NativeBitness)' != 'x86'" />
+    <Copy SourceFiles="@(OutputFiles)" DestinationFolder="$(DistributionRoot)/x86/Word" SkipUnchangedFiles="true" Condition="'$(NativeBitness)' != 'x64'" />
   </Target>
 </Project>

@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 using Smiles2Img.Editor;
 
 namespace Smiles2Img;
@@ -14,21 +12,13 @@ public sealed class Win32Window(IntPtr handle) : IWin32Window
     public IntPtr Handle => handle;
 }
 
-public sealed class KetcherForm : Form
+public sealed class KetcherForm : PooledWebView2DialogForm
 {
-    private static readonly Icon? AppIcon = UiIcons.ChemicalIcon;
-    private static CoreWebView2Environment? _sharedEnvironment;
     private static KetcherForm? _pooledInstance;
 
-    private readonly WebView2 webView;
     private string cellAddress;
     private string initialStructure;
-    private bool initialized;
-    private bool isWebViewReady;
-    private bool needsReinitOnShow;
-    private bool _forceDispose;
 
-    public bool IsPooled { get; set; }
     public string? ResultSmiles { get; private set; }
     public string? ResultKet { get; private set; }
     public string? ResultMolfile { get; private set; }
@@ -37,6 +27,10 @@ public sealed class KetcherForm : Form
     public string ResultBackground { get; private set; } = "transparent";
     public bool AutoApplyAfterLoadForTest { get; set; }
     public bool ToggleWhiteBackgroundForTest { get; set; }
+
+    protected override string VirtualHostName => "ketcher.local";
+    protected override string EditorDisplayName => "Ketcher web editor";
+    protected override string EnsureAssetFolder() => KetcherAssetManager.EnsureKetcherFolder();
 
     /// <summary>
     /// Rents a warm, reusable KetcherForm instance so subsequent editor launches open quickly
@@ -54,58 +48,42 @@ public sealed class KetcherForm : Form
         {
             IsPooled = true
         };
+        RegisterPooledInstance(_pooledInstance);
         return _pooledInstance;
     }
 
     public KetcherForm(string cellAddress, string initialStructure)
+        : base(1320, 860, 1040, 700, Color.FromArgb(30, 41, 59), UiIcons.ChemicalIcon)
     {
         this.cellAddress = cellAddress ?? "";
         this.initialStructure = initialStructure ?? "";
-
         UpdateWindowTitle();
-        WebView2HostHelper.ApplyDpiScaledWindowBounds(this, 1320, 860, 1040, 700);
-        BackColor = Color.FromArgb(30, 41, 59);
-
-        if (AppIcon != null)
-        {
-            try { Icon = AppIcon; } catch { }
-        }
-
-        webView = new WebView2
-        {
-            Dock = DockStyle.Fill
-        };
-        Controls.Add(webView);
-
-        VisibleChanged += async (s, e) =>
-        {
-            if (!Visible) return;
-            if (!initialized)
-            {
-                initialized = true;
-                await InitializeWebViewAsync();
-            }
-            else if (needsReinitOnShow && isWebViewReady)
-            {
-                needsReinitOnShow = false;
-                SendInitScriptToWebView();
-            }
-        };
     }
 
     public void Reconfigure(string newCellAddress, string newInitialStructure)
     {
         cellAddress = newCellAddress ?? "";
         initialStructure = newInitialStructure ?? "";
+        ClearResultBuffers();
+        DialogResult = DialogResult.None;
+        UpdateWindowTitle();
+        NeedsReinitOnShow = true;
+    }
+
+    protected override void ClearResultBuffers()
+    {
         ResultSmiles = null;
         ResultKet = null;
         ResultMolfile = null;
         ResultPngBytes = null;
         ResultUiViewportPngBytes = null;
         ResultBackground = "transparent";
-        DialogResult = DialogResult.None;
-        UpdateWindowTitle();
-        needsReinitOnShow = true;
+    }
+
+    protected override void ClearStaticPoolReference()
+    {
+        if (ReferenceEquals(_pooledInstance, this))
+            _pooledInstance = null;
     }
 
     private void UpdateWindowTitle()
@@ -120,39 +98,9 @@ public sealed class KetcherForm : Form
         Text = $"EPAM Ketcher Molecular Editor - {titleContext}";
     }
 
-    private async Task InitializeWebViewAsync()
+    protected override void SendInitScriptToWebView()
     {
-        try
-        {
-            var ketcherFolder = KetcherAssetManager.EnsureKetcherFolder();
-            _sharedEnvironment = await WebView2HostHelper.InitializeWebViewCoreAsync(
-                webView,
-                _sharedEnvironment,
-                procFolderSuffix: "",
-                tempPrefix: "Smiles2Img_WV2_",
-                virtualHostName: "ketcher.local",
-                assetFolder: ketcherFolder);
-
-            webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
-            webView.CoreWebView2.Navigate("https://ketcher.local/index.html");
-        }
-        catch (Exception ex)
-        {
-            _forceDispose = true;
-            _pooledInstance = null;
-            string msg = ex.Message;
-            if (ex is DllNotFoundException || ex.GetType().Name.Contains("WebView2"))
-            {
-                msg += "\n\n(Please verify that the Microsoft Edge WebView2 Runtime is installed.)";
-            }
-            DialogHelper.ShowError("An error occurred while initializing Ketcher web editor:\n" + msg, this);
-            Close();
-        }
-    }
-
-    private void SendInitScriptToWebView()
-    {
-        if (webView.CoreWebView2 == null) return;
+        if (WebView.CoreWebView2 == null) return;
 
         string buttonText = cellAddress switch
         {
@@ -208,10 +156,10 @@ public sealed class KetcherForm : Form
                 }})();
             ";
         }
-        webView.ExecuteScriptAsync(script);
+        WebView.ExecuteScriptAsync(script);
     }
 
-    private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    protected override async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         try
         {
@@ -220,8 +168,8 @@ public sealed class KetcherForm : Form
 
             if (msg == "ready")
             {
-                isWebViewReady = true;
-                needsReinitOnShow = false;
+                IsWebViewReady = true;
+                NeedsReinitOnShow = false;
                 SendInitScriptToWebView();
             }
             else if (msg.StartsWith("{", StringComparison.Ordinal) && msg.Contains("\"action\":\"apply\""))
@@ -247,7 +195,7 @@ public sealed class KetcherForm : Form
                     }
                     if (AutoApplyAfterLoadForTest)
                     {
-                        ResultUiViewportPngBytes = await WebView2HostHelper.TryCaptureViewportPngAsync(webView);
+                        ResultUiViewportPngBytes = await WebView2HostHelper.TryCaptureViewportPngAsync(WebView);
                     }
                     DialogResult = DialogResult.OK;
                     Close();
@@ -271,19 +219,5 @@ public sealed class KetcherForm : Form
             }
         }
         catch { }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (IsPooled && !_forceDispose)
-        {
-            return;
-        }
-
-        if (disposing)
-        {
-            webView?.Dispose();
-        }
-        base.Dispose(disposing);
     }
 }

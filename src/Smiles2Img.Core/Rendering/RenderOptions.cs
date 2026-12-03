@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
+using System.Diagnostics;
+using System.Globalization;
 
 namespace Smiles2Img.Rendering;
 
@@ -16,11 +16,34 @@ public sealed class RenderOptions
     public bool AllCarbons { get; set; }
     public string? Background { get; set; } = "transparent";
     public string? Transform { get; set; }
-    public string? HighlightQuery { get; set; }
+    public List<string> HighlightQueries { get; } = new();
+    public string? HighlightColor { get; set; }
+    public string? AlignScaffold { get; set; }
+    public double? RelativeThickness { get; set; }
+    public double? BondLength { get; set; }
+
+    public string? HighlightQuery
+    {
+        get => HighlightQueries.Count > 0 ? HighlightQueries[0] : null;
+        set
+        {
+            HighlightQueries.Clear();
+            if (!string.IsNullOrWhiteSpace(value))
+                HighlightQueries.Add(value!.Trim());
+        }
+    }
+
+    public void AddHighlightQuery(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return;
+        var trimmed = query!.Trim();
+        if (!HighlightQueries.Contains(trimmed))
+            HighlightQueries.Add(trimmed);
+    }
 
     public string ToKeyString()
     {
-        var parts = new List<string>(9)
+        var parts = new List<string>(13)
         {
             Color ? "C" : "BW"
         };
@@ -39,21 +62,24 @@ public sealed class RenderOptions
             parts.Add("BG-" + Background!.Trim().ToLowerInvariant());
         if (!string.IsNullOrWhiteSpace(Transform))
             parts.Add("TR-" + Transform!.Trim().ToLowerInvariant());
-        if (!string.IsNullOrWhiteSpace(HighlightQuery))
-            parts.Add("HL-" + ComputeShortSha1Hex(HighlightQuery!.Trim()));
+        if (HighlightQueries.Count == 1)
+            parts.Add("HL-" + ComputeShortSha1Hex(HighlightQueries[0]));
+        else if (HighlightQueries.Count > 1)
+            parts.Add("HL-" + ComputeShortSha1Hex(string.Join("\n", HighlightQueries)));
+        if (!string.IsNullOrWhiteSpace(HighlightColor))
+            parts.Add("HLC-" + HighlightColor!.Trim().ToLowerInvariant());
+        if (!string.IsNullOrWhiteSpace(AlignScaffold))
+            parts.Add("ALN-" + ComputeShortSha1Hex(AlignScaffold!.Trim()));
+        if (RelativeThickness.HasValue)
+            parts.Add("THK-" + RelativeThickness.Value.ToString("0.##", CultureInfo.InvariantCulture));
+        if (BondLength.HasValue)
+            parts.Add("BL-" + BondLength.Value.ToString("0.##", CultureInfo.InvariantCulture));
 
         return string.Join("_", parts);
     }
 
     private static string ComputeShortSha1Hex(string text)
-    {
-        using var sha = SHA1.Create();
-        var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(text));
-        var sb = new StringBuilder(16);
-        for (var i = 0; i < 8 && i < hash.Length; i++)
-            sb.Append(hash[i].ToString("X2"));
-        return sb.ToString();
-    }
+        => MoleculeRenderer.ComputeFnv1a64Hex(text);
 
     private static readonly char[] PrimaryStyleSeparators = [' ', ',', '|', ';'];
     private static readonly char[] SecondaryStyleSeparators = ['+', '/'];
@@ -71,6 +97,11 @@ public sealed class RenderOptions
         if (bgArg is bool bgBool)
         {
             options.Color = bgBool;
+            options.Background = "transparent";
+        }
+        else if (bgArg is double bgNum)
+        {
+            options.Color = bgNum != 0;
             options.Background = "transparent";
         }
         else if (bgArg is string bgStr && !string.IsNullOrWhiteSpace(bgStr))
@@ -101,9 +132,17 @@ public sealed class RenderOptions
         {
             foreach (var rawToken in ExtractStyleTokens(sStr))
             {
-                if (TryExtractHighlightQuery(rawToken, out var hlQuery))
+                if (TryExtractHighlightQuery(rawToken, out var hlQuery, out var hlColor))
                 {
-                    options.HighlightQuery = hlQuery;
+                    options.AddHighlightQuery(hlQuery);
+                    if (!string.IsNullOrWhiteSpace(hlColor))
+                        options.HighlightColor = hlColor;
+                    continue;
+                }
+
+                if (TryExtractAlignScaffold(rawToken, out var alignScaffold))
+                {
+                    options.AlignScaffold = alignScaffold;
                     continue;
                 }
 
@@ -131,18 +170,47 @@ public sealed class RenderOptions
                     case "carbon" or "carbons" or "all-c" or "c":
                         options.AllCarbons = true;
                         break;
-                    case "rot90" or "rot180" or "rot270":
-                        extraTransforms.Add(token);
+                    case "thin":
+                        options.RelativeThickness = 1.0;
+                        break;
+                    case "bold" or "thick":
+                        options.RelativeThickness = 2.2;
+                        break;
+                    case "hd" or "highres" or "print" or "dpi=300":
+                        options.BondLength = 120.0;
+                        break;
+                    case "compact":
+                        options.BondLength = 48.0;
                         break;
                     case "flip" or "flipx" or "flipy":
                         // Mirror reflection is disabled for stereochemical reliability; silently ignored for legacy workbook compatibility.
                         break;
                     default:
-                        if (token.StartsWith("ink=", StringComparison.Ordinal) ||
+                        if (TryParseRotationToken(token, out var rotToken))
+                        {
+                            extraTransforms.Add(rotToken);
+                        }
+                        else if (token.StartsWith("ink=", StringComparison.Ordinal) ||
                             token.StartsWith("line=", StringComparison.Ordinal) ||
                             token.StartsWith("base=", StringComparison.Ordinal))
                         {
                             options.BaseColor = ColorHelper.Normalize(token);
+                        }
+                        else if (TryExtractNamedColorArg(token, out var namedHlColor))
+                        {
+                            options.HighlightColor = namedHlColor;
+                        }
+                        else if (TryParseClampedDoubleArg(token, ["thickness="], 0.5, 4.0, out var thk))
+                        {
+                            options.RelativeThickness = thk;
+                        }
+                        else if (TryParseClampedDoubleArg(token, ["bond=", "bond-length="], 24.0, 200.0, out var bl))
+                        {
+                            options.BondLength = bl;
+                        }
+                        else
+                        {
+                            DiagnosticLog.Warn("RenderOptions", $"Unrecognized style token ignored: '{rawToken}'");
                         }
                         break;
                 }
@@ -153,11 +221,20 @@ public sealed class RenderOptions
         var transforms = new List<string>(extraTransforms);
         if (transformArg is string transStr && !string.IsNullOrWhiteSpace(transStr))
         {
-            foreach (var part in transStr.Split(TransformSeparators, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var rawPart in SplitRespectingBrackets(transStr, TransformSeparators))
             {
-                var t = part.Trim().ToLowerInvariant();
-                if (t is "rot90" or "rot180" or "rot270")
-                    transforms.Add(t);
+                var part = rawPart.Trim();
+                if (TryExtractAlignScaffold(part, out var alignScaffold))
+                {
+                    options.AlignScaffold = alignScaffold;
+                    continue;
+                }
+
+                var t = part.ToLowerInvariant();
+                if (TryParseRotationToken(t, out var rotToken))
+                    transforms.Add(rotToken);
+                else if (t is not ("flip" or "flipx" or "flipy"))
+                    DiagnosticLog.Warn("RenderOptions", $"Unrecognized transform token ignored: '{part}'");
             }
         }
 
@@ -168,6 +245,71 @@ public sealed class RenderOptions
     }
 
     private static readonly string[] HighlightPrefixes = ["highlight:", "highlight=", "hl:", "hl="];
+    private static readonly string[] AlignPrefixes = ["align:", "align="];
+
+    internal static bool TryParseRotationToken(string token, out string normalized)
+    {
+        normalized = "";
+        if (string.IsNullOrEmpty(token) || !token.StartsWith("rot", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var lower = token.ToLowerInvariant();
+        if (lower is "rot90" or "rot180" or "rot270")
+        {
+            normalized = lower;
+            return true;
+        }
+
+        var numPart = lower.Substring(3);
+        if (numPart.Length == 0) return false;
+        if (!double.TryParse(numPart, NumberStyles.Float, CultureInfo.InvariantCulture, out var deg))
+            return false;
+        if (double.IsNaN(deg) || double.IsInfinity(deg) || Math.Abs(deg) > 3600.0)
+            return false;
+
+        normalized = "rot" + deg.ToString("0.##", CultureInfo.InvariantCulture);
+        return true;
+    }
+
+    private static bool TryExtractNamedColorArg(string lowerToken, out string normalizedColor)
+    {
+        normalizedColor = "";
+        string? rawColor = null;
+        if (lowerToken.StartsWith("hl-color=", StringComparison.Ordinal))
+            rawColor = lowerToken.Substring("hl-color=".Length);
+        else if (lowerToken.StartsWith("highlight-color=", StringComparison.Ordinal))
+            rawColor = lowerToken.Substring("highlight-color=".Length);
+        else if (lowerToken.StartsWith("hlcolor=", StringComparison.Ordinal))
+            rawColor = lowerToken.Substring("hlcolor=".Length);
+
+        if (string.IsNullOrWhiteSpace(rawColor)) return false;
+        var norm = ColorHelper.Normalize(rawColor);
+        if (!string.IsNullOrWhiteSpace(norm) && ColorHelper.TryGetRgb(norm, out _, out _, out _))
+        {
+            normalizedColor = norm!;
+            return true;
+        }
+        return false;
+    }
+
+    private static bool TryParseClampedDoubleArg(string lowerToken, string[] prefixes, double min, double max, out double value)
+    {
+        value = 0;
+        foreach (var prefix in prefixes)
+        {
+            if (lowerToken.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                var raw = lowerToken.Substring(prefix.Length).Trim();
+                if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) &&
+                    !double.IsNaN(parsed) && !double.IsInfinity(parsed))
+                {
+                    value = Math.Max(min, Math.Min(max, parsed));
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     internal static List<string> ExtractStyleTokens(string? styleText)
     {
@@ -178,13 +320,14 @@ public sealed class RenderOptions
         foreach (var primaryRaw in primaryTokens)
         {
             var trimmedPrimary = primaryRaw.Trim();
-            if (TryExtractHighlightQuery(trimmedPrimary, out _))
+            if (TryExtractHighlightQuery(trimmedPrimary, out _, out _) ||
+                TryExtractAlignScaffold(trimmedPrimary, out _))
             {
                 result.Add(trimmedPrimary);
                 continue;
             }
 
-            var subTokens = SplitRespectingBrackets(trimmedPrimary, SecondaryStyleSeparators, stopAtHighlightPrefix: true);
+            var subTokens = SplitRespectingBrackets(trimmedPrimary, SecondaryStyleSeparators, stopAtSpecialPrefix: true);
             foreach (var rawToken in subTokens)
             {
                 var trimmed = rawToken.Trim();
@@ -206,9 +349,18 @@ public sealed class RenderOptions
             || lower.StartsWith("base=", StringComparison.Ordinal);
     }
 
-    private static bool StartsWithHighlightPrefix(string token)
+    private static bool StartsWithSpecialPrefix(string token)
     {
+        if (token.StartsWith("hl(", StringComparison.OrdinalIgnoreCase) ||
+            token.StartsWith("highlight(", StringComparison.OrdinalIgnoreCase))
+            return true;
+
         foreach (var prefix in HighlightPrefixes)
+        {
+            if (token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        foreach (var prefix in AlignPrefixes)
         {
             if (token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 return true;
@@ -216,7 +368,7 @@ public sealed class RenderOptions
         return false;
     }
 
-    private static List<string> SplitRespectingBrackets(string input, char[] separators, bool stopAtHighlightPrefix = false)
+    private static List<string> SplitRespectingBrackets(string input, char[] separators, bool stopAtSpecialPrefix = false)
     {
         var tokens = new List<string>();
         var start = 0;
@@ -232,7 +384,7 @@ public sealed class RenderOptions
                 if (!string.IsNullOrEmpty(seg))
                     tokens.Add(seg);
                 start = i + 1;
-                if (stopAtHighlightPrefix && StartsWithHighlightPrefix(input.Substring(start).TrimStart()))
+                if (stopAtSpecialPrefix && StartsWithSpecialPrefix(input.Substring(start).TrimStart()))
                     break;
             }
         }
@@ -242,9 +394,56 @@ public sealed class RenderOptions
         return tokens;
     }
 
-    private static bool TryExtractHighlightQuery(string token, out string query)
+    private static bool TryExtractAlignScaffold(string token, out string scaffold)
+    {
+        scaffold = "";
+        foreach (var prefix in AlignPrefixes)
+        {
+            if (token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var extracted = token.Substring(prefix.Length).Trim();
+                if (!string.IsNullOrEmpty(extracted))
+                {
+                    scaffold = extracted;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static bool TryExtractHighlightQuery(string token, out string query, out string? color)
     {
         query = "";
+        color = null;
+
+        // Support colored highlight syntax: hl(#2563EB):<SMARTS> or highlight(blue)=<SMARTS>
+        int openParen = -1;
+        if (token.StartsWith("hl(", StringComparison.OrdinalIgnoreCase))
+            openParen = 2;
+        else if (token.StartsWith("highlight(", StringComparison.OrdinalIgnoreCase))
+            openParen = 9;
+
+        if (openParen >= 0)
+        {
+            int closeParen = token.IndexOf(')', openParen + 1);
+            if (closeParen > openParen + 1 &&
+                closeParen + 1 < token.Length &&
+                (token[closeParen + 1] == ':' || token[closeParen + 1] == '='))
+            {
+                var rawColor = token.Substring(openParen + 1, closeParen - openParen - 1).Trim();
+                var extracted = token.Substring(closeParen + 2).Trim();
+                if (!string.IsNullOrEmpty(extracted))
+                {
+                    var normColor = ColorHelper.Normalize(rawColor);
+                    if (ColorHelper.TryGetRgb(normColor, out _, out _, out _))
+                        color = normColor;
+                    query = extracted;
+                    return true;
+                }
+            }
+        }
+
         foreach (var prefix in HighlightPrefixes)
         {
             if (token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))

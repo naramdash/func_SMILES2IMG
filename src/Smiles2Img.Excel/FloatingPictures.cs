@@ -21,28 +21,55 @@ internal static class FloatingPictures
     private const string TitleMarker = "SMILES2IMG.FLOAT|";
     private const string NamePrefix = "SMILES2IMG.FLOAT_";
     private const double Padding = 2.0;
-    private const int RenderCacheLimit = 256;
+    private const int RenderCacheLimit = 1024;
     private static readonly Regex FormulaPattern = new(@"(?:SMILES2IMG|KET2IMG|INCHI2IMG|NAME2IMG)\.FLOAT\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Dictionary<string, byte[]> Rendered = new();
+
+    // Bounded LRU cache prevents >256-row thrashing while bounding memory.
+    private static readonly object RenderCacheLock = new();
+    private static readonly Dictionary<string, LinkedListNode<(string Key, byte[] Png)>> RenderCacheMap = new(StringComparer.Ordinal);
+    private static readonly LinkedList<(string Key, byte[] Png)> RenderCacheLru = new();
+
+    // Per-sheet anchor index: avoids O(S) full-sheet Shapes COM scans on unrelated cell edits.
+    private static readonly Dictionary<string, HashSet<(int Row, int Col)>> SheetAnchorIndex = new(StringComparer.OrdinalIgnoreCase);
+
     private static Excel.Application? events;
 
-    // Rendering also validates the SMILES, so the worksheet function calls this on every
-    // calculation; the cache keeps repeated recalculations cheap.
     internal static byte[] Render(string key, Func<byte[]> render)
     {
-        lock (Rendered)
-            if (Rendered.TryGetValue(key, out var cached)) return cached;
+        lock (RenderCacheLock)
+        {
+            if (RenderCacheMap.TryGetValue(key, out var node))
+            {
+                if (node != RenderCacheLru.First)
+                {
+                    RenderCacheLru.Remove(node);
+                    RenderCacheLru.AddFirst(node);
+                }
+                return node.Value.Png;
+            }
+        }
 
         var png = render();
-        lock (Rendered)
+        lock (RenderCacheLock)
         {
-            if (Rendered.Count >= RenderCacheLimit) Rendered.Clear();
-            Rendered[key] = png;
+            if (RenderCacheMap.TryGetValue(key, out var existing))
+            {
+                existing.Value = (key, png);
+                return png;
+            }
+            if (RenderCacheMap.Count >= RenderCacheLimit && RenderCacheLru.Last != null)
+            {
+                var oldest = RenderCacheLru.Last;
+                RenderCacheLru.RemoveLast();
+                RenderCacheMap.Remove(oldest.Value.Key);
+            }
+            var node = new LinkedListNode<(string, byte[])>((key, png));
+            RenderCacheLru.AddFirst(node);
+            RenderCacheMap[key] = node;
         }
         return png;
     }
 
-    // Largest rectangle with the given aspect ratio centered inside the cell, minus padding.
     internal static (double Left, double Top, double Width, double Height) Fit(double left, double top, double width, double height, double aspect)
     {
         if (!(aspect > 0) || double.IsInfinity(aspect)) aspect = 1;
@@ -73,7 +100,7 @@ internal static class FloatingPictures
         var separator = body.LastIndexOf('|');
         if (separator <= 0) return false;
         key = body.Substring(0, separator);
-        if (!double.TryParse(body.Substring(separator + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out aspect) || !(aspect > 0))
+        if (!double.TryParse(body.Substring(separator + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out aspect) || !(aspect > 0) || double.IsInfinity(aspect))
             aspect = 1;
         return true;
     }
@@ -81,21 +108,49 @@ internal static class FloatingPictures
     internal static bool HasFormula(Excel.Range cell) =>
         cell.Formula is string formula && formula.TrimStart().StartsWith("=") && FormulaPattern.IsMatch(formula);
 
-    // Pictures owned by the add-in on a sheet, grouped by the (row, column) of their anchor cell.
+    private static string GetSheetKey(Excel.Worksheet sheet)
+    {
+        try
+        {
+            var wb = sheet.Parent as Excel.Workbook;
+            return $"{wb?.Name ?? ""}!{sheet.Name}";
+        }
+        catch
+        {
+            return sheet.Name;
+        }
+    }
+
+    private static void RecordAnchor(Excel.Worksheet sheet, int row, int col)
+    {
+        var key = GetSheetKey(sheet);
+        if (!SheetAnchorIndex.TryGetValue(key, out var anchors))
+            SheetAnchorIndex[key] = anchors = new HashSet<(int, int)>();
+        anchors.Add((row, col));
+    }
+
+    private static void RemoveAnchor(Excel.Worksheet sheet, int row, int col)
+    {
+        if (SheetAnchorIndex.TryGetValue(GetSheetKey(sheet), out var anchors))
+            anchors.Remove((row, col));
+    }
+
     internal static Dictionary<(int Row, int Column), List<Excel.Shape>> Index(Excel.Worksheet sheet)
     {
         var index = new Dictionary<(int, int), List<Excel.Shape>>();
+        var anchors = new HashSet<(int, int)>();
         foreach (var shape in Owned(sheet))
         {
             var anchor = Anchor(shape);
             var position = (anchor.Row, anchor.Column);
             if (!index.TryGetValue(position, out var list)) index[position] = list = new List<Excel.Shape>();
             list.Add(shape);
+            anchors.Add(position);
         }
+        SheetAnchorIndex[GetSheetKey(sheet)] = anchors;
         return index;
     }
 
-    // Called only from a queued macro. key == null removes the cell's picture.
     internal static void Sync(Excel.Worksheet sheet, Excel.Range cell, string? key, string? smiles, byte[]? png,
         Dictionary<(int Row, int Column), List<Excel.Shape>> index)
     {
@@ -103,7 +158,7 @@ internal static class FloatingPictures
         var anchor = (Excel.Range)area.Cells[1, 1];
         var position = (anchor.Row, anchor.Column);
         if (!index.TryGetValue(position, out var shapes)) index[position] = shapes = new List<Excel.Shape>();
-        if (!HasFormula(anchor)) key = null; // the formula was deleted or replaced meanwhile
+        if (!HasFormula(anchor)) key = null;
 
         Excel.Shape? keep = null;
         var keepAspect = 1.0;
@@ -118,15 +173,24 @@ internal static class FloatingPictures
             shape.Delete();
             shapes.Remove(shape);
         }
-        if (key == null || png == null) return;
+        if (key == null || png == null)
+        {
+            if (shapes.Count == 0) RemoveAnchor(sheet, position.Row, position.Column);
+            return;
+        }
 
         if (keep != null)
         {
             FitTo(keep, area, keepAspect);
+            RecordAnchor(sheet, position.Row, position.Column);
             return;
         }
         var added = Add(sheet, area, key, smiles ?? "", png);
-        if (added != null) shapes.Add(added);
+        if (added != null)
+        {
+            shapes.Add(added);
+            RecordAnchor(sheet, position.Row, position.Column);
+        }
     }
 
     internal static void RefitActiveSheet()
@@ -150,8 +214,6 @@ internal static class FloatingPictures
         finally { application.ScreenUpdating = screenUpdating; }
     }
 
-    // Removes pictures whose formula was cleared or overwritten. Deleting rows or columns
-    // already deletes xlMoveAndSize pictures inside them.
     internal static void Attach()
     {
         events = (Excel.Application)ExcelDnaUtil.Application;
@@ -160,9 +222,48 @@ internal static class FloatingPictures
 
     internal static void Detach()
     {
-        if (events == null) return;
-        events.SheetChange -= OnSheetChange;
-        events = null;
+        if (events != null)
+        {
+            try { events.SheetChange -= OnSheetChange; } catch { }
+            events = null;
+        }
+        lock (RenderCacheLock)
+        {
+            RenderCacheMap.Clear();
+            RenderCacheLru.Clear();
+        }
+        SheetAnchorIndex.Clear();
+    }
+
+    private static bool TargetMayOverlapAnchors(Excel.Range target, HashSet<(int Row, int Col)> anchors)
+    {
+        if (anchors.Count == 0) return false;
+        try
+        {
+            foreach (Excel.Range area in target.Areas)
+            {
+                int r1 = area.Row;
+                int c1 = area.Column;
+                int r2 = r1 + area.Rows.Count - 1;
+                int c2 = c1 + area.Columns.Count - 1;
+                // O(1) lookup for single-cell edits (99% of user typing).
+                if (r1 == r2 && c1 == c2)
+                {
+                    if (anchors.Contains((r1, c1))) return true;
+                    continue;
+                }
+                foreach (var (ar, ac) in anchors)
+                {
+                    if (ar >= r1 && ar <= r2 && ac >= c1 && ac <= c2)
+                        return true;
+                }
+            }
+        }
+        catch
+        {
+            return true; // fall back safely on COM edge cases
+        }
+        return false;
     }
 
     private static void OnSheetChange(object sh, Excel.Range target)
@@ -170,13 +271,31 @@ internal static class FloatingPictures
         try
         {
             if (sh is not Excel.Worksheet sheet || sheet.Shapes.Count == 0 || events == null) return;
+
+            var sheetKey = GetSheetKey(sheet);
+            if (!SheetAnchorIndex.TryGetValue(sheetKey, out var anchors))
+            {
+                // Lazily build anchor map once for pre-existing sheets loaded from disk.
+                Index(sheet);
+                if (!SheetAnchorIndex.TryGetValue(sheetKey, out anchors))
+                    return;
+            }
+
+            if (!TargetMayOverlapAnchors(target, anchors))
+                return;
+
             foreach (var shape in Owned(sheet))
             {
                 try
                 {
                     var area = Area(shape.TopLeftCell);
                     var anchor = (Excel.Range)area.Cells[1, 1];
-                    if (events.Intersect(area, target) != null && !HasFormula(anchor)) shape.Delete();
+                    if (events.Intersect(area, target) != null && !HasFormula(anchor))
+                    {
+                        var pos = (anchor.Row, anchor.Column);
+                        shape.Delete();
+                        anchors.Remove(pos);
+                    }
                 }
                 catch { }
             }
@@ -190,7 +309,7 @@ internal static class FloatingPictures
     private static Excel.Shape? Add(Excel.Worksheet sheet, Excel.Range area, string key, string smiles, byte[] png)
     {
         double width = Convert.ToDouble(area.Width), height = Convert.ToDouble(area.Height);
-        if (width < 1 || height < 1) return null; // hidden row/column; placed on a later recalculation
+        if (width < 1 || height < 1) return null;
         var aspect = Aspect(png);
         double areaLeft = Convert.ToDouble(area.Left), areaTop = Convert.ToDouble(area.Top);
         var (left, top, w, h) = Fit(areaLeft, areaTop, width, height, aspect);
@@ -215,7 +334,7 @@ internal static class FloatingPictures
     private static void FitTo(Excel.Shape shape, Excel.Range area, double aspect)
     {
         double width = Convert.ToDouble(area.Width), height = Convert.ToDouble(area.Height);
-        if (width < 1 || height < 1) return; // hidden: Excel restores the picture when shown again
+        if (width < 1 || height < 1) return;
         double areaLeft = Convert.ToDouble(area.Left), areaTop = Convert.ToDouble(area.Top);
         var (left, top, w, h) = Fit(areaLeft, areaTop, width, height, aspect);
         if (Math.Abs(shape.Left - left) < 0.5 && Math.Abs(shape.Top - top) < 0.5 &&
@@ -235,7 +354,7 @@ internal static class FloatingPictures
         {
             string? title;
             try { title = shape.Title; }
-            catch { continue; } // some control types do not expose Title
+            catch { continue; }
             if (title != null && title.StartsWith(TitleMarker, StringComparison.Ordinal)) owned.Add(shape);
         }
         return owned;

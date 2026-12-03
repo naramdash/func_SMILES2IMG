@@ -21,9 +21,9 @@ internal static class RealSubstanceEdgeCaseTests
         public string Formula { get; }
         public double Mw { get; }
         public double ExactMass { get; }
-        public double LogP { get; }
-        public double TpsaNoSp { get; }
-        public double TpsaWithSp { get; }
+        public double? LogP { get; }
+        public double? TpsaNoSp { get; }
+        public double? TpsaWithSp { get; }
         public int Heavy { get; }
         public int Rings { get; }
         public int Aromatic { get; }
@@ -36,9 +36,9 @@ internal static class RealSubstanceEdgeCaseTests
             string formula,
             double mw,
             double exactMass,
-            double logP,
-            double tpsaNoSp,
-            double tpsaWithSp,
+            double? logP,
+            double? tpsaNoSp,
+            double? tpsaWithSp,
             int heavy,
             int rings,
             int aromatic,
@@ -105,9 +105,9 @@ internal static class RealSubstanceEdgeCaseTests
         new("Sodium Chloride", "[Na+].[Cl-]", "ClNa", 58.44, 57.9586, -3.38, 0.0, 0.0, 2, 0, 0, 0.00, "FAPWRFPIFSIZLT-UHFFFAOYSA-M"),
         new("Nitroglycerin", "O=[N+]([O-])OCC(CO[N+](=O)[O-])O[N+](=O)[O-]", "C3H5N3O9", 227.09, 227.0026, -1.02, 157.11, 157.11, 15, 0, 0, 1.00),
 
-        // Organometallics, metalloids & stable free radical
-        new("Cisplatin", "[Pt](N)(N)(Cl)Cl", "Cl2H4N2Pt", 298.03, 296.9399, 0.20, 52.04, 52.04, 5, 0, 0, 0.00, "DQLATGHUWYMOKM-UHFFFAOYSA-L"),
-        new("Ferrocene", "[Fe+2].[cH-]1cccc1.[cH-]1cccc1", "C10H10Fe", 186.04, 186.0132, 2.81, 0.0, 0.0, 11, 2, 2, 0.00, "KTWOOEGAPBSYNW-UHFFFAOYSA-N"),
+        // Organometallics (transition metals -> LogP/TPSA guarded as #N/A), organic metalloids & stable free radical
+        new("Cisplatin", "[NH3+][Pt-2]([NH3+])(Cl)Cl", "Cl2H6N2Pt", 300.05, 298.9556, null, null, null, 5, 0, 0, 0.00),
+        new("Ferrocene", "[Fe+2].[cH-]1cccc1.[cH-]1cccc1", "C10H10Fe", 186.04, 186.0132, null, null, null, 11, 2, 2, 0.00, "KTWOOEGAPBSYNW-UHFFFAOYSA-N"),
         new("Trimethylsilanol", "C[Si](C)(C)O", "C3H10OSi", 90.20, 90.0501, 0.81, 20.23, 20.23, 5, 0, 0, 1.00),
         new("Ebselen", "O=c1c2ccccc2[se]n1-c1ccccc1", "C13H9NOSe", 274.19, 274.9849, 2.05, 22.00, 22.00, 16, 3, 3, 0.00),
         new("TEMPO", "CC1(C)CCCC(C)(C)N1[O]", "C9H18NO", 156.25, 156.1388, 2.38, 3.24, 3.24, 11, 1, 0, 1.00, "QYTDEUPAUMOIOP-UHFFFAOYSA-N"),
@@ -138,7 +138,7 @@ internal static class RealSubstanceEdgeCaseTests
         RunRealSubstanceBenchmarkMatrixTests();
         RunStereochemistryAndNotationParityTests();
         RunSmartsAndAdversarialGuardrailTests();
-        RunOfflineCatalogCasQuickInsertAndSdfTests();
+        RunOfflineCatalogCasAndQuickInsertTests();
         RunFormulaRewriterAndTpsaOptionMatrixTests();
     }
 
@@ -169,9 +169,20 @@ internal static class RealSubstanceEdgeCaseTests
             Check(info!.Formula == c.Formula, $"{c.Name}: Formula expected {c.Formula}, got {info.Formula}");
             Check(Math.Abs(info.MolecularWeight - c.Mw) <= 0.05, $"{c.Name}: MW ~ {c.Mw}, got {info.MolecularWeight}");
             Check(Math.Abs(info.ExactMass - c.ExactMass) <= 0.002, $"{c.Name}: ExactMass ~ {c.ExactMass}, got {info.ExactMass}");
-            Check(info.HasLogP && Math.Abs(info.LogP - c.LogP) <= 0.05, $"{c.Name}: LogP ~ {c.LogP}, got {info.LogP}");
-            Check(info.HasTpsa && Math.Abs(info.Tpsa - c.TpsaNoSp) <= 0.2, $"{c.Name}: TPSA(noSP) ~ {c.TpsaNoSp}, got {info.Tpsa}");
-            Check(info.HasTpsaWithSP && Math.Abs(info.TpsaWithSP - c.TpsaWithSp) <= 0.2, $"{c.Name}: TPSA(+SP) ~ {c.TpsaWithSp}, got {info.TpsaWithSP}");
+            if (c.LogP.HasValue)
+                Check(info.HasLogP && Math.Abs(info.LogP - c.LogP.Value) <= 0.05, $"{c.Name}: LogP ~ {c.LogP}, got {info.LogP}");
+            else
+                Check(!info.HasLogP, $"{c.Name}: Transition-metal LogP guarded (HasLogP == false)");
+
+            if (c.TpsaNoSp.HasValue)
+                Check(info.HasTpsa && Math.Abs(info.Tpsa - c.TpsaNoSp.Value) <= 0.2, $"{c.Name}: TPSA(noSP) ~ {c.TpsaNoSp}, got {info.Tpsa}");
+            else
+                Check(!info.HasTpsa, $"{c.Name}: Transition-metal TPSA guarded (HasTpsa == false)");
+
+            if (c.TpsaWithSp.HasValue)
+                Check(info.HasTpsaWithSP && Math.Abs(info.TpsaWithSP - c.TpsaWithSp.Value) <= 0.2, $"{c.Name}: TPSA(+SP) ~ {c.TpsaWithSp}, got {info.TpsaWithSP}");
+            else
+                Check(!info.HasTpsaWithSP, $"{c.Name}: Transition-metal TPSA(+SP) guarded (HasTpsaWithSP == false)");
             Check(info.HeavyAtomCount == c.Heavy, $"{c.Name}: Heavy expected {c.Heavy}, got {info.HeavyAtomCount}");
             Check(info.RingCount == c.Rings, $"{c.Name}: Rings expected {c.Rings}, got {info.RingCount}");
             Check(info.AromaticRingCount == c.Aromatic, $"{c.Name}: Aromatic expected {c.Aromatic}, got {info.AromaticRingCount}");
@@ -189,9 +200,20 @@ internal static class RealSubstanceEdgeCaseTests
             Check(Equals(Functions.SmilesFormula(c.Smiles), c.Formula), $"{c.Name}: SMILES2FORMULA");
             AssertApprox(Functions.SmilesMW(c.Smiles), c.Mw, 0.05, $"{c.Name}: SMILES2MW");
             AssertApprox(Functions.SmilesExactMass(c.Smiles), c.ExactMass, 0.002, $"{c.Name}: SMILES2EXACTMASS");
-            AssertApprox(Functions.SmilesLogP(c.Smiles), c.LogP, 0.05, $"{c.Name}: SMILES2LOGP");
-            AssertApprox(Functions.SmilesTpsa(c.Smiles), c.TpsaNoSp, 0.2, $"{c.Name}: SMILES2TPSA(false)");
-            AssertApprox(Functions.SmilesTpsa(c.Smiles, true), c.TpsaWithSp, 0.2, $"{c.Name}: SMILES2TPSA(true)");
+            if (c.LogP.HasValue)
+                AssertApprox(Functions.SmilesLogP(c.Smiles), c.LogP.Value, 0.05, $"{c.Name}: SMILES2LOGP");
+            else
+                Check(Equals(Functions.SmilesLogP(c.Smiles), ExcelError.ExcelErrorNA), $"{c.Name}: SMILES2LOGP guarded -> #N/A");
+
+            if (c.TpsaNoSp.HasValue)
+                AssertApprox(Functions.SmilesTpsa(c.Smiles), c.TpsaNoSp.Value, 0.2, $"{c.Name}: SMILES2TPSA(false)");
+            else
+                Check(Equals(Functions.SmilesTpsa(c.Smiles), ExcelError.ExcelErrorNA), $"{c.Name}: SMILES2TPSA(false) guarded -> #N/A");
+
+            if (c.TpsaWithSp.HasValue)
+                AssertApprox(Functions.SmilesTpsa(c.Smiles, true), c.TpsaWithSp.Value, 0.2, $"{c.Name}: SMILES2TPSA(true)");
+            else
+                Check(Equals(Functions.SmilesTpsa(c.Smiles, true), ExcelError.ExcelErrorNA), $"{c.Name}: SMILES2TPSA(true) guarded -> #N/A");
             Check(Equals(Functions.SmilesHeavy(c.Smiles), c.Heavy), $"{c.Name}: SMILES2HEAVY");
             Check(Equals(Functions.SmilesRings(c.Smiles), c.Rings), $"{c.Name}: SMILES2RINGS");
             Check(Equals(Functions.SmilesAromatic(c.Smiles), c.Aromatic), $"{c.Name}: SMILES2AROMATIC");
@@ -291,15 +313,15 @@ internal static class RealSubstanceEdgeCaseTests
             AssertApprox(Functions.KetExactMass(ket!), c.ExactMass, 0.002, $"{name}: KET2EXACTMASS parity");
 
             // KET always preserves exact bond orders (exact LogP & TPSA even for amides)
-            AssertApprox(Functions.KetLogP(ket!), c.LogP, 0.05, $"{name}: KET2LOGP parity");
-            AssertApprox(Functions.KetTpsa(ket!), c.TpsaNoSp, 0.2, $"{name}: KET2TPSA(false) parity");
-            AssertApprox(Functions.KetTpsa(ket!, true), c.TpsaWithSp, 0.2, $"{name}: KET2TPSA(true) parity");
+            if (c.LogP.HasValue) AssertApprox(Functions.KetLogP(ket!), c.LogP.Value, 0.05, $"{name}: KET2LOGP parity");
+            if (c.TpsaNoSp.HasValue) AssertApprox(Functions.KetTpsa(ket!), c.TpsaNoSp.Value, 0.2, $"{name}: KET2TPSA(false) parity");
+            if (c.TpsaWithSp.HasValue) AssertApprox(Functions.KetTpsa(ket!, true), c.TpsaWithSp.Value, 0.2, $"{name}: KET2TPSA(true) parity");
 
             if (nonTautomericLogPTpsaNames.Contains(name))
             {
-                AssertApprox(Functions.InchiLogP(inchi!), c.LogP, 0.05, $"{name}: INCHI2LOGP parity");
-                AssertApprox(Functions.InchiTpsa(inchi!), c.TpsaNoSp, 0.2, $"{name}: INCHI2TPSA(false) parity");
-                AssertApprox(Functions.InchiTpsa(inchi!, true), c.TpsaWithSp, 0.2, $"{name}: INCHI2TPSA(true) parity");
+                if (c.LogP.HasValue) AssertApprox(Functions.InchiLogP(inchi!), c.LogP.Value, 0.05, $"{name}: INCHI2LOGP parity");
+                if (c.TpsaNoSp.HasValue) AssertApprox(Functions.InchiTpsa(inchi!), c.TpsaNoSp.Value, 0.2, $"{name}: INCHI2TPSA(false) parity");
+                if (c.TpsaWithSp.HasValue) AssertApprox(Functions.InchiTpsa(inchi!, true), c.TpsaWithSp.Value, 0.2, $"{name}: INCHI2TPSA(true) parity");
             }
 
             Check(Equals(Functions.InchiHeavy(inchi!), c.Heavy) && Equals(Functions.KetHeavy(ket!), c.Heavy), $"{name}: HEAVY parity");
@@ -406,6 +428,18 @@ internal static class RealSubstanceEdgeCaseTests
 
         // Reactions & query R-groups
         const string rxn = "O=C(O)c1ccccc1O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O";
+        AssertValidPng(MoleculeRenderer.Render(rxn, RenderOptions.Default), "Reaction SMILES Render PNG");
+        AssertValidPng(MoleculeRenderer.Render("CC(=O)O.OCC>[H+]>CC(=O)OCC.O", RenderOptions.Parse("white", "bw hl:CC(=O)", null)),
+            "Reaction SMILES with reagent & highlight PNG");
+        AssertValidSvg(MoleculeRenderer.RenderSvg(rxn, RenderOptions.Default), "Reaction SMILES Render SVG");
+        foreach (var badRxn in new[] { ">>", "CCO>", "C(C)(C)(C)(C)C>>CCO", "c1ccccc>>CCO" })
+        {
+            bool threw = false;
+            try { MoleculeRenderer.Render(badRxn, RenderOptions.Default); }
+            catch (InvalidSmilesException) { threw = true; }
+            Check(threw, $"Invalid reaction SMILES rejected: '{badRxn}'");
+        }
+        Check(MoleculeRenderer.TryGetMoleculeInfo(">>", resolvePubChem: false) == null, "Empty reaction '>>' returns null MoleculeInfo");
         Check(Equals(Functions.SmilesMW(rxn), ExcelError.ExcelErrorNA), "Reaction in SMILES2MW returns #N/A");
         Check(Equals(Functions.SmilesLogP(rxn), ExcelError.ExcelErrorNA), "Reaction in SMILES2LOGP returns #N/A");
         Check(Equals(Functions.SmilesName(rxn), ExcelError.ExcelErrorNA), "Reaction in SMILES2NAME returns #N/A");
@@ -422,7 +456,7 @@ internal static class RealSubstanceEdgeCaseTests
         PassSuite("Unit: SMARTS Substructure Matrix, Complex Highlighting & Adversarial Input Guardrails");
     }
 
-    private static void RunOfflineCatalogCasQuickInsertAndSdfTests()
+    private static void RunOfflineCatalogCasAndQuickInsertTests()
     {
         // 1. Validate EVERY key in PubChemResolver.BuiltInNameOrCasKeys offline
         var catalogKeys = PubChemResolver.BuiltInNameOrCasKeys.ToList();
@@ -488,43 +522,7 @@ internal static class RealSubstanceEdgeCaseTests
                 $"Rejects non-structure / invalid CAS '{badInput}'");
         }
 
-        // 4. SdfManager resilience on 10 diverse compounds + corrupt record + CRLF + missing title + maxRecords
-        var recordsInput = BenchmarkMatrix.Take(10).Select(c => new SdfRecord
-        {
-            Name = c.Name == "Caffeine" ? "Caffeine α-form (UTF-8)" : c.Name,
-            Smiles = c.Smiles,
-            Properties = new Dictionary<string, string> { ["Series"] = "Benchmark-10" }
-        }).ToList();
-
-        var sdfBytes = SdfManager.WriteSdfBytes(recordsInput);
-        var roundTrip = SdfManager.ReadSdfBytes(sdfBytes);
-        Check(roundTrip.Count == 10, $"SDF 10-compound round-trip count=10, got {roundTrip.Count}");
-        for (int i = 0; i < 10; i++)
-            Check(roundTrip[i].Formula == BenchmarkMatrix[i].Formula, $"SDF round-trip [{i}] formula {roundTrip[i].Formula}");
-
-        // Inject a malformed V2000 record in the middle and verify remaining valid records survive
-        var sdfText = Encoding.UTF8.GetString(sdfBytes);
-        int sepIdx = sdfText.IndexOf("$$$$", StringComparison.Ordinal);
-        string corruptBlock = "\nCorruptMol\n  BadProg\n\n999999999 BROKEN V2000\nM  END\n$$$$";
-        var mixedBytes = Encoding.UTF8.GetBytes(sdfText.Insert(sepIdx + 4, corruptBlock));
-        var recovered = SdfManager.ReadSdfBytes(mixedBytes);
-        Check(recovered.Count == 10 && recovered[9].Formula == BenchmarkMatrix[9].Formula,
-            $"SDF skips corrupt record cleanly and recovers all 10 valid records, got {recovered.Count}");
-
-        // Fallback title from <NAME> property + LF-only line endings + maxRecords limit
-        string noTitleRecord = sdfText.Substring(0, sdfText.IndexOf('\n'));
-        string lfSdf = ("\n" + sdfText.Substring(sdfText.IndexOf('\n') + 1))
-            .Replace("\r\n", "\n")
-            .Replace("M  END\n", "M  END\n>  <NAME>\nFallbackPropertyTitle\n\n");
-        _ = noTitleRecord;
-        var lfParsed = SdfManager.ReadSdfBytes(Encoding.UTF8.GetBytes(lfSdf), maxRecords: 4);
-        Check(lfParsed.Count == 4, $"SDF LF-only + maxRecords=4 returns 4, got {lfParsed.Count}");
-        Check(lfParsed[0].Name == "FallbackPropertyTitle", $"SDF falls back to <NAME> property, got '{lfParsed[0].Name}'");
-
-        Check(SdfManager.ReadSdfBytes(Array.Empty<byte>()).Count == 0, "Empty SDF bytes returns 0 records");
-        Check(SdfManager.ReadSdfBytes(Encoding.UTF8.GetBytes("not an sdf file")).Count == 0, "Garbage SDF bytes returns 0 records");
-
-        PassSuite("Unit: Built-In Offline Catalog, CAS Checksum Guard, Quick-Insert & SDF Resilience");
+        PassSuite("Unit: Built-In Offline Catalog, CAS Checksum Guard & Quick-Insert Classification");
     }
 
     private static void RunFormulaRewriterAndTpsaOptionMatrixTests()

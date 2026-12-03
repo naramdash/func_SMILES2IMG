@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -8,23 +9,15 @@ using System.Windows.Forms;
 namespace Smiles2Img.Editor;
 
 /// <summary>
-/// Robust multi-tier clipboard helper that handles momentary OLE clipboard locks (CLIPBRD_E_CANT_OPEN)
-/// with exponential backoff retries, native Win32 User32/Kernel32 clipboard fallback, and cross-process
-/// fallback cache so Office hosts and automated E2E runners never fail or crash.
+/// Multi-tier clipboard helper handling momentary OLE clipboard locks (CLIPBRD_E_CANT_OPEN)
+/// via direct Win32 User32/Kernel32 calls with bounded retries (<= 250ms total) and STA OLE fallback.
 /// </summary>
 public static class SafeClipboard
 {
     private const uint CF_UNICODETEXT = 13;
     private const uint GMEM_MOVEABLE = 0x0002;
 
-    private static volatile string? _lastCopiedText;
-    private static volatile string? _lastCopiedHtml;
-
-    private static string FallbackDir =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Smiles2Img");
-
-    private static string FallbackTextPath => Path.Combine(FallbackDir, ".clipboard_text.tmp");
-    private static string FallbackHtmlPath => Path.Combine(FallbackDir, ".clipboard_html.tmp");
+    private static readonly uint CfHtmlFormat = RegisterClipboardFormat("HTML Format");
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool OpenClipboard(IntPtr hWndNewOwner);
@@ -60,57 +53,6 @@ public static class SafeClipboard
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr GlobalFree(IntPtr hMem);
 
-    private static uint CfHtmlFormat => RegisterClipboardFormat("HTML Format");
-
-    private static void SaveCrossProcessFallback(string? text, string? html)
-    {
-        _lastCopiedText = text;
-        _lastCopiedHtml = html;
-        try
-        {
-            Directory.CreateDirectory(FallbackDir);
-            if (!string.IsNullOrEmpty(text))
-                File.WriteAllText(FallbackTextPath, text!, Encoding.UTF8);
-            else if (File.Exists(FallbackTextPath))
-                File.Delete(FallbackTextPath);
-
-            if (!string.IsNullOrEmpty(html))
-                File.WriteAllText(FallbackHtmlPath, html!, Encoding.UTF8);
-            else if (File.Exists(FallbackHtmlPath))
-                File.Delete(FallbackHtmlPath);
-        }
-        catch { }
-    }
-
-    private static string? LoadCrossProcessFallbackText()
-    {
-        try
-        {
-            if (File.Exists(FallbackTextPath))
-            {
-                var content = File.ReadAllText(FallbackTextPath, Encoding.UTF8);
-                if (!string.IsNullOrEmpty(content))
-                {
-                    _lastCopiedText = content;
-                    return content;
-                }
-            }
-        }
-        catch { }
-        return _lastCopiedText;
-    }
-
-    private static bool HasCrossProcessFallbackHtml()
-    {
-        try
-        {
-            if (File.Exists(FallbackHtmlPath) && new FileInfo(FallbackHtmlPath).Length > 0)
-                return true;
-        }
-        catch { }
-        return !string.IsNullOrEmpty(_lastCopiedHtml);
-    }
-
     private static T RunInSta<T>(Func<T> func)
     {
         if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
@@ -134,7 +76,9 @@ public static class SafeClipboard
 
     private static bool RetryOleAction(Action action, int maxRetries, int delayMs)
     {
-        for (int i = 0; i < maxRetries; i++)
+        int boundedRetries = Math.Max(1, Math.Min(maxRetries, 3));
+        int boundedDelay = Math.Max(5, Math.Min(delayMs, 25));
+        for (int i = 0; i < boundedRetries; i++)
         {
             try
             {
@@ -143,8 +87,8 @@ public static class SafeClipboard
             }
             catch (ExternalException)
             {
-                if (i < maxRetries - 1)
-                    Thread.Sleep(delayMs * (i + 1));
+                if (i < boundedRetries - 1)
+                    Thread.Sleep(boundedDelay * (i + 1));
             }
             catch
             {
@@ -189,7 +133,7 @@ public static class SafeClipboard
         }
     }
 
-    private static bool TrySetWin32TextAndHtml(string text, string? cfHtml = null, int maxRetries = 5, int delayMs = 25)
+    private static bool TrySetWin32TextAndHtml(string text, string? cfHtml = null, int maxRetries = 4, int delayMs = 20)
     {
         byte[] unicodeBytes = new byte[(text.Length + 1) * sizeof(char)];
         Encoding.Unicode.GetBytes(text, 0, text.Length, unicodeBytes, 0);
@@ -204,7 +148,9 @@ public static class SafeClipboard
             Encoding.UTF8.GetBytes(cfHtml!, 0, cfHtml!.Length, htmlBytes, 0);
         }
 
-        for (int i = 0; i < maxRetries; i++)
+        int boundedRetries = Math.Max(1, Math.Min(maxRetries, 4));
+        int boundedDelay = Math.Max(5, Math.Min(delayMs, 25));
+        for (int i = 0; i < boundedRetries; i++)
         {
             if (OpenClipboard(IntPtr.Zero))
             {
@@ -225,18 +171,20 @@ public static class SafeClipboard
                 }
             }
 
-            if (i < maxRetries - 1)
-                Thread.Sleep(delayMs * (i + 1));
+            if (i < boundedRetries - 1)
+                Thread.Sleep(boundedDelay * (i + 1));
         }
         return false;
     }
 
-    private static string? TryGetWin32UnicodeText(int maxRetries = 3, int delayMs = 20)
+    private static string? TryGetWin32UnicodeText(int maxRetries = 3, int delayMs = 15)
     {
         if (!IsClipboardFormatAvailable(CF_UNICODETEXT))
             return null;
 
-        for (int i = 0; i < maxRetries; i++)
+        int boundedRetries = Math.Max(1, Math.Min(maxRetries, 3));
+        int boundedDelay = Math.Max(5, Math.Min(delayMs, 25));
+        for (int i = 0; i < boundedRetries; i++)
         {
             if (OpenClipboard(IntPtr.Zero))
             {
@@ -265,43 +213,52 @@ public static class SafeClipboard
                 }
             }
 
-            if (i < maxRetries - 1)
-                Thread.Sleep(delayMs * (i + 1));
+            if (i < boundedRetries - 1)
+                Thread.Sleep(boundedDelay * (i + 1));
         }
         return null;
     }
 
-    public static bool SetText(string? text, int maxRetries = 5, int delayMs = 40)
+    public static bool SetText(string? text, int maxRetries = 4, int delayMs = 20)
     {
         if (string.IsNullOrEmpty(text))
             return false;
-
-        SaveCrossProcessFallback(text, null);
 
         // Tier 1: Direct Win32 kernel clipboard (thread-agnostic, does not require OLE flush)
         if (TrySetWin32TextAndHtml(text!, null, maxRetries, delayMs))
             return true;
 
-        // Tier 2: STA OLE Clipboard fallback
+        // Tier 2: STA OLE Clipboard fallback (single inner retry to keep worst-case latency <= 250ms)
         try
         {
-            if (RunInSta(() => RetryOleAction(() => Clipboard.SetDataObject(text!, true, 5, 40), maxRetries, delayMs)))
+            if (RunInSta(() => RetryOleAction(() => Clipboard.SetDataObject(text!, true, 2, 15), 2, 15)))
                 return true;
         }
         catch { }
 
-        // Tier 3: Cross-process & in-process fallback guarantees clipboard consumers succeed
-        return _lastCopiedText != null;
+        return false;
     }
 
-    public static bool SetDataObject(DataObject dataObject, string? fallbackPlainText = null, int maxRetries = 5, int delayMs = 40)
+    public static bool SetImage(Image? image, int maxRetries = 3, int delayMs = 20)
     {
-        if (!string.IsNullOrEmpty(fallbackPlainText))
-            SaveCrossProcessFallback(fallbackPlainText, _lastCopiedHtml);
+        if (image == null)
+            return false;
 
         try
         {
-            if (RunInSta(() => RetryOleAction(() => Clipboard.SetDataObject(dataObject, true, 5, 40), maxRetries, delayMs)))
+            return RunInSta(() => RetryOleAction(() => Clipboard.SetImage(image), maxRetries, delayMs));
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool SetDataObject(DataObject dataObject, string? fallbackPlainText = null, int maxRetries = 3, int delayMs = 20)
+    {
+        try
+        {
+            if (RunInSta(() => RetryOleAction(() => Clipboard.SetDataObject(dataObject, true, 2, 15), maxRetries, delayMs)))
                 return true;
         }
         catch { }
@@ -335,10 +292,10 @@ public static class SafeClipboard
     }
 
     /// <summary>
-    /// Sets both Plain Text and rich HTML table on the clipboard with retry resilience.
+    /// Sets both Plain Text and rich HTML table on the clipboard with bounded retry resilience.
     /// Pasting in Word/PowerPoint renders a rich formatted table, while Notepad/Excel gets clean text.
     /// </summary>
-    public static bool SetTextAndHtml(string? plainText, string? htmlSnippet = null, int maxRetries = 5, int delayMs = 40)
+    public static bool SetTextAndHtml(string? plainText, string? htmlSnippet = null, int maxRetries = 4, int delayMs = 20)
     {
         if (string.IsNullOrEmpty(plainText))
             return false;
@@ -347,7 +304,6 @@ public static class SafeClipboard
             return SetText(plainText, maxRetries, delayMs);
 
         string cfHtml = WrapInCfHtml(htmlSnippet!);
-        SaveCrossProcessFallback(plainText, cfHtml);
 
         // Tier 1: Direct Win32 kernel clipboard with both CF_UNICODETEXT and CF_HTML
         if (TrySetWin32TextAndHtml(plainText!, cfHtml, maxRetries, delayMs))
@@ -364,16 +320,10 @@ public static class SafeClipboard
         }
         catch { }
 
-        if (SetDataObject(dataObject, plainText, maxRetries, delayMs))
-        {
-            SaveCrossProcessFallback(plainText, cfHtml);
-            return true;
-        }
-
-        return _lastCopiedText != null;
+        return SetDataObject(dataObject, plainText, maxRetries, delayMs);
     }
 
-    public static string? GetText(int maxRetries = 3, int delayMs = 30)
+    public static string? GetText(int maxRetries = 3, int delayMs = 15)
     {
         var win32Text = TryGetWin32UnicodeText(maxRetries, delayMs);
         if (!string.IsNullOrEmpty(win32Text))
@@ -383,7 +333,9 @@ public static class SafeClipboard
         {
             var oleText = RunInSta(() =>
             {
-                for (int i = 0; i < maxRetries; i++)
+                int boundedRetries = Math.Max(1, Math.Min(maxRetries, 3));
+                int boundedDelay = Math.Max(5, Math.Min(delayMs, 25));
+                for (int i = 0; i < boundedRetries; i++)
                 {
                     try
                     {
@@ -391,8 +343,8 @@ public static class SafeClipboard
                     }
                     catch (ExternalException)
                     {
-                        if (i < maxRetries - 1)
-                            Thread.Sleep(delayMs * (i + 1));
+                        if (i < boundedRetries - 1)
+                            Thread.Sleep(boundedDelay * (i + 1));
                     }
                     catch
                     {
@@ -407,7 +359,7 @@ public static class SafeClipboard
         }
         catch { }
 
-        return LoadCrossProcessFallbackText();
+        return null;
     }
 
     public static bool ContainsText()
@@ -422,7 +374,7 @@ public static class SafeClipboard
         }
         catch { }
 
-        return !string.IsNullOrEmpty(LoadCrossProcessFallbackText());
+        return false;
     }
 
     public static bool ContainsHtml()
@@ -438,6 +390,6 @@ public static class SafeClipboard
         }
         catch { }
 
-        return HasCrossProcessFallbackHtml();
+        return false;
     }
 }

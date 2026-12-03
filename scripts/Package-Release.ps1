@@ -1,15 +1,13 @@
 <#
 .SYNOPSIS
-    Packages dist output for GitHub Releases
+    Packages architecture-specific dist output (x86 & x64) for GitHub Releases.
+    Passes -p:NativeBitness=x86 / x64 so each archive embeds only its matching native DLLs (~35-40% smaller).
 #>
 $ErrorActionPreference = 'Stop'
 
 $slnPath = Join-Path $PSScriptRoot "..\Smiles2Img.sln"
-Write-Host "[+] Building solution in Release configuration..." -ForegroundColor Cyan
-dotnet build $slnPath -c Release --nologo -v quiet
-if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE" }
-
 $repoRoot = Split-Path -Parent $PSScriptRoot
+
 foreach ($helper in @('install.ps1', 'uninstall.ps1')) {
     $helperPath = Join-Path $repoRoot $helper
     if (Test-Path $helperPath) {
@@ -21,9 +19,20 @@ foreach ($helper in @('install.ps1', 'uninstall.ps1')) {
     }
 }
 
-foreach ($arch in @('x64', 'x86')) {
+# Build x86 first and x64 second so local workspace bin/Release/net48 stays ready for x64 test runs afterwards.
+foreach ($arch in @('x86', 'x64')) {
+    Write-Host "[+] Building solution in Release configuration (NativeBitness=$arch)..." -ForegroundColor Cyan
+    dotnet build $slnPath -c Release "-p:NativeBitness=$arch" --no-incremental --nologo -v quiet
+    if ($LASTEXITCODE -ne 0) { throw "dotnet build ($arch) failed with exit code $LASTEXITCODE" }
+
     $distArch = Join-Path $PSScriptRoot "..\dist\$arch"
     if (-not (Test-Path $distArch)) { continue }
+
+    # Remove unused WebView2 WPF assembly if left over from older builds
+    foreach ($sub in @('Word', 'PowerPoint')) {
+        $staleWpf = Join-Path $distArch "$sub\Microsoft.Web.WebView2.Wpf.dll"
+        if (Test-Path $staleWpf) { Remove-Item $staleWpf -Force -ErrorAction SilentlyContinue }
+    }
 
     $tempDir = Join-Path $env:TEMP "func_SMILES2IMG-$arch"
     if (Test-Path $tempDir) { Remove-Item $tempDir -Recurse -Force }
@@ -34,13 +43,16 @@ foreach ($arch in @('x64', 'x86')) {
     $excelDir = Join-Path $PSScriptRoot "..\src\Smiles2Img.Excel\bin\Release\net48"
     $xllName = if ($arch -eq 'x64') { "Smiles2Img-AddIn64.xll" } else { "Smiles2Img-AddIn.xll" }
     $dnaName = if ($arch -eq 'x64') { "Smiles2Img-AddIn64.dna" } else { "Smiles2Img-AddIn.dna" }
+    $packedXllName = if ($arch -eq 'x64') { "Smiles2Img-AddIn64-packed.xll" } else { "Smiles2Img-AddIn-packed.xll" }
 
     if (Test-Path $wordDir) { Copy-Item -Path "$wordDir\*.dll" -Destination $tempDir -Force }
     if (Test-Path $pptDir)  { Copy-Item -Path "$pptDir\*.dll" -Destination $tempDir -Force }
     if (Test-Path (Join-Path $excelDir $xllName)) {
         Copy-Item (Join-Path $excelDir $xllName) -Destination $tempDir -Force
         Copy-Item (Join-Path $excelDir $dnaName) -Destination $tempDir -Force
-        Copy-Item -Path "$excelDir\*.dll" -Destination $tempDir -Force
+        Get-ChildItem -Path $excelDir -Filter "*.dll" |
+            Where-Object { $_.Name -ne 'Microsoft.Web.WebView2.Wpf.dll' } |
+            ForEach-Object { Copy-Item $_.FullName -Destination $tempDir -Force }
     }
 
     foreach ($helper in @('install.ps1', 'uninstall.ps1')) {
@@ -54,5 +66,8 @@ foreach ($arch in @('x64', 'x86')) {
     Compress-Archive -Path "$tempDir\*.*" -DestinationPath $zipPath -Force
     Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
 
-    Write-Host "[+] Created $zipPath ($([math]::Round((Get-Item $zipPath).Length / 1MB, 2)) MB)" -ForegroundColor Green
+    $zipMb = [math]::Round((Get-Item $zipPath).Length / 1MB, 2)
+    $packedXllPath = Join-Path $distArch $packedXllName
+    $xllInfo = if (Test-Path $packedXllPath) { " | $packedXllName ($([math]::Round((Get-Item $packedXllPath).Length / 1MB, 2)) MB)" } else { "" }
+    Write-Host "[+] Created $zipPath ($zipMb MB)$xllInfo" -ForegroundColor Green
 }

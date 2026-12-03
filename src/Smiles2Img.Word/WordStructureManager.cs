@@ -18,34 +18,22 @@ public static partial class WordStructureManager
         return string.IsNullOrWhiteSpace(cleaned) ? null : cleaned;
     }
 
-    private static void SetLockAspectRatio<T>(T target) where T : class
+    private static void LockShapeAspectRatio(MSWord.InlineShape shape)
     {
-        try
-        {
-            var prop = typeof(T).GetProperty("LockAspectRatio");
-            if (prop == null) return;
-            object value = prop.PropertyType.IsEnum ? Enum.ToObject(prop.PropertyType, -1) : -1;
-            prop.SetValue(target, value, null);
-        }
-        catch { }
+        try { ((dynamic)shape).LockAspectRatio = -1; } catch { }
     }
 
-    private static void LockShapeAspectRatio(MSWord.InlineShape shape) => SetLockAspectRatio(shape);
-
-    private static void LockShapeAspectRatio(MSWord.Shape shape) => SetLockAspectRatio(shape);
+    private static void LockShapeAspectRatio(MSWord.Shape shape)
+    {
+        try { ((dynamic)shape).LockAspectRatio = -1; } catch { }
+    }
 
     private static void LockShapeAspectRatio(object shape)
     {
         if (shape is MSWord.InlineShape inlineShape)
-        {
-            SetLockAspectRatio(inlineShape);
-            return;
-        }
-        if (shape is MSWord.Shape floatShape)
-        {
-            SetLockAspectRatio(floatShape);
-            return;
-        }
+            LockShapeAspectRatio(inlineShape);
+        else if (shape is MSWord.Shape floatShape)
+            LockShapeAspectRatio(floatShape);
     }
 
     private static bool TryGetSelectedGraphic(
@@ -179,6 +167,7 @@ public static partial class WordStructureManager
     public static void OnWindowBeforeDoubleClick(MSWord.Selection sel, ref bool cancel)
     {
         if (_isDoubleClickHandling) return;
+        _isDoubleClickHandling = true;
         try
         {
             if (TryGetSelectedGraphic(sel, out _, out _, out var altText, out var title) &&
@@ -188,6 +177,10 @@ public static partial class WordStructureManager
             }
         }
         catch { }
+        finally
+        {
+            _isDoubleClickHandling = false;
+        }
     }
 
     /// <summary>
@@ -255,7 +248,7 @@ public static partial class WordStructureManager
         });
     }
 
-    private static void ReplaceInlineShape(MSWord.InlineShape oldShape, string? newKet, string newSmiles, byte[] pngBytes)
+    private static void ReplaceInlineShape(MSWord.InlineShape oldShape, string? newKet, string newSmiles, byte[] pngBytes, bool selectNew = true)
     {
         StructureMetadata.WithTempFile(pngBytes, "structure", "png", tempFile =>
         {
@@ -275,11 +268,12 @@ public static partial class WordStructureManager
             newShape.AlternativeText = StructureMetadata.FormatAlternativeText(newKet, newSmiles);
             newShape.Title = StructureMetadata.FormatTitle(newSmiles);
             LockShapeAspectRatio(newShape);
-            newShape.Select();
+            if (selectNew)
+                try { newShape.Select(); } catch { }
         });
     }
 
-    private static void ReplaceShape(MSWord.Shape oldShape, string? newKet, string newSmiles, byte[] pngBytes)
+    private static void ReplaceShape(MSWord.Shape oldShape, string? newKet, string newSmiles, byte[] pngBytes, bool selectNew = true)
     {
         StructureMetadata.WithTempFile(pngBytes, "structure", "png", tempFile =>
         {
@@ -287,8 +281,7 @@ public static partial class WordStructureManager
             var (left, top, newWidth, newHeight) = StructureMetadata.FitReplacementBounds(
                 oldShape.Left, oldShape.Top, oldShape.Width, oldShape.Height, pngBytes);
 
-            oldShape.Delete();
-
+            // Add-Then-Configure-Then-Delete: never lose the user's original shape if AddPicture fails.
             var newShape = doc.Shapes.AddPicture(
                 FileName: tempFile,
                 LinkToFile: false,
@@ -301,7 +294,9 @@ public static partial class WordStructureManager
             newShape.AlternativeText = StructureMetadata.FormatAlternativeText(newKet, newSmiles);
             newShape.Title = StructureMetadata.FormatTitle(newSmiles);
             LockShapeAspectRatio(newShape);
-            newShape.Select();
+            try { oldShape.Delete(); } catch { }
+            if (selectNew)
+                try { newShape.Select(); } catch { }
         });
     }
 
@@ -408,12 +403,22 @@ public static partial class WordStructureManager
                 return true;
             }
 
-            if (sel != null && sel.Start != sel.End && TryInsertCandidate(sel.Text, clearSelection: true))
-                return;
+            string? triedSelectionText = null;
+            if (sel != null && sel.Start != sel.End)
+            {
+                triedSelectionText = CleanWordText(sel.Text);
+                if (triedSelectionText != null && TryInsertCandidate(triedSelectionText, clearSelection: true))
+                    return;
+            }
 
             GetSelectionTexts(app, out _, out _, out var shapeText);
-            if (TryInsertCandidate(shapeText))
+            var cleanedShapeText = CleanWordText(shapeText);
+            if (cleanedShapeText != null &&
+                !string.Equals(cleanedShapeText, triedSelectionText, StringComparison.Ordinal) &&
+                TryInsertCandidate(cleanedShapeText))
+            {
                 return;
+            }
 
             if (SafeClipboard.ContainsText() && TryInsertCandidate(SafeClipboard.GetText()))
                 return;
@@ -484,6 +489,9 @@ public static partial class WordStructureManager
             successMessage: "Scalable SVG copied to clipboard");
     }
 
+    public static int ApplyBatchStyle(MSWord.Application app, BatchStylePreset preset)
+        => ApplyBatchStyle(app, preset.Background, preset.Style, preset.Label);
+
     public static int ApplyBatchStyle(MSWord.Application app, string background, string style, string presetLabel = "Preset")
     {
         int updated = 0;
@@ -494,71 +502,109 @@ public static partial class WordStructureManager
 
             var doc = app.ActiveDocument;
             var options = RenderOptions.Parse(background, style, null);
-
-            var inlineList = new System.Collections.Generic.List<MSWord.InlineShape>();
             var sel = app.Selection;
             bool useSelection = sel != null && (sel.InlineShapes.Count > 0 || sel.ShapeRange.Count > 0);
+
+            // Single-pass metadata collection (avoids repeated COM property reads).
+            var inlineList = new System.Collections.Generic.List<(MSWord.InlineShape Shape, string RawStructure)>();
             foreach (MSWord.InlineShape s in (useSelection ? sel!.InlineShapes : doc.InlineShapes))
             {
                 try
                 {
-                    if (StructureMetadata.IsMolstar(s.AlternativeText, s.Title))
+                    var alt = s.AlternativeText;
+                    var title = s.Title;
+                    if (StructureMetadata.IsMolstar(alt, title))
                         continue;
-                    if (!string.IsNullOrEmpty(ExtractStructure(s.AlternativeText, s.Title)))
-                        inlineList.Add(s);
+                    var raw = ExtractStructure(alt, title);
+                    if (!string.IsNullOrEmpty(raw))
+                        inlineList.Add((s, raw!));
                 }
                 catch { }
             }
 
-            foreach (var s in inlineList)
-            {
-                try
-                {
-                    var raw = ExtractStructure(s.AlternativeText, s.Title);
-                    if (MoleculeRenderer.TryRenderStructure(raw, options, out var pngBytes, out var ket, out var smiles) && pngBytes != null)
-                    {
-                        ReplaceInlineShape(s, ket, smiles ?? "", pngBytes);
-                        updated++;
-                    }
-                }
-                catch { }
-            }
-
-            var floatList = new System.Collections.Generic.List<MSWord.Shape>();
+            var floatList = new System.Collections.Generic.List<(MSWord.Shape Shape, string RawStructure)>();
             foreach (MSWord.Shape s in (useSelection ? (System.Collections.IEnumerable)sel!.ShapeRange : doc.Shapes))
             {
                 try
                 {
-                    if (StructureMetadata.IsMolstar(s.AlternativeText, s.Title))
+                    var alt = s.AlternativeText;
+                    var title = s.Title;
+                    if (StructureMetadata.IsMolstar(alt, title))
                         continue;
-                    if (!string.IsNullOrEmpty(ExtractStructure(s.AlternativeText, s.Title)))
-                        floatList.Add(s);
+                    var raw = ExtractStructure(alt, title);
+                    if (!string.IsNullOrEmpty(raw))
+                        floatList.Add((s, raw!));
                 }
                 catch { }
             }
 
-            foreach (var s in floatList)
+            if (inlineList.Count > 0 || floatList.Count > 0)
             {
+                var renderCache = new System.Collections.Generic.Dictionary<string, (byte[] Png, string? Ket, string? Smiles)>(StringComparer.Ordinal);
+                var prevScreen = app.ScreenUpdating;
+                bool undoStarted = false;
                 try
                 {
-                    var raw = ExtractStructure(s.AlternativeText, s.Title);
-                    if (MoleculeRenderer.TryRenderStructure(raw, options, out var pngBytes, out var ket, out var smiles) && pngBytes != null)
+                    app.ScreenUpdating = false;
+                    try
                     {
-                        ReplaceShape(s, ket, smiles ?? "", pngBytes);
-                        updated++;
+                        app.UndoRecord.StartCustomRecord($"func_SMILES2IMG Batch Style ({presetLabel})");
+                        undoStarted = true;
+                    }
+                    catch { }
+
+                    foreach (var (s, raw) in inlineList)
+                    {
+                        try
+                        {
+                            if (!renderCache.TryGetValue(raw, out var rendered))
+                            {
+                                if (!MoleculeRenderer.TryRenderStructure(raw, options, out var pngBytes, out var ket, out var smiles) || pngBytes == null)
+                                    continue;
+                                rendered = (pngBytes, ket, smiles);
+                                renderCache[raw] = rendered;
+                            }
+                            ReplaceInlineShape(s, rendered.Ket, rendered.Smiles ?? "", rendered.Png, selectNew: false);
+                            updated++;
+                        }
+                        catch { }
+                    }
+
+                    foreach (var (s, raw) in floatList)
+                    {
+                        try
+                        {
+                            if (!renderCache.TryGetValue(raw, out var rendered))
+                            {
+                                if (!MoleculeRenderer.TryRenderStructure(raw, options, out var pngBytes, out var ket, out var smiles) || pngBytes == null)
+                                    continue;
+                                rendered = (pngBytes, ket, smiles);
+                                renderCache[raw] = rendered;
+                            }
+                            ReplaceShape(s, rendered.Ket, rendered.Smiles ?? "", rendered.Png, selectNew: false);
+                            updated++;
+                        }
+                        catch { }
                     }
                 }
-                catch { }
+                finally
+                {
+                    if (undoStarted)
+                    {
+                        try { app.UndoRecord.EndCustomRecord(); } catch { }
+                    }
+                    try { app.ScreenUpdating = prevScreen; } catch { }
+                }
             }
 
             if (updated > 0)
-                MoleculeNotification.NotifyCopied("Batch Style", $"Updated {updated} structure(s) to {presetLabel}");
+                MoleculeNotification.NotifyCopied(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel}");
             else
-                MoleculeNotification.NotifyWarning("Batch Style", "No SMILES structures found in the active document.");
+                MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "No SMILES structures found in the active document.");
         }
         catch (Exception ex)
         {
-            MoleculeNotification.NotifyWarning("Batch Style", "Error applying batch style: " + ex.Message);
+            MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "Error applying batch style: " + ex.Message);
         }
         return updated;
     }

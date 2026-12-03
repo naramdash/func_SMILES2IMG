@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
+using Microsoft.Win32.SafeHandles;
 
 namespace Smiles2Img.Editor;
 
@@ -22,6 +23,39 @@ public sealed class ThreadMouseDoubleClickHook : IDisposable
     private static readonly IntPtr HwndMessage = new(-3);
 
     private delegate IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam);
+
+    private sealed class SafeHookHandle : SafeHandleZeroOrMinusOneIsInvalid
+    {
+        private GCHandle _pinnedDelegate;
+
+        public SafeHookHandle() : base(ownsHandle: true) { }
+
+        public void Attach(IntPtr handle, HookProc proc)
+        {
+            _pinnedDelegate = GCHandle.Alloc(proc);
+            SetHandle(handle);
+        }
+
+        protected override bool ReleaseHandle()
+        {
+            bool released = true;
+            try
+            {
+                if (handle != IntPtr.Zero)
+                    released = UnhookWindowsHookEx(handle);
+            }
+            catch
+            {
+                released = false;
+            }
+            finally
+            {
+                if (_pinnedDelegate.IsAllocated)
+                    _pinnedDelegate.Free();
+            }
+            return released;
+        }
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT
@@ -82,7 +116,7 @@ public sealed class ThreadMouseDoubleClickHook : IDisposable
     private readonly HashSet<string>? _allowedWindowClasses;
     private readonly HookProc _hookProc;
     private DispatchWindow? _dispatchWindow;
-    private IntPtr _hookHandle;
+    private SafeHookHandle? _hookHandle;
     private bool _isDispatching;
 
     [DllImport("user32.dll", SetLastError = true)]
@@ -149,7 +183,13 @@ public sealed class ThreadMouseDoubleClickHook : IDisposable
     {
         try
         {
-            _hookHandle = SetWindowsHookEx(WH_MOUSE, _hookProc, IntPtr.Zero, GetCurrentThreadId());
+            var rawHandle = SetWindowsHookEx(WH_MOUSE, _hookProc, IntPtr.Zero, GetCurrentThreadId());
+            if (rawHandle != IntPtr.Zero)
+            {
+                var safe = new SafeHookHandle();
+                safe.Attach(rawHandle, _hookProc);
+                _hookHandle = safe;
+            }
         }
         catch { }
     }
@@ -170,6 +210,12 @@ public sealed class ThreadMouseDoubleClickHook : IDisposable
         if (string.IsNullOrWhiteSpace(windowClassName))
             return false;
 
+        if (allowedWindowClasses is HashSet<string> hs &&
+            ReferenceEquals(hs.Comparer, StringComparer.OrdinalIgnoreCase))
+        {
+            return hs.Contains(windowClassName!);
+        }
+
         foreach (var allowed in allowedWindowClasses)
         {
             if (string.Equals(allowed, windowClassName, StringComparison.OrdinalIgnoreCase))
@@ -180,41 +226,49 @@ public sealed class ThreadMouseDoubleClickHook : IDisposable
 
     private IntPtr Callback(int nCode, IntPtr wParam, IntPtr lParam)
     {
+        var rawHandle = _hookHandle != null && !_hookHandle.IsInvalid && !_hookHandle.IsClosed
+            ? _hookHandle.DangerousGetHandle()
+            : IntPtr.Zero;
+
         if (nCode < 0)
-            return CallNextHookEx(_hookHandle, nCode, wParam, lParam);
+            return CallNextHookEx(rawHandle, nCode, wParam, lParam);
 
         if (!_isDispatching && nCode == HC_ACTION && wParam == (IntPtr)WM_LBUTTONDBLCLK && lParam != IntPtr.Zero)
         {
             try
             {
                 var info = Marshal.PtrToStructure<MOUSEHOOKSTRUCT>(lParam);
-                string? className = null;
-                if (info.hwnd != IntPtr.Zero)
+                // Fast reject non-client double-clicks before allocating StringBuilder / calling GetClassName.
+                if (info.wHitTestCode == HTCLIENT)
                 {
-                    var sb = new StringBuilder(64);
-                    if (GetClassName(info.hwnd, sb, sb.Capacity) > 0)
-                        className = sb.ToString();
-                }
-
-                if (ShouldHandleDoubleClick(nCode, wParam, info.wHitTestCode, className, _allowedWindowClasses))
-                {
-                    if (_tryPrepareDeferredAction != null && _dispatchWindow != null)
+                    string? className = null;
+                    if (_allowedWindowClasses != null && info.hwnd != IntPtr.Zero)
                     {
-                        var deferred = _tryPrepareDeferredAction();
-                        if (deferred != null && _dispatchWindow.TryPost(deferred))
-                            return (IntPtr)1;
+                        var sb = new StringBuilder(64);
+                        if (GetClassName(info.hwnd, sb, sb.Capacity) > 0)
+                            className = sb.ToString();
                     }
-                    else if (_onDoubleClick != null)
+
+                    if (ShouldHandleDoubleClick(nCode, wParam, info.wHitTestCode, className, _allowedWindowClasses))
                     {
-                        _isDispatching = true;
-                        try
+                        if (_tryPrepareDeferredAction != null && _dispatchWindow != null)
                         {
-                            if (_onDoubleClick())
+                            var deferred = _tryPrepareDeferredAction();
+                            if (deferred != null && _dispatchWindow.TryPost(deferred))
                                 return (IntPtr)1;
                         }
-                        finally
+                        else if (_onDoubleClick != null)
                         {
-                            _isDispatching = false;
+                            _isDispatching = true;
+                            try
+                            {
+                                if (_onDoubleClick())
+                                    return (IntPtr)1;
+                            }
+                            finally
+                            {
+                                _isDispatching = false;
+                            }
                         }
                     }
                 }
@@ -222,15 +276,15 @@ public sealed class ThreadMouseDoubleClickHook : IDisposable
             catch { }
         }
 
-        return CallNextHookEx(_hookHandle, nCode, wParam, lParam);
+        return CallNextHookEx(rawHandle, nCode, wParam, lParam);
     }
 
     public void Dispose()
     {
-        if (_hookHandle != IntPtr.Zero)
+        if (_hookHandle != null)
         {
-            try { UnhookWindowsHookEx(_hookHandle); } catch { }
-            _hookHandle = IntPtr.Zero;
+            try { _hookHandle.Dispose(); } catch { }
+            _hookHandle = null;
         }
         if (_dispatchWindow != null)
         {

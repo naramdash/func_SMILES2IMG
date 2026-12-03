@@ -45,6 +45,22 @@ public sealed class MoleculeInfo
     public string InChI { get; set; } = "";
     public string InChIKey { get; set; } = "";
 
+    private bool ShowSmallMoleculeDescriptors => !IsReaction && !IsMacromolecule && !HasQueryOrDummyAtoms;
+    private bool HasComputedLogP => ShowSmallMoleculeDescriptors && HasLogP;
+    private bool HasComputedTpsa => ShowSmallMoleculeDescriptors && HasTpsa;
+    private bool HasDistinctIupacName =>
+        !string.IsNullOrWhiteSpace(IupacName) &&
+        !string.Equals(IupacName, SubstanceName, StringComparison.OrdinalIgnoreCase);
+
+    private static string FmtInv(double value, string format)
+        => value.ToString(format, CultureInfo.InvariantCulture);
+
+    private static string EscapeMarkdownCell(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        return s!.Replace("\r", "").Replace("\n", " ").Replace("|", @"\|").Trim();
+    }
+
     public string FormatClipboardSummary(MoleculeSummaryFormat format = MoleculeSummaryFormat.CompactOneLine)
     {
         return format switch
@@ -68,14 +84,18 @@ public sealed class MoleculeInfo
             parts.Add($"Name: {CompoundName}");
         if (!string.IsNullOrWhiteSpace(IupacName) && !string.Equals(IupacName, CompoundName, StringComparison.OrdinalIgnoreCase))
             parts.Add($"IUPAC: {IupacName}");
-        parts.Add($"Formula: {Formula}");
-        parts.Add($"MW: {MolecularWeight:F2} g/mol");
+        if (!string.IsNullOrWhiteSpace(Formula))
+            parts.Add($"Formula: {Formula}");
+        if (MolecularWeight > 0)
+            parts.Add($"MW: {FmtInv(MolecularWeight, "F2")} g/mol");
         if (ExactMass > 0)
-            parts.Add($"Exact Mass: {ExactMass:F4}");
-        if (!IsMacromolecule) parts.Add($"LogP: {LogP:F2}");
-        if (!IsMacromolecule) parts.Add($"TPSA: {Tpsa:F1} Å²");
-        if (HeavyAtomCount > 0)
-            parts.Add($"Heavy/Rings/Arom/Fsp3: {HeavyAtomCount}/{RingCount}/{AromaticRingCount}/{Fsp3:F2}");
+            parts.Add($"Exact Mass: {FmtInv(ExactMass, "F4")}");
+        if (HasComputedLogP)
+            parts.Add($"LogP: {FmtInv(LogP, "F2")}");
+        if (HasComputedTpsa)
+            parts.Add($"TPSA: {FmtInv(Tpsa, "F1")} Å²");
+        if (ShowSmallMoleculeDescriptors && HeavyAtomCount > 0)
+            parts.Add($"Heavy/Rings/Arom/Fsp3: {HeavyAtomCount}/{RingCount}/{AromaticRingCount}/{FmtInv(Fsp3, "F2")}");
         parts.Add($"SMILES: {Smiles}");
         if (!string.IsNullOrWhiteSpace(InChI))
             parts.Add($"InChI: {InChI}");
@@ -95,17 +115,21 @@ public sealed class MoleculeInfo
             lines.Add($"Substance Name: {CompoundName}");
         if (!string.IsNullOrWhiteSpace(IupacName) && !string.Equals(IupacName, CompoundName, StringComparison.OrdinalIgnoreCase))
             lines.Add($"IUPAC Name: {IupacName}");
-        lines.Add($"Formula: {Formula}");
-        lines.Add($"Molecular Weight: {MolecularWeight:F2} g/mol");
+        if (!string.IsNullOrWhiteSpace(Formula))
+            lines.Add($"Formula: {Formula}");
+        if (MolecularWeight > 0)
+            lines.Add($"Molecular Weight: {FmtInv(MolecularWeight, "F2")} g/mol");
         if (ExactMass > 0)
-            lines.Add($"Exact Mass: {ExactMass:F4}");
-        if (!IsMacromolecule)
+            lines.Add($"Exact Mass: {FmtInv(ExactMass, "F4")}");
+        if (HasComputedLogP)
+            lines.Add($"LogP: {FmtInv(LogP, "F2")}");
+        if (HasComputedTpsa)
+            lines.Add($"TPSA: {FmtInv(Tpsa, "F1")} Å²");
+        if (ShowSmallMoleculeDescriptors)
         {
-            lines.Add($"LogP: {LogP:F2}");
-            lines.Add($"TPSA: {Tpsa:F1} Å²");
             lines.Add($"Heavy Atoms: {HeavyAtomCount}");
             lines.Add($"Rings (Total / Aromatic): {RingCount} / {AromaticRingCount}");
-            lines.Add($"Fraction Csp3 (Fsp3): {Fsp3:F2}");
+            lines.Add($"Fraction Csp3 (Fsp3): {FmtInv(Fsp3, "F2")}");
         }
         lines.Add($"SMILES: {Smiles}");
         if (!string.IsNullOrWhiteSpace(InChI))
@@ -125,20 +149,20 @@ public sealed class MoleculeInfo
     public string FormatExcelTsv(bool includeHeader = false)
     {
         if (IsReaction)
-            return includeHeader ? "Type\tSMILES\r\nReaction\t" + Smiles : "Reaction\t" + Smiles;
+            return includeHeader ? "Type\tSMILES\r\nReaction\t" + CleanTsvField(Smiles) : "Reaction\t" + CleanTsvField(Smiles);
 
         var rowValues = new List<string>
         {
             CleanTsvField(SubstanceName),
             CleanTsvField(Formula),
-            MolecularWeight.ToString("F2", CultureInfo.InvariantCulture),
-            ExactMass > 0 ? ExactMass.ToString("F4", CultureInfo.InvariantCulture) : "",
-            LogP.ToString("F2", CultureInfo.InvariantCulture),
-            Tpsa.ToString("F1", CultureInfo.InvariantCulture),
-            HeavyAtomCount.ToString(),
-            RingCount.ToString(),
-            AromaticRingCount.ToString(),
-            Fsp3.ToString("F2", CultureInfo.InvariantCulture),
+            MolecularWeight > 0 ? FmtInv(MolecularWeight, "F2") : "",
+            ExactMass > 0 ? FmtInv(ExactMass, "F4") : "",
+            HasComputedLogP ? FmtInv(LogP, "F2") : "",
+            HasComputedTpsa ? FmtInv(Tpsa, "F1") : "",
+            ShowSmallMoleculeDescriptors ? HeavyAtomCount.ToString(CultureInfo.InvariantCulture) : "",
+            ShowSmallMoleculeDescriptors ? RingCount.ToString(CultureInfo.InvariantCulture) : "",
+            ShowSmallMoleculeDescriptors ? AromaticRingCount.ToString(CultureInfo.InvariantCulture) : "",
+            ShowSmallMoleculeDescriptors ? FmtInv(Fsp3, "F2") : "",
             CleanTsvField(Smiles),
             CleanTsvField(InChIKey)
         };
@@ -159,29 +183,36 @@ public sealed class MoleculeInfo
     public string FormatMarkdownTable()
     {
         if (IsReaction)
-            return "| Property | Value |\r\n| :--- | :--- |\r\n| **Type** | Chemical Reaction |\r\n| **SMILES** | `" + Smiles + "` |\r\n";
+            return "| Property | Value |\r\n| :--- | :--- |\r\n| **Type** | Chemical Reaction |\r\n| **SMILES** | `" + EscapeMarkdownCell(Smiles) + "` |\r\n";
 
         var sb = new StringBuilder();
         sb.AppendLine("| Property | Value |");
         sb.AppendLine("| :--- | :--- |");
         if (!string.IsNullOrWhiteSpace(SubstanceName))
-            sb.AppendLine($"| **Substance Name** | {SubstanceName} |");
-        if (!string.IsNullOrWhiteSpace(IupacName) && !string.Equals(IupacName, CompoundName, StringComparison.OrdinalIgnoreCase))
-            sb.AppendLine($"| **IUPAC Name** | {IupacName} |");
-        sb.AppendLine($"| **Formula** | {Formula} |");
-        sb.AppendLine($"| **Molecular Weight** | {MolecularWeight:F2} g/mol |");
+            sb.AppendLine($"| **Substance Name** | {EscapeMarkdownCell(SubstanceName)} |");
+        if (HasDistinctIupacName)
+            sb.AppendLine($"| **IUPAC Name** | {EscapeMarkdownCell(IupacName)} |");
+        if (!string.IsNullOrWhiteSpace(Formula))
+            sb.AppendLine($"| **Formula** | {EscapeMarkdownCell(Formula)} |");
+        if (MolecularWeight > 0)
+            sb.AppendLine($"| **Molecular Weight** | {FmtInv(MolecularWeight, "F2")} g/mol |");
         if (ExactMass > 0)
-            sb.AppendLine($"| **Exact Mass** | {ExactMass:F4} |");
-        if (!IsMacromolecule) sb.AppendLine($"| **LogP** | {LogP:F2} |");
-        if (!IsMacromolecule) sb.AppendLine($"| **TPSA** | {Tpsa:F1} Å² |");
-        if (!IsMacromolecule) sb.AppendLine($"| **Heavy Atoms** | {HeavyAtomCount} |");
-        if (!IsMacromolecule) sb.AppendLine($"| **Rings (Total / Aromatic)** | {RingCount} / {AromaticRingCount} |");
-        if (!IsMacromolecule) sb.AppendLine($"| **Fraction Csp3 (Fsp3)** | {Fsp3:F2} |");
-        sb.AppendLine($"| **SMILES** | `{Smiles}` |");
+            sb.AppendLine($"| **Exact Mass** | {FmtInv(ExactMass, "F4")} |");
+        if (HasComputedLogP)
+            sb.AppendLine($"| **LogP** | {FmtInv(LogP, "F2")} |");
+        if (HasComputedTpsa)
+            sb.AppendLine($"| **TPSA** | {FmtInv(Tpsa, "F1")} Å² |");
+        if (ShowSmallMoleculeDescriptors)
+        {
+            sb.AppendLine($"| **Heavy Atoms** | {HeavyAtomCount} |");
+            sb.AppendLine($"| **Rings (Total / Aromatic)** | {RingCount} / {AromaticRingCount} |");
+            sb.AppendLine($"| **Fraction Csp3 (Fsp3)** | {FmtInv(Fsp3, "F2")} |");
+        }
+        sb.AppendLine($"| **SMILES** | `{EscapeMarkdownCell(Smiles)}` |");
         if (!string.IsNullOrWhiteSpace(InChI))
-            sb.AppendLine($"| **InChI** | `{InChI}` |");
+            sb.AppendLine($"| **InChI** | `{EscapeMarkdownCell(InChI)}` |");
         if (!string.IsNullOrWhiteSpace(InChIKey))
-            sb.AppendLine($"| **InChIKey** | `{InChIKey}` |");
+            sb.AppendLine($"| **InChIKey** | `{EscapeMarkdownCell(InChIKey)}` |");
 
         return sb.ToString().TrimEnd();
     }
@@ -194,20 +225,24 @@ public sealed class MoleculeInfo
         var sb = new StringBuilder();
         sb.AppendLine("{");
         sb.AppendLine($"  \"name\": \"{EscapeJson(SubstanceName)}\",");
-        if (!string.IsNullOrWhiteSpace(IupacName) && !string.Equals(IupacName, CompoundName, StringComparison.OrdinalIgnoreCase))
+        if (HasDistinctIupacName)
             sb.AppendLine($"  \"iupacName\": \"{EscapeJson(IupacName)}\",");
-        sb.AppendLine($"  \"formula\": \"{EscapeJson(Formula)}\",");
-        sb.AppendLine($"  \"molecularWeight\": {MolecularWeight.ToString("F2", CultureInfo.InvariantCulture)},");
+        if (!string.IsNullOrWhiteSpace(Formula))
+            sb.AppendLine($"  \"formula\": \"{EscapeJson(Formula)}\",");
+        if (MolecularWeight > 0)
+            sb.AppendLine($"  \"molecularWeight\": {FmtInv(MolecularWeight, "F2")},");
         if (ExactMass > 0)
-            sb.AppendLine($"  \"exactMass\": {ExactMass.ToString("F4", CultureInfo.InvariantCulture)},");
-        if (!IsMacromolecule)
+            sb.AppendLine($"  \"exactMass\": {FmtInv(ExactMass, "F4")},");
+        if (HasComputedLogP)
+            sb.AppendLine($"  \"logP\": {FmtInv(LogP, "F2")},");
+        if (HasComputedTpsa)
+            sb.AppendLine($"  \"tpsa\": {FmtInv(Tpsa, "F1")},");
+        if (ShowSmallMoleculeDescriptors)
         {
-            sb.AppendLine($"  \"logP\": {LogP.ToString("F2", CultureInfo.InvariantCulture)},");
-            sb.AppendLine($"  \"tpsa\": {Tpsa.ToString("F1", CultureInfo.InvariantCulture)},");
             sb.AppendLine($"  \"heavyAtomCount\": {HeavyAtomCount},");
             sb.AppendLine($"  \"ringCount\": {RingCount},");
             sb.AppendLine($"  \"aromaticRingCount\": {AromaticRingCount},");
-            sb.AppendLine($"  \"fsp3\": {Fsp3.ToString("F2", CultureInfo.InvariantCulture)},");
+            sb.AppendLine($"  \"fsp3\": {FmtInv(Fsp3, "F2")},");
         }
         sb.AppendLine($"  \"smiles\": \"{EscapeJson(Smiles)}\",");
         if (!string.IsNullOrWhiteSpace(InChI))
@@ -220,25 +255,56 @@ public sealed class MoleculeInfo
     private static string EscapeJson(string? s)
     {
         if (string.IsNullOrEmpty(s)) return "";
-        return s!.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t");
+        var sb = new StringBuilder(s!.Length + 8);
+        foreach (char ch in s)
+        {
+            switch (ch)
+            {
+                case '\\': sb.Append("\\\\"); break;
+                case '"': sb.Append("\\\""); break;
+                case '\b': sb.Append("\\b"); break;
+                case '\f': sb.Append("\\f"); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\t': sb.Append("\\t"); break;
+                default:
+                    if (ch < 0x20)
+                        sb.Append("\\u").Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
+                    else
+                        sb.Append(ch);
+                    break;
+            }
+        }
+        return sb.ToString();
     }
 
     public string FormatHtmlTable()
     {
         var rows = new List<(string Key, string Val)>();
-        if (!string.IsNullOrWhiteSpace(SubstanceName)) rows.Add(("Substance Name", SubstanceName));
-        if (!string.IsNullOrWhiteSpace(IupacName) && !string.Equals(IupacName, CompoundName, StringComparison.OrdinalIgnoreCase))
-            rows.Add(("IUPAC Name", IupacName));
-        rows.Add(("Formula", Formula));
-        rows.Add(("Molecular Weight", $"{MolecularWeight:F2} g/mol"));
-        if (ExactMass > 0) rows.Add(("Exact Mass", $"{ExactMass:F4}"));
-        if (!IsMacromolecule) rows.Add(("LogP", $"{LogP:F2}"));
-        if (!IsMacromolecule) rows.Add(("TPSA", $"{Tpsa:F1} Å²"));
-        if (!IsMacromolecule) rows.Add(("Heavy Atoms", $"{HeavyAtomCount}"));
-        if (!IsMacromolecule) rows.Add(("Rings (Total / Aromatic)", $"{RingCount} / {AromaticRingCount}"));
-        if (!IsMacromolecule) rows.Add(("Fraction Csp3 (Fsp3)", $"{Fsp3:F2}"));
-        rows.Add(("SMILES", Smiles));
-        if (!string.IsNullOrWhiteSpace(InChIKey)) rows.Add(("InChIKey", InChIKey));
+        if (IsReaction)
+        {
+            rows.Add(("Type", "Chemical Reaction"));
+            rows.Add(("Reaction SMILES", Smiles));
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(SubstanceName)) rows.Add(("Substance Name", SubstanceName));
+            if (HasDistinctIupacName) rows.Add(("IUPAC Name", IupacName));
+            if (!string.IsNullOrWhiteSpace(Formula)) rows.Add(("Formula", Formula));
+            if (MolecularWeight > 0) rows.Add(("Molecular Weight", $"{FmtInv(MolecularWeight, "F2")} g/mol"));
+            if (ExactMass > 0) rows.Add(("Exact Mass", FmtInv(ExactMass, "F4")));
+            if (HasComputedLogP) rows.Add(("LogP", FmtInv(LogP, "F2")));
+            if (HasComputedTpsa) rows.Add(("TPSA", $"{FmtInv(Tpsa, "F1")} Å²"));
+            if (ShowSmallMoleculeDescriptors)
+            {
+                rows.Add(("Heavy Atoms", HeavyAtomCount.ToString(CultureInfo.InvariantCulture)));
+                rows.Add(("Rings (Total / Aromatic)", $"{RingCount} / {AromaticRingCount}"));
+                rows.Add(("Fraction Csp3 (Fsp3)", FmtInv(Fsp3, "F2")));
+            }
+            rows.Add(("SMILES", Smiles));
+            if (!string.IsNullOrWhiteSpace(InChI)) rows.Add(("InChI", InChI));
+            if (!string.IsNullOrWhiteSpace(InChIKey)) rows.Add(("InChIKey", InChIKey));
+        }
 
         var sb = new StringBuilder();
         sb.Append("<table style=\"border-collapse:collapse;font-family:'Segoe UI',Arial,sans-serif;font-size:10pt;border:1px solid #d1d5db;\">");
@@ -278,14 +344,14 @@ public sealed class MoleculeInfo
         {
             CleanTsvField(SubstanceName),
             CleanTsvField(Formula),
-            MolecularWeight.ToString("F2", CultureInfo.InvariantCulture),
-            ExactMass > 0 ? ExactMass.ToString("F4", CultureInfo.InvariantCulture) : "",
-            LogP.ToString("F2", CultureInfo.InvariantCulture),
-            Tpsa.ToString("F1", CultureInfo.InvariantCulture),
-            HeavyAtomCount.ToString(),
-            RingCount.ToString(),
-            AromaticRingCount.ToString(),
-            Fsp3.ToString("F2", CultureInfo.InvariantCulture),
+            MolecularWeight > 0 ? FmtInv(MolecularWeight, "F2") : "",
+            ExactMass > 0 ? FmtInv(ExactMass, "F4") : "",
+            HasComputedLogP ? FmtInv(LogP, "F2") : "",
+            HasComputedTpsa ? FmtInv(Tpsa, "F1") : "",
+            ShowSmallMoleculeDescriptors ? HeavyAtomCount.ToString(CultureInfo.InvariantCulture) : "",
+            ShowSmallMoleculeDescriptors ? RingCount.ToString(CultureInfo.InvariantCulture) : "",
+            ShowSmallMoleculeDescriptors ? AromaticRingCount.ToString(CultureInfo.InvariantCulture) : "",
+            ShowSmallMoleculeDescriptors ? FmtInv(Fsp3, "F2") : "",
             CleanTsvField(Smiles),
             CleanTsvField(InChIKey)
         };
@@ -332,15 +398,21 @@ public sealed class MoleculeInfo
             sb.AppendLine($"• Substance Name: {CompoundName}");
         if (!string.IsNullOrWhiteSpace(IupacName) && !string.Equals(IupacName, CompoundName, StringComparison.OrdinalIgnoreCase))
             sb.AppendLine($"• IUPAC Name: {IupacName}");
-        sb.AppendLine($"• Formula: {Formula}");
-        sb.AppendLine($"• Molecular Weight (MW): {MolecularWeight:F2} g/mol");
+        if (!string.IsNullOrWhiteSpace(Formula))
+            sb.AppendLine($"• Formula: {Formula}");
+        if (MolecularWeight > 0)
+            sb.AppendLine($"• Molecular Weight (MW): {FmtInv(MolecularWeight, "F2")} g/mol");
         if (ExactMass > 0)
-            sb.AppendLine($"• Exact Mass: {ExactMass:F4}");
-        if (!IsMacromolecule)
+            sb.AppendLine($"• Exact Mass: {FmtInv(ExactMass, "F4")}");
+        if (HasComputedLogP || HasComputedTpsa)
         {
-            sb.AppendLine($"• LogP (Crippen): {LogP:F2} | TPSA: {Tpsa:F1} Å²");
-            sb.AppendLine($"• Complexity: Heavy={HeavyAtomCount}, Rings={RingCount} (Arom={AromaticRingCount}), Fsp3={Fsp3:F2}");
+            var physParts = new List<string>(2);
+            if (HasComputedLogP) physParts.Add($"LogP (Crippen): {FmtInv(LogP, "F2")}");
+            if (HasComputedTpsa) physParts.Add($"TPSA: {FmtInv(Tpsa, "F1")} Å²");
+            sb.AppendLine("• " + string.Join(" | ", physParts));
         }
+        if (ShowSmallMoleculeDescriptors)
+            sb.AppendLine($"• Complexity: Heavy={HeavyAtomCount}, Rings={RingCount} (Arom={AromaticRingCount}), Fsp3={FmtInv(Fsp3, "F2")}");
         sb.AppendLine($"• Canonical SMILES: {Smiles}");
         if (!string.IsNullOrWhiteSpace(InChI))
             sb.AppendLine($"• InChI: {InChI}");

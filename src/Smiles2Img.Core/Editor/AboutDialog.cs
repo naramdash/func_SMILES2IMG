@@ -98,6 +98,7 @@ public sealed class AboutDialog : Form
     public string TargetDocsUrl { get; }
 
     private readonly Image? _logoBitmap;
+    private readonly List<Font> _ownedFonts = new();
 
     public static string GetDocsUrl(string? appName = null)
     {
@@ -201,13 +202,13 @@ public sealed class AboutDialog : Form
         var tabControl = new TabControl { Dock = DockStyle.Fill };
 
         var tabOverview = new TabPage("Overview & Author") { UseVisualStyleBackColor = true, Padding = new Padding(pad) };
-        BuildOverviewTab(tabOverview, dpiScale, TargetDocsUrl);
+        BuildOverviewTab(tabOverview, dpiScale, TargetDocsUrl, _ownedFonts);
 
         var tabComponents = new TabPage("Third-Party Components") { UseVisualStyleBackColor = true, Padding = new Padding(pad) };
-        BuildComponentsTab(tabComponents, dpiScale);
+        BuildComponentsTab(tabComponents, dpiScale, _ownedFonts);
 
         var tabNotices = new TabPage("License Notices (Full Text)") { UseVisualStyleBackColor = true, Padding = new Padding(pad) };
-        BuildFullNoticesTab(tabNotices, dpiScale, btnH);
+        BuildFullNoticesTab(tabNotices, dpiScale, btnH, _ownedFonts);
 
         tabControl.TabPages.AddRange(new[] { tabOverview, tabComponents, tabNotices });
         contentHost.Controls.Add(tabControl);
@@ -277,8 +278,10 @@ public sealed class AboutDialog : Form
         }
     }
 
-    private static void BuildOverviewTab(TabPage tab, float dpiScale, string docsUrl)
+    private static void BuildOverviewTab(TabPage tab, float dpiScale, string docsUrl, List<Font> ownedFonts)
     {
+        var boldFont = new Font(SystemFonts.MessageBoxFont ?? Control.DefaultFont, FontStyle.Bold);
+        ownedFonts.Add(boldFont);
         var metaGrid = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
@@ -297,7 +300,7 @@ public sealed class AboutDialog : Form
             var lbl = new Label
             {
                 Text = labelText,
-                Font = new Font(SystemFonts.MessageBoxFont ?? Control.DefaultFont, FontStyle.Bold),
+                Font = boldFont,
                 AutoSize = true,
                 Anchor = AnchorStyles.Left,
                 Margin = new Padding(0, 4, 8, 4)
@@ -331,7 +334,7 @@ public sealed class AboutDialog : Form
 
         var (scrollHost, _) = DialogHelper.CreateScrollableWrappedLabel(
             "func_SMILES2IMG integrates chemical structure sketching, 49 worksheet formulas, and 3D macromolecular visualization directly inside Excel, Word, and PowerPoint.\r\n\r\n" +
-            "• Microsoft Excel: In-cell (=SMILES2IMG, =INCHI2IMG, =KET2IMG, =NAME2IMG), floating (.FLOAT), 41 property/complexity/conversion/search UDFs across SMILES, InChI & KET (=SMILES2MW, =INCHI2LOGP, =KET2TPSA, =SMILES2FSP3, =SMILES.MATCH), and 11-column SDF import.\r\n" +
+            "• Microsoft Excel: In-cell (=SMILES2IMG, =INCHI2IMG, =KET2IMG, =NAME2IMG), floating (.FLOAT), and 41 property/complexity/conversion/search UDFs across SMILES, InChI & KET (=SMILES2MW, =INCHI2LOGP, =KET2TPSA, =SMILES2FSP3, =SMILES.MATCH).\r\n" +
             "• Microsoft Word: Inline and floating high-resolution structure images, lossless Vector SVG copy, Batch Style normalization, and live KET metadata round-trip editing.\r\n" +
             "• Microsoft PowerPoint: Slide shapes with KET metadata, 3D Mol* (.glb / 2D) models, Batch Style presets, and property export.\r\n" +
             "• Built-in Offline Engines: EPAM Ketcher, EPAM Indigo C++ Toolkit, Mol* 3D Viewer, and IUPAC InChI Library running locally without external servers.");
@@ -342,7 +345,7 @@ public sealed class AboutDialog : Form
         tab.Controls.Add(metaGrid);
     }
 
-    private static void BuildComponentsTab(TabPage tab, float dpiScale)
+    private static void BuildComponentsTab(TabPage tab, float dpiScale, List<Font> ownedFonts)
     {
         var layout = new TableLayoutPanel
         {
@@ -403,9 +406,11 @@ public sealed class AboutDialog : Form
         detailLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         detailLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
+        var detailTitleFont = new Font(SystemFonts.MessageBoxFont ?? Control.DefaultFont, FontStyle.Bold);
+        ownedFonts.Add(detailTitleFont);
         var lblTitle = new Label
         {
-            Font = new Font(SystemFonts.MessageBoxFont ?? Control.DefaultFont, FontStyle.Bold),
+            Font = detailTitleFont,
             AutoSize = true,
             UseMnemonic = false,
             Margin = new Padding(0, 0, 0, 4)
@@ -459,7 +464,7 @@ public sealed class AboutDialog : Form
         tab.Controls.Add(layout);
     }
 
-    private static void BuildFullNoticesTab(TabPage tab, float dpiScale, int btnH)
+    private static void BuildFullNoticesTab(TabPage tab, float dpiScale, int btnH, List<Font> ownedFonts)
     {
         var topBar = new FlowLayoutPanel
         {
@@ -494,6 +499,8 @@ public sealed class AboutDialog : Form
         topBar.Controls.Add(btnCopyNotices);
         topBar.Controls.Add(lblCopyStatus);
 
+        var noticesFont = new Font("Consolas", 9.0f, FontStyle.Regular);
+        ownedFonts.Add(noticesFont);
         var txt = new TextBox
         {
             Dock = DockStyle.Fill,
@@ -504,7 +511,7 @@ public sealed class AboutDialog : Form
             ScrollBars = ScrollBars.Vertical,
             BackColor = SystemColors.Window,
             ForeColor = SystemColors.WindowText,
-            Font = new Font("Consolas", 9.0f, FontStyle.Regular),
+            Font = noticesFont,
             Text = BuildFullNoticesText()
         };
         tab.Enter += (_, _) => txt.Select(0, 0);
@@ -585,11 +592,11 @@ public sealed class AboutDialog : Form
                 return "v" + v;
             }
             var ver = asm.GetName().Version;
-            return ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v1.9.1";
+            return ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.0-preview.1";
         }
         catch
         {
-            return "v1.9.1";
+            return "v2.0.0-preview.1";
         }
     }
 
@@ -624,6 +631,9 @@ public sealed class AboutDialog : Form
         if (disposing)
         {
             _logoBitmap?.Dispose();
+            foreach (var font in _ownedFonts)
+                font.Dispose();
+            _ownedFonts.Clear();
         }
         base.Dispose(disposing);
     }

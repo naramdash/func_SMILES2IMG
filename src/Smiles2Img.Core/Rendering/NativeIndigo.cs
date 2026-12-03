@@ -3,24 +3,28 @@ using System.ComponentModel;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Smiles2Img.Rendering;
 
 public static class NativeIndigo
 {
+    private const uint LoadWithAlteredSearchPath = 0x00000008;
     private const uint SearchDllDirectory = 0x00000100;
     private const uint SearchDefaultDirectories = 0x00001000;
 
-    public static string? NativeDirectory { get; private set; }
+    private static volatile string? _nativeDirectory;
+    public static string? NativeDirectory => _nativeDirectory;
 
     private static readonly object initLock = new();
 
     public static void EnsureInitialized(string? fallbackDirectory = null)
     {
-        if (!string.IsNullOrEmpty(NativeDirectory)) return;
+        if (!string.IsNullOrEmpty(_nativeDirectory)) return;
         lock (initLock)
         {
-            if (!string.IsNullOrEmpty(NativeDirectory)) return;
+            if (!string.IsNullOrEmpty(_nativeDirectory)) return;
             var dir = fallbackDirectory;
             if (string.IsNullOrEmpty(dir))
             {
@@ -32,14 +36,11 @@ public static class NativeIndigo
 
     public static void Initialize(string fallbackDirectory)
     {
-        if (!string.IsNullOrEmpty(NativeDirectory)) return;
+        if (!string.IsNullOrEmpty(_nativeDirectory)) return;
         lock (initLock)
         {
-            if (!string.IsNullOrEmpty(NativeDirectory)) return;
+            if (!string.IsNullOrEmpty(_nativeDirectory)) return;
             var targetDir = GetOrExtractNativeDirectory(fallbackDirectory);
-            NativeDirectory = targetDir;
-            try { SetDllDirectory(targetDir); } catch { }
-            EnsureWebView2Loader();
 
             var dllsToLoad = Environment.Is64BitProcess
                 ? new[] { "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "indigo.dll", "indigo-renderer.dll", "indigo-inchi.dll" }
@@ -48,32 +49,37 @@ public static class NativeIndigo
             foreach (var name in dllsToLoad)
             {
                 var path = Path.Combine(targetDir, name);
-                if (File.Exists(path))
+                if (!File.Exists(path)) continue;
+
+                if (LoadLibraryEx(path, IntPtr.Zero, LoadWithAlteredSearchPath) == IntPtr.Zero &&
+                    LoadLibraryEx(path, IntPtr.Zero, SearchDllDirectory | SearchDefaultDirectories) == IntPtr.Zero &&
+                    LoadLibrary(path) == IntPtr.Zero)
                 {
-                    if (LoadLibraryEx(path, IntPtr.Zero, SearchDllDirectory | SearchDefaultDirectories) == IntPtr.Zero)
-                    {
-                        if (LoadLibrary(path) == IntPtr.Zero)
-                        {
-                            var error = Marshal.GetLastWin32Error();
-                            if (name.StartsWith("indigo"))
-                                throw new Win32Exception(error, "Cannot load Indigo native library: " + path);
-                        }
-                    }
+                    var error = Marshal.GetLastWin32Error();
+                    if (name.StartsWith("indigo", StringComparison.OrdinalIgnoreCase))
+                        throw new Win32Exception(error, "Cannot load Indigo native library: " + path);
                 }
             }
+
+            ConfigureWebView2Loader(targetDir);
+            _nativeDirectory = targetDir;
         }
     }
 
     public static void EnsureWebView2Loader()
     {
-        if (!string.IsNullOrEmpty(NativeDirectory))
+        var dir = _nativeDirectory;
+        if (!string.IsNullOrEmpty(dir))
+            ConfigureWebView2Loader(dir!);
+    }
+
+    private static void ConfigureWebView2Loader(string directory)
+    {
+        try
         {
-            try
-            {
-                Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(NativeDirectory);
-            }
-            catch { }
+            Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(directory);
         }
+        catch { }
     }
 
     private static string GetOrExtractNativeDirectory(string fallbackDirectory)
@@ -96,11 +102,16 @@ public static class NativeIndigo
         }
 
         var bitness = Environment.Is64BitProcess ? "x64" : "x86";
+        var assembly = typeof(NativeIndigo).Assembly;
+        var prefix = "Smiles2Img.Native." + bitness + ".";
+        var versionTag = ComputeNativeVersionTag(assembly, prefix);
+
         var cacheDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Smiles2Img", "native", bitness);
+            "Smiles2Img", "native", versionTag, bitness);
 
-        if (Directory.Exists(cacheDir) &&
+        var markerFile = Path.Combine(cacheDir, ".ready");
+        if (File.Exists(markerFile) &&
             File.Exists(Path.Combine(cacheDir, "indigo.dll")) &&
             File.Exists(Path.Combine(cacheDir, "indigo-renderer.dll")) &&
             File.Exists(Path.Combine(cacheDir, "indigo-inchi.dll")))
@@ -109,9 +120,6 @@ public static class NativeIndigo
         }
 
         Directory.CreateDirectory(cacheDir);
-
-        var assembly = typeof(NativeIndigo).Assembly;
-        var prefix = "Smiles2Img.Native." + bitness + ".";
 
         foreach (var resourceName in assembly.GetManifestResourceNames())
         {
@@ -125,16 +133,50 @@ public static class NativeIndigo
 
             if (!File.Exists(destPath) || new FileInfo(destPath).Length != stream.Length)
             {
+                var tempPath = destPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
-                    using var fileStream = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None);
-                    stream.CopyTo(fileStream);
+                    using (var fileStream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                        stream.CopyTo(fileStream);
+
+                    try
+                    {
+                        File.Move(tempPath, destPath);
+                    }
+                    catch (IOException)
+                    {
+                        // Another Office host extracted the identical versioned file concurrently.
+                    }
                 }
                 catch (IOException) { }
+                finally
+                {
+                    try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                }
             }
         }
 
+        try { File.WriteAllText(markerFile, versionTag); } catch { }
         return cacheDir;
+    }
+
+    private static string ComputeNativeVersionTag(Assembly assembly, string prefix)
+    {
+        var ver = assembly.GetName().Version?.ToString() ?? "0.0.0.0";
+        var sb = new StringBuilder(ver);
+        var names = assembly.GetManifestResourceNames();
+        Array.Sort(names, StringComparer.OrdinalIgnoreCase);
+        foreach (var name in names)
+        {
+            if (!name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) continue;
+            using var s = assembly.GetManifestResourceStream(name);
+            sb.Append('|').Append(name).Append('=').Append(s?.Length ?? 0);
+        }
+        using var sha = SHA256.Create();
+        var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString()));
+        var hex = new StringBuilder(8);
+        for (int i = 0; i < 4; i++) hex.Append(hash[i].ToString("x2"));
+        return $"{ver}-{hex}";
     }
 
     [DllImport("indigo.dll", EntryPoint = "indigoGetLastError", CallingConvention = CallingConvention.Cdecl)]
@@ -151,7 +193,4 @@ public static class NativeIndigo
 
     [DllImport("kernel32.dll", EntryPoint = "LoadLibraryW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadLibrary(string fileName);
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool SetDllDirectory(string lpPathName);
 }

@@ -15,8 +15,6 @@ namespace Smiles2Img;
 /// </summary>
 public static partial class KetcherEditor
 {
-    private const string ContextMenuTag = "SMILES2IMG_CONTEXT_MENU";
-
     private static ThreadMouseDoubleClickHook? mouseHook;
     private static bool isEditing;
     private static Excel.Application? events;
@@ -53,16 +51,18 @@ public static partial class KetcherEditor
 
     private static bool TryHandleMouseDoubleClick()
     {
-        if (isEditing || events == null) return false;
+        var app = events;
+        if (isEditing || app == null) return false;
         try
         {
-            var targetShape = GetSelectedShape(events);
-            if (targetShape != null && !string.IsNullOrEmpty(ExtractStructure(targetShape)))
+            var targetShape = GetSelectedShape(app);
+            // Zero-Indigo fast metadata check inside Win32 mouse hook callback; full Indigo validation runs in QueueAsMacro.
+            if (targetShape != null && HasStructureMetadataFast(targetShape))
             {
                 isEditing = true;
                 ExcelAsyncUtil.QueueAsMacro(() =>
                 {
-                    try { EditShape(events, targetShape); }
+                    try { EditShape(app, targetShape); }
                     finally { isEditing = false; }
                 });
                 return true;
@@ -228,7 +228,7 @@ public static partial class KetcherEditor
             }
             if (cell != null)
             {
-                if (cell.Count > 1)
+                if (IsMultiCellRange(cell))
                 {
                     try { cell = (Excel.Range)cell.Cells[1, 1]; } catch { }
                 }
@@ -289,20 +289,13 @@ public static partial class KetcherEditor
             var app = (Excel.Application)ExcelDnaUtil.Application;
             if (app.ActiveSheet is not Excel.Worksheet sheet) return;
 
-            string? rawInput = SafeClipboard.ContainsText() ? SafeClipboard.GetText()?.Trim() : null;
+            // 1. Multi-cell 1-column batch formula conversion (e.g. selecting A2:A20 plain-text SMILES/InChI/KET/Names -> writes formulas into empty B2:B20)
+            if (TryBatchConvertSelectedColumn(app, sheet))
+                return;
 
+            // 2. Selection-first parity (matches Word & PowerPoint): check single active cell plain text before clipboard
             QuickInsertResolution? resolution = null;
-            if (!string.IsNullOrEmpty(rawInput) &&
-                MoleculeActionHelper.TryResolveQuickInsertInput(rawInput, RenderOptions.Default, out var clipResolution) &&
-                clipResolution != null)
-            {
-                if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(clipResolution, ExcelDnaUtil.WindowHandle))
-                    return;
-                resolution = clipResolution;
-            }
-
-            // Fallback to current cell plain text if clipboard didn't contain a valid structure
-            if (resolution == null && app.ActiveCell is Excel.Range activeCell)
+            if (app.ActiveCell is Excel.Range activeCell)
             {
                 string cellFormula = Convert.ToString((object?)activeCell.Formula) ?? "";
                 string cellVal = Convert.ToString((object?)activeCell.Value2)?.Trim() ?? "";
@@ -317,10 +310,24 @@ public static partial class KetcherEditor
                 }
             }
 
+            // 3. Fallback to clipboard text when active cell is empty or not a structure
+            if (resolution == null)
+            {
+                string? rawInput = SafeClipboard.ContainsText() ? SafeClipboard.GetText()?.Trim() : null;
+                if (!string.IsNullOrEmpty(rawInput) &&
+                    MoleculeActionHelper.TryResolveQuickInsertInput(rawInput, RenderOptions.Default, out var clipResolution) &&
+                    clipResolution != null)
+                {
+                    if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(clipResolution, ExcelDnaUtil.WindowHandle))
+                        return;
+                    resolution = clipResolution;
+                }
+            }
+
             if (resolution == null || resolution.PngBytes == null || resolution.PngBytes.Length == 0)
             {
                 DialogHelper.ShowInfo(
-                    "No valid SMILES, InChI, KET, or chemical name/CAS found on clipboard (or active cell).\nPlease copy a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) and try again.",
+                    "No valid SMILES, InChI, KET, or chemical name/CAS found in the active cell or on clipboard.\nPlease select a structure cell or copy a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) and try again.",
                     ExcelDnaUtil.WindowHandle);
                 return;
             }
@@ -334,25 +341,22 @@ public static partial class KetcherEditor
                 var isKet = !string.IsNullOrEmpty(ket);
                 var dataToWrite = isKet ? StructureMetadata.CompactKet(ket) : smiles;
 
-                if (!string.IsNullOrEmpty(dataToWrite))
+                if (!string.IsNullOrEmpty(dataToWrite) &&
+                    TryBuildFormulaStringExpression(dataToWrite!, out var expr, showWarning: false))
                 {
-                    var escaped = dataToWrite!.Replace("\"", "\"\"");
-                    if (escaped.Length <= 8000)
+                    try
                     {
-                        try
-                        {
-                            if (Convert.ToDouble(targetCell.RowHeight) < 85) targetCell.RowHeight = 95;
-                            if (Convert.ToDouble(targetCell.ColumnWidth) < 16) targetCell.ColumnWidth = 20;
-                        }
-                        catch { }
-
-                        var funcName = isKet
-                            ? (CellImages.NativeImagesUnsupported ? "KET2IMG.FLOAT" : "KET2IMG")
-                            : (CellImages.NativeImagesUnsupported ? "SMILES2IMG.FLOAT" : "SMILES2IMG");
-
-                        targetCell.Formula = $"={funcName}(\"{escaped}\")";
-                        return;
+                        if (Convert.ToDouble(targetCell.RowHeight) < 85) targetCell.RowHeight = 95;
+                        if (Convert.ToDouble(targetCell.ColumnWidth) < 16) targetCell.ColumnWidth = 20;
                     }
+                    catch { }
+
+                    var funcName = isKet
+                        ? (CellImages.NativeImagesUnsupported ? "KET2IMG.FLOAT" : "KET2IMG")
+                        : (CellImages.NativeImagesUnsupported ? "SMILES2IMG.FLOAT" : "SMILES2IMG");
+
+                    targetCell.Formula = $"={funcName}({expr})";
+                    return;
                 }
             }
 
@@ -361,6 +365,105 @@ public static partial class KetcherEditor
         catch (Exception ex)
         {
             DialogHelper.ShowWarning("An error occurred during quick paste: " + ex.Message, ExcelDnaUtil.WindowHandle);
+        }
+    }
+
+    private static bool TryBatchConvertSelectedColumn(Excel.Application app, Excel.Worksheet sheet)
+    {
+        try
+        {
+            if (app.Selection is not Excel.Range selRange) return false;
+            if (selRange.Areas.Count != 1) return false;
+
+            int rows = selRange.Rows.Count;
+            int cols = selRange.Columns.Count;
+            if (cols != 1 || rows < 2 || rows > 2000) return false;
+
+            if (selRange.Value2 is not object[,] vals || selRange.Formula is not object[,] forms)
+                return false;
+
+            int srcCol = selRange.Column;
+            int startRow = selRange.Row;
+            var adjRange = (Excel.Range)sheet.Range[sheet.Cells[startRow, srcCol + 1], sheet.Cells[startRow + rows - 1, srcCol + 1]];
+            var adjVals = adjRange.Value2 as object[,];
+            var adjForms = adjRange.Formula as object[,];
+
+            bool useFloat = CellImages.NativeImagesUnsupported;
+            var outGrid = new object[rows, 1];
+            int converted = 0;
+            int blockedNonEmpty = 0;
+
+            for (int r = 1; r <= rows; r++)
+            {
+                string adjValStr = Convert.ToString(adjVals != null ? adjVals[r, 1] : null) ?? "";
+                string adjFormStr = Convert.ToString(adjForms != null ? adjForms[r, 1] : null) ?? "";
+                outGrid[r - 1, 0] = adjFormStr;
+
+                string srcForm = Convert.ToString(forms[r, 1]) ?? "";
+                string srcVal = (Convert.ToString(vals[r, 1]) ?? "").Trim();
+                if (srcForm.StartsWith("=", StringComparison.Ordinal) || string.IsNullOrEmpty(srcVal))
+                    continue;
+
+                string? funcName = null;
+                if (MoleculeRenderer.IsKet(srcVal))
+                    funcName = useFloat ? "KET2IMG.FLOAT" : "KET2IMG";
+                else if (MoleculeRenderer.IsInchi(srcVal))
+                    funcName = useFloat ? "INCHI2IMG.FLOAT" : "INCHI2IMG";
+                else if (MoleculeRenderer.IsLikelySmiles(srcVal) && !MoleculeActionHelper.IsAmbiguousPlainAlphaSmiles(srcVal))
+                    funcName = useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
+                else if (PubChemResolver.IsValidCasNumber(srcVal) || !string.IsNullOrEmpty(PubChemResolver.ResolveNameToSmilesOffline(srcVal)))
+                    funcName = useFloat ? "NAME2IMG.FLOAT" : "NAME2IMG";
+
+                if (funcName == null)
+                    continue;
+
+                if (!string.IsNullOrEmpty(adjValStr) || !string.IsNullOrEmpty(adjFormStr))
+                {
+                    blockedNonEmpty++;
+                    continue;
+                }
+
+                string cellRef = ((Excel.Range)selRange.Cells[r, 1]).get_Address(false, false);
+                outGrid[r - 1, 0] = $"={funcName}({cellRef})";
+                converted++;
+            }
+
+            if (converted == 0)
+            {
+                if (blockedNonEmpty > 0)
+                {
+                    MoleculeNotification.NotifyWarning("Quick Insert",
+                        $"Skipped batch insert: adjacent column already contains data ({blockedNonEmpty} row(s)). Clear the right column first.");
+                    return true;
+                }
+                return false;
+            }
+
+            var prevScreen = app.ScreenUpdating;
+            try
+            {
+                app.ScreenUpdating = false;
+                adjRange.Formula = outGrid;
+                try
+                {
+                    if (Convert.ToDouble(adjRange.ColumnWidth) < 16) adjRange.ColumnWidth = 20;
+                }
+                catch { }
+            }
+            finally
+            {
+                try { app.ScreenUpdating = prevScreen; } catch { }
+            }
+
+            MoleculeNotification.NotifyCopied("Quick Insert",
+                blockedNonEmpty > 0
+                    ? $"Created {converted} formula(s) in adjacent column (skipped {blockedNonEmpty} occupied cell(s))"
+                    : $"Created {converted} structure formula(s) in adjacent column");
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -417,23 +520,27 @@ public static partial class KetcherEditor
 
     [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Batch Style: Standard Color (Transparent)")]
     public static void BatchStyleColorTransCommand()
-        => ApplyBatchStyle("trans", "color", "Standard Color (Transparent)");
+        => ApplyBatchStyle(BatchStylePresets.ColorTrans);
 
     [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Batch Style: Publication B&W (ACS Style)")]
     public static void BatchStyleBwCommand()
-        => ApplyBatchStyle("trans", "bw", "Publication B&W");
+        => ApplyBatchStyle(BatchStylePresets.Bw);
 
     [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Batch Style: White Background (Color)")]
     public static void BatchStyleWhiteBgCommand()
-        => ApplyBatchStyle("white", "color", "White Background");
+        => ApplyBatchStyle(BatchStylePresets.WhiteBg);
 
     [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Batch Style: Dark Mode (White Ink)")]
     public static void BatchStyleDarkCommand()
-        => ApplyBatchStyle("trans", "white", "Dark Mode (White Ink)");
+        => ApplyBatchStyle(BatchStylePresets.Dark);
+
+    public static int ApplyBatchStyle(BatchStylePreset preset)
+        => ApplyBatchStyle(preset.Background, preset.Style, preset.Label);
 
     public static int ApplyBatchStyle(string background, string style, string presetLabel = "Preset")
     {
         int updated = 0;
+        int formulasUpdated = 0;
         int skippedComposite = 0;
         try
         {
@@ -444,232 +551,196 @@ public static partial class KetcherEditor
             var selectedShape = GetSelectedShape(app);
             bool hasMultiCellSelection = false;
 
-            if (selectedShape == null)
+            var prevScreen = app.ScreenUpdating;
+            var prevEvents = app.EnableEvents;
+            var prevCalc = Excel.XlCalculation.xlCalculationAutomatic;
+            bool hasCalc = false;
+            try { prevCalc = app.Calculation; hasCalc = true; } catch { }
+
+            try
             {
-                var used = sheet.UsedRange;
-                Excel.Range? scanRange = used;
-                try
+                app.ScreenUpdating = false;
+                app.EnableEvents = false;
+                if (hasCalc)
                 {
-                    object? rawSelection = app.Selection;
-                    if (rawSelection is Excel.Range selRange &&
-                        used != null &&
-                        Convert.ToDouble((object?)selRange.CountLarge) > 1)
-                    {
-                        hasMultiCellSelection = true;
-                        scanRange = app.Intersect(selRange, used);
-                    }
+                    try { app.Calculation = Excel.XlCalculation.xlCalculationManual; } catch { }
                 }
-                catch { }
 
-                if (scanRange != null)
+                if (selectedShape == null)
                 {
-                    void RewriteCell(Excel.Range cell)
+                    var used = sheet.UsedRange;
+                    Excel.Range? scanRange = used;
+                    try
                     {
-                        string formula = Convert.ToString((object?)cell.Formula) ?? "";
-                        if (string.IsNullOrEmpty(formula) || !formula.StartsWith("=", StringComparison.Ordinal))
-                            return;
-
-                        var status = ExcelFormulaRewriter.TryRewriteImageStyle(formula, background, style, out var rewritten);
-                        if (status == FormulaRewriteStatus.Updated)
+                        object? rawSelection = app.Selection;
+                        if (rawSelection is Excel.Range selRange &&
+                            used != null &&
+                            Convert.ToDouble((object?)selRange.CountLarge) > 1)
                         {
-                            cell.Formula = rewritten;
-                            updated++;
-                        }
-                        else if (status == FormulaRewriteStatus.SkippedComposite)
-                        {
-                            skippedComposite++;
+                            hasMultiCellSelection = true;
+                            scanRange = app.Intersect(selRange, used);
                         }
                     }
+                    catch { }
 
-                    // SpecialCells on a 1-cell range silently expands to the whole sheet; handle CountLarge == 1 directly.
-                    if (Convert.ToDouble((object?)scanRange.CountLarge) == 1)
+                    if (scanRange != null)
                     {
-                        try { RewriteCell(scanRange); } catch { }
-                    }
-                    else
-                    {
-                        Excel.Range? formulaCells = null;
-                        try { formulaCells = scanRange.SpecialCells(Excel.XlCellType.xlCellTypeFormulas); }
-                        catch { }
-
-                        if (formulaCells != null)
+                        void RewriteSingleCell(Excel.Range cell)
                         {
-                            foreach (Excel.Range area in formulaCells.Areas)
+                            string formula = Convert.ToString((object?)cell.Formula) ?? "";
+                            if (string.IsNullOrEmpty(formula) || !formula.StartsWith("=", StringComparison.Ordinal))
+                                return;
+
+                            var status = ExcelFormulaRewriter.TryRewriteImageStyle(formula, background, style, out var rewritten);
+                            if (status == FormulaRewriteStatus.Updated)
                             {
-                                foreach (Excel.Range cell in area.Cells)
+                                cell.Formula = rewritten;
+                                updated++;
+                                formulasUpdated++;
+                            }
+                            else if (status == FormulaRewriteStatus.SkippedComposite)
+                            {
+                                skippedComposite++;
+                            }
+                        }
+
+                        if (Convert.ToDouble((object?)scanRange.CountLarge) == 1)
+                        {
+                            try { RewriteSingleCell(scanRange); } catch { }
+                        }
+                        else
+                        {
+                            Excel.Range? formulaCells = null;
+                            try { formulaCells = scanRange.SpecialCells(Excel.XlCellType.xlCellTypeFormulas); }
+                            catch { }
+
+                            if (formulaCells != null)
+                            {
+                                foreach (Excel.Range area in formulaCells.Areas)
                                 {
-                                    try { RewriteCell(cell); } catch { }
+                                    try
+                                    {
+                                        if (Convert.ToDouble((object?)area.CountLarge) == 1)
+                                        {
+                                            RewriteSingleCell(area);
+                                            continue;
+                                        }
+
+                                        // Bulk 2D read/write eliminates per-cell COM round-trips on large formula tables.
+                                        if (area.Formula is object[,] grid)
+                                        {
+                                            int rows = grid.GetLength(0);
+                                            int cols = grid.GetLength(1);
+                                            bool areaChanged = false;
+                                            for (int r = 1; r <= rows; r++)
+                                            {
+                                                for (int c = 1; c <= cols; c++)
+                                                {
+                                                    if (grid[r, c] is string f && f.StartsWith("=", StringComparison.Ordinal))
+                                                    {
+                                                        var status = ExcelFormulaRewriter.TryRewriteImageStyle(f, background, style, out var rewritten);
+                                                        if (status == FormulaRewriteStatus.Updated)
+                                                        {
+                                                            grid[r, c] = rewritten;
+                                                            updated++;
+                                                            formulasUpdated++;
+                                                            areaChanged = true;
+                                                        }
+                                                        else if (status == FormulaRewriteStatus.SkippedComposite)
+                                                        {
+                                                            skippedComposite++;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if (areaChanged)
+                                                area.Formula = grid;
+                                        }
+                                    }
+                                    catch
+                                    {
+                                        foreach (Excel.Range cell in area.Cells)
+                                        {
+                                            try { RewriteSingleCell(cell); } catch { }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            if (selectedShape != null || !hasMultiCellSelection)
-            {
-                try
+                if (selectedShape != null || !hasMultiCellSelection)
                 {
-                    var shapesToUpdate = new System.Collections.Generic.List<Excel.Shape>();
-                    var candidates = new System.Collections.Generic.List<Excel.Shape>();
-                    if (selectedShape != null)
-                        candidates.Add(selectedShape);
-                    else
-                        foreach (Excel.Shape shapeItem in sheet.Shapes) candidates.Add(shapeItem);
-
-                    foreach (var s in candidates)
+                    try
                     {
-                        string? title = null;
-                        try { title = s.Title; } catch { }
-                        if (!string.IsNullOrEmpty(title) && FloatingPictures.TryParseTitle(title, out _, out _))
-                            continue;
+                        // Single-pass collection caching raw structure & rendered PNGs across duplicate molecules.
+                        var shapesToUpdate = new System.Collections.Generic.List<(Excel.Shape Shape, string RawStructure)>();
+                        var candidates = new System.Collections.Generic.List<Excel.Shape>();
+                        if (selectedShape != null)
+                            candidates.Add(selectedShape);
+                        else
+                            foreach (Excel.Shape shapeItem in sheet.Shapes) candidates.Add(shapeItem);
 
-                        if (StructureMetadata.IsMolstar(s.AlternativeText, title))
-                            continue;
-
-                        if (!string.IsNullOrEmpty(ExtractStructure(s)))
-                            shapesToUpdate.Add(s);
-                    }
-
-                    foreach (var s in shapesToUpdate)
-                    {
-                        var raw = ExtractStructure(s);
-                        if (MoleculeRenderer.TryRenderStructure(raw, options, out var pngBytes, out var ket, out var smiles) && pngBytes != null)
+                        foreach (var s in candidates)
                         {
-                            ReplaceShape(s, ket, smiles, pngBytes);
+                            string? title = null;
+                            try { title = s.Title; } catch { }
+                            if (!string.IsNullOrEmpty(title) && FloatingPictures.TryParseTitle(title, out _, out _))
+                                continue;
+
+                            if (StructureMetadata.IsMolstar(s.AlternativeText, title))
+                                continue;
+
+                            var raw = ExtractStructure(s);
+                            if (!string.IsNullOrEmpty(raw))
+                                shapesToUpdate.Add((s, raw!));
+                        }
+
+                        var renderCache = new System.Collections.Generic.Dictionary<string, (byte[] Png, string? Ket, string? Smiles)>(StringComparer.Ordinal);
+                        foreach (var (s, raw) in shapesToUpdate)
+                        {
+                            if (!renderCache.TryGetValue(raw, out var rendered))
+                            {
+                                if (!MoleculeRenderer.TryRenderStructure(raw, options, out var pngBytes, out var ket, out var smiles) || pngBytes == null)
+                                    continue;
+                                rendered = (pngBytes, ket, smiles);
+                                renderCache[raw] = rendered;
+                            }
+                            ReplaceShape(s, rendered.Ket, rendered.Smiles, rendered.Png, selectNew: false);
                             updated++;
                         }
                     }
+                    catch { }
                 }
-                catch { }
+            }
+            finally
+            {
+                if (hasCalc)
+                {
+                    try { app.Calculation = prevCalc; } catch { }
+                }
+                try { app.EnableEvents = prevEvents; } catch { }
+                try { app.ScreenUpdating = prevScreen; } catch { }
+                if (formulasUpdated > 0)
+                {
+                    try { sheet.Calculate(); } catch { }
+                }
             }
 
             if (updated > 0 && skippedComposite > 0)
-                MoleculeNotification.NotifyCopied("Batch Style", $"Updated {updated} structure(s) to {presetLabel} (skipped {skippedComposite} composite formula(s))");
+                MoleculeNotification.NotifyCopied(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel} (skipped {skippedComposite} composite formula(s))");
             else if (updated > 0)
-                MoleculeNotification.NotifyCopied("Batch Style", $"Updated {updated} structure(s) to {presetLabel}");
+                MoleculeNotification.NotifyCopied(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel}");
             else if (skippedComposite > 0)
-                MoleculeNotification.NotifyWarning("Batch Style", $"Skipped {skippedComposite} composite formula(s); apply style to standalone image formulas or shapes.");
+                MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, $"Skipped {skippedComposite} composite formula(s); apply style to standalone image formulas or shapes.");
             else
-                MoleculeNotification.NotifyWarning("Batch Style", "No SMILES structures found on the active sheet.");
+                MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "No SMILES structures found on the active sheet.");
         }
         catch (Exception ex)
         {
-            MoleculeNotification.NotifyWarning("Batch Style", "Error applying batch style: " + ex.Message);
+            MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "Error applying batch style: " + ex.Message);
         }
         return updated;
-    }
-
-    [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Import SDF File...")]
-    public static void ImportSdfCommand()
-    {
-        try
-        {
-            using var ofd = new OpenFileDialog
-            {
-                Title = "Import Chemical Structure Data File (.sdf)",
-                Filter = "MDL Structure Data Files (*.sdf;*.mol)|*.sdf;*.mol|All Files (*.*)|*.*",
-                Multiselect = false
-            };
-
-            var dr = DialogHelper.ShowCommonDialog(ofd, ExcelDnaUtil.WindowHandle);
-            if (dr != DialogResult.OK || string.IsNullOrWhiteSpace(ofd.FileName))
-                return;
-
-            var app = (Excel.Application)ExcelDnaUtil.Application;
-            int count = ImportSdfFromFile(app, ofd.FileName);
-            if (count > 0)
-                MoleculeNotification.NotifyCopied("SDF Import", $"Imported {count} molecule(s) from {System.IO.Path.GetFileName(ofd.FileName)}");
-            else
-                MoleculeNotification.NotifyWarning("SDF Import", "No valid molecules found in the selected SDF file.");
-        }
-        catch (Exception ex)
-        {
-            DialogHelper.ShowWarning("Error importing SDF file:\n" + ex.Message, ExcelDnaUtil.WindowHandle);
-        }
-    }
-
-    /// <summary>1-based column index holding the raw SMILES that every formula column references (column C).</summary>
-    internal const int SdfSmilesColumn = 3;
-
-    /// <summary>
-    /// Single source of truth for the medicinal chemistry table generated by "Import SDF".
-    /// Columns with a <c>Function</c> are filled with <c>=FUNCTION(C{row})</c>; the others are plain values.
-    /// </summary>
-    internal static (string Header, string? Function, double Width)[] SdfImportColumns(string imgFunc) =>
-    [
-        ("Name", null, 18),
-        ("Structure", imgFunc, 18),
-        ("SMILES", null, 28),
-        ("Formula", "SMILES2FORMULA", 14),
-        ("MW (g/mol)", "SMILES2MW", 12),
-        ("Exact Mass", "SMILES2EXACTMASS", 13),
-        ("LogP", "SMILES2LOGP", 9),
-        ("TPSA", "SMILES2TPSA", 9),
-        ("Rings", "SMILES2RINGS", 8),
-        ("Aromatic Rings", "SMILES2AROMATIC", 10),
-        ("Fsp3", "SMILES2FSP3", 8),
-    ];
-
-    public static int ImportSdfFromFile(Excel.Application app, string filePath)
-    {
-        if (app.ActiveSheet is not Excel.Worksheet sheet)
-            return 0;
-
-        var records = SdfManager.ReadSdfFile(filePath, maxRecords: 500);
-        if (records.Count == 0)
-            return 0;
-
-        bool prevScreenUpdating = app.ScreenUpdating;
-        try
-        {
-            app.ScreenUpdating = false;
-
-            int startRow = 1;
-            try
-            {
-                var used = sheet.UsedRange;
-                if (used != null && (used.Rows.Count > 1 || used.Columns.Count > 1 || !string.IsNullOrEmpty(Convert.ToString((object?)((Excel.Range)sheet.Cells[1, 1]).Value2))))
-                {
-                    startRow = used.Row + used.Rows.Count + 1;
-                }
-            }
-            catch { }
-
-            string imgFunc = CellImages.NativeImagesUnsupported ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
-            var columns = SdfImportColumns(imgFunc);
-
-            for (int c = 0; c < columns.Length; c++)
-            {
-                var hCell = (Excel.Range)sheet.Cells[startRow, c + 1];
-                hCell.Value2 = columns[c].Header;
-                hCell.Font.Bold = true;
-                try { ((Excel.Range)sheet.Columns[c + 1]).ColumnWidth = columns[c].Width; } catch { }
-            }
-
-            int imported = 0;
-            for (int i = 0; i < records.Count; i++)
-            {
-                var rec = records[i];
-                int row = startRow + 1 + i;
-                var rowRange = (Excel.Range)sheet.Rows[row];
-                try { if (Convert.ToDouble(rowRange.RowHeight) < 75) rowRange.RowHeight = 80; } catch { }
-
-                ((Excel.Range)sheet.Cells[row, 1]).Value2 = !string.IsNullOrWhiteSpace(rec.Name) ? rec.Name : $"Compound #{i + 1}";
-                ((Excel.Range)sheet.Cells[row, SdfSmilesColumn]).Value2 = rec.Smiles;
-                for (int c = 0; c < columns.Length; c++)
-                {
-                    if (columns[c].Function is { } fn)
-                        ((Excel.Range)sheet.Cells[row, c + 1]).Formula = $"={fn}(C{row})";
-                }
-                imported++;
-            }
-
-            return imported;
-        }
-        finally
-        {
-            try { app.ScreenUpdating = prevScreenUpdating; } catch { }
-        }
     }
 }

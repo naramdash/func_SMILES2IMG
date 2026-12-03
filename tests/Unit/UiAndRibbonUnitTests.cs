@@ -75,13 +75,16 @@ internal static class UiAndRibbonUnitTests
 
         AssertContextMenuSubmenuBeforeCut(excelDoc, "Excel", "ContextMenuPicture", "menuContextExcelPicture");
         AssertContextMenuSubmenuBeforeCut(excelDoc, "Excel", "ContextMenuShape", "menuContextExcelShape");
-        Check(excelDoc.Descendants().Any(e => e.Name.LocalName == "button" &&
-                                              (string?)e.Attribute("id") == "btnImportSdf" &&
-                                              (string?)e.Attribute("onAction") == "OnImportSdf"),
-            "Excel ribbon exposes standalone Import SDF button");
-        Check(!excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "btnExportSdf" ||
+        Check(!excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "btnImportSdf" ||
+                                               (string?)e.Attribute("onAction") == "OnImportSdf" ||
+                                               (string?)e.Attribute("id") == "btnExportSdf" ||
                                                (string?)e.Attribute("onAction") == "OnExportSdf"),
-            "Excel ribbon no longer exposes heuristic Export SDF action");
+            "Excel ribbon no longer exposes Import/Export SDF actions");
+        Check(excelDoc.Descendants().Any(e => e.Name.LocalName == "menu" &&
+                                              (string?)e.Attribute("id") == "menuDiagnostics" &&
+                                              e.Elements().Any(b => (string?)b.Attribute("onAction") == "OnShowDiagnostics") &&
+                                              e.Elements().Any(b => (string?)b.Attribute("onAction") == "OnResetImageCache")),
+            "Excel Diagnostics menu exposes Show Diagnostics Log and Reset & Rebuild Image Cache");
 
         var wordAddIn = new WordAddIn();
         var wordXml = wordAddIn.GetCustomUI("");
@@ -249,7 +252,71 @@ internal static class UiAndRibbonUnitTests
         var ccoInfo = MoleculeRenderer.TryGetMoleculeInfo("CCO", resolvePubChem: false)!;
         using (var ccoDlg = new MoleculeInfoDialog(ccoInfo))
         {
-            Check(ccoDlg is not null && ccoDlg.Icon != null && ccoDlg.Icon.Handle != IntPtr.Zero, "MoleculeInfoDialog instantiated with valid Win32 icon handle");
+            Check(ccoDlg.Icon != null && ccoDlg.Icon.Handle != IntPtr.Zero, "MoleculeInfoDialog instantiated with valid Win32 icon handle");
+            var previewPic = FindPictureBox(ccoDlg);
+            Check(previewPic != null && previewPic!.ContextMenuStrip != null && previewPic.ContextMenuStrip!.Items.Count == 2,
+                "MoleculeInfoDialog 2D preview exposes SVG/PNG copy context menu");
+        }
+
+        // Verify multi-component / salt notice appears in MoleculeInfoDialog header subtitle
+        var saltInfo = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)O.[Na+]", resolvePubChem: false)!;
+        using (var saltDlg = new MoleculeInfoDialog(saltInfo))
+        {
+            static bool HasLabelContaining(System.Windows.Forms.Control root, string needle)
+            {
+                foreach (System.Windows.Forms.Control child in root.Controls)
+                {
+                    if (child is System.Windows.Forms.Label l && l.Text.Contains(needle)) return true;
+                    if (HasLabelContaining(child, needle)) return true;
+                }
+                return false;
+            }
+            Check(HasLabelContaining(saltDlg, "Multi-component (2 fragments"),
+                "MoleculeInfoDialog displays multi-component/salt notice for disconnected SMILES");
+        }
+
+        // Regression: MoleculeInfoDialog omits quantitative rows for R-group queries and shows "—" when LogP is unavailable
+        static System.Windows.Forms.DataGridView? FindGrid(System.Windows.Forms.Control root)
+        {
+            foreach (System.Windows.Forms.Control child in root.Controls)
+            {
+                if (child is System.Windows.Forms.DataGridView g) return g;
+                var nested = FindGrid(child);
+                if (nested != null) return nested;
+            }
+            return null;
+        }
+
+        var rGroupInfo = MoleculeRenderer.TryGetMoleculeInfo("*c1ccccc1", resolvePubChem: false)!;
+        using (var rGroupDlg = new MoleculeInfoDialog(rGroupInfo))
+        {
+            var grid = FindGrid(rGroupDlg)!;
+            var props = Enumerable.Range(0, grid.Rows.Count).Select(i => Convert.ToString(grid.Rows[i].Cells[1].Value) ?? "").ToList();
+            Check(!props.Contains("Molecular Weight") && !props.Contains("LogP / TPSA") && !props.Contains("3D Complexity (Fsp3)") && props.Contains("Canonical SMILES"),
+                "R-group MoleculeInfoDialog omits fake MW/LogP/TPSA/Fsp3 rows while keeping Canonical SMILES");
+        }
+
+        var partialInfo = new MoleculeInfo
+        {
+            Formula = "C2H6O",
+            MolecularWeight = 46.07,
+            HasLogP = false,
+            LogP = 0.0,
+            HasTpsa = true,
+            Tpsa = 20.2,
+            Smiles = "CCO"
+        };
+        using (var partialDlg = new MoleculeInfoDialog(partialInfo))
+        {
+            var grid = FindGrid(partialDlg)!;
+            string? logpRowVal = null;
+            for (int i = 0; i < grid.Rows.Count; i++)
+            {
+                if (Convert.ToString(grid.Rows[i].Cells[1].Value) == "LogP / TPSA")
+                    logpRowVal = Convert.ToString(grid.Rows[i].Cells[2].Value);
+            }
+            Check(logpRowVal != null && logpRowVal!.Contains("LogP: —") && logpRowVal.Contains("TPSA: 20.2") && !logpRowVal.Contains("0.00"),
+                $"Unavailable LogP displays em-dash instead of 0.00, got: {logpRowVal}");
         }
 
         // Verify ultra-long compound names keep the 2D header preview inside client bounds

@@ -248,9 +248,11 @@ public static class ExcelFormulaRewriter
 
     private static bool ContainsImageCallOutsideStrings(string formula)
     {
-        // Strip string literals first so literal strings mentioning "SMILES2IMG(" aren't misclassified.
+        // Strip double-quoted string literals and single-quoted sheet names ('SMILES2IMG(1)'!A1)
+        // so literals or sheet names mentioning an image UDF aren't misclassified as composite calls.
         var stripped = new StringBuilder(formula.Length);
         bool inString = false;
+        bool inQuotedSheet = false;
         for (int i = 0; i < formula.Length; i++)
         {
             char ch = formula[i];
@@ -267,9 +269,27 @@ public static class ExcelFormulaRewriter
                 }
                 stripped.Append(' ');
             }
+            else if (inQuotedSheet)
+            {
+                if (ch == '\'')
+                {
+                    if (i + 1 < formula.Length && formula[i + 1] == '\'')
+                    {
+                        i++;
+                        continue;
+                    }
+                    inQuotedSheet = false;
+                }
+                stripped.Append(' ');
+            }
             else if (ch == '"')
             {
                 inString = true;
+                stripped.Append(' ');
+            }
+            else if (ch == '\'')
+            {
+                inQuotedSheet = true;
                 stripped.Append(' ');
             }
             else

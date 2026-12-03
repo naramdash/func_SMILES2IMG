@@ -5,8 +5,7 @@ namespace Smiles2Img.Notifications;
 
 /// <summary>
 /// Unified notification manager for molecular copy/extraction actions across Excel, Word, and PowerPoint.
-/// Sends a native Windows Toast Notification (Action Center / system banner) and displays
-/// a non-blocking in-app floating toast near the mouse cursor without stealing focus.
+/// Displays a lightweight non-blocking in-app floating toast near the mouse cursor without stealing focus.
 /// </summary>
 public static class MoleculeNotification
 {

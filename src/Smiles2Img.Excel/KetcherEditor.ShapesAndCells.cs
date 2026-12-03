@@ -1,7 +1,6 @@
 using System;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
-using com.epam.indigo;
 using ExcelDna.Integration;
 using ExcelDna.Logging;
 using Microsoft.Office.Core;
@@ -18,8 +17,24 @@ namespace Smiles2Img;
 public static partial class KetcherEditor
 {
     private static readonly Regex FormulaRefPattern = new(
-        @"(?:SMILES[A-Z0-9_.]*|KET[A-Z0-9_.]*|INCHI[A-Z0-9_.]*|NAME2(?:IMG(?:\.FLOAT)?|SMILES))\s*\(\s*(?:""(?<literal>(?:""""|[^""])*)""|(?<ref>(?:'[^']+'!)?[^,)\s]+))",
+        @"(?<func>SMILES[A-Z0-9_.]*|KET[A-Z0-9_.]*|INCHI[A-Z0-9_.]*|NAME2(?:IMG(?:\.FLOAT)?|SMILES))\s*\(\s*(?:(?<literal>""(?:""""|[^""])*""(?:\s*&\s*""(?:""""|[^""])*"")*)|(?<ref>(?:'[^']+'!)?[^,)\s]+))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex FormulaStringChunkPattern = new(
+        @"""((?:""""|[^""])*)""",
+        RegexOptions.Compiled);
+
+    internal static bool IsMultiCellRange(Excel.Range range)
+    {
+        try
+        {
+            return Convert.ToDouble(range.CountLarge) > 1.0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public static void EditSelectedMolecule(Excel.Application app)
     {
@@ -140,7 +155,7 @@ public static partial class KetcherEditor
         });
     }
 
-    public static void ReplaceShape(Excel.Shape oldShape, string? newKet, string? newSmiles, byte[] pngBytes)
+    public static void ReplaceShape(Excel.Shape oldShape, string? newKet, string? newSmiles, byte[] pngBytes, bool selectNew = true)
     {
         StructureMetadata.WithTempFile(pngBytes, "structure", "png", tempFile =>
         {
@@ -149,8 +164,7 @@ public static partial class KetcherEditor
             var (left, top, newWidth, newHeight) = StructureMetadata.FitReplacementBounds(
                 (float)oldShape.Left, (float)oldShape.Top, (float)oldShape.Width, (float)oldShape.Height, pngBytes);
 
-            oldShape.Delete();
-
+            // Add-Then-Configure-Then-Delete: never lose the user's original shape if AddPicture fails.
             var newShape = sheet.Shapes.AddPicture(
                 Filename: tempFile,
                 LinkToFile: MsoTriState.msoFalse,
@@ -164,8 +178,30 @@ public static partial class KetcherEditor
             newShape.Title = StructureMetadata.FormatTitle(newSmiles);
             newShape.Placement = oldPlacement;
             newShape.LockAspectRatio = MsoTriState.msoTrue;
-            newShape.Select();
+            try { oldShape.Delete(); } catch { }
+            if (selectNew)
+                try { newShape.Select(); } catch { }
         });
+    }
+
+    /// <summary>
+    /// Zero-Indigo fast check for use inside the Win32 mouse double-click hook thread.
+    /// Avoids invoking native cheminformatics parsing while inside WH_MOUSE.
+    /// </summary>
+    internal static bool HasStructureMetadataFast(Excel.Shape shape)
+    {
+        string? alt = null;
+        string? title = null;
+        try { alt = shape.AlternativeText; } catch { }
+        try { title = shape.Title; } catch { }
+
+        if (StructureMetadata.IsMolstar(alt, title))
+            return true;
+        if (!string.IsNullOrWhiteSpace(StructureMetadata.ExtractStructure(alt, title)))
+            return true;
+        if (!string.IsNullOrWhiteSpace(title) && FloatingPictures.TryParseTitle(title, out _, out _))
+            return true;
+        return false;
     }
 
     public static string? ExtractStructure(Excel.Shape shape)
@@ -227,7 +263,7 @@ public static partial class KetcherEditor
         try
         {
             if (cell == null) return null;
-            if (cell.Count > 1)
+            if (IsMultiCellRange(cell))
             {
                 try { cell = (Excel.Range)cell.Cells[1, 1]; } catch { }
             }
@@ -273,7 +309,7 @@ public static partial class KetcherEditor
         try
         {
             if (cell == null) return null;
-            if (cell.Count > 1)
+            if (IsMultiCellRange(cell))
             {
                 try { cell = (Excel.Range)cell.Cells[1, 1]; } catch { }
             }
@@ -330,6 +366,7 @@ public static partial class KetcherEditor
 
     private static void OnSheetBeforeDoubleClick(object sh, Excel.Range target, ref bool cancel)
     {
+        if (isEditing) return;
         try
         {
             var cell = (Excel.Range)target.Cells[1, 1];
@@ -340,11 +377,17 @@ public static partial class KetcherEditor
                 cancel = true;
                 var address = cell.Address;
                 var sheet = (Excel.Worksheet)sh;
-                ExcelAsyncUtil.QueueAsMacro(() => OpenEditor(sheet, address, StructureFormatPreference.Auto));
+                isEditing = true;
+                ExcelAsyncUtil.QueueAsMacro(() =>
+                {
+                    try { OpenEditor(sheet, address, StructureFormatPreference.Auto); }
+                    finally { isEditing = false; }
+                });
             }
         }
         catch (Exception ex)
         {
+            isEditing = false;
             LogDisplay.WriteLine("Ketcher double-click error: " + ex.Message);
         }
     }
@@ -409,11 +452,13 @@ public static partial class KetcherEditor
 
                 if (string.IsNullOrEmpty(dataToWrite)) return;
 
+                bool preserveFloat = formula.IndexOf(".FLOAT", StringComparison.OrdinalIgnoreCase) >= 0;
+                bool useFloat = preserveFloat || CellImages.NativeImagesUnsupported;
                 var funcName = isInchiFunction
-                    ? (CellImages.NativeImagesUnsupported ? "INCHI2IMG.FLOAT" : "INCHI2IMG")
+                    ? (useFloat ? "INCHI2IMG.FLOAT" : "INCHI2IMG")
                     : (isKetFunction
-                        ? (CellImages.NativeImagesUnsupported ? "KET2IMG.FLOAT" : "KET2IMG")
-                        : (CellImages.NativeImagesUnsupported ? "SMILES2IMG.FLOAT" : "SMILES2IMG"));
+                        ? (useFloat ? "KET2IMG.FLOAT" : "KET2IMG")
+                        : (useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG"));
 
                 if (targetCellToWrite != cell)
                 {
@@ -427,13 +472,13 @@ public static partial class KetcherEditor
                 }
                 else if (isFormulaLiteral)
                 {
-                    if (!TryBuildEscapedFormulaLiteral(dataToWrite!, out var escaped)) return;
-                    var updatedFormula = FormulaRefPattern.Replace(formula, _ => $"{funcName}(\"{escaped}\"", 1);
+                    if (!TryBuildFormulaStringExpression(dataToWrite!, out var expr)) return;
+                    var updatedFormula = FormulaRefPattern.Replace(formula, _ => $"{funcName}({expr}", 1);
                     if (formula.IndexOf("2IMG", StringComparison.OrdinalIgnoreCase) >= 0) cell.Formula = updatedFormula;
                 }
                 else
                 {
-                    if (!TryBuildEscapedFormulaLiteral(dataToWrite!, out var escaped)) return;
+                    if (!TryBuildFormulaStringExpression(dataToWrite!, out var expr)) return;
 
                     try
                     {
@@ -445,7 +490,7 @@ public static partial class KetcherEditor
                     }
                     catch { }
 
-                    cell.Formula = $"={funcName}(\"{escaped}\")";
+                    cell.Formula = $"={funcName}({expr})";
                 }
             }
         }
@@ -481,7 +526,7 @@ public static partial class KetcherEditor
         if (match.Groups["literal"].Success)
         {
             isLiteral = true;
-            rawData = match.Groups["literal"].Value.Replace("\"\"", "\"").Trim();
+            rawData = ParseFormulaStringExpression(match.Groups["literal"].Value).Trim();
         }
         else if (match.Groups["ref"].Success)
         {
@@ -509,15 +554,53 @@ public static partial class KetcherEditor
         return true;
     }
 
-    private static bool TryBuildEscapedFormulaLiteral(string data, out string escaped)
+    /// <summary>
+    /// Formats a string as a valid Excel formula string expression.
+    /// Splits payloads longer than 240 characters into concatenated "..."&amp;"..." chunks to comply
+    /// with Excel's 255-character per-literal limit while enforcing Excel's 8,192-character formula cap.
+    /// </summary>
+    internal static bool TryBuildFormulaStringExpression(string data, out string expression, bool showWarning = true)
     {
-        escaped = data.Replace("\"", "\"\"");
-        if (escaped.Length <= 8000) return true;
+        const int maxChunkRawLength = 240;
+        const int maxExpressionLength = 8000;
 
-        DialogHelper.ShowWarning(
-            "The molecular structure exceeds Excel's 8,192-character formula limit.\nConsider simplifying the structure or referencing another cell.",
-            ExcelDnaUtil.WindowHandle);
+        if (data.Length <= maxChunkRawLength)
+        {
+            expression = "\"" + data.Replace("\"", "\"\"") + "\"";
+            return expression.Length <= maxExpressionLength;
+        }
+
+        var sb = new System.Text.StringBuilder(data.Length + (data.Length / maxChunkRawLength) * 4 + 16);
+        int offset = 0;
+        while (offset < data.Length)
+        {
+            if (offset > 0) sb.Append('&');
+            int len = Math.Min(maxChunkRawLength, data.Length - offset);
+            sb.Append('"');
+            sb.Append(data.Substring(offset, len).Replace("\"", "\"\""));
+            sb.Append('"');
+            offset += len;
+        }
+
+        expression = sb.ToString();
+        if (expression.Length <= maxExpressionLength) return true;
+
+        if (showWarning)
+        {
+            DialogHelper.ShowWarning(
+                "The molecular structure exceeds Excel's 8,192-character formula limit.\nConsider simplifying the structure or referencing another cell.",
+                ExcelDnaUtil.WindowHandle);
+        }
         return false;
+    }
+
+    internal static string ParseFormulaStringExpression(string literalExpression)
+    {
+        if (string.IsNullOrEmpty(literalExpression)) return "";
+        var sb = new System.Text.StringBuilder(literalExpression.Length);
+        foreach (Match m in FormulaStringChunkPattern.Matches(literalExpression))
+            sb.Append(m.Groups[1].Value.Replace("\"\"", "\""));
+        return sb.ToString();
     }
 
     private static bool IsImageFormulaName(string formula) =>
@@ -529,37 +612,9 @@ public static partial class KetcherEditor
     private static Excel.Range ResolveSingleRefCell(Excel.Application app, Excel.Worksheet sheet, string refAddr)
     {
         var refCell = refAddr.Contains("!") ? (Excel.Range)app.Range[refAddr] : (Excel.Range)sheet.Range[refAddr];
-        return refCell.Count > 1 ? (Excel.Range)refCell.Cells[1, 1] : refCell;
+        return IsMultiCellRange(refCell) ? (Excel.Range)refCell.Cells[1, 1] : refCell;
     }
 
     internal static bool IsLikelySmiles(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return false;
-        text = text.Trim();
-        if (text.Length < 1 || text.Length > 2000) return false;
-        if (double.TryParse(text, out _)) return false;
-        if (!Regex.IsMatch(text, @"[CNOFPSKBrIcnops]")) return false;
-
-        NativeIndigo.EnsureInitialized();
-        try
-        {
-            MoleculeRenderer.Normalize(text);
-            using var indigo = new Indigo();
-            using var mol = indigo.loadMolecule(text);
-            return true;
-        }
-        catch
-        {
-            try
-            {
-                using var indigo = new Indigo();
-                using var rxn = indigo.loadReaction(text);
-                return true;
-            }
-            catch
-            {
-                return false;
-            }
-        }
-    }
+        => MoleculeRenderer.IsLikelySmiles(text);
 }

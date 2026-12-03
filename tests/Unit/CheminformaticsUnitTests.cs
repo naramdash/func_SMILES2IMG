@@ -17,7 +17,7 @@ internal static class CheminformaticsUnitTests
         RunStructuralComplexityTests();
         RunSubstructureAndSimilarityTests();
         RunPubChemAndNameResolutionTests();
-        RunMultiFormatSummariesAndSdfTests();
+        RunMultiFormatSummariesTests();
     }
 
     private static void RunCorePropertyAndInchiTests()
@@ -262,7 +262,7 @@ internal static class CheminformaticsUnitTests
         PassSuite("Unit: PubChem Compound Name & Reverse Name/CAS-to-SMILES Resolution");
     }
 
-    private static void RunMultiFormatSummariesAndSdfTests()
+    private static void RunMultiFormatSummariesTests()
     {
         var ccoInfo = MoleculeRenderer.TryGetMoleculeInfo("CCO", resolvePubChem: true)!;
         string ccoSummary = ccoInfo.FormatClipboardSummary();
@@ -303,18 +303,39 @@ internal static class CheminformaticsUnitTests
         Check(!dirtyTsv.Contains("\r") && !dirtyTsv.Contains("\n"), "Dirty TSV row contains no line breaks");
         Check(dirtyTsv.Split('\t').Length == 12, $"Dirty TSV row maintains exactly 12 columns, got: {dirtyTsv.Split('\t').Length}");
 
-        var sdfInput = new[]
-        {
-            new SdfRecord { Smiles = "CCO", Name = "Ethanol", Properties = new Dictionary<string, string> { ["Source"] = "UnitTest" } },
-            new SdfRecord { Smiles = "CC(=O)Oc1ccccc1C(=O)O", Name = "Aspirin" }
-        };
-        var sdfBytes = SdfManager.WriteSdfBytes(sdfInput);
-        Check(sdfBytes != null && sdfBytes.Length > 100, "SdfManager.WriteSdfBytes produces non-empty SDF bytes");
-        var sdfRecords = SdfManager.ReadSdfBytes(sdfBytes!);
-        Check(sdfRecords.Count == 2, $"SdfManager.ReadSdfBytes read 2 records, got: {sdfRecords.Count}");
-        Check(sdfRecords[0].Formula == "C2H6O", $"SDF record 0 formula is C2H6O, got: {sdfRecords[0].Formula}");
-        Check(sdfRecords[1].Formula == "C9H8O4", $"SDF record 1 formula is C9H8O4, got: {sdfRecords[1].Formula}");
+        // Regression: query/R-group structures and unavailable LogP/TPSA must not emit fake 0.00 values
+        var queryInfo = MoleculeRenderer.TryGetMoleculeInfo("*c1ccccc1", resolvePubChem: false)!;
+        Check(queryInfo != null && queryInfo.HasQueryOrDummyAtoms, "R-group *c1ccccc1 sets HasQueryOrDummyAtoms=true");
+        Check(!queryInfo!.FormatCompactOneLine().Contains("LogP:") && !queryInfo.FormatCompactOneLine().Contains("MW:"),
+            "Query compact summary omits fake MW/LogP/TPSA");
+        Check(!queryInfo.FormatMultiLine().Contains("LogP:") && !queryInfo.FormatMultiLine().Contains("Molecular Weight:"),
+            "Query multi-line summary omits fake MW/LogP/TPSA");
+        Check(!queryInfo.FormatMarkdownTable().Contains("**LogP**") && !queryInfo.FormatMarkdownTable().Contains("**Molecular Weight**"),
+            "Query Markdown table omits fake MW/LogP/TPSA");
+        Check(!queryInfo.FormatJson().Contains("\"logP\"") && !queryInfo.FormatJson().Contains("\"molecularWeight\""),
+            "Query JSON omits fake MW/LogP/TPSA");
+        Check(!queryInfo.FormatHtmlTable().Contains("LogP") && !queryInfo.FormatDisplayMessage().Contains("LogP"),
+            "Query HTML/Display summaries omit fake LogP");
+        var queryTsvCols = queryInfo.FormatExcelTsv(includeHeader: false).Split('\t');
+        Check(queryTsvCols.Length == 12 && queryTsvCols[2] == "" && queryTsvCols[4] == "" && queryTsvCols[5] == "",
+            "Query TSV preserves 12 columns with blank MW/LogP/TPSA");
 
-        PassSuite("Unit: Multi-Format Summaries (12-Col TSV, Markdown, JSON, CF_HTML) & SDF File Parsing");
+        var noLogPInfo = new MoleculeInfo
+        {
+            Formula = "C2H6O",
+            MolecularWeight = 46.07,
+            HasLogP = false,
+            LogP = 0.0,
+            HasTpsa = true,
+            Tpsa = 20.2,
+            HeavyAtomCount = 3,
+            Smiles = "CCO"
+        };
+        Check(!noLogPInfo.FormatMultiLine().Contains("LogP:") && noLogPInfo.FormatMultiLine().Contains("TPSA: 20.2"),
+            "Unavailable HasLogP omits LogP while preserving valid TPSA");
+        Check(!noLogPInfo.FormatJson().Contains("\"logP\"") && noLogPInfo.FormatJson().Contains("\"tpsa\": 20.2"),
+            "Unavailable HasLogP omits logP in JSON while preserving tpsa");
+
+        PassSuite("Unit: Multi-Format Summaries (12-Col TSV, Markdown, JSON, CF_HTML & Unavailable-Descriptor Guards)");
     }
 }

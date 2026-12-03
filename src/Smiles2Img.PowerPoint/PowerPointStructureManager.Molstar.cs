@@ -40,13 +40,11 @@ public static partial class PowerPointStructureManager
             }
             catch { }
 
-            using var form = MolstarForm.Rent("PowerPoint", initialPdb);
-            var result = DialogHelper.ShowModalDialog(form, GetHwnd(app));
-
-            if (result == DialogResult.OK && (form.ResultImageBytes != null || form.ResultGlbBytes != null))
-            {
-                ApplyMolstarInsert(app, slide, form);
-            }
+            MolstarSessionManager.ShowInsertDialog(
+                "PowerPoint",
+                initialPdb,
+                GetHwnd(app),
+                form => ApplyMolstarInsert(app, slide, form));
         }
         catch (Exception ex)
         {
@@ -72,30 +70,15 @@ public static partial class PowerPointStructureManager
                 targetShape = sel.ShapeRange[1];
             }
 
-            var meta = MolstarSessionManager.ParseAltText(targetShape.AlternativeText, targetShape.Title);
-            if (meta == null)
-            {
-                DialogHelper.ShowInfo("The selected object is not a Mol* 3D structure object.", GetHwnd(app));
-                return;
-            }
-
-            string? snapshotJson = MolstarSessionManager.LoadLocalCache(meta.Id);
-            if (string.IsNullOrEmpty(snapshotJson))
-            {
-                try
-                {
-                    snapshotJson = MolstarSessionManager.LoadFromCustomXmlParts(app.ActivePresentation, meta.Id);
-                }
-                catch { }
-            }
-
-            using var form = MolstarForm.Rent("PowerPoint", meta.Pdb, snapshotJson);
-            var result = DialogHelper.ShowModalDialog(form, GetHwnd(app));
-
-            if (result == DialogResult.OK && (form.ResultImageBytes != null || form.ResultGlbBytes != null))
-            {
-                ApplyMolstarReplace(app, targetShape, form, meta);
-            }
+            var shape = targetShape;
+            MolstarSessionManager.ShowEditDialog(
+                "PowerPoint",
+                shape.AlternativeText,
+                shape.Title,
+                () => GetOwnerPresentation(shape, app),
+                GetHwnd(app),
+                "The selected object is not a Mol* 3D structure object.",
+                (form, meta) => ApplyMolstarReplace(app, shape, form, meta));
         }
         catch (Exception ex)
         {
@@ -103,9 +86,21 @@ public static partial class PowerPointStructureManager
         }
     }
 
+    private static MSPowerPoint.Presentation? GetOwnerPresentation(MSPowerPoint.Shape? shape, MSPowerPoint.Application app)
+    {
+        try
+        {
+            if (shape?.Parent is MSPowerPoint.Slide s && s.Parent is MSPowerPoint.Presentation p)
+                return p;
+        }
+        catch { }
+        try { return app.ActivePresentation; } catch { return null; }
+    }
+
     private static void ApplyMolstarInsert(MSPowerPoint.Application app, MSPowerPoint.Slide slide, MolstarForm form)
     {
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(app.ActivePresentation, form);
+        var ownerPres = (slide.Parent as MSPowerPoint.Presentation) ?? app.ActivePresentation;
+        var meta = MolstarSessionManager.BuildAndPersistMetadata(ownerPres, form);
 
         float slideWidth = 960f, slideHeight = 540f;
         try
@@ -152,15 +147,16 @@ public static partial class PowerPointStructureManager
 
     private static void ApplyMolstarReplace(MSPowerPoint.Application app, MSPowerPoint.Shape oldShape, MolstarForm form, MolstarMetadata oldMeta)
     {
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(app.ActivePresentation, form, oldMeta.Id);
-
         var slide = (MSPowerPoint.Slide)oldShape.Parent;
+        var ownerPres = (slide.Parent as MSPowerPoint.Presentation) ?? app.ActivePresentation;
+        var meta = MolstarSessionManager.BuildAndPersistMetadata(ownerPres, form, oldMeta.Id);
+
         float oldLeft = oldShape.Left;
         float oldTop = oldShape.Top;
         float oldWidth = oldShape.Width;
         float oldHeight = oldShape.Height;
-        oldShape.Delete();
 
+        // Add-Then-Configure-Then-Delete: never lose the original shape if insertion fails.
         MSPowerPoint.Shape? newShape = TryAddMolstar3DModel(
             slide,
             meta,
@@ -191,6 +187,7 @@ public static partial class PowerPointStructureManager
         if (newShape != null)
         {
             ApplyMolstarShapeMetadata(newShape, meta);
+            try { oldShape.Delete(); } catch { }
             newShape.Select();
         }
     }
@@ -202,27 +199,12 @@ public static partial class PowerPointStructureManager
         float left,
         float top,
         float width,
-        float height)
-    {
-        if (form.ResultMode != "3dmodel" || form.ResultGlbBytes == null || form.ResultGlbBytes.Length == 0)
+        float height) =>
+        MolstarSessionManager.TryAdd3DModelShape(meta, form, tempGlb =>
         {
-            return null;
-        }
-
-        try
-        {
-            return StructureMetadata.WithTempFile(form.ResultGlbBytes, $"molstar_{meta.Id}", "glb", tempGlb =>
-            {
-                dynamic shapes = slide.Shapes;
-                return (MSPowerPoint.Shape)shapes.Add3DModel(tempGlb, MsoTriState.msoFalse, MsoTriState.msoTrue, left, top, width, height);
-            });
-        }
-        catch
-        {
-            meta.Mode = "image";
-            return null;
-        }
-    }
+            dynamic shapes = slide.Shapes;
+            return (MSPowerPoint.Shape)shapes.Add3DModel(tempGlb, MsoTriState.msoFalse, MsoTriState.msoTrue, left, top, width, height);
+        });
 
     private static void ApplyMolstarShapeMetadata(MSPowerPoint.Shape shape, MolstarMetadata meta)
     {

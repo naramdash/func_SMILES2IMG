@@ -18,7 +18,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
 {
     private MSPowerPoint.Application? pptApp;
     private MSPowerPoint.EApplication_Event? pptEvents;
-    private IRibbonUI? ribbon;
+    private object? addInInst;
     private ThreadMouseDoubleClickHook? mouseHook;
     private bool isEditing = false;
 
@@ -27,6 +27,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             pptApp = (MSPowerPoint.Application)Application;
+            addInInst = AddInInst;
             try
             {
                 if (AddInInst != null)
@@ -53,6 +54,9 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     {
         try
         {
+            try { PooledWebView2DialogForm.DisposeAllPooled(); } catch { }
+            try { Smiles2Img.Rendering.PubChemResolver.FlushDirtyCaches(); } catch { }
+
             mouseHook?.Dispose();
             mouseHook = null;
 
@@ -61,7 +65,17 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
                 pptEvents.WindowBeforeDoubleClick -= PowerPointStructureManager.OnWindowBeforeDoubleClick;
                 pptEvents = null;
             }
-            pptApp = null;
+            if (addInInst != null)
+            {
+                try { ((dynamic)addInInst).Object = null; } catch { }
+                try { if (Marshal.IsComObject(addInInst)) Marshal.ReleaseComObject(addInInst); } catch { }
+                addInInst = null;
+            }
+            if (pptApp != null)
+            {
+                try { if (Marshal.IsComObject(pptApp)) Marshal.ReleaseComObject(pptApp); } catch { }
+                pptApp = null;
+            }
         }
         catch { }
     }
@@ -117,261 +131,116 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
 
     public string GetCustomUI(string RibbonID)
     {
-        return $@"<customUI xmlns=""http://schemas.microsoft.com/office/2009/07/customui"" onLoad=""OnRibbonLoad"">
-  <ribbon>
-    <tabs>
-      <tab id=""tabSmiles"" label=""SMILES"">
-        <group id=""grpInsertMolecules"" label=""Insert Structure"">
-          <button id=""btnInsertMolecule""
-                  label=""Insert / Edit Structure""
-                  screentip=""EPAM Ketcher Molecule Editor""
-                  supertip=""Open Ketcher web editor to draw chemical structures and insert into the current slide.""
-                  imageMso=""PensGallery""
-                  size=""large""
-                  onAction=""OnInsertMolecule"" />
-          <button id=""btnInsertMolstar""
-                  label=""3D Structure (Mol*)""
-                  screentip=""Mol* 3D Molecular Viewer""
-                  supertip=""Open Mol* 3D Web Viewer to visualize macromolecules, load PDB structures, and insert 2D pictures or interactive 3D models into the active slide.""
-                  imageMso=""Insert3DModelFromFile""
-                  size=""large""
-                  onAction=""OnInsertMolstar"" />
-          <button id=""btnQuickInsert""
-                  label=""Paste Structure""
-                  screentip=""Paste Structure from TextBox or Clipboard""
-                  supertip=""Convert selected TextBox or clipboard SMILES, InChI, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor.""
-                  imageMso=""Paste""
-                  size=""large""
-                  onAction=""OnQuickInsert"" />
-        </group>
-        <group id=""grpStructureTools"" label=""Structure Tools"">
-          <button id=""btnCopySmiles""
-                  label=""Copy SMILES""
-                  screentip=""Copy SMILES of Selected Molecule""
-                  supertip=""Extract SMILES string from the selected molecule and copy it to the clipboard.""
-                  imageMso=""Copy""
-                  size=""large""
-                  onAction=""OnCopySmiles"" />
-          <button id=""btnCopyInchi""
-                  label=""Copy InChI""
-                  screentip=""Copy IUPAC InChI""
-                  supertip=""Extract or convert the selected molecular structure into an IUPAC InChI string and copy to clipboard.""
-                  imageMso=""SignatureLineInsert""
-                  size=""large""
-                  onAction=""OnCopyInchi"" />
-          <button id=""btnCopyKet""
-                  label=""Copy KET""
-                  screentip=""Copy Canvas Data (KET)""
-                  supertip=""Extracts or converts the selected molecule image into native Ketcher JSON (KET) and copies it to the clipboard.""
-                  imageMso=""Copy""
-                  size=""large""
-                  onAction=""OnCopyKet"" />
-          <button id=""btnPptCopySvg""
-                  label=""Copy SVG""
-                  screentip=""Copy Vector Graphic (SVG)""
-                  supertip=""Renders the selected molecule as a scalable vector graphic (SVG) and copies it to the clipboard for Illustrator or Inkscape.""
-                  imageMso=""CopyPicture""
-                  size=""large""
-                  onAction=""OnCopySvg"" />
-{RibbonXmlBuilder.BuildRibbonMoleculeInfoMenu("Ppt")}
-{RibbonXmlBuilder.BuildRibbonBatchStyleMenu(
-    "menuRibbonPptBatchStyle",
-    "Batch Style Normalizer",
-    "Convert all molecule images in the active presentation to a unified publication style (Color, B&amp;W, White BG, or Dark Mode).",
-    "btnPptBatchColorTrans",
-    "btnPptBatchBw",
-    "btnPptBatchWhiteBg",
-    "btnPptBatchDark")}
-        </group>
-{RibbonXmlBuilder.BuildRibbonAboutGroup("grpPptAbout", "btnPptOpenDocs", "btnPptAbout", "PowerPoint")}
-      </tab>
-    </tabs>
-  </ribbon>
-  <contextMenus>
-{RibbonXmlBuilder.BuildObjectContextMenu(
-    "ContextMenuPicture",
-    "menuContextPptPicture",
-    "btnContextPptPicture",
-    "sepContextPptPicture",
-    "menuContextPptPictureMoleculeInfo",
-    "PptPicture",
-    "sepContextPptPicture")}
-{RibbonXmlBuilder.BuildObjectContextMenu(
-    "ContextMenuShape",
-    "menuContextPptShape",
-    "btnContextPptShape",
-    "sepContextPptShape",
-    "menuContextPptShapeMoleculeInfo",
-    "PptShape",
-    "sepContextPptShape")}
-    <contextMenu idMso=""ContextMenuFrame"">
-      <menu id=""menuContextPptFrame""
-            label=""Chemical Structure""
-            imageMso=""EquationInsertNew""
-            insertAfterMso=""PasteGalleryMini"">
-        <button id=""btnContextPptFrameInsert""
-                label=""Insert / Edit Structure...""
-                imageMso=""EquationInsertNew""
-                onAction=""OnInsertMolecule"" />
-        <button id=""btnContextPptFrameInsertMolstar""
-                label=""3D Structure (Mol*)...""
-                imageMso=""Insert3DModelFromFile""
-                onAction=""OnInsertMolstar"" />
-        <button id=""btnContextPptFrameQuickInsert""
-                label=""Paste Structure""
-                imageMso=""Paste""
-                onAction=""OnQuickInsert"" />
-      </menu>
-      <menuSeparator id=""sepContextPptFrame"" insertAfterMso=""PasteGalleryMini"" />
-    </contextMenu>
-{RibbonXmlBuilder.BuildTextOrTableContextMenu(
-    "ContextMenuText",
-    "menuContextPptText",
-    "btnContextPptText",
-    "sepContextPptText",
-    "menuContextPptTextMoleculeInfo",
-    "PptText",
-    "sepContextPptText")}
-{RibbonXmlBuilder.BuildTextOrTableContextMenu(
-    "ContextMenuTable",
-    "menuContextPptTable",
-    "btnContextPptTable",
-    "sepContextPptTable",
-    "menuContextPptTableMoleculeInfo",
-    "PptTable",
-    "sepContextPptTable")}
-  </contextMenus>
-</customUI>";
+        return RibbonXmlBuilder.BuildCustomUiDocument(
+            onLoad: "OnRibbonLoad",
+            tabGroups:
+            [
+                RibbonXmlBuilder.BuildOfficeInsertGroup(
+                    insertSupertip: "Open Ketcher web editor to draw chemical structures and insert into the current slide.",
+                    molstarScreentip: "Mol* 3D Molecular Viewer",
+                    molstarSupertip: "Open Mol* 3D Web Viewer to visualize macromolecules, load PDB structures, and insert 2D pictures or interactive 3D models into the active slide.",
+                    quickInsertScreentip: "Paste Structure from TextBox or Clipboard",
+                    quickInsertSupertip: "Convert selected TextBox or clipboard SMILES, InChI, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                RibbonXmlBuilder.BuildRibbonStructureToolsGroup(new StructureToolsGroupSpec
+                {
+                    AppTag = "Ppt",
+                    CopySmilesScreentip = "Copy SMILES of Selected Molecule",
+                    CopySmilesSupertip = "Extract SMILES string from the selected molecule and copy it to the clipboard.",
+                    CopyInchiSupertip = "Extract or convert the selected molecular structure into an IUPAC InChI string and copy to clipboard.",
+                    CopyKetSupertip = "Extracts or converts the selected molecule image into native Ketcher JSON (KET) and copies it to the clipboard.",
+                    CopySvgBtnId = "btnPptCopySvg",
+                    CopySvgScreentip = "Copy Vector Graphic (SVG)",
+                    CopySvgSupertip = "Renders the selected molecule as a scalable vector graphic (SVG) and copies it to the clipboard for Illustrator or Inkscape.",
+                    BatchStyle = new BatchStyleMenuSpec
+                    {
+                        MenuId = "menuRibbonPptBatchStyle",
+                        Screentip = "Batch Style Normalizer",
+                        Supertip = "Convert all molecule images in the active presentation to a unified publication style (Color, B&W, White BG, or Dark Mode).",
+                        ColorBtnId = "btnPptBatchColorTrans",
+                        BwBtnId = "btnPptBatchBw",
+                        WhiteBgBtnId = "btnPptBatchWhiteBg",
+                        DarkBtnId = "btnPptBatchDark"
+                    }
+                }),
+                RibbonXmlBuilder.BuildRibbonAboutGroup("grpPptAbout", "btnPptOpenDocs", "btnPptAbout", "PowerPoint")
+            ],
+            contextMenus:
+            [
+                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
+                {
+                    ContextMenuIdMso = "ContextMenuPicture",
+                    MenuId = "menuContextPptPicture",
+                    BtnPrefix = "btnContextPptPicture",
+                    SepPrefix = "sepContextPptPicture",
+                    InfoMenuId = "menuContextPptPictureMoleculeInfo",
+                    InfoPrefix = "PptPicture",
+                    OuterSeparatorId = "sepContextPptPicture"
+                }),
+                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
+                {
+                    ContextMenuIdMso = "ContextMenuShape",
+                    MenuId = "menuContextPptShape",
+                    BtnPrefix = "btnContextPptShape",
+                    SepPrefix = "sepContextPptShape",
+                    InfoMenuId = "menuContextPptShapeMoleculeInfo",
+                    InfoPrefix = "PptShape",
+                    OuterSeparatorId = "sepContextPptShape"
+                }),
+                RibbonXmlBuilder.BuildPptFrameContextMenu(),
+                RibbonXmlBuilder.BuildTextOrTableContextMenu(new ContextMenuSpec
+                {
+                    ContextMenuIdMso = "ContextMenuText",
+                    MenuId = "menuContextPptText",
+                    BtnPrefix = "btnContextPptText",
+                    SepPrefix = "sepContextPptText",
+                    InfoMenuId = "menuContextPptTextMoleculeInfo",
+                    InfoPrefix = "PptText",
+                    OuterSeparatorId = "sepContextPptText"
+                }),
+                RibbonXmlBuilder.BuildTextOrTableContextMenu(new ContextMenuSpec
+                {
+                    ContextMenuIdMso = "ContextMenuTable",
+                    MenuId = "menuContextPptTable",
+                    BtnPrefix = "btnContextPptTable",
+                    SepPrefix = "sepContextPptTable",
+                    InfoMenuId = "menuContextPptTableMoleculeInfo",
+                    InfoPrefix = "PptTable",
+                    OuterSeparatorId = "sepContextPptTable"
+                })
+            ]);
     }
 
-    public void OnRibbonLoad(IRibbonUI ribbonUI)
-    {
-        ribbon = ribbonUI;
-    }
+    public void OnRibbonLoad(IRibbonUI ribbonUI) { }
 
-    public void OnInsertMolecule(IRibbonControl control)
+    private void RunSafe(Action<MSPowerPoint.Application> action)
     {
         if (pptApp == null) return;
-        PowerPointStructureManager.InsertMolecule(pptApp);
+        try { action(pptApp); }
+        catch (Exception ex) { DiagnosticLog.Error("PowerPointAddIn", "Ribbon error: " + ex.Message); }
     }
 
-    public void OnQuickInsert(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.QuickInsertFromClipboard(pptApp);
-    }
+    public void OnInsertMolecule(IRibbonControl control) => RunSafe(PowerPointStructureManager.InsertMolecule);
+    public void OnQuickInsert(IRibbonControl control) => RunSafe(PowerPointStructureManager.QuickInsertFromClipboard);
+    public void OnCopySmiles(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeSmiles);
+    public void OnCopyInchi(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeInchi);
+    public void OnCopyKet(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeKet);
+    public void OnCopySvg(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeSvg);
 
-    public void OnEditMolecule(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.EditSelectedMolecule(pptApp);
-    }
+    public void OnBatchStyleColorTrans(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyBatchStyle(a, BatchStylePresets.ColorTrans));
+    public void OnBatchStyleBw(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyBatchStyle(a, BatchStylePresets.Bw));
+    public void OnBatchStyleWhiteBg(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyBatchStyle(a, BatchStylePresets.WhiteBg));
+    public void OnBatchStyleDark(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyBatchStyle(a, BatchStylePresets.Dark));
 
-    public void OnCopySmiles(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.CopySelectedMoleculeSmiles(pptApp);
-    }
-
-    public void OnCopyInchi(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.CopySelectedMoleculeInchi(pptApp);
-    }
-
-    public void OnCopyKet(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.CopySelectedMoleculeKet(pptApp);
-    }
-
-    public void OnCopySvg(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.CopySelectedMoleculeSvg(pptApp);
-    }
-
-    public void OnBatchStyleColorTrans(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.ApplyBatchStyle(pptApp, "transparent", "color", "Standard Color (Transparent)");
-    }
-
-    public void OnBatchStyleBw(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.ApplyBatchStyle(pptApp, "transparent", "bw", "Publication B&W");
-    }
-
-    public void OnBatchStyleWhiteBg(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.ApplyBatchStyle(pptApp, "white", "color", "White Background (Color)");
-    }
-
-    public void OnBatchStyleDark(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.ApplyBatchStyle(pptApp, "transparent", "white", "Dark Mode (White Ink)");
-    }
-
-    public void OnCopyMoleculeInfo(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.CopySelectedMoleculeInfo(pptApp);
-    }
-
-    public void OnCopySubstanceName(IRibbonControl control)
-    {
-        if (pptApp != null) PowerPointStructureManager.CopySelectedSubstanceName(pptApp);
-    }
-
-    public void OnCopyFormula(IRibbonControl control)
-    {
-        if (pptApp != null) PowerPointStructureManager.CopySelectedFormula(pptApp);
-    }
-
-    public void OnCopyMolecularWeight(IRibbonControl control)
-    {
-        if (pptApp != null) PowerPointStructureManager.CopySelectedMolecularWeight(pptApp);
-    }
-
-    public void OnCopyInchiKey(IRibbonControl control)
-    {
-        if (pptApp != null) PowerPointStructureManager.CopySelectedInchiKey(pptApp);
-    }
-
-    public void OnCopyAllSummary(IRibbonControl control)
-    {
-        if (pptApp != null) PowerPointStructureManager.CopySelectedAllSummary(pptApp);
-    }
-
-    public void OnCopyMultiLine(IRibbonControl control)
-    {
-        if (pptApp != null) PowerPointStructureManager.CopySelectedMultiLine(pptApp);
-    }
-
-    public void OnCopyTsvRow(IRibbonControl control)
-    {
-        if (pptApp != null) PowerPointStructureManager.CopySelectedTsvRow(pptApp);
-    }
-
-    public void OnCopyMarkdown(IRibbonControl control)
-    {
-        if (pptApp != null) PowerPointStructureManager.CopySelectedMarkdown(pptApp);
-    }
-
-    public void OnInsertMolstar(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.InsertMolstarStructure(pptApp);
-    }
-
-    public void OnEditMolstar(IRibbonControl control)
-    {
-        if (pptApp == null) return;
-        PowerPointStructureManager.EditSelectedMolstar(pptApp);
-    }
+    public void OnCopyMoleculeInfo(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeInfo);
+    public void OnCopySubstanceName(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedSubstanceName);
+    public void OnCopyFormula(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedFormula);
+    public void OnCopyMolecularWeight(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMolecularWeight);
+    public void OnCopyInchiKey(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedInchiKey);
+    public void OnCopyAllSummary(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedAllSummary);
+    public void OnCopyMultiLine(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMultiLine);
+    public void OnCopyTsvRow(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedTsvRow);
+    public void OnCopyMarkdown(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMarkdown);
+    public void OnInsertMolstar(IRibbonControl control) => RunSafe(PowerPointStructureManager.InsertMolstarStructure);
 
     public void OnOpenDocs(IRibbonControl control)
         => DialogHelper.OpenUrl(AboutDialog.GetDocsUrl("PowerPoint"));

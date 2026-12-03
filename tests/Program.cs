@@ -9,6 +9,7 @@ using Smiles2Img.Editor;
 using Smiles2Img.Rendering;
 using Smiles2Img.Tests.E2E;
 using Smiles2Img.Tests.Unit;
+using Smiles2Img.Tests.Unit.Strict;
 using static Smiles2Img.Tests.TestAssert;
 
 namespace Smiles2Img.Tests;
@@ -37,6 +38,21 @@ internal static class Program
         bool runUnit = true;
         bool runWebViewE2E = true;
         bool runOfficeLiveE2E = false;
+        bool continueOnError = args.Any(a => string.Equals(a, "--continue-on-error", StringComparison.OrdinalIgnoreCase));
+        bool listOnly = args.Any(a => string.Equals(a, "--list", StringComparison.OrdinalIgnoreCase));
+        string? filter = null;
+
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (string.Equals(args[i], "--filter", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                filter = args[i + 1];
+            }
+            else if (args[i].StartsWith("--filter=", StringComparison.OrdinalIgnoreCase))
+            {
+                filter = args[i].Substring("--filter=".Length);
+            }
+        }
 
         if (args.Any(a => string.Equals(a, "--unit", StringComparison.OrdinalIgnoreCase)))
         {
@@ -63,36 +79,103 @@ internal static class Program
             runOfficeLiveE2E = true;
         }
 
+        (string Category, string Name, Action Run)[] unitGroups =
+        [
+            ("unit", "RenderingUnitTests", RenderingUnitTests.RunAll),
+            ("unit", "CheminformaticsUnitTests", CheminformaticsUnitTests.RunAll),
+            ("unit", "RealSubstanceEdgeCaseTests", RealSubstanceEdgeCaseTests.RunAll),
+            ("unit", "UiAndRibbonUnitTests", UiAndRibbonUnitTests.RunAll),
+            ("strict", "ExcelRenderingAndParsingStrictTests", ExcelRenderingAndParsingStrictTests.RunAll),
+            ("strict", "ExcelCorePropertiesStrictTests", ExcelCorePropertiesStrictTests.RunAll),
+            ("strict", "ExcelPhysicochemicalAnd3DStrictTests", ExcelPhysicochemicalAnd3DStrictTests.RunAll),
+            ("strict", "ExcelSmartsAndSubstructureStrictTests", ExcelSmartsAndSubstructureStrictTests.RunAll),
+            ("strict", "ExcelIdentifiersAndCatalogStrictTests", ExcelIdentifiersAndCatalogStrictTests.RunAll),
+            ("strict", "ExcelFormulaRewriterAndUtilitiesStrictTests", ExcelFormulaRewriterAndUtilitiesStrictTests.RunAll),
+            ("strict", "MoleculeInfoAndActionsStrictTests", MoleculeInfoAndActionsStrictTests.RunAll)
+        ];
+
+        (string Category, string Name, Action Run)[] e2eGroups =
+        [
+            ("e2e", "WebView2EditorE2ETests", WebView2EditorE2ETests.RunAll),
+            ("e2e-office", "OfficeLiveE2ERunner", OfficeLiveE2ERunner.RunLiveOfficeSuite)
+        ];
+
+        bool MatchesFilter(string groupName) =>
+            string.IsNullOrWhiteSpace(filter) ||
+            groupName.IndexOf(filter!, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        if (listOnly)
+        {
+            foreach (var g in unitGroups.Concat(e2eGroups))
+                Console.WriteLine($"[{g.Category}] {g.Name}");
+            return 0;
+        }
+
+        var failures = new List<(string Name, Exception Error)>();
+        void ExecuteGroup(string name, Action run)
+        {
+            try
+            {
+                run();
+            }
+            catch (Exception ex) when (continueOnError)
+            {
+                failures.Add((name, ex));
+                Console.Error.WriteLine($"  [FAIL] {name}: {ex.Message}");
+            }
+        }
+
         try
         {
             ResetCounters();
             NativeIndigo.Initialize(AppDomain.CurrentDomain.BaseDirectory);
-            Console.WriteLine($"func_SMILES2IMG Test Runner ({(Environment.Is64BitProcess ? "x64" : "x86")})");
+            Console.WriteLine($"func_SMILES2IMG Test Runner ({(Environment.Is64BitProcess ? "x64" : "x86")})" +
+                (string.IsNullOrWhiteSpace(filter) ? "" : $" [filter: {filter}]"));
 
             if (runUnit)
             {
-                PrintCategoryHeader("CATEGORY 1: UNIT TESTS (Rendering, Cheminformatics, Real Substances, UI & Ribbon XML)");
-                RenderingUnitTests.RunAll();
-                CheminformaticsUnitTests.RunAll();
-                RealSubstanceEdgeCaseTests.RunAll();
-                UiAndRibbonUnitTests.RunAll();
+                var coreUnit = unitGroups.Where(g => g.Category == "unit" && MatchesFilter(g.Name)).ToList();
+                if (coreUnit.Count > 0)
+                {
+                    PrintCategoryHeader("CATEGORY 1: UNIT TESTS (Rendering, Cheminformatics, Real Substances, UI & Ribbon XML)");
+                    foreach (var g in coreUnit) ExecuteGroup(g.Name, g.Run);
+                }
+
+                var strictUnit = unitGroups.Where(g => g.Category == "strict" && MatchesFilter(g.Name)).ToList();
+                if (strictUnit.Count > 0)
+                {
+                    PrintCategoryHeader("CATEGORY 1B: STRICT FUNCTIONAL-UNIT TESTS (>=300 Authoritative Cases / Unit)");
+                    foreach (var g in strictUnit) ExecuteGroup(g.Name, g.Run);
+                }
             }
 
             if (runWebViewE2E || runOfficeLiveE2E)
             {
-                PrintCategoryHeader("CATEGORY 2: END-TO-END (E2E) TESTS (WebView2 Editors & Live Office COM/XLL)");
-                if (runWebViewE2E)
+                var selectedE2E = new List<(string Category, string Name, Action Run)>();
+                if (runWebViewE2E && MatchesFilter(e2eGroups[0].Name)) selectedE2E.Add(e2eGroups[0]);
+                if (runOfficeLiveE2E && MatchesFilter(e2eGroups[1].Name)) selectedE2E.Add(e2eGroups[1]);
+
+                if (selectedE2E.Count > 0)
                 {
-                    WebView2EditorE2ETests.RunAll();
-                }
-                if (runOfficeLiveE2E)
-                {
-                    OfficeLiveE2ERunner.RunLiveOfficeSuite();
+                    PrintCategoryHeader("CATEGORY 2: END-TO-END (E2E) TESTS (WebView2 Editors & Live Office COM/XLL)");
+                    foreach (var g in selectedE2E) ExecuteGroup(g.Name, g.Run);
                 }
             }
 
+            if (failures.Count > 0)
+            {
+                Console.Error.WriteLine();
+                Console.Error.WriteLine($"[{failures.Count} TEST GROUP(S) FAILED | {PassedSuites} suite(s) passed]");
+                foreach (var (name, err) in failures)
+                    Console.Error.WriteLine($" - {name}: {err.Message}");
+                return 1;
+            }
+
             Console.WriteLine();
-            Console.WriteLine($"[ALL {PassedSuites} TEST SUITES PASSED SUCCESSFULLY]");
+            if (TotalVerifiedCases > 0)
+                Console.WriteLine($"[ALL {PassedSuites} TEST SUITES PASSED SUCCESSFULLY ({TotalVerifiedCases} strict unit cases verified)]");
+            else
+                Console.WriteLine($"[ALL {PassedSuites} TEST SUITES PASSED SUCCESSFULLY]");
             return 0;
         }
         catch (Exception error)

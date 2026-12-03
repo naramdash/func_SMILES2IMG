@@ -1,29 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 using Smiles2Img.Editor;
 
 namespace Smiles2Img;
 
-public sealed class MolstarForm : Form
+public sealed class MolstarForm : PooledWebView2DialogForm
 {
-    private static CoreWebView2Environment? _sharedEnvironment;
     private static MolstarForm? _pooledInstance;
 
-    private readonly WebView2 webView;
     private string contextTitle;
     private string initialStructure;
     private string? initialSnapshotJson;
-    private bool initialized;
-    private bool isWebViewReady;
-    private bool needsReinitOnShow;
-    private bool _forceDispose;
 
-    public bool IsPooled { get; set; }
     public string ResultMode { get; private set; } = "image"; // "image" or "3dmodel"
     public string ResultPdbId { get; private set; } = "4HHB";
     public byte[]? ResultImageBytes { get; private set; }
@@ -33,6 +24,10 @@ public sealed class MolstarForm : Form
     public bool ResultEmbedInDoc { get; private set; } = true;
     public string ResultBackground { get; set; } = "transparent";
     public bool AutoApplyAfterLoadForTest { get; set; }
+
+    protected override string VirtualHostName => "molstar.local";
+    protected override string EditorDisplayName => "Mol* 3D viewer";
+    protected override string EnsureAssetFolder() => MolstarAssetManager.EnsureMolstarFolder();
 
     public static MolstarForm Rent(string contextTitle, string initialStructure, string? initialSnapshotJson = null)
     {
@@ -46,44 +41,17 @@ public sealed class MolstarForm : Form
         {
             IsPooled = true
         };
+        RegisterPooledInstance(_pooledInstance);
         return _pooledInstance;
     }
 
     public MolstarForm(string contextTitle, string initialStructure, string? initialSnapshotJson = null)
+        : base(1340, 880, 1060, 720, Color.FromArgb(15, 23, 42), UiIcons.Molstar3DIcon)
     {
         this.contextTitle = contextTitle ?? "PowerPoint Slide";
         this.initialStructure = initialStructure ?? "";
         this.initialSnapshotJson = initialSnapshotJson;
-
         Text = $"Mol* 3D Molecular Viewer - {this.contextTitle}";
-        WebView2HostHelper.ApplyDpiScaledWindowBounds(this, 1340, 880, 1060, 720);
-        BackColor = Color.FromArgb(15, 23, 42);
-
-        if (UiIcons.Molstar3DIcon != null)
-        {
-            try { Icon = UiIcons.Molstar3DIcon; } catch { }
-        }
-
-        webView = new WebView2
-        {
-            Dock = DockStyle.Fill
-        };
-        Controls.Add(webView);
-
-        VisibleChanged += async (s, e) =>
-        {
-            if (!Visible) return;
-            if (!initialized)
-            {
-                initialized = true;
-                await InitializeWebViewAsync();
-            }
-            else if (needsReinitOnShow && isWebViewReady)
-            {
-                needsReinitOnShow = false;
-                SendInitScriptToWebView();
-            }
-        };
     }
 
     public void Reconfigure(string newContextTitle, string newInitialStructure, string? newInitialSnapshotJson = null)
@@ -91,6 +59,14 @@ public sealed class MolstarForm : Form
         contextTitle = newContextTitle ?? "PowerPoint Slide";
         initialStructure = newInitialStructure ?? "";
         initialSnapshotJson = newInitialSnapshotJson;
+        ClearResultBuffers();
+        DialogResult = DialogResult.None;
+        Text = $"Mol* 3D Molecular Viewer - {contextTitle}";
+        NeedsReinitOnShow = true;
+    }
+
+    protected override void ClearResultBuffers()
+    {
         ResultMode = "image";
         ResultPdbId = "4HHB";
         ResultImageBytes = null;
@@ -99,44 +75,17 @@ public sealed class MolstarForm : Form
         ResultSnapshotJson = null;
         ResultEmbedInDoc = true;
         ResultBackground = "transparent";
-        DialogResult = DialogResult.None;
-        Text = $"Mol* 3D Molecular Viewer - {contextTitle}";
-        needsReinitOnShow = true;
     }
 
-    private async Task InitializeWebViewAsync()
+    protected override void ClearStaticPoolReference()
     {
-        try
-        {
-            var molstarFolder = MolstarAssetManager.EnsureMolstarFolder();
-            _sharedEnvironment = await WebView2HostHelper.InitializeWebViewCoreAsync(
-                webView,
-                _sharedEnvironment,
-                procFolderSuffix: "_Molstar",
-                tempPrefix: "Smiles2Img_WV2_Mol_",
-                virtualHostName: "molstar.local",
-                assetFolder: molstarFolder);
-
-            webView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
-            webView.CoreWebView2.Navigate("https://molstar.local/index.html");
-        }
-        catch (Exception ex)
-        {
-            _forceDispose = true;
+        if (ReferenceEquals(_pooledInstance, this))
             _pooledInstance = null;
-            string msg = ex.Message;
-            if (ex is DllNotFoundException || ex.GetType().Name.Contains("WebView2"))
-            {
-                msg += "\n\n(Please verify that the Microsoft Edge WebView2 Runtime is installed.)";
-            }
-            DialogHelper.ShowError("An error occurred while initializing Mol* 3D viewer:\n" + msg, this);
-            Close();
-        }
     }
 
-    private void SendInitScriptToWebView()
+    protected override void SendInitScriptToWebView()
     {
-        if (webView.CoreWebView2 == null) return;
+        if (WebView.CoreWebView2 == null) return;
         var escapedContext = WebView2HostHelper.EscapeJs(contextTitle);
         var escapedInitial = WebView2HostHelper.EscapeJs(initialStructure);
         var escapedSnapshot = WebView2HostHelper.EscapeJs(initialSnapshotJson);
@@ -155,10 +104,10 @@ public sealed class MolstarForm : Form
                 }}
             }})();
         ";
-        webView.ExecuteScriptAsync(script);
+        WebView.ExecuteScriptAsync(script);
     }
 
-    private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    protected override async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         try
         {
@@ -167,8 +116,8 @@ public sealed class MolstarForm : Form
 
             if (msg == "ready")
             {
-                isWebViewReady = true;
-                needsReinitOnShow = false;
+                IsWebViewReady = true;
+                NeedsReinitOnShow = false;
                 SendInitScriptToWebView();
             }
             else if (msg.StartsWith("{", StringComparison.Ordinal) && msg.Contains("\"action\":\"apply\""))
@@ -206,11 +155,11 @@ public sealed class MolstarForm : Form
                     }
                     if (AutoApplyAfterLoadForTest)
                     {
-                        ResultUiViewportPngBytes = await WebView2HostHelper.TryCaptureViewportPngAsync(webView);
+                        ResultUiViewportPngBytes = await WebView2HostHelper.TryCaptureViewportPngAsync(WebView);
                     }
                     if (ResultImageBytes == null || ResultImageBytes.Length < 500)
                     {
-                        ResultImageBytes = ResultUiViewportPngBytes ?? await WebView2HostHelper.TryCaptureViewportPngAsync(webView);
+                        ResultImageBytes = ResultUiViewportPngBytes ?? await WebView2HostHelper.TryCaptureViewportPngAsync(WebView);
                     }
                     if (AutoApplyAfterLoadForTest && string.IsNullOrWhiteSpace(ResultSnapshotJson))
                     {
@@ -232,19 +181,5 @@ public sealed class MolstarForm : Form
             }
         }
         catch { }
-    }
-
-    protected override void Dispose(bool disposing)
-    {
-        if (IsPooled && !_forceDispose)
-        {
-            return;
-        }
-
-        if (disposing)
-        {
-            webView?.Dispose();
-        }
-        base.Dispose(disposing);
     }
 }

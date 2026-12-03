@@ -142,7 +142,7 @@ try {
         @{ Name="Morphine"; Smiles="CN1CC[C@]23[C@@H]4Oc5c3c(CC1[C@@H]2C=C[C@@H]4O)ccc5O" },
         @{ Name="Vanillin"; Smiles="O=Cc1ccc(O)c(OC)c1" },
         @{ Name="ATP"; Smiles="Nc1ncnc2n(cnc12)[C@@H]3O[C@H](COP(=O)(O)OP(=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]3O" },
-        @{ Name="Artemisinin"; Smiles="CC1CC2CC3(C)OO4C(O2)(C1C(=O)O3)C(C)CC4" },
+        @{ Name="Artemisinin"; Smiles="C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@]23OO4" },
         @{ Name="Sulfamethoxazole"; Smiles="Cc1cc(NS(=O)(=O)c2ccc(N)cc2)no1" },
         @{ Name="Paracetamol"; Smiles="CC(=O)Nc1ccc(O)cc1" },
         @{ Name="Citric acid"; Smiles="OC(=O)CC(O)(CC(=O)O)C(=O)O" },

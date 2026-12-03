@@ -131,19 +131,62 @@ public static class StructureMetadata
         return null;
     }
 
+    /// <summary>
+    /// Reads PNG width and height directly from the 24-byte IHDR header without GDI+ pixel decoding.
+    /// Falls back to GDI+ Image.FromStream only for non-PNG image buffers.
+    /// </summary>
+    public static bool TryReadImageDimensions(byte[]? imageBytes, out int width, out int height)
+    {
+        width = 0;
+        height = 0;
+        if (imageBytes == null || imageBytes.Length == 0) return false;
+
+        // Fast path: PNG signature (89 50 4E 47 0D 0A 1A 0A) + IHDR width/height at bytes 16..23
+        if (imageBytes.Length >= 24 &&
+            imageBytes[0] == 0x89 && imageBytes[1] == 0x50 && imageBytes[2] == 0x4E && imageBytes[3] == 0x47 &&
+            imageBytes[4] == 0x0D && imageBytes[5] == 0x0A && imageBytes[6] == 0x1A && imageBytes[7] == 0x0A)
+        {
+            uint w = ((uint)imageBytes[16] << 24) | ((uint)imageBytes[17] << 16) | ((uint)imageBytes[18] << 8) | imageBytes[19];
+            uint h = ((uint)imageBytes[20] << 24) | ((uint)imageBytes[21] << 16) | ((uint)imageBytes[22] << 8) | imageBytes[23];
+            if (w > 0 && h > 0 && w <= int.MaxValue && h <= int.MaxValue)
+            {
+                width = (int)w;
+                height = (int)h;
+                return true;
+            }
+            return false;
+        }
+
+        try
+        {
+            using var ms = new MemoryStream(imageBytes);
+            using var img = Image.FromStream(ms, useEmbeddedColorManagement: false, validateImageData: false);
+            if (img.Width > 0 && img.Height > 0)
+            {
+                width = img.Width;
+                height = img.Height;
+                return true;
+            }
+        }
+        catch { }
+
+        return false;
+    }
+
     public static (float Left, float Top, float Width, float Height) FitReplacementBounds(
         float oldLeft, float oldTop, float oldWidth, float oldHeight, byte[] pngBytes)
     {
         float left = oldLeft;
         float top = oldTop;
-        float newWidth = oldWidth;
-        float newHeight = oldHeight;
+        float newWidth = Math.Max(0f, oldWidth);
+        float newHeight = Math.Max(0f, oldHeight);
 
-        try
+        if (newWidth <= 0f || newHeight <= 0f)
+            return (left, top, newWidth, newHeight);
+
+        if (TryReadImageDimensions(pngBytes, out int imgW, out int imgH))
         {
-            using var ms = new MemoryStream(pngBytes);
-            using var img = Image.FromStream(ms);
-            float aspect = img.Width / (float)img.Height;
+            float aspect = imgW / (float)imgH;
             if (oldWidth / oldHeight > aspect)
             {
                 newHeight = oldHeight;
@@ -157,7 +200,6 @@ public static class StructureMetadata
                 top += (oldHeight - newHeight) / 2f;
             }
         }
-        catch { }
 
         return (left, top, newWidth, newHeight);
     }
@@ -192,21 +234,15 @@ public static class StructureMetadata
     public static (float Width, float Height) GetScaledDimensions(
         byte[] pngBytes, float defaultWidth = 300f, float defaultHeight = 200f, float scale = 1.0f, float minWidth = 0f, float maxWidth = float.MaxValue)
     {
-        try
-        {
-            using var ms = new MemoryStream(pngBytes);
-            using var img = Image.FromStream(ms);
-            float aspect = img.Width / (float)img.Height;
-            float width = img.Width * scale;
-            if (minWidth > 0f || maxWidth < float.MaxValue)
-                width = Math.Max(minWidth, Math.Min(maxWidth, width));
-            float height = width / aspect;
-            return (width, height);
-        }
-        catch
-        {
+        if (!TryReadImageDimensions(pngBytes, out int imgW, out int imgH))
             return (defaultWidth, defaultHeight);
-        }
+
+        float aspect = imgW / (float)imgH;
+        float width = imgW * scale;
+        if (minWidth > 0f || maxWidth < float.MaxValue)
+            width = Math.Max(minWidth, Math.Min(maxWidth, width));
+        float height = width / aspect;
+        return (width, height);
     }
 
     public static string CompactKet(string? ket)
@@ -274,7 +310,7 @@ public static class StructureMetadata
         var trimmed = text!.Trim();
 
         if (!MoleculeActionHelper.IsAmbiguousPlainAlphaSmiles(trimmed) &&
-            MoleculeRenderer.TryRenderStructure(trimmed, RenderOptions.Default, out _, out var ket, out var smiles))
+            MoleculeRenderer.TryResolveStructurePayload(trimmed, out var ket, out var smiles))
         {
             if (!string.IsNullOrWhiteSpace(ket)) return ket!;
             if (!string.IsNullOrWhiteSpace(smiles)) return smiles!;

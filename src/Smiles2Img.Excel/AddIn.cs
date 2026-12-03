@@ -3,6 +3,7 @@ using System.IO;
 using ExcelDna.Integration;
 using ExcelDna.IntelliSense;
 using ExcelDna.Logging;
+using Smiles2Img.Editor;
 using Smiles2Img.Rendering;
 
 namespace Smiles2Img;
@@ -16,6 +17,7 @@ public sealed class AddIn : IExcelAddIn
         try
         {
             IsOpen = true;
+            DiagnosticLog.ExternalSink = msg => { try { LogDisplay.WriteLine(msg); } catch { } };
             ExcelAsyncUtil.QueueAsMacro(() =>
             {
                 try { IntelliSenseServer.Install(); }
@@ -34,21 +36,14 @@ public sealed class AddIn : IExcelAddIn
 
     public void AutoClose()
     {
-        try
-        {
-            KetcherEditor.Detach();
-        }
-        catch { }
-        try
-        {
-            FloatingPictures.Detach();
-        }
-        catch { }
-        try
-        {
-            IntelliSenseServer.Uninstall();
-        }
-        catch { }
+        DiagnosticLog.ExternalSink = null;
+        try { PooledWebView2DialogForm.DisposeAllPooled(); } catch { }
+        try { PubChemResolver.FlushDirtyCaches(); } catch { }
+        try { CellImageUpdates.ClearPending(); } catch { }
+        try { CellImages.ClearSessionCaches(); } catch { }
+        try { KetcherEditor.Detach(); } catch { }
+        try { FloatingPictures.Detach(); } catch { }
+        try { IntelliSenseServer.Uninstall(); } catch { }
         IsOpen = false;
     }
 }

@@ -44,13 +44,11 @@ public static class ExcelMolstarManager
             }
             catch { }
 
-            using var form = MolstarForm.Rent("Excel Worksheet", initialPdb);
-            var result = DialogHelper.ShowModalDialog(form, ExcelDnaUtil.WindowHandle);
-
-            if (result == DialogResult.OK && (form.ResultImageBytes != null || form.ResultGlbBytes != null))
-            {
-                ApplyMolstarInsert(app, sheet, form);
-            }
+            MolstarSessionManager.ShowInsertDialog(
+                "Excel Worksheet",
+                initialPdb,
+                ExcelDnaUtil.WindowHandle,
+                form => ApplyMolstarInsert(app, sheet, form));
         }
         catch (Exception ex)
         {
@@ -74,33 +72,15 @@ public static class ExcelMolstarManager
                 }
             }
 
-            var meta = MolstarSessionManager.ParseAltText(targetShape.AlternativeText, targetShape.Title);
-            if (meta == null)
-            {
-                DialogHelper.ShowInfo("The selected object is not a Mol* 3D structure object.", ExcelDnaUtil.WindowHandle);
-                return;
-            }
-
-            // Restore snapshot:
-            // 1. Try local cache
-            string? snapshotJson = MolstarSessionManager.LoadLocalCache(meta.Id);
-            // 2. Try CustomXMLParts
-            if (string.IsNullOrEmpty(snapshotJson))
-            {
-                try
-                {
-                    snapshotJson = MolstarSessionManager.LoadFromCustomXmlParts(app.ActiveWorkbook, meta.Id);
-                }
-                catch { }
-            }
-
-            using var form = MolstarForm.Rent("Excel Worksheet", meta.Pdb, snapshotJson);
-            var result = DialogHelper.ShowModalDialog(form, ExcelDnaUtil.WindowHandle);
-
-            if (result == DialogResult.OK && (form.ResultImageBytes != null || form.ResultGlbBytes != null))
-            {
-                ApplyMolstarReplace(app, targetShape, form, meta);
-            }
+            var shape = targetShape;
+            MolstarSessionManager.ShowEditDialog(
+                "Excel Worksheet",
+                shape.AlternativeText,
+                shape.Title,
+                () => GetOwnerWorkbook(shape, app),
+                ExcelDnaUtil.WindowHandle,
+                "The selected object is not a Mol* 3D structure object.",
+                (form, meta) => ApplyMolstarReplace(app, shape, form, meta));
         }
         catch (Exception ex)
         {
@@ -108,9 +88,21 @@ public static class ExcelMolstarManager
         }
     }
 
+    private static Excel.Workbook? GetOwnerWorkbook(Excel.Shape shape, Excel.Application app)
+    {
+        try
+        {
+            if (shape.Parent is Excel.Worksheet ws && ws.Parent is Excel.Workbook wb)
+                return wb;
+        }
+        catch { }
+        try { return app.ActiveWorkbook; } catch { return null; }
+    }
+
     private static void ApplyMolstarInsert(Excel.Application app, Excel.Worksheet sheet, MolstarForm form)
     {
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(app.ActiveWorkbook, form);
+        var ownerWb = (sheet.Parent as Excel.Workbook) ?? app.ActiveWorkbook;
+        var meta = MolstarSessionManager.BuildAndPersistMetadata(ownerWb, form);
 
         float left = 100f, top = 100f;
         try
@@ -139,17 +131,17 @@ public static class ExcelMolstarManager
 
     private static void ApplyMolstarReplace(Excel.Application app, Excel.Shape oldShape, MolstarForm form, MolstarMetadata oldMeta)
     {
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(app.ActiveWorkbook, form, oldMeta.Id);
-
         var sheet = (Excel.Worksheet)oldShape.Parent;
+        var ownerWb = (sheet.Parent as Excel.Workbook) ?? app.ActiveWorkbook;
+        var meta = MolstarSessionManager.BuildAndPersistMetadata(ownerWb, form, oldMeta.Id);
+
         float left = Convert.ToSingle(oldShape.Left);
         float top = Convert.ToSingle(oldShape.Top);
         float width = Convert.ToSingle(oldShape.Width);
         float height = Convert.ToSingle(oldShape.Height);
         var oldPlacement = oldShape.Placement;
 
-        oldShape.Delete();
-
+        // Add-Then-Configure-Then-Delete: never lose the user's existing shape if insertion fails.
         Excel.Shape? newShape = TryAddMolstar3DModel(sheet, meta, form, left, top, width, height);
         if (newShape == null && form.ResultImageBytes != null && form.ResultImageBytes.Length > 0)
         {
@@ -161,31 +153,18 @@ public static class ExcelMolstarManager
         {
             ApplyShapeMetadata(newShape, meta);
             newShape.Placement = oldPlacement;
+            try { oldShape.Delete(); } catch { }
             newShape.Select();
         }
     }
 
     private static Excel.Shape? TryAddMolstar3DModel(
-        Excel.Worksheet sheet, MolstarMetadata meta, MolstarForm form, float left, float top, float width, float height)
-    {
-        if (form.ResultMode != "3dmodel" || form.ResultGlbBytes == null || form.ResultGlbBytes.Length == 0)
-            return null;
-
-        try
+        Excel.Worksheet sheet, MolstarMetadata meta, MolstarForm form, float left, float top, float width, float height) =>
+        MolstarSessionManager.TryAdd3DModelShape(meta, form, tempGlb =>
         {
-            return StructureMetadata.WithTempFile(form.ResultGlbBytes, $"molstar_{meta.Id}", "glb", tempGlb =>
-            {
-                dynamic shapes = sheet.Shapes;
-                return (Excel.Shape)shapes.Add3DModel(tempGlb, MsoTriState.msoFalse, MsoTriState.msoTrue, left, top, width, height);
-            });
-        }
-        catch
-        {
-            // Fallback to 2D image if 3D model is unsupported
-            meta.Mode = "image";
-            return null;
-        }
-    }
+            dynamic shapes = sheet.Shapes;
+            return (Excel.Shape)shapes.Add3DModel(tempGlb, MsoTriState.msoFalse, MsoTriState.msoTrue, left, top, width, height);
+        });
 
     private static Excel.Shape AddMolstarPicture(
         Excel.Worksheet sheet, MolstarMetadata meta, byte[] pngBytes, float left, float top, float width, float height) =>

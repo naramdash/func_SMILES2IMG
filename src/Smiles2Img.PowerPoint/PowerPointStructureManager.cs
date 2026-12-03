@@ -106,8 +106,12 @@ public static partial class PowerPointStructureManager
         }
     }
 
+    private static bool _isDoubleClickHandling;
+
     public static void OnWindowBeforeDoubleClick(MSPowerPoint.Selection sel, ref bool cancel)
     {
+        if (_isDoubleClickHandling) return;
+        _isDoubleClickHandling = true;
         try
         {
             if (sel != null && sel.Type == MSPowerPoint.PpSelectionType.ppSelectionShapes && sel.ShapeRange.Count > 0)
@@ -128,6 +132,10 @@ public static partial class PowerPointStructureManager
             }
         }
         catch { }
+        finally
+        {
+            _isDoubleClickHandling = false;
+        }
     }
 
     private static (float Width, float Height) GetSlideDimensions(MSPowerPoint.Application app)
@@ -178,8 +186,7 @@ public static partial class PowerPointStructureManager
             var (left, top, newWidth, newHeight) = StructureMetadata.FitReplacementBounds(
                 oldShape.Left, oldShape.Top, oldShape.Width, oldShape.Height, pngBytes);
 
-            oldShape.Delete();
-
+            // Add-Then-Configure-Then-Delete: never lose the original shape if AddPicture fails.
             var newShape = slide.Shapes.AddPicture(
                 FileName: tempFile,
                 LinkToFile: MsoTriState.msoFalse,
@@ -190,6 +197,7 @@ public static partial class PowerPointStructureManager
                 Height: newHeight);
 
             ApplyShapeMetadata(newShape, newKet, newSmiles);
+            try { oldShape.Delete(); } catch { }
             if (selectNew)
             {
                 try { newShape.Select(); } catch { }
@@ -206,57 +214,65 @@ public static partial class PowerPointStructureManager
         if (!string.IsNullOrEmpty(smiles)) try { shape.Tags.Add("SMILES", smiles); } catch { }
     }
 
-    public static string? ExtractStructure(MSPowerPoint.Shape shape)
+    private readonly struct ShapeMetadataSnapshot
     {
-        try
-        {
-            if (StructureMetadata.IsMolstar(shape.AlternativeText, shape.Title))
-                return shape.AlternativeText;
-        }
-        catch { }
+        public string? AltText { get; }
+        public string? Title { get; }
+        public string? MolstarTag { get; }
+        public string? KetTag { get; }
+        public string? SmilesTag { get; }
 
-        try
+        public ShapeMetadataSnapshot(string? altText, string? title, string? molstarTag, string? ketTag, string? smilesTag)
         {
-            var molTag = shape.Tags["MOLSTAR"];
-            if (!string.IsNullOrWhiteSpace(molTag)) return shape.AlternativeText;
+            AltText = altText;
+            Title = title;
+            MolstarTag = molstarTag;
+            KetTag = ketTag;
+            SmilesTag = smilesTag;
         }
-        catch { }
 
-        try
-        {
-            var ketTag = shape.Tags["KET"];
-            if (!string.IsNullOrWhiteSpace(ketTag)) return ketTag.Trim();
-        }
-        catch { }
+        public bool IsMolstar =>
+            !string.IsNullOrWhiteSpace(MolstarTag) || StructureMetadata.IsMolstar(AltText, Title);
 
-        try
+        public string? ResolveStructure()
         {
-            var extracted = StructureMetadata.ExtractStructure(shape.AlternativeText, shape.Title);
+            if (IsMolstar) return AltText;
+            if (!string.IsNullOrWhiteSpace(KetTag)) return KetTag!.Trim();
+            var extracted = StructureMetadata.ExtractStructure(AltText, Title);
             if (!string.IsNullOrWhiteSpace(extracted)) return extracted;
+            if (!string.IsNullOrWhiteSpace(SmilesTag)) return SmilesTag!.Trim();
+            return null;
         }
-        catch { }
 
-        try
+        public string? ResolveSmiles()
         {
-            var smilesTag = shape.Tags["SMILES"];
-            if (!string.IsNullOrWhiteSpace(smilesTag)) return smilesTag.Trim();
+            if (!string.IsNullOrWhiteSpace(SmilesTag)) return SmilesTag!.Trim();
+            return StructureMetadata.ExtractSmiles(Title, AltText);
         }
-        catch { }
-
-        return null;
     }
 
-    public static string? ExtractSmiles(MSPowerPoint.Shape shape)
+    private static ShapeMetadataSnapshot ReadShapeMetadata(MSPowerPoint.Shape shape)
     {
+        string? alt = null, title = null, molTag = null, ketTag = null, smilesTag = null;
+        try { alt = shape.AlternativeText; } catch { }
+        try { title = shape.Title; } catch { }
         try
         {
-            var smilesTag = shape.Tags["SMILES"];
-            if (!string.IsNullOrWhiteSpace(smilesTag)) return smilesTag.Trim();
+            var tags = shape.Tags;
+            if (tags != null && tags.Count > 0)
+            {
+                try { molTag = tags["MOLSTAR"]; } catch { }
+                try { ketTag = tags["KET"]; } catch { }
+                try { smilesTag = tags["SMILES"]; } catch { }
+            }
         }
         catch { }
-
-        return StructureMetadata.ExtractSmiles(shape.Title, shape.AlternativeText);
+        return new ShapeMetadataSnapshot(alt, title, molTag, ketTag, smilesTag);
     }
+
+    public static string? ExtractStructure(MSPowerPoint.Shape shape) => ReadShapeMetadata(shape).ResolveStructure();
+
+    public static string? ExtractSmiles(MSPowerPoint.Shape shape) => ReadShapeMetadata(shape).ResolveSmiles();
 
     private static void GetSelectedShapeOrText(MSPowerPoint.Application app, out MSPowerPoint.Shape? shape, out string? selectedText)
     {
@@ -351,62 +367,96 @@ public static partial class PowerPointStructureManager
             "Could not generate SVG vector image from the selected structure.");
     }
 
+    public static void ApplyBatchStyle(MSPowerPoint.Application app, BatchStylePreset preset)
+        => ApplyBatchStyle(app, preset.Background, preset.Style, preset.Label);
+
     public static void ApplyBatchStyle(MSPowerPoint.Application app, string background, string style, string presetLabel)
     {
         try
         {
             if (app.Presentations.Count == 0)
             {
-                MoleculeNotification.NotifyWarning("Batch Style", "No active PowerPoint presentation found.");
+                MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "No active PowerPoint presentation found.");
                 return;
             }
 
             var opts = RenderOptions.Parse(background, style, null);
-            var shapesToUpdate = new System.Collections.Generic.List<MSPowerPoint.Shape>();
+            var shapesToUpdate = new System.Collections.Generic.List<(MSPowerPoint.Shape Shape, string RawStructure, string Smiles)>();
+            bool hasShapeSelection = false;
 
             try
             {
                 var sel = app.ActiveWindow?.Selection;
                 if (sel != null && sel.Type == MSPowerPoint.PpSelectionType.ppSelectionShapes && sel.ShapeRange.Count > 0)
                 {
+                    hasShapeSelection = true;
                     foreach (MSPowerPoint.Shape s in sel.ShapeRange)
                     {
-                        if (!StructureMetadata.IsMolstar(s.AlternativeText, s.Title) && !string.IsNullOrEmpty(ExtractStructure(s)))
-                            shapesToUpdate.Add(s);
+                        var meta = ReadShapeMetadata(s);
+                        if (!meta.IsMolstar)
+                        {
+                            var raw = meta.ResolveStructure();
+                            if (!string.IsNullOrEmpty(raw))
+                                shapesToUpdate.Add((s, raw!, meta.ResolveSmiles() ?? ""));
+                        }
                     }
                 }
             }
             catch { }
-            if (shapesToUpdate.Count == 0)
-            foreach (MSPowerPoint.Slide slide in app.ActivePresentation.Slides)
+
+            // Parity with Excel/Word: only scan the entire presentation when NO shapes are selected.
+            if (!hasShapeSelection)
             {
-                foreach (MSPowerPoint.Shape s in slide.Shapes)
+                foreach (MSPowerPoint.Slide slide in app.ActivePresentation.Slides)
                 {
-                    if (!StructureMetadata.IsMolstar(s.AlternativeText, s.Title) && !string.IsNullOrEmpty(ExtractStructure(s)))
-                        shapesToUpdate.Add(s);
+                    foreach (MSPowerPoint.Shape s in slide.Shapes)
+                    {
+                        var meta = ReadShapeMetadata(s);
+                        if (!meta.IsMolstar)
+                        {
+                            var raw = meta.ResolveStructure();
+                            if (!string.IsNullOrEmpty(raw))
+                                shapesToUpdate.Add((s, raw!, meta.ResolveSmiles() ?? ""));
+                        }
+                    }
                 }
             }
 
-            int updated = 0;
-            foreach (var s in shapesToUpdate)
+            if (shapesToUpdate.Count > 0)
             {
-                var raw = ExtractStructure(s);
-                var smiles = ExtractSmiles(s) ?? "";
-                if (!string.IsNullOrEmpty(raw) && MoleculeRenderer.TryRenderStructure(raw, opts, out var pngBytes, out var ket, out var resolvedSmiles) && pngBytes != null)
+                try { app.StartNewUndoEntry(); } catch { }
+            }
+
+            var renderCache = new System.Collections.Generic.Dictionary<string, (byte[] Png, string? Ket, string? Smiles)>(StringComparer.Ordinal);
+            int updated = 0;
+            foreach (var (s, raw, smiles) in shapesToUpdate)
+            {
+                if (!renderCache.TryGetValue(raw, out var rendered))
                 {
-                    ReplaceShape(s, ket ?? (raw!.TrimStart().StartsWith("{") ? raw : null), !string.IsNullOrEmpty(smiles) ? smiles : (resolvedSmiles ?? ""), pngBytes, selectNew: false);
-                    updated++;
+                    if (!MoleculeRenderer.TryRenderStructure(raw, opts, out var pngBytes, out var ket, out var resolvedSmiles) || pngBytes == null)
+                        continue;
+                    rendered = (pngBytes, ket, resolvedSmiles);
+                    renderCache[raw] = rendered;
                 }
+                ReplaceShape(
+                    s,
+                    rendered.Ket ?? (raw.TrimStart().StartsWith("{", StringComparison.Ordinal) ? raw : null),
+                    !string.IsNullOrEmpty(smiles) ? smiles : (rendered.Smiles ?? ""),
+                    rendered.Png,
+                    selectNew: false);
+                updated++;
             }
 
             if (updated > 0)
-                MoleculeNotification.NotifyCopied("Batch Style Applied", $"Updated {updated} structure(s) to {presetLabel}");
+                MoleculeNotification.NotifyCopied(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel}");
+            else if (hasShapeSelection)
+                MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "No 2D SMILES/KET structures found in the selected shape(s).");
             else
-                MoleculeNotification.NotifyWarning("Batch Style", "No SMILES/KET structures found in the active presentation.");
+                MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "No SMILES/KET structures found in the active presentation.");
         }
         catch (Exception ex)
         {
-            MoleculeNotification.NotifyWarning("Batch Style", "Error applying batch style: " + ex.Message);
+            MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "Error applying batch style: " + ex.Message);
         }
     }
 

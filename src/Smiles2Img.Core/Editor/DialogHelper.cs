@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -14,17 +15,53 @@ public static class DialogHelper
 {
     public const string AppTitle = "func_SMILES2IMG";
 
-    public static float GetDpiScale(Control control)
+    private const int LOGPIXELSX = 88;
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDC(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+    [DllImport("gdi32.dll")]
+    private static extern int GetDeviceCaps(IntPtr hdc, int nIndex);
+
+    public static float GetDpiScale(Control? control)
     {
         try
         {
-            using var g = control.CreateGraphics();
-            return Math.Max(1.0f, g.DpiX / 96.0f);
+            if (control != null && control.IsHandleCreated)
+            {
+                try
+                {
+                    uint winDpi = GetDpiForWindow(control.Handle);
+                    if (winDpi >= 96)
+                        return Math.Max(1.0f, winDpi / 96.0f);
+                }
+                catch { }
+            }
+
+            IntPtr hdc = GetDC(IntPtr.Zero);
+            if (hdc != IntPtr.Zero)
+            {
+                try
+                {
+                    int dpiX = GetDeviceCaps(hdc, LOGPIXELSX);
+                    if (dpiX >= 96)
+                        return Math.Max(1.0f, dpiX / 96.0f);
+                }
+                finally
+                {
+                    ReleaseDC(IntPtr.Zero, hdc);
+                }
+            }
         }
-        catch
-        {
-            return 1.0f;
-        }
+        catch { }
+
+        return 1.0f;
     }
 
     public static IWin32Window? ToOwner(IntPtr hwnd) =>
@@ -134,6 +171,7 @@ public static class DialogHelper
 
         var baseFont = SystemFonts.MessageBoxFont ?? Control.DefaultFont;
         var titleFont = new Font(baseFont.FontFamily, 12f, FontStyle.Bold);
+        container.Disposed += (_, _) => titleFont.Dispose();
         int titleH = TextRenderer.MeasureText("Ag", titleFont).Height + 4;
         int subH = TextRenderer.MeasureText("Ag", baseFont).Height + 4;
 
@@ -276,7 +314,17 @@ public static class DialogHelper
         }
 
         var hwnd = owner?.Handle ?? IntPtr.Zero;
-        var thread = new Thread(() => action(ToOwner(hwnd)));
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action(ToOwner(hwnd));
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Error("DialogHelper", "RunOnStaThread error: " + ex.Message);
+            }
+        });
         thread.SetApartmentState(ApartmentState.STA);
         thread.IsBackground = true;
         thread.Start();

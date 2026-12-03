@@ -427,7 +427,7 @@ public static class MoleculeActionHelper
                 MoleculeNotification.NotifyWarning("Molecular Weight", emptyWarning);
                 return;
             }
-            string mw = info.MolecularWeight.ToString("F2");
+            string mw = info.MolecularWeight.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
             SafeClipboard.SetText(mw);
             MoleculeNotification.NotifyCopied("Molecular Weight", $"{mw} g/mol");
         }

@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -19,6 +22,8 @@ namespace Smiles2Img.Editor;
 /// </summary>
 public static class EmbeddedAssetExtractor
 {
+    private static readonly ConcurrentDictionary<string, string> FingerprintCache = new(StringComparer.Ordinal);
+
     public static string EnsureExtracted(ref string? cachedFolder, string devSubfolderName, string cacheSubfolderName, string resourceName)
     {
         if (cachedFolder != null && File.Exists(Path.Combine(cachedFolder, "index.html")))
@@ -42,38 +47,83 @@ public static class EmbeddedAssetExtractor
         var assembly = typeof(EmbeddedAssetExtractor).Assembly;
         var currentVersion = GetBundleFingerprint(resourceName, assembly);
 
-        var needsExtract = !File.Exists(indexPath) ||
-                           !File.Exists(manifestPath) ||
-                           !string.Equals(File.ReadAllText(manifestPath).Trim(), currentVersion, StringComparison.OrdinalIgnoreCase);
-
-        if (needsExtract)
+        if (IsUpToDate(indexPath, manifestPath, currentVersion))
         {
-            Directory.CreateDirectory(targetDir);
-            using var stream = assembly.GetManifestResourceStream(resourceName);
-            if (stream != null)
-            {
-                using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-                foreach (var entry in archive.Entries)
-                {
-                    var destPath = Path.Combine(targetDir, entry.FullName);
-                    var dir = Path.GetDirectoryName(destPath);
-                    if (!string.IsNullOrEmpty(dir))
-                        Directory.CreateDirectory(dir);
+            cachedFolder = targetDir;
+            return targetDir;
+        }
 
-                    if (string.IsNullOrEmpty(entry.Name)) continue;
-                    entry.ExtractToFile(destPath, overwrite: true);
-                }
-                try { File.WriteAllText(manifestPath, currentVersion); } catch { }
+        Mutex? mutex = null;
+        bool acquired = false;
+        try
+        {
+            mutex = new Mutex(false, $"Local\\Smiles2Img_AssetExtract_{cacheSubfolderName}");
+            try
+            {
+                acquired = mutex.WaitOne(TimeSpan.FromSeconds(15));
             }
+            catch (AbandonedMutexException)
+            {
+                acquired = true;
+            }
+
+            if (!IsUpToDate(indexPath, manifestPath, currentVersion))
+            {
+                Directory.CreateDirectory(targetDir);
+                using var stream = assembly.GetManifestResourceStream(resourceName);
+                if (stream != null)
+                {
+                    using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+                    foreach (var entry in archive.Entries)
+                    {
+                        var destPath = Path.Combine(targetDir, entry.FullName);
+                        var dir = Path.GetDirectoryName(destPath);
+                        if (!string.IsNullOrEmpty(dir))
+                            Directory.CreateDirectory(dir);
+
+                        if (string.IsNullOrEmpty(entry.Name)) continue;
+                        entry.ExtractToFile(destPath, overwrite: true);
+                    }
+                    try { File.WriteAllText(manifestPath, currentVersion); } catch { }
+                }
+            }
+        }
+        finally
+        {
+            if (acquired && mutex != null)
+            {
+                try { mutex.ReleaseMutex(); } catch { }
+            }
+            mutex?.Dispose();
         }
 
         cachedFolder = targetDir;
         return targetDir;
     }
 
+    private static bool IsUpToDate(string indexPath, string manifestPath, string currentVersion)
+    {
+        try
+        {
+            return File.Exists(indexPath) &&
+                   File.Exists(manifestPath) &&
+                   string.Equals(File.ReadAllText(manifestPath).Trim(), currentVersion, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     public static string GetBundleFingerprint(string resourceName, Assembly? assembly = null)
     {
         assembly ??= typeof(EmbeddedAssetExtractor).Assembly;
+        var cacheKey = (assembly.FullName ?? "") + "|" + resourceName;
+        return FingerprintCache.GetOrAdd(cacheKey, _ => ComputeBundleFingerprint(resourceName, assembly));
+    }
+
+    private static string ComputeBundleFingerprint(string resourceName, Assembly assembly)
+    {
         var asmVersion = assembly.GetName().Version?.ToString() ?? "1.0.0.0";
         try
         {
@@ -103,9 +153,13 @@ public static class EmbeddedAssetExtractor
 /// <summary>
 /// Shared WebView2 host initialization, DPI window sizing, viewport preview capture,
 /// and JS string escaping helpers used by KetcherForm and MolstarForm.
+/// Shares a single CoreWebView2Environment per Office host process to halve Chromium memory overhead.
 /// </summary>
 internal static class WebView2HostHelper
 {
+    private static CoreWebView2Environment? _processSharedEnvironment;
+    private static int _tempCleanupScheduled;
+
     public static void ApplyDpiScaledWindowBounds(Form form, int targetBaseW, int targetBaseH, int minClientW, int minClientH)
     {
         float dpiScale = DialogHelper.GetDpiScale(form);
@@ -119,36 +173,37 @@ internal static class WebView2HostHelper
 
     public static async Task<CoreWebView2Environment> InitializeWebViewCoreAsync(
         WebView2 webView,
-        CoreWebView2Environment? sharedEnv,
-        string procFolderSuffix,
-        string tempPrefix,
         string virtualHostName,
         string assetFolder)
     {
         NativeIndigo.EnsureWebView2Loader();
+        ScheduleOrphanedTempFolderCleanup();
 
         var baseUserDataFolder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Smiles2Img", "WebView2UserData");
         Directory.CreateDirectory(baseUserDataFolder);
 
-        // Isolate per host process (Excel / Word / PowerPoint) to prevent lock contention
-        string procName = Process.GetCurrentProcess().ProcessName + procFolderSuffix;
+        // One shared Chromium browser environment per Office host process (Excel / Word / PowerPoint)
+        // serves both Ketcher (ketcher.local) and Mol* (molstar.local) without duplicating Chromium processes.
+        string procName = Process.GetCurrentProcess().ProcessName;
         var procUserDataFolder = Path.Combine(baseUserDataFolder, procName);
         Directory.CreateDirectory(procUserDataFolder);
 
         try
         {
-            sharedEnv ??= await CoreWebView2Environment.CreateAsync(null, procUserDataFolder, null);
-            await webView.EnsureCoreWebView2Async(sharedEnv);
+            _processSharedEnvironment ??= await CoreWebView2Environment.CreateAsync(null, procUserDataFolder, null);
+            await webView.EnsureCoreWebView2Async(_processSharedEnvironment);
         }
-        catch (Exception ex) when (ex.HResult == unchecked((int)0x800700AA) || ex.Message.Contains("0x800700AA") || ex.Message.IndexOf("in use", StringComparison.OrdinalIgnoreCase) >= 0)
+        catch (Exception ex) when (ex.HResult == unchecked((int)0x800700AA) ||
+                                   ex.Message.Contains("0x800700AA") ||
+                                   ex.Message.IndexOf("in use", StringComparison.OrdinalIgnoreCase) >= 0)
         {
             // Fallback to a dedicated unique session directory if locked by an orphaned browser process
-            string fallbackFolder = Path.Combine(Path.GetTempPath(), tempPrefix + procName + "_" + Guid.NewGuid().ToString("N"));
+            string fallbackFolder = Path.Combine(Path.GetTempPath(), "Smiles2Img_WV2_" + procName + "_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(fallbackFolder);
-            sharedEnv = await CoreWebView2Environment.CreateAsync(null, fallbackFolder, null);
-            await webView.EnsureCoreWebView2Async(sharedEnv);
+            _processSharedEnvironment = await CoreWebView2Environment.CreateAsync(null, fallbackFolder, null);
+            await webView.EnsureCoreWebView2Async(_processSharedEnvironment);
         }
 
         webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
@@ -159,7 +214,32 @@ internal static class WebView2HostHelper
             assetFolder,
             CoreWebView2HostResourceAccessKind.Allow);
 
-        return sharedEnv;
+        return _processSharedEnvironment;
+    }
+
+    private static void ScheduleOrphanedTempFolderCleanup()
+    {
+        if (Interlocked.Exchange(ref _tempCleanupScheduled, 1) != 0)
+            return;
+
+        ThreadPool.QueueUserWorkItem(_ =>
+        {
+            try
+            {
+                var cutoff = DateTime.UtcNow.AddDays(-1);
+                var tempRoot = Path.GetTempPath();
+                foreach (var dir in Directory.GetDirectories(tempRoot, "Smiles2Img_WV2_*"))
+                {
+                    try
+                    {
+                        if (Directory.GetLastWriteTimeUtc(dir) < cutoff)
+                            Directory.Delete(dir, recursive: true);
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+        });
     }
 
     public static async Task<byte[]?> TryCaptureViewportPngAsync(WebView2 webView)
@@ -180,10 +260,22 @@ internal static class WebView2HostHelper
     public static string EscapeJs(string? s)
     {
         if (string.IsNullOrEmpty(s)) return "";
-        return s!.Replace("\\", "\\\\")
-                .Replace("'", "\\'")
-                .Replace("\"", "\\\"")
-                .Replace("\r", "")
-                .Replace("\n", "\\n");
+        var sb = new StringBuilder(s!.Length + 16);
+        foreach (char ch in s)
+        {
+            switch (ch)
+            {
+                case '\\': sb.Append("\\\\"); break;
+                case '\'': sb.Append("\\'"); break;
+                case '"': sb.Append("\\\""); break;
+                case '\r': break;
+                case '\n': sb.Append("\\n"); break;
+                case '\t': sb.Append("\\t"); break;
+                case '\u2028': sb.Append("\\u2028"); break;
+                case '\u2029': sb.Append("\\u2029"); break;
+                default: sb.Append(ch); break;
+            }
+        }
+        return sb.ToString();
     }
 }

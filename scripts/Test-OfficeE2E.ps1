@@ -530,31 +530,43 @@ try {
     }
     Write-Host "  [PASS] Excel =NAME2IMG.FLOAT(""Caffeine"") rendered live floating picture (Shapes=$shapesBeforeNameImg -> $shapesAfterNameImg)" -ForegroundColor Green
 
-    # Test 3F: Live SDF Import (11-column medicinal chemistry table with TPSA)
-    $tempSdfIn = Join-Path ([System.IO.Path]::GetTempPath()) ("smiles2img_e2e_in_" + [Guid]::NewGuid().ToString("N") + ".sdf")
+    # Test 3F: Live =SMILES2IMG() and =SMILES2IMG.FLOAT() Reaction SMILES (>>) rendering
+    $shapesBeforeRxn = [int](Invoke-ComRetry { $ws.Shapes.Count })
+    Invoke-ComRetry { $ws.Range("C4").RowHeight = 90 }
+    Invoke-ComRetry { $ws.Range("C4").ColumnWidth = 28 }
+    Invoke-ComRetry { $ws.Range("C4").Formula = '=SMILES2IMG("CC(=O)O.OCC>>CC(=O)OCC.O")' }
+    Invoke-ComRetry { $ws.Range("C5").Formula = '=SMILES2IMG(">>")' }
+    Invoke-ComRetry { $ws.Range("D4").Formula = '=SMILES2IMG.FLOAT("CC(=O)O.OCC>[H+]>CC(=O)OCC.O")' }
+    Start-Sleep -Seconds 3
+    $rxnHasRich = $false
+    try { $rxnHasRich = [bool](Invoke-ComRetry { $ws.Range("C4").HasRichDataType }) } catch {}
+    $rxnText = ([string](Invoke-ComRetry { $ws.Range("C4").Text })).Trim()
+    $rxnCachedInStore = $false
     try {
-        $r1 = New-Object Smiles2Img.Rendering.SdfRecord
-        $r1.Name = "Aspirin"
-        $r1.Smiles = $aspirinSmiles
-        $r2 = New-Object Smiles2Img.Rendering.SdfRecord
-        $r2.Name = "Compound_Custom_1"
-        $r2.Smiles = "CCO"
-        [Smiles2Img.Rendering.SdfManager]::WriteSdfFile($tempSdfIn, [Smiles2Img.Rendering.SdfRecord[]]@($r1, $r2))
-
-        $wsSdf = Invoke-ComRetry { $wb.Worksheets.Add() }
-        Invoke-ComRetry { [void]$wsSdf.Activate() }
-        $importedCount = [Smiles2Img.KetcherEditor]::ImportSdfFromFile($excel, $tempSdfIn)
-        if ($importedCount -ne 2) { throw "Excel ImportSdfFromFile expected 2 imported rows, got $importedCount" }
-        Start-Sleep -Milliseconds 500
-        $hdr8 = [string](Invoke-ComRetry { $wsSdf.Cells.Item(1, 8).Value2 })
-        $fml8 = [string](Invoke-ComRetry { $wsSdf.Cells.Item(2, 8).Formula })
-        if ($hdr8 -ne "TPSA" -or $fml8 -ne "=SMILES2TPSA(C2)") {
-            throw "Excel ImportSdfFromFile expected TPSA column 8 formula, got: $hdr8 / $fml8"
+        $storeSheet = $wb.Worksheets.Item("__SMILES2IMG")
+        $storeUsed = $storeSheet.UsedRange
+        for ($r = 2; $r -le $storeUsed.Rows.Count; $r++) {
+            if ([string]($storeSheet.Cells.Item($r, 3).Value2) -eq "CC(=O)O.OCC>>CC(=O)OCC.O") {
+                $rxnCachedInStore = $true
+                break
+            }
         }
-        Write-Host "  [PASS] Excel Live SDF Import generated 11-column live formula table (2 records)" -ForegroundColor Green
-    } finally {
-        Remove-Item -LiteralPath $tempSdfIn -Force -ErrorAction SilentlyContinue
+    } catch {}
+    if (-not ($rxnHasRich -and $rxnCachedInStore) -and -not $rxnText.StartsWith("Needs Excel")) {
+        throw "Excel =SMILES2IMG reaction SMILES failed! HasRichDataType=$rxnHasRich, CachedInStore=$rxnCachedInStore, Text='$rxnText'"
     }
+    $emptyRxnHasRich = $false
+    try { $emptyRxnHasRich = [bool](Invoke-ComRetry { $ws.Range("C5").HasRichDataType }) } catch {}
+    $emptyRxnText = ([string](Invoke-ComRetry { $ws.Range("C5").Text })).Trim()
+    if ($emptyRxnHasRich -or $emptyRxnText -ne "#VALUE!") {
+        throw "Excel =SMILES2IMG("">>"") should return #VALUE! without RichData! HasRichDataType=$emptyRxnHasRich, Text='$emptyRxnText'"
+    }
+    $shapesAfterRxn = [int](Invoke-ComRetry { $ws.Shapes.Count })
+    $floatRxnText = ([string](Invoke-ComRetry { $ws.Range("D4").Text })).Trim()
+    if ($shapesAfterRxn -le $shapesBeforeRxn -or $floatRxnText -ne "") {
+        throw "Excel =SMILES2IMG.FLOAT reaction SMILES failed! Shapes=$shapesBeforeRxn->$shapesAfterRxn, Text='$floatRxnText'"
+    }
+    Write-Host "  [PASS] Excel =SMILES2IMG() & .FLOAT() rendered live reaction SMILES (>>) cleanly (RichData=$rxnHasRich, Cached=$rxnCachedInStore, EmptyRxn='#VALUE!', Shapes=$shapesBeforeRxn -> $shapesAfterRxn)" -ForegroundColor Green
 
     # Test 3G: Excel Cross-Host Parity (Plain-text 'Aspirin' Copy KET + InChI ActiveCell QuickInsert)
     Invoke-ComRetry { [void]$ws.Activate() }

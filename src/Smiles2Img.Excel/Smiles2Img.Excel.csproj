@@ -5,9 +5,12 @@
     <RootNamespace>Smiles2Img</RootNamespace>
     <ExcelAddInName>func_SMILES2IMG</ExcelAddInName>
     <ExcelAddInUseVersionAsOutputVersion>true</ExcelAddInUseVersionAsOutputVersion>
-    <Description>Chemical structure formulas, Ketcher 2D editor, Mol* 3D viewer, and SDF/property tools for Excel.</Description>
-    <ExcelDnaCreate32BitAddIn>true</ExcelDnaCreate32BitAddIn>
-    <ExcelDnaCreate64BitAddIn>true</ExcelDnaCreate64BitAddIn>
+    <Description>Chemical structure formulas, Ketcher 2D editor, Mol* 3D viewer, and molecular property tools for Excel.</Description>
+    <NativeBitness Condition="'$(NativeBitness)' == ''">All</NativeBitness>
+    <ExcelDnaCreate32BitAddIn Condition="'$(NativeBitness)' != 'x64'">true</ExcelDnaCreate32BitAddIn>
+    <ExcelDnaCreate32BitAddIn Condition="'$(NativeBitness)' == 'x64'">false</ExcelDnaCreate32BitAddIn>
+    <ExcelDnaCreate64BitAddIn Condition="'$(NativeBitness)' != 'x86'">true</ExcelDnaCreate64BitAddIn>
+    <ExcelDnaCreate64BitAddIn Condition="'$(NativeBitness)' == 'x86'">false</ExcelDnaCreate64BitAddIn>
     <ExcelDnaPackNativeLibraryDependencies>false</ExcelDnaPackNativeLibraryDependencies>
   </PropertyGroup>
 
@@ -33,8 +36,9 @@
     <ItemGroup>
       <Notice Include="$(MSBuildThisFileDirectory)../../THIRD_PARTY_NOTICES.md" />
     </ItemGroup>
-    <MakeDir Directories="$(DistributionRoot)/x86;$(DistributionRoot)/x64" />
-    <Copy SourceFiles="$(TargetDir)publish/Smiles2Img-AddIn-packed.xll;@(Notice)" DestinationFolder="$(DistributionRoot)/x86" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="$(TargetDir)publish/Smiles2Img-AddIn64-packed.xll;@(Notice)" DestinationFolder="$(DistributionRoot)/x64" SkipUnchangedFiles="true" />
+    <MakeDir Directories="$(DistributionRoot)/x86" Condition="'$(NativeBitness)' != 'x64'" />
+    <MakeDir Directories="$(DistributionRoot)/x64" Condition="'$(NativeBitness)' != 'x86'" />
+    <Copy SourceFiles="$(TargetDir)publish/Smiles2Img-AddIn-packed.xll;@(Notice)" DestinationFolder="$(DistributionRoot)/x86" SkipUnchangedFiles="true" Condition="'$(NativeBitness)' != 'x64'" />
+    <Copy SourceFiles="$(TargetDir)publish/Smiles2Img-AddIn64-packed.xll;@(Notice)" DestinationFolder="$(DistributionRoot)/x64" SkipUnchangedFiles="true" Condition="'$(NativeBitness)' != 'x86'" />
   </Target>
 </Project>

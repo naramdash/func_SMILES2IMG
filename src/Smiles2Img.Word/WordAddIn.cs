@@ -18,7 +18,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
 {
     private MSWord.Application? wordApp;
     private MSWord.ApplicationEvents4_Event? wordEvents;
-    private IRibbonUI? ribbon;
+    private object? addInInst;
     private ThreadMouseDoubleClickHook? mouseHook;
 
     public void OnConnection(object Application, ext_ConnectMode ConnectMode, object AddInInst, ref Array custom)
@@ -26,6 +26,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             wordApp = (MSWord.Application)Application;
+            addInInst = AddInInst;
             try
             {
                 if (AddInInst != null)
@@ -50,6 +51,9 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
     {
         try
         {
+            try { PooledWebView2DialogForm.DisposeAllPooled(); } catch { }
+            try { Smiles2Img.Rendering.PubChemResolver.FlushDirtyCaches(); } catch { }
+
             mouseHook?.Dispose();
             mouseHook = null;
 
@@ -58,7 +62,17 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
                 wordEvents.WindowBeforeDoubleClick -= WordStructureManager.OnWindowBeforeDoubleClick;
                 wordEvents = null;
             }
-            wordApp = null;
+            if (addInInst != null)
+            {
+                try { ((dynamic)addInInst).Object = null; } catch { }
+                try { if (Marshal.IsComObject(addInInst)) Marshal.ReleaseComObject(addInInst); } catch { }
+                addInInst = null;
+            }
+            if (wordApp != null)
+            {
+                try { if (Marshal.IsComObject(wordApp)) Marshal.ReleaseComObject(wordApp); } catch { }
+                wordApp = null;
+            }
         }
         catch { }
     }
@@ -77,249 +91,125 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
 
     public string GetCustomUI(string RibbonID)
     {
-        return $@"<customUI xmlns=""http://schemas.microsoft.com/office/2009/07/customui"" onLoad=""OnRibbonLoad"">
-  <ribbon>
-    <tabs>
-      <tab id=""tabSmiles"" label=""SMILES"">
-        <group id=""grpInsertMolecules"" label=""Insert Structure"">
-          <button id=""btnInsertMolecule""
-                  label=""Insert / Edit Structure""
-                  screentip=""EPAM Ketcher Molecule Editor""
-                  supertip=""Open Ketcher web editor to draw chemical structures and insert into the document.""
-                  imageMso=""PensGallery""
-                  size=""large""
-                  onAction=""OnInsertMolecule"" />
-          <button id=""btnInsertMolstar""
-                  label=""3D Structure (Mol*)""
-                  screentip=""Mol* 3D Macromolecular Viewer""
-                  supertip=""Open Mol* 3D viewer to render macromolecular structures (PDB/AlphaFold/CIF/SDF) as interactive 3D models or publication images.""
-                  imageMso=""Insert3DModelFromFile""
-                  size=""large""
-                  onAction=""OnInsertMolstar"" />
-          <button id=""btnQuickInsert""
-                  label=""Paste Structure""
-                  screentip=""Paste Structure from Selection or Clipboard""
-                  supertip=""Convert highlighted or clipboard SMILES, InChI, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor.""
-                  imageMso=""Paste""
-                  size=""large""
-                  onAction=""OnQuickInsert"" />
-        </group>
-        <group id=""grpStructureTools"" label=""Structure Tools"">
-          <button id=""btnCopySmiles""
-                  label=""Copy SMILES""
-                  screentip=""Copy SMILES of Selected Molecule""
-                  supertip=""Extract SMILES string from the selected molecule and copy it to the clipboard.""
-                  imageMso=""Copy""
-                  size=""large""
-                  onAction=""OnCopySmiles"" />
-          <button id=""btnCopyInchi""
-                  label=""Copy InChI""
-                  screentip=""Copy IUPAC InChI""
-                  supertip=""Extract or convert the selected molecular structure into an IUPAC InChI string and copy to clipboard.""
-                  imageMso=""SignatureLineInsert""
-                  size=""large""
-                  onAction=""OnCopyInchi"" />
-          <button id=""btnCopyKet""
-                  label=""Copy KET""
-                  screentip=""Copy Canvas Data (KET)""
-                  supertip=""Extracts or converts the selected molecule image into native Ketcher JSON (KET) and copies it to the clipboard.""
-                  imageMso=""Copy""
-                  size=""large""
-                  onAction=""OnCopyKet"" />
-          <button id=""btnWordCopySvg""
-                  label=""Copy SVG""
-                  screentip=""Copy Scalable Vector Graphics (SVG)""
-                  supertip=""Renders the selected molecule or reaction into crisp vector SVG and copies it to the clipboard for Office 365, Illustrator, Inkscape, or HTML.""
-                  imageMso=""CopyPicture""
-                  size=""large""
-                  onAction=""OnCopySvg"" />
-{RibbonXmlBuilder.BuildRibbonMoleculeInfoMenu("Word")}
-{RibbonXmlBuilder.BuildRibbonBatchStyleMenu(
-    "menuRibbonWordBatchStyle",
-    "Batch Normalize Document Molecule Styles",
-    "Convert all molecular structures in the active Word document to a unified style preset.",
-    "btnWordBatchStyleColorTrans",
-    "btnWordBatchStyleBw",
-    "btnWordBatchStyleWhiteBg",
-    "btnWordBatchStyleDark")}
-        </group>
-{RibbonXmlBuilder.BuildRibbonAboutGroup("grpWordAbout", "btnWordOpenDocs", "btnWordAbout", "Word")}
-      </tab>
-    </tabs>
-  </ribbon>
-  <contextMenus>
-{RibbonXmlBuilder.BuildObjectContextMenu(
-    "ContextMenuInlinePicture",
-    "menuContextWordInline",
-    "btnContextInline",
-    "sepContextWordInline",
-    "menuContextInlineMoleculeInfo",
-    "Inline",
-    "sepContextInline")}
-{RibbonXmlBuilder.BuildObjectContextMenu(
-    "ContextMenuPicture",
-    "menuContextWordPicture",
-    "btnContextPicture",
-    "sepContextWordPicture",
-    "menuContextPictureMoleculeInfo",
-    "Picture",
-    "sepContextPicture")}
-{RibbonXmlBuilder.BuildObjectContextMenu(
-    "ContextMenuShape",
-    "menuContextWordShape",
-    "btnContextShape",
-    "sepContextWordShape",
-    "menuContextShapeMoleculeInfo",
-    "Shape",
-    "sepContextShape")}
-{RibbonXmlBuilder.BuildTextOrTableContextMenu(
-    "ContextMenuText",
-    "menuContextWordText",
-    "btnContextText",
-    "sepContextWordText",
-    "menuContextWordTextMoleculeInfo",
-    "Text",
-    "sepContextText")}
-{RibbonXmlBuilder.BuildTextOrTableContextMenu(
-    "ContextMenuTable",
-    "menuContextWordTable",
-    "btnContextTable",
-    "sepContextWordTable",
-    "menuContextWordTableMoleculeInfo",
-    "Table",
-    "sepContextTable")}
-  </contextMenus>
-</customUI>";
+        return RibbonXmlBuilder.BuildCustomUiDocument(
+            onLoad: "OnRibbonLoad",
+            tabGroups:
+            [
+                RibbonXmlBuilder.BuildOfficeInsertGroup(
+                    insertSupertip: "Open Ketcher web editor to draw chemical structures and insert into the document.",
+                    molstarScreentip: "Mol* 3D Macromolecular Viewer",
+                    molstarSupertip: "Open Mol* 3D viewer to render macromolecular structures (PDB/AlphaFold/CIF/SDF) as interactive 3D models or publication images.",
+                    quickInsertScreentip: "Paste Structure from Selection or Clipboard",
+                    quickInsertSupertip: "Convert highlighted or clipboard SMILES, InChI, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                RibbonXmlBuilder.BuildRibbonStructureToolsGroup(new StructureToolsGroupSpec
+                {
+                    AppTag = "Word",
+                    CopySmilesScreentip = "Copy SMILES of Selected Molecule",
+                    CopySmilesSupertip = "Extract SMILES string from the selected molecule and copy it to the clipboard.",
+                    CopyInchiSupertip = "Extract or convert the selected molecular structure into an IUPAC InChI string and copy to clipboard.",
+                    CopyKetSupertip = "Extracts or converts the selected molecule image into native Ketcher JSON (KET) and copies it to the clipboard.",
+                    CopySvgBtnId = "btnWordCopySvg",
+                    CopySvgScreentip = "Copy Scalable Vector Graphics (SVG)",
+                    CopySvgSupertip = "Renders the selected molecule or reaction into crisp vector SVG and copies it to the clipboard for Office 365, Illustrator, Inkscape, or HTML.",
+                    BatchStyle = new BatchStyleMenuSpec
+                    {
+                        MenuId = "menuRibbonWordBatchStyle",
+                        Screentip = "Batch Normalize Document Molecule Styles",
+                        Supertip = "Convert all molecular structures in the active Word document to a unified style preset.",
+                        ColorBtnId = "btnWordBatchStyleColorTrans",
+                        BwBtnId = "btnWordBatchStyleBw",
+                        WhiteBgBtnId = "btnWordBatchStyleWhiteBg",
+                        DarkBtnId = "btnWordBatchStyleDark"
+                    }
+                }),
+                RibbonXmlBuilder.BuildRibbonAboutGroup("grpWordAbout", "btnWordOpenDocs", "btnWordAbout", "Word")
+            ],
+            contextMenus:
+            [
+                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
+                {
+                    ContextMenuIdMso = "ContextMenuInlinePicture",
+                    MenuId = "menuContextWordInline",
+                    BtnPrefix = "btnContextInline",
+                    SepPrefix = "sepContextWordInline",
+                    InfoMenuId = "menuContextInlineMoleculeInfo",
+                    InfoPrefix = "Inline",
+                    OuterSeparatorId = "sepContextInline"
+                }),
+                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
+                {
+                    ContextMenuIdMso = "ContextMenuPicture",
+                    MenuId = "menuContextWordPicture",
+                    BtnPrefix = "btnContextPicture",
+                    SepPrefix = "sepContextWordPicture",
+                    InfoMenuId = "menuContextPictureMoleculeInfo",
+                    InfoPrefix = "Picture",
+                    OuterSeparatorId = "sepContextPicture"
+                }),
+                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
+                {
+                    ContextMenuIdMso = "ContextMenuShape",
+                    MenuId = "menuContextWordShape",
+                    BtnPrefix = "btnContextShape",
+                    SepPrefix = "sepContextWordShape",
+                    InfoMenuId = "menuContextShapeMoleculeInfo",
+                    InfoPrefix = "Shape",
+                    OuterSeparatorId = "sepContextShape"
+                }),
+                RibbonXmlBuilder.BuildTextOrTableContextMenu(new ContextMenuSpec
+                {
+                    ContextMenuIdMso = "ContextMenuText",
+                    MenuId = "menuContextWordText",
+                    BtnPrefix = "btnContextText",
+                    SepPrefix = "sepContextWordText",
+                    InfoMenuId = "menuContextWordTextMoleculeInfo",
+                    InfoPrefix = "Text",
+                    OuterSeparatorId = "sepContextText"
+                }),
+                RibbonXmlBuilder.BuildTextOrTableContextMenu(new ContextMenuSpec
+                {
+                    ContextMenuIdMso = "ContextMenuTable",
+                    MenuId = "menuContextWordTable",
+                    BtnPrefix = "btnContextTable",
+                    SepPrefix = "sepContextWordTable",
+                    InfoMenuId = "menuContextWordTableMoleculeInfo",
+                    InfoPrefix = "Table",
+                    OuterSeparatorId = "sepContextTable"
+                })
+            ]);
     }
 
-    public void OnRibbonLoad(IRibbonUI ribbonUI)
-    {
-        ribbon = ribbonUI;
-    }
+    public void OnRibbonLoad(IRibbonUI ribbonUI) { }
 
-    public void OnInsertMolecule(IRibbonControl control)
+    private void RunSafe(Action<MSWord.Application> action)
     {
         if (wordApp == null) return;
-        WordStructureManager.InsertMolecule(wordApp);
+        try { action(wordApp); }
+        catch (Exception ex) { DiagnosticLog.Error("WordAddIn", "Ribbon error: " + ex.Message); }
     }
 
-    public void OnInsertMolstar(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.InsertMolstarStructure(wordApp);
-    }
+    public void OnInsertMolecule(IRibbonControl control) => RunSafe(WordStructureManager.InsertMolecule);
+    public void OnInsertMolstar(IRibbonControl control) => RunSafe(WordStructureManager.InsertMolstarStructure);
+    public void OnQuickInsert(IRibbonControl control) => RunSafe(WordStructureManager.QuickInsertFromSelectionOrClipboard);
+    public void OnCopySmiles(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeSmiles);
+    public void OnCopyInchi(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeInchi);
+    public void OnCopyKet(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeKet);
+    public void OnCopySvg(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeSvg);
 
-    public void OnQuickInsert(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.QuickInsertFromSelectionOrClipboard(wordApp);
-    }
+    public void OnBatchStyleColorTrans(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyBatchStyle(a, BatchStylePresets.ColorTrans));
+    public void OnBatchStyleBw(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyBatchStyle(a, BatchStylePresets.Bw));
+    public void OnBatchStyleWhiteBg(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyBatchStyle(a, BatchStylePresets.WhiteBg));
+    public void OnBatchStyleDark(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyBatchStyle(a, BatchStylePresets.Dark));
 
-    public void OnEditMolecule(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.EditSelectedMolecule(wordApp);
-    }
-
-    public void OnEditMolstar(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.EditSelectedMolstar(wordApp);
-    }
-
-    public void OnCopySmiles(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.CopySelectedMoleculeSmiles(wordApp);
-    }
-
-    public void OnCopyInchi(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.CopySelectedMoleculeInchi(wordApp);
-    }
-
-    public void OnCopyKet(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.CopySelectedMoleculeKet(wordApp);
-    }
-
-    public void OnCopySvg(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.CopySelectedMoleculeSvg(wordApp);
-    }
-
-    public void OnBatchStyleColorTrans(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.ApplyBatchStyle(wordApp, "trans", "color", "Standard Color (Transparent)");
-    }
-
-    public void OnBatchStyleBw(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.ApplyBatchStyle(wordApp, "trans", "bw", "Publication B&W");
-    }
-
-    public void OnBatchStyleWhiteBg(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.ApplyBatchStyle(wordApp, "white", "color", "White Background");
-    }
-
-    public void OnBatchStyleDark(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.ApplyBatchStyle(wordApp, "trans", "white", "Dark Mode (White Ink)");
-    }
-
-    public void OnCopyMoleculeInfo(IRibbonControl control)
-    {
-        if (wordApp == null) return;
-        WordStructureManager.CopySelectedMoleculeInfo(wordApp);
-    }
-
-    public void OnCopySubstanceName(IRibbonControl control)
-    {
-        if (wordApp != null) WordStructureManager.CopySelectedSubstanceName(wordApp);
-    }
-
-    public void OnCopyFormula(IRibbonControl control)
-    {
-        if (wordApp != null) WordStructureManager.CopySelectedFormula(wordApp);
-    }
-
-    public void OnCopyMolecularWeight(IRibbonControl control)
-    {
-        if (wordApp != null) WordStructureManager.CopySelectedMolecularWeight(wordApp);
-    }
-
-    public void OnCopyInchiKey(IRibbonControl control)
-    {
-        if (wordApp != null) WordStructureManager.CopySelectedInchiKey(wordApp);
-    }
-
-    public void OnCopyAllSummary(IRibbonControl control)
-    {
-        if (wordApp != null) WordStructureManager.CopySelectedAllSummary(wordApp);
-    }
-
-    public void OnCopyMultiLine(IRibbonControl control)
-    {
-        if (wordApp != null) WordStructureManager.CopySelectedMultiLine(wordApp);
-    }
-
-    public void OnCopyTsvRow(IRibbonControl control)
-    {
-        if (wordApp != null) WordStructureManager.CopySelectedTsvRow(wordApp);
-    }
-
-    public void OnCopyMarkdown(IRibbonControl control)
-    {
-        if (wordApp != null) WordStructureManager.CopySelectedMarkdown(wordApp);
-    }
+    public void OnCopyMoleculeInfo(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeInfo);
+    public void OnCopySubstanceName(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedSubstanceName);
+    public void OnCopyFormula(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedFormula);
+    public void OnCopyMolecularWeight(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMolecularWeight);
+    public void OnCopyInchiKey(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedInchiKey);
+    public void OnCopyAllSummary(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedAllSummary);
+    public void OnCopyMultiLine(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMultiLine);
+    public void OnCopyTsvRow(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedTsvRow);
+    public void OnCopyMarkdown(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMarkdown);
 
     public void OnOpenDocs(IRibbonControl control)
         => DialogHelper.OpenUrl(AboutDialog.GetDocsUrl("Word"));

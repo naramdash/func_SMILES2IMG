@@ -4,6 +4,8 @@
     <AssemblyName>Smiles2Img.Core</AssemblyName>
     <RootNamespace>Smiles2Img</RootNamespace>
     <Description>func_SMILES2IMG shared cheminformatics, Ketcher 2D, and Mol* 3D core engine.</Description>
+    <!-- Default 'All' embeds both x64 and x86 native DLLs for local development; release packaging passes x64 or x86 to cut size ~38%. -->
+    <NativeBitness Condition="'$(NativeBitness)' == ''">All</NativeBitness>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,6 +18,7 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
+    <Reference Include="System.Net.Http" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
@@ -25,13 +28,17 @@
     <EmbeddedResource Include="assets/molstar.zip" LogicalName="Smiles2Img.Molstar.zip" />
     <EmbeddedResource Include="$(PkgIndigo_Net)/runtimes/win-x64/native/*.dll"
                       Exclude="$(PkgIndigo_Net)/runtimes/win-x64/native/bingo-nosql.dll"
-                      LogicalName="Smiles2Img.Native.x64.%(Filename)%(Extension)" />
+                      LogicalName="Smiles2Img.Native.x64.%(Filename)%(Extension)"
+                      Condition="'$(NativeBitness)' == 'All' or '$(NativeBitness)' == 'x64'" />
     <EmbeddedResource Include="$(PkgIndigo_Net)/runtimes/win-x86/native/*.dll"
                       Exclude="$(PkgIndigo_Net)/runtimes/win-x86/native/bingo-nosql.dll;$(PkgIndigo_Net)/runtimes/win-x86/native/vcruntime140_1.dll"
-                      LogicalName="Smiles2Img.Native.x86.%(Filename)%(Extension)" />
+                      LogicalName="Smiles2Img.Native.x86.%(Filename)%(Extension)"
+                      Condition="'$(NativeBitness)' == 'All' or '$(NativeBitness)' == 'x86'" />
     <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll"
-                      LogicalName="Smiles2Img.Native.x64.WebView2Loader.dll" />
+                      LogicalName="Smiles2Img.Native.x64.WebView2Loader.dll"
+                      Condition="'$(NativeBitness)' == 'All' or '$(NativeBitness)' == 'x64'" />
     <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x86/native/WebView2Loader.dll"
-                      LogicalName="Smiles2Img.Native.x86.WebView2Loader.dll" />
+                      LogicalName="Smiles2Img.Native.x86.WebView2Loader.dll"
+                      Condition="'$(NativeBitness)' == 'All' or '$(NativeBitness)' == 'x86'" />
   </ItemGroup>
 </Project>

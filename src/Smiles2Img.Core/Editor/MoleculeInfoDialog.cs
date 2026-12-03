@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
 using Smiles2Img.Notifications;
@@ -29,6 +30,9 @@ public sealed class MoleculeInfoDialog : Form
     private readonly Label _lblStatus;
     private readonly Timer _rowResetTimer;
     private readonly ContextMenuStrip _rowMenu;
+    private readonly ContextMenuStrip? _previewMenu;
+    private readonly ToolTip _toolTip = new();
+    private readonly System.Collections.Generic.List<Font> _ownedFonts = new();
     private Image? _previewImage;
     private int _copiedRowIndex = -1;
 
@@ -36,7 +40,7 @@ public sealed class MoleculeInfoDialog : Form
     {
         _info = info ?? throw new ArgumentNullException(nameof(info));
 
-        bool isCompactEntity = _info.IsReaction || _info.IsMacromolecule;
+        bool isCompactEntity = _info.IsReaction || _info.IsMacromolecule || _info.HasQueryOrDummyAtoms;
         float dpiScale = DialogHelper.ConfigureStandardForm(
             this,
             title ?? "Molecule Info & Chemical Properties",
@@ -51,14 +55,35 @@ public sealed class MoleculeInfoDialog : Form
 
         string heading = !string.IsNullOrWhiteSpace(_info.SubstanceName)
             ? _info.SubstanceName
-            : (!string.IsNullOrWhiteSpace(_info.Formula) ? _info.Formula : "Chemical Structure");
-        string subheading = _info.IsReaction
-            ? "Reaction Structure (Indigo Engine)"
-            : (_info.IsMacromolecule
-                ? $"{_info.IupacName}  ·  Macromolecular Complex"
-                : (_info.HasQueryOrDummyAtoms
-                    ? "Query / R-group Structure"
-                    : $"{_info.Formula}  ·  MW {_info.MolecularWeight:F2} g/mol  ·  LogP {_info.LogP:F2}  ·  TPSA {_info.Tpsa:F1} Å²"));
+            : (!string.IsNullOrWhiteSpace(_info.Formula) ? _info.Formula : (_info.HasQueryOrDummyAtoms ? "Query / R-group Structure" : "Chemical Structure"));
+        string subheading;
+        if (_info.IsReaction)
+        {
+            subheading = "Reaction Structure (Indigo Engine)";
+        }
+        else if (_info.IsMacromolecule)
+        {
+            subheading = $"{_info.IupacName}  ·  Macromolecular Complex";
+        }
+        else if (_info.HasQueryOrDummyAtoms)
+        {
+            subheading = "Query / R-group Structure (quantitative descriptors N/A)";
+        }
+        else
+        {
+            var subParts = new System.Collections.Generic.List<string>(5);
+            if (!string.IsNullOrWhiteSpace(_info.Formula)) subParts.Add(_info.Formula);
+            if (_info.MolecularWeight > 0) subParts.Add($"MW {_info.MolecularWeight.ToString("F2", CultureInfo.InvariantCulture)} g/mol");
+            if (_info.HasLogP) subParts.Add($"LogP {_info.LogP.ToString("F2", CultureInfo.InvariantCulture)}");
+            if (_info.HasTpsa) subParts.Add($"TPSA {_info.Tpsa.ToString("F1", CultureInfo.InvariantCulture)} Å²");
+            if (!string.IsNullOrEmpty(_info.Smiles) && _info.Smiles.IndexOf('.') >= 0)
+            {
+                int fragmentCount = _info.Smiles.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries).Length;
+                if (fragmentCount > 1)
+                    subParts.Add($"Multi-component ({fragmentCount} fragments incl. salt/counterion)");
+            }
+            subheading = subParts.Count > 0 ? string.Join("  ·  ", subParts) : "Chemical Structure";
+        }
 
         PictureBox? picPreview = null;
         _previewImage = TryRenderPreview(_info);
@@ -71,8 +96,16 @@ public sealed class MoleculeInfoDialog : Form
                 SizeMode = PictureBoxSizeMode.Zoom,
                 BorderStyle = BorderStyle.FixedSingle,
                 BackColor = Color.White,
+                Cursor = Cursors.Hand,
                 Margin = new Padding((int)(12 * dpiScale), 0, 0, 0)
             };
+
+            _toolTip.SetToolTip(picPreview, "Click or right-click to copy 2D preview as Vector SVG or PNG Image");
+            _previewMenu = new ContextMenuStrip();
+            _previewMenu.Items.Add("Copy 2D Preview as Vector SVG", null, (_, _) => CopyPreviewAsSvg());
+            _previewMenu.Items.Add("Copy 2D Preview as PNG Image", null, (_, _) => CopyPreviewAsPng());
+            picPreview.ContextMenuStrip = _previewMenu;
+            picPreview.Click += (_, _) => _previewMenu.Show(picPreview, new Point(0, picPreview.Height));
         }
 
         var headerContainer = DialogHelper.CreateHeaderStrip(dpiScale, heading, subheading, rightVisual: picPreview);
@@ -169,8 +202,13 @@ public sealed class MoleculeInfoDialog : Form
             ReadOnly = true,
             SortMode = DataGridViewColumnSortMode.NotSortable
         };
+        var propBoldFont = new Font(Font, FontStyle.Bold);
+        var codeFont = new Font("Consolas", 8.5f, FontStyle.Regular);
+        _ownedFonts.Add(propBoldFont);
+        _ownedFonts.Add(codeFont);
+
         colProp.DefaultCellStyle.Padding = new Padding(6, 5, 6, 5);
-        colProp.DefaultCellStyle.Font = new Font(Font, FontStyle.Bold);
+        colProp.DefaultCellStyle.Font = propBoldFont;
 
         var colVal = new DataGridViewTextBoxColumn
         {
@@ -209,7 +247,7 @@ public sealed class MoleculeInfoDialog : Form
                 row.Cells[colAction.Index] = new DataGridViewTextBoxCell { Value = "" };
 
             if (isCode)
-                row.Cells[colVal.Index].Style.Font = new Font("Consolas", 8.5f, FontStyle.Regular);
+                row.Cells[colVal.Index].Style.Font = codeFont;
 
             if (!string.IsNullOrWhiteSpace(displayValue) && displayValue != "—")
                 row.Cells[colVal.Index].ToolTipText = $"{propertyName}: {displayValue}\nDouble-click or press Ctrl+C to copy";
@@ -221,22 +259,48 @@ public sealed class MoleculeInfoDialog : Form
         if (!string.IsNullOrWhiteSpace(_info.IupacName) && !string.Equals(_info.IupacName, _info.CompoundName, StringComparison.OrdinalIgnoreCase))
             AddPropertyRow("IUPAC Name", _info.IupacName, _info.IupacName);
 
-        if (!_info.IsReaction)
+        if (!_info.IsReaction && !_info.HasQueryOrDummyAtoms)
         {
-            if (_info.MolecularWeight > 0 || !_info.IsMacromolecule)
-                AddPropertyRow("Molecular Weight", $"{_info.MolecularWeight:F2} g/mol", _info.MolecularWeight.ToString("F2"));
-            AddPropertyRow("Chemical Formula", _info.Formula, _info.Formula);
+            if (_info.MolecularWeight > 0)
+            {
+                string mwText = _info.MolecularWeight.ToString("F2", CultureInfo.InvariantCulture);
+                AddPropertyRow("Molecular Weight", $"{mwText} g/mol", mwText);
+            }
+            else if (!_info.IsMacromolecule)
+                AddPropertyRow("Molecular Weight", "—", "");
+
+            if (!string.IsNullOrWhiteSpace(_info.Formula) || !_info.IsMacromolecule)
+                AddPropertyRow("Chemical Formula", _info.Formula, _info.Formula);
+
             if (!_info.IsMacromolecule)
             {
                 if (_info.ExactMass > 0)
-                    AddPropertyRow("Monoisotopic Mass", $"{_info.ExactMass:F4}", _info.ExactMass.ToString("F4"));
-                AddPropertyRow("LogP / TPSA", $"LogP: {_info.LogP:F2}   |   TPSA: {_info.Tpsa:F1} Å²", $"LogP: {_info.LogP:F2}, TPSA: {_info.Tpsa:F1}");
+                {
+                    string exactMassText = _info.ExactMass.ToString("F4", CultureInfo.InvariantCulture);
+                    AddPropertyRow("Monoisotopic Mass", exactMassText, exactMassText);
+                }
+
+                if (_info.HasLogP || _info.HasTpsa)
+                {
+                    string logPDisplay = _info.HasLogP ? $"LogP: {_info.LogP.ToString("F2", CultureInfo.InvariantCulture)}" : "LogP: —";
+                    string tpsaDisplay = _info.HasTpsa ? $"TPSA: {_info.Tpsa.ToString("F1", CultureInfo.InvariantCulture)} Å²" : "TPSA: —";
+                    var copyParts = new System.Collections.Generic.List<string>(2);
+                    if (_info.HasLogP) copyParts.Add($"LogP: {_info.LogP.ToString("F2", CultureInfo.InvariantCulture)}");
+                    if (_info.HasTpsa) copyParts.Add($"TPSA: {_info.Tpsa.ToString("F1", CultureInfo.InvariantCulture)}");
+                    AddPropertyRow("LogP / TPSA", $"{logPDisplay}   |   {tpsaDisplay}", string.Join(", ", copyParts));
+                }
+                else
+                {
+                    AddPropertyRow("LogP / TPSA", "LogP: —   |   TPSA: —", "");
+                }
+
                 AddPropertyRow("Rings & Aromaticity",
                     $"Rings: {_info.RingCount} (Aromatic: {_info.AromaticRingCount})   |   Heavy Atoms: {_info.HeavyAtomCount}",
                     $"Rings={_info.RingCount}, AromaticRings={_info.AromaticRingCount}, HeavyAtoms={_info.HeavyAtomCount}");
+                string fsp3Text = _info.Fsp3.ToString("F2", CultureInfo.InvariantCulture);
                 AddPropertyRow("3D Complexity (Fsp3)",
-                    $"Fsp3: {_info.Fsp3:F2}",
-                    _info.Fsp3.ToString("F2"));
+                    $"Fsp3: {fsp3Text}",
+                    fsp3Text);
             }
         }
 
@@ -258,6 +322,12 @@ public sealed class MoleculeInfoDialog : Form
             _copiedRowIndex = -1;
         };
 
+        void ShowClipboardFailedStatus()
+        {
+            _lblStatus.ForeColor = Color.FromArgb(185, 28, 28);
+            _lblStatus.Text = "Clipboard is busy — please try copying again.";
+        }
+
         void ExecuteSummaryCopy(MoleculeSummaryFormat format)
         {
             _lastUsedFormat = format;
@@ -267,7 +337,13 @@ public sealed class MoleculeInfoDialog : Form
 
             string text = _info.FormatClipboardSummary(format);
             string? html = _info.FormatHtmlForSummary(format);
-            try { SafeClipboard.SetTextAndHtml(text, html); } catch { }
+            bool ok = false;
+            try { ok = SafeClipboard.SetTextAndHtml(text, html); } catch { }
+            if (!ok)
+            {
+                ShowClipboardFailedStatus();
+                return;
+            }
 
             string displayName = idx >= 0 ? SummaryFormats[idx].DisplayName : "Summary";
             _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
@@ -281,7 +357,13 @@ public sealed class MoleculeInfoDialog : Form
             if (dgv.Rows[rowIndex].Tag is not (string propName, string payload) || string.IsNullOrEmpty(payload))
                 return;
 
-            try { SafeClipboard.SetText(payload); } catch { }
+            bool ok = false;
+            try { ok = SafeClipboard.SetText(payload); } catch { }
+            if (!ok)
+            {
+                ShowClipboardFailedStatus();
+                return;
+            }
 
             if (_copiedRowIndex >= 0 && _copiedRowIndex < dgv.Rows.Count &&
                 dgv.Rows[_copiedRowIndex].Cells[colAction.Index] is DataGridViewButtonCell)
@@ -335,7 +417,13 @@ public sealed class MoleculeInfoDialog : Form
             if (dgv.CurrentRow?.Tag is (string propName, string payload) && !string.IsNullOrEmpty(payload))
             {
                 string combined = $"{propName}: {payload}";
-                try { SafeClipboard.SetText(combined); } catch { }
+                bool ok = false;
+                try { ok = SafeClipboard.SetText(combined); } catch { }
+                if (!ok)
+                {
+                    ShowClipboardFailedStatus();
+                    return;
+                }
                 _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
                 _lblStatus.Text = $"Copied {propName} with label to clipboard.";
                 MoleculeNotification.NotifyCopied("Molecule Property", combined);
@@ -370,6 +458,46 @@ public sealed class MoleculeInfoDialog : Form
         CancelButton = btnClose;
     }
 
+    private void CopyPreviewAsSvg()
+    {
+        try
+        {
+            var svg = MoleculeRenderer.RenderSvg(_info.Smiles, RenderOptions.Default);
+            if (!string.IsNullOrEmpty(svg) && SvgClipboardHelper.CopySvgToClipboard(svg))
+            {
+                _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
+                _lblStatus.Text = "Copied 2D structure preview as Vector SVG.";
+                MoleculeNotification.NotifyCopied("Vector SVG", _info.SubstanceName ?? _info.Formula ?? "Structure preview");
+                return;
+            }
+        }
+        catch { }
+
+        _lblStatus.ForeColor = Color.FromArgb(185, 28, 28);
+        _lblStatus.Text = "Could not copy Vector SVG to clipboard.";
+    }
+
+    private void CopyPreviewAsPng()
+    {
+        try
+        {
+            var pngBytes = MoleculeRenderer.Render(_info.Smiles, new RenderOptions { Background = "white" });
+            using var ms = new MemoryStream(pngBytes);
+            using var img = Image.FromStream(ms);
+            if (SafeClipboard.SetImage(img))
+            {
+                _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
+                _lblStatus.Text = "Copied 2D structure preview as PNG Image.";
+                MoleculeNotification.NotifyCopied("PNG Image", _info.SubstanceName ?? _info.Formula ?? "Structure preview");
+                return;
+            }
+        }
+        catch { }
+
+        _lblStatus.ForeColor = Color.FromArgb(185, 28, 28);
+        _lblStatus.Text = "Could not copy PNG image to clipboard.";
+    }
+
     private static Image? TryRenderPreview(MoleculeInfo info)
     {
         if (info.IsReaction || info.IsMacromolecule || string.IsNullOrWhiteSpace(info.Smiles))
@@ -377,7 +505,7 @@ public sealed class MoleculeInfoDialog : Form
 
         try
         {
-            var png = MoleculeRenderer.Render(info.Smiles, new RenderOptions { Background = "white" });
+            var png = MoleculeRenderer.Render(info.Smiles, new RenderOptions { Background = "white", BondLength = 48.0 });
             if (png is not { Length: > 0 }) return null;
             using var ms = new MemoryStream(png);
             using var temp = Image.FromStream(ms);
@@ -395,6 +523,11 @@ public sealed class MoleculeInfoDialog : Form
         {
             _rowResetTimer.Dispose();
             _rowMenu.Dispose();
+            _previewMenu?.Dispose();
+            _toolTip.Dispose();
+            foreach (var font in _ownedFonts)
+                font.Dispose();
+            _ownedFonts.Clear();
             _previewImage?.Dispose();
             _previewImage = null;
         }

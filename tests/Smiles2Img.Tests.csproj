@@ -8,7 +8,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
     <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Web.Extensions" />
     <ProjectReference Include="../src/Smiles2Img.Core/Smiles2Img.Core.csproj" />
     <ProjectReference Include="../src/Smiles2Img.Excel/Smiles2Img.Excel.csproj" />
     <ProjectReference Include="../src/Smiles2Img.Word/Smiles2Img.Word.csproj" />

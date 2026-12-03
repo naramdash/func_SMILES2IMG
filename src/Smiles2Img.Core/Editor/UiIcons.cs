@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace Smiles2Img.Editor;
@@ -12,15 +13,14 @@ namespace Smiles2Img.Editor;
 public static class UiIcons
 {
 
-    public static Icon? ChemicalIcon => _chemicalIcon.Value;
+    public static Icon? ChemicalIcon => _brandWindowIcon.Value;
     public static Icon? Molstar3DIcon => _molstar3DIcon.Value;
     public static Icon? MoleculeInfoIcon => _moleculeInfoIcon.Value;
-    public static Icon? AboutIcon => _aboutIcon.Value;
+    public static Icon? AboutIcon => _brandWindowIcon.Value;
 
-    private static readonly Lazy<Icon?> _chemicalIcon = new(CreateChemicalIcon);
+    private static readonly Lazy<Icon?> _brandWindowIcon = new(CreateBrandWindowIcon);
     private static readonly Lazy<Icon?> _molstar3DIcon = new(CreateMolstar3DIcon);
     private static readonly Lazy<Icon?> _moleculeInfoIcon = new(CreateMoleculeInfoIcon);
-    private static readonly Lazy<Icon?> _aboutIcon = new(CreateAboutIcon);
 
     private static GraphicsPath CreateRoundedRectPath(RectangleF bounds, float radius)
     {
@@ -127,8 +127,6 @@ public static class UiIcons
         }
     }
 
-    private static Icon? CreateChemicalIcon() => CreateBrandWindowIcon();
-
     private static Icon? CreateMolstar3DIcon()
     {
         try
@@ -229,8 +227,6 @@ public static class UiIcons
         }
     }
 
-    private static Icon? CreateAboutIcon() => CreateBrandWindowIcon();
-
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyIcon(IntPtr hIcon);
@@ -262,7 +258,7 @@ public static class UiIcons
     /// </summary>
     public static Bitmap GetPropertyIcon(string propertyName, float dpiScale = 1.0f)
     {
-        string key = $"{propertyName}_{dpiScale:F2}";
+        string key = string.Concat(propertyName, "_", dpiScale.ToString("F2", CultureInfo.InvariantCulture));
         return _propIconCache.GetOrAdd(key, _ => CreatePropertyBitmap(propertyName, dpiScale));
     }
 
