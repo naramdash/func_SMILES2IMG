@@ -30,7 +30,7 @@ public sealed class AboutDialog : Form
         new()
         {
             Name = "EPAM Ketcher",
-            Version = "3.18.0",
+            Version = "3.21.0",
             License = "Apache License 2.0",
             Website = "https://github.com/epam/ketcher",
             Copyright = "Copyright (c) 2011-2024 EPAM Systems, Inc.",
@@ -75,7 +75,7 @@ public sealed class AboutDialog : Form
         new()
         {
             Name = "Microsoft.Web.WebView2",
-            Version = "1.0.4314.35",
+            Version = "1.0.4370.26",
             License = "Microsoft Software License",
             Website = "https://developer.microsoft.com/en-us/microsoft-edge/webview2/",
             Copyright = "Copyright (c) Microsoft Corporation",

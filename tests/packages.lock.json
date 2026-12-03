@@ -57,8 +57,8 @@
       },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",
-        "resolved": "1.0.4314.35",
-        "contentHash": "x5MFf2W03xueU1mMNvivXfHSsQ+ODo7vJ36qw/dLtU5Gs+8d7+7N7zzmNNDoT3ffosmcvZNBtUnlzyiDUuBkSQ=="
+        "resolved": "1.0.4370.26",
+        "contentHash": "fCmdjhw8Gg+cbvEkyF+ygObcByFk35WVxTUmLkjSwjhDuLg4V9P7EVPn3rj3g9M2I3WHes/efHS2tIpGX/NCEA=="
       },
       "System.Drawing.Common": {
         "type": "Transitive",
@@ -71,14 +71,14 @@
           "ExcelDna.AddIn": "[1.9.0, )",
           "ExcelDna.IntelliSense": "[1.9.0, )",
           "ExcelDna.Interop": "[16.0.0, )",
-          "Smiles2Img.Core": "[1.8.0-preview.4, )"
+          "Smiles2Img.Core": "[2.0.0-preview.1, )"
         }
       },
       "smiles2img.core": {
         "type": "Project",
         "dependencies": {
           "Indigo.Net": "[1.49.0, )",
-          "Microsoft.Web.WebView2": "[1.0.4314.35, )"
+          "Microsoft.Web.WebView2": "[1.0.4370.26, )"
         }
       },
       "smiles2img.powerpoint": {
@@ -86,14 +86,14 @@
         "dependencies": {
           "ExcelDna.Interop": "[16.0.0, )",
           "Microsoft.Office.Interop.PowerPoint": "[15.0.4420.1018, )",
-          "Smiles2Img.Core": "[1.8.0-preview.4, )"
+          "Smiles2Img.Core": "[2.0.0-preview.1, )"
         }
       },
       "smiles2img.word": {
         "type": "Project",
         "dependencies": {
           "Microsoft.Office.Interop.Word": "[15.0.4797.1004, )",
-          "Smiles2Img.Core": "[1.8.0-preview.4, )"
+          "Smiles2Img.Core": "[2.0.0-preview.1, )"
         }
       }
     },
@@ -109,8 +109,8 @@
       },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",
-        "resolved": "1.0.4314.35",
-        "contentHash": "x5MFf2W03xueU1mMNvivXfHSsQ+ODo7vJ36qw/dLtU5Gs+8d7+7N7zzmNNDoT3ffosmcvZNBtUnlzyiDUuBkSQ=="
+        "resolved": "1.0.4370.26",
+        "contentHash": "fCmdjhw8Gg+cbvEkyF+ygObcByFk35WVxTUmLkjSwjhDuLg4V9P7EVPn3rj3g9M2I3WHes/efHS2tIpGX/NCEA=="
       }
     },
     ".NETFramework,Version=v4.8/win-x86": {
@@ -125,8 +125,8 @@
       },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",
-        "resolved": "1.0.4314.35",
-        "contentHash": "x5MFf2W03xueU1mMNvivXfHSsQ+ODo7vJ36qw/dLtU5Gs+8d7+7N7zzmNNDoT3ffosmcvZNBtUnlzyiDUuBkSQ=="
+        "resolved": "1.0.4370.26",
+        "contentHash": "fCmdjhw8Gg+cbvEkyF+ygObcByFk35WVxTUmLkjSwjhDuLg4V9P7EVPn3rj3g9M2I3WHes/efHS2tIpGX/NCEA=="
       }
     }
   }
