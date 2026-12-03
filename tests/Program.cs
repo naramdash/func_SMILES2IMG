@@ -85,6 +85,7 @@ internal static class Program
             ("unit", "CheminformaticsUnitTests", CheminformaticsUnitTests.RunAll),
             ("unit", "RealSubstanceEdgeCaseTests", RealSubstanceEdgeCaseTests.RunAll),
             ("unit", "UiAndRibbonUnitTests", UiAndRibbonUnitTests.RunAll),
+            ("unit", "NetworkPolicyUnitTests", NetworkPolicyUnitTests.RunAll),
             ("strict", "ExcelRenderingAndParsingStrictTests", ExcelRenderingAndParsingStrictTests.RunAll),
             ("strict", "ExcelCorePropertiesStrictTests", ExcelCorePropertiesStrictTests.RunAll),
             ("strict", "ExcelPhysicochemicalAnd3DStrictTests", ExcelPhysicochemicalAnd3DStrictTests.RunAll),
@@ -234,16 +235,50 @@ internal static class Program
         var doc = XDocument.Parse(xml);
         Check(doc.Root != null, $"{appName} XML has root element");
 
-        var onActions = doc.Descendants()
-            .Select(e => (string?)e.Attribute("onAction"))
-            .Where(a => !string.IsNullOrEmpty(a))
-            .Distinct()
-            .ToList();
-
-        foreach (var action in onActions)
+        var onLoad = (string?)doc.Root!.Attribute("onLoad");
+        if (!string.IsNullOrEmpty(onLoad))
         {
-            var method = addInType.GetMethod(action!, BindingFlags.Public | BindingFlags.Instance);
-            Check(method != null, $"{appName} onAction callback '{action}' must exist on {addInType.Name}");
+            var loadMethod = addInType.GetMethod(onLoad!, BindingFlags.Public | BindingFlags.Instance);
+            Check(loadMethod != null && loadMethod!.GetParameters().Length == 1,
+                $"{appName} onLoad callback '{onLoad}' must exist on {addInType.Name} with 1 parameter");
+        }
+
+        foreach (var el in doc.Descendants())
+        {
+            var action = (string?)el.Attribute("onAction");
+            if (!string.IsNullOrEmpty(action))
+            {
+                var method = addInType.GetMethod(action!, BindingFlags.Public | BindingFlags.Instance);
+                Check(method != null, $"{appName} onAction callback '{action}' must exist on {addInType.Name}");
+                if (el.Name.LocalName == "toggleButton")
+                {
+                    var pars = method!.GetParameters();
+                    Check(pars.Length == 2 && pars[1].ParameterType == typeof(bool),
+                        $"{appName} toggleButton onAction '{action}' must take (IRibbonControl, bool)");
+                }
+                else
+                {
+                    Check(method!.GetParameters().Length == 1,
+                        $"{appName} {el.Name.LocalName} onAction '{action}' must take 1 parameter");
+                }
+            }
+
+            foreach (var (attrName, expectedRet) in new[]
+            {
+                ("getLabel", typeof(string)),
+                ("getScreentip", typeof(string)),
+                ("getSupertip", typeof(string)),
+                ("getImageMso", typeof(string)),
+                ("getPressed", typeof(bool)),
+                ("getEnabled", typeof(bool))
+            })
+            {
+                var cb = (string?)el.Attribute(attrName);
+                if (string.IsNullOrEmpty(cb)) continue;
+                var m = addInType.GetMethod(cb!, BindingFlags.Public | BindingFlags.Instance);
+                Check(m != null && m!.GetParameters().Length == 1 && m.ReturnType == expectedRet,
+                    $"{appName} {attrName} callback '{cb}' must exist on {addInType.Name} returning {expectedRet.Name}");
+            }
         }
 
         var allIds = doc.Descendants()

@@ -61,6 +61,7 @@ public sealed class ExcelRangeContextMenuSpec
 /// </summary>
 public static class RibbonXmlBuilder
 {
+    public const string OnlineLookupToggleId = "tglOnlineLookup";
     private static readonly XNamespace Ns = "http://schemas.microsoft.com/office/2009/07/customui";
 
     private static XElement Elem(string localName, params object?[] content)
@@ -172,6 +173,21 @@ public static class RibbonXmlBuilder
                 new XAttribute("size", "large"),
                 Button("btnOpenDiagnostics", "Show Diagnostics Log", "WatchWindow", "OnShowDiagnostics"),
                 Button("btnResetImageCache", "Reset & Rebuild Image Cache", "FileDocumentInspect", "OnResetImageCache")));
+
+    public static XElement BuildRibbonNetworkGroup(string groupId = "grpNetwork") =>
+        Elem("group",
+            new XAttribute("id", groupId),
+            new XAttribute("label", "Network"),
+            Elem("toggleButton",
+                new XAttribute("id", OnlineLookupToggleId),
+                new XAttribute("size", "large"),
+                new XAttribute("imageMso", "FilePermission"),
+                new XAttribute("getLabel", "GetOnlineLookupLabel"),
+                new XAttribute("getScreentip", "GetOnlineLookupScreentip"),
+                new XAttribute("getSupertip", "GetOnlineLookupSupertip"),
+                new XAttribute("getPressed", "GetOnlineLookupPressed"),
+                new XAttribute("getEnabled", "GetOnlineLookupEnabled"),
+                new XAttribute("onAction", "OnToggleOnlineLookup")));
 
     public static XElement BuildRibbonAboutGroup(
         string groupId,

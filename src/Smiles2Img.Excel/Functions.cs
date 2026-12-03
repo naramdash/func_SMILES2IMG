@@ -140,11 +140,17 @@ public static class Functions
             if (!string.IsNullOrWhiteSpace(resolvedOffline))
                 return resolvedOffline;
 
+            if (!NetworkPolicyManager.CanUsePubChem)
+            {
+                NetworkPolicyManager.NotifyFormulaLookupBlocked(wizardLabel, offlineInfo.Smiles);
+                return ExcelError.ExcelErrorNA;
+            }
+
             // Live Excel: dispatch PubChem network fetch asynchronously to prevent UI/calc freezes.
             if (AddIn.IsOpen)
             {
                 var canSmiles = offlineInfo.Smiles;
-                var asyncResult = ExcelAsyncUtil.Run(wizardLabel, canSmiles, () =>
+                var asyncResult = ExcelAsyncUtil.Run(wizardLabel, new object[] { canSmiles, NetworkPolicyManager.OnlineGeneration }, () =>
                 {
                     var remote = PubChemResolver.ResolveCompound(canSmiles);
                     var name = !string.IsNullOrWhiteSpace(remote.CompoundName) ? remote.CompoundName : remote.IupacName;
@@ -527,9 +533,15 @@ public static class Functions
             if (!string.IsNullOrWhiteSpace(offline))
                 return offline!;
 
+            if (!NetworkPolicyManager.CanUsePubChem)
+            {
+                NetworkPolicyManager.NotifyFormulaLookupBlocked("NAME2SMILES", q);
+                return ExcelError.ExcelErrorNA;
+            }
+
             if (AddIn.IsOpen)
             {
-                return ExcelAsyncUtil.Run("NAME2SMILES", q, () =>
+                return ExcelAsyncUtil.Run("NAME2SMILES", new object[] { q, NetworkPolicyManager.OnlineGeneration }, () =>
                 {
                     var remote = PubChemResolver.ResolveNameToSmiles(q);
                     return !string.IsNullOrWhiteSpace(remote) ? (object)remote! : ExcelError.ExcelErrorNA;
@@ -566,9 +578,18 @@ public static class Functions
             var smiles = PubChemResolver.ResolveNameToSmilesOffline(q);
             if (string.IsNullOrWhiteSpace(smiles))
             {
+                if (PubChemResolver.IsNumericTriplet(q) && !PubChemResolver.IsValidCasNumber(q))
+                    return ExcelError.ExcelErrorNA;
+
+                if (!NetworkPolicyManager.CanUsePubChem)
+                {
+                    NetworkPolicyManager.NotifyFormulaLookupBlocked("NAME2IMG", q);
+                    return ExcelError.ExcelErrorNA;
+                }
+
                 if (AddIn.IsOpen)
                 {
-                    var asyncSmiles = ExcelAsyncUtil.Run("NAME2IMG_LOOKUP", q, () =>
+                    var asyncSmiles = ExcelAsyncUtil.Run("NAME2IMG_LOOKUP", new object[] { q, NetworkPolicyManager.OnlineGeneration }, () =>
                     {
                         var remote = PubChemResolver.ResolveNameToSmiles(q);
                         return !string.IsNullOrWhiteSpace(remote) ? (object)remote! : ExcelError.ExcelErrorNA;

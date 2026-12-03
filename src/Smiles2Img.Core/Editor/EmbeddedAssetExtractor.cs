@@ -174,7 +174,8 @@ internal static class WebView2HostHelper
     public static async Task<CoreWebView2Environment> InitializeWebViewCoreAsync(
         WebView2 webView,
         string virtualHostName,
-        string assetFolder)
+        string assetFolder,
+        Action<string>? onBlockedRequest = null)
     {
         NativeIndigo.EnsureWebView2Loader();
         ScheduleOrphanedTempFolderCleanup();
@@ -213,6 +214,25 @@ internal static class WebView2HostHelper
             virtualHostName,
             assetFolder,
             CoreWebView2HostResourceAccessKind.Allow);
+
+        // Real-time Chromium-level network firewall: dynamically reads NetworkPolicyManager per request
+        // so pooled WebView2 instances immediately reflect Ribbon Online Lookup toggles without restart.
+        webView.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        webView.CoreWebView2.WebResourceRequested += (_, args) =>
+        {
+            var uri = args.Request?.Uri;
+            if (!NetworkPolicyManager.ShouldBlockWebViewRequest(virtualHostName, uri))
+                return;
+
+            args.Response = webView.CoreWebView2.Environment.CreateWebResourceResponse(
+                null,
+                403,
+                "Blocked by Offline Mode",
+                "Content-Type: text/plain; charset=utf-8");
+
+            DiagnosticLog.Warn("WebView2Firewall", $"Blocked external request from {virtualHostName}: {uri}");
+            try { onBlockedRequest?.Invoke(uri ?? ""); } catch { }
+        };
 
         return _processSharedEnvironment;
     }

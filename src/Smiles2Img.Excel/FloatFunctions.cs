@@ -130,9 +130,22 @@ public static class FloatFunctions
             var smiles = PubChemResolver.ResolveNameToSmilesOffline(q);
             if (string.IsNullOrWhiteSpace(smiles))
             {
+                if (PubChemResolver.IsNumericTriplet(q) && !PubChemResolver.IsValidCasNumber(q))
+                {
+                    FloatingPictureUpdates.Remove(caller);
+                    return ExcelError.ExcelErrorNA;
+                }
+
+                if (!NetworkPolicyManager.CanUsePubChem)
+                {
+                    NetworkPolicyManager.NotifyFormulaLookupBlocked("NAME2IMG.FLOAT", q);
+                    FloatingPictureUpdates.Remove(caller);
+                    return ExcelError.ExcelErrorNA;
+                }
+
                 if (AddIn.IsOpen)
                 {
-                    var asyncSmiles = ExcelAsyncUtil.Run("NAME2IMG_FLOAT_LOOKUP", q, () =>
+                    var asyncSmiles = ExcelAsyncUtil.Run("NAME2IMG_FLOAT_LOOKUP", new object[] { q, NetworkPolicyManager.OnlineGeneration }, () =>
                     {
                         var remote = PubChemResolver.ResolveNameToSmiles(q);
                         return !string.IsNullOrWhiteSpace(remote) ? (object)remote! : ExcelError.ExcelErrorNA;

@@ -254,6 +254,15 @@ try {
     if (-not $wAspKet -or -not $wAspKet.Contains('"root"')) { throw "Word Copy KET on 'Aspirin' failed!" }
     Write-Host "  [PASS] Word Cross-Host Parity: LockAspectRatio=msoTrue & 'Aspirin' Copy SMILES/InChI/SVG/Formula/KET all resolved" -ForegroundColor Green
 
+    # Test 1H: Word Ribbon Online Lookup Toggle (Default OFF -> ON -> OFF)
+    [void]$wordObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
+    if ($wordObj.IsOnlineLookupEnabled() -ne $false) { throw "Word Online Lookup expected OFF!" }
+    [void]$wordObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $true)
+    if ($wordObj.IsOnlineLookupEnabled() -ne $true) { throw "Word Online Lookup expected ON!" }
+    [void]$wordObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
+    if ($wordObj.IsOnlineLookupEnabled() -ne $false) { throw "Word Online Lookup failed to return to OFF!" }
+    Write-Host "  [PASS] Word Ribbon Online Lookup Toggle: OFF -> ON -> OFF verified (Label='$($wordObj.GetOnlineLookupRibbonLabel())')" -ForegroundColor Green
+
     $doc.Close($false)
 } finally {
     if ($word) {
@@ -371,6 +380,15 @@ try {
     $quickInsertedPptShape = $slide.Shapes.Item($slide.Shapes.Count)
     if ($quickInsertedPptShape.Tags.Item("SMILES") -ne "CCO") { throw "PowerPoint TextBox QuickInsert expected SMILES 'CCO', got '$($quickInsertedPptShape.Tags.Item("SMILES"))'" }
     Write-Host "  [PASS] PowerPoint Cross-Host Parity: LockAspectRatio=msoTrue, TextBox 'Aspirin' Copy* & TextBox 'CCO' QuickInsert verified" -ForegroundColor Green
+
+    # Test 2G: PowerPoint Ribbon Online Lookup Toggle (OFF -> ON -> OFF)
+    [void]$pptObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
+    if ($pptObj.IsOnlineLookupEnabled() -ne $false) { throw "PowerPoint Online Lookup expected OFF!" }
+    [void]$pptObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $true)
+    if ($pptObj.IsOnlineLookupEnabled() -ne $true) { throw "PowerPoint Online Lookup expected ON!" }
+    [void]$pptObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
+    if ($pptObj.IsOnlineLookupEnabled() -ne $false) { throw "PowerPoint Online Lookup failed to return to OFF!" }
+    Write-Host "  [PASS] PowerPoint Ribbon Online Lookup Toggle: OFF -> ON -> OFF verified (Label='$($pptObj.GetOnlineLookupRibbonLabel())')" -ForegroundColor Green
 
     $pres.Saved = [Microsoft.Office.Core.MsoTriState]::msoTrue
     $pres.Close()
@@ -588,6 +606,30 @@ try {
         throw "Excel QuickInsertCommand on InChI cell failed! Got formula: $fA6"
     }
     Write-Host "  [PASS] Excel Cross-Host Parity: Copy KET on 'Aspirin' cell & QuickInsert on InChI cell verified ('$fA6')" -ForegroundColor Green
+
+    # Test 3H: Excel Offline Default (#N/A on unlisted name) -> Online Lookup ON -> Auto-Recalculate #N/A cell!
+    [Smiles2Img.Rendering.PubChemResolver]::ClearLocalDiskCache()
+    Invoke-ComRetry { [void]$excel.Run("ToggleOnlineLookupOffCommand") }
+    Start-Sleep -Milliseconds 300
+    Invoke-ComRetry { $ws.Range("E5").Formula = '=NAME2SMILES("Sildenafil")' }
+    Start-Sleep -Milliseconds 900
+    $offlineVal = ([string](Invoke-ComRetry { $ws.Range("E5").Text })).Trim()
+    if ($offlineVal -ne "#N/A") {
+        throw "Excel =NAME2SMILES(""Sildenafil"") while Offline expected '#N/A', got '$offlineVal'"
+    }
+
+    Invoke-ComRetry { [void]$excel.Run("ToggleOnlineLookupOnCommand") }
+    $onlineVal = ""
+    for ($w = 0; $w -lt 20; $w++) {
+        Start-Sleep -Milliseconds 500
+        $onlineVal = ([string](Invoke-ComRetry { $ws.Range("E5").Text })).Trim()
+        if ($onlineVal -and $onlineVal -ne "#N/A" -and -not $onlineVal.StartsWith("#")) { break }
+    }
+    Invoke-ComRetry { [void]$excel.Run("ToggleOnlineLookupOffCommand") }
+    if (-not $onlineVal -or $onlineVal -eq "#N/A" -or $onlineVal.StartsWith("#") -or -not $onlineVal.Contains("S(=O)(=O)")) {
+        throw "Excel Online Lookup OFF->ON auto-recalc did not resolve =NAME2SMILES(""Sildenafil"")! Got: '$onlineVal'"
+    }
+    Write-Host "  [PASS] Excel Online Lookup OFF (#N/A) -> ON Auto-Recalc verified: Sildenafil -> '$onlineVal'" -ForegroundColor Green
 
     Invoke-ComRetry { $wb.Close($false) }
 } finally {

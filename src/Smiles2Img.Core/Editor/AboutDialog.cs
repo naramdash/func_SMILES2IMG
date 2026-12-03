@@ -210,7 +210,10 @@ public sealed class AboutDialog : Form
         var tabNotices = new TabPage("License Notices (Full Text)") { UseVisualStyleBackColor = true, Padding = new Padding(pad) };
         BuildFullNoticesTab(tabNotices, dpiScale, btnH, _ownedFonts);
 
-        tabControl.TabPages.AddRange(new[] { tabOverview, tabComponents, tabNotices });
+        var tabNetwork = new TabPage("Network & Privacy") { UseVisualStyleBackColor = true, Padding = new Padding(pad) };
+        BuildNetworkPrivacyTab(tabNetwork, dpiScale, btnH, _ownedFonts);
+
+        tabControl.TabPages.AddRange(new[] { tabOverview, tabComponents, tabNotices, tabNetwork });
         contentHost.Controls.Add(tabControl);
 
         Controls.Add(contentHost);
@@ -225,6 +228,18 @@ public sealed class AboutDialog : Form
     {
         try
         {
+            if (!NetworkPolicyManager.CanCheckUpdates)
+            {
+                lblStatus.ForeColor = Color.FromArgb(180, 83, 9);
+                if (NetworkPolicyManager.IsPolicyLocked)
+                    lblStatus.Text = "Blocked by administrator policy (Offline Only).";
+                else if (!NetworkPolicyManager.IsOnlineEnabled)
+                    lblStatus.Text = "Offline Mode — enable Online Lookup to check updates.";
+                else
+                    lblStatus.Text = "Update check disabled in Network & Privacy.";
+                return;
+            }
+
             btnCheckUpdate.Enabled = false;
             lblStatus.ForeColor = SystemColors.GrayText;
             lblStatus.Text = "Checking GitHub Releases...";
@@ -520,6 +535,229 @@ public sealed class AboutDialog : Form
         tab.Controls.Add(topBar);
     }
 
+    private static void BuildNetworkPrivacyTab(TabPage tab, float dpiScale, int btnH, List<Font> ownedFonts)
+    {
+        var boldFont = new Font(SystemFonts.MessageBoxFont ?? Control.DefaultFont, FontStyle.Bold);
+        ownedFonts.Add(boldFont);
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 4,
+            Margin = Padding.Empty
+        };
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+        var lblStatusBanner = new Label
+        {
+            Font = boldFont,
+            AutoSize = true,
+            UseMnemonic = false,
+            Margin = new Padding(2, 2, 2, (int)(8 * dpiScale))
+        };
+
+        var chkOnlineMaster = new CheckBox
+        {
+            Name = "chkOnlineLookupMaster",
+            Text = "Enable Online Lookup (synced with SMILES ribbon toggle across Excel, Word & PowerPoint)",
+            AutoSize = true,
+            UseMnemonic = false,
+            Margin = new Padding(2, 0, 2, (int)(10 * dpiScale))
+        };
+
+        var grpServices = new GroupBox
+        {
+            Text = "Allowed External Services (when Online Lookup is ON)",
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding((int)(12 * dpiScale), (int)(8 * dpiScale), (int)(12 * dpiScale), (int)(10 * dpiScale)),
+            Margin = new Padding(0, 0, 0, (int)(10 * dpiScale))
+        };
+
+        var servicePanel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink
+        };
+
+        var chkPubChem = new CheckBox
+        {
+            Name = "chkAllowPubChemLookup",
+            Text = "PubChem Name/SMILES && RCSB PDB metadata lookup (sends queried names/SMILES to NCBI/RCSB)",
+            AutoSize = true,
+            Margin = new Padding(0, 3, 0, 3)
+        };
+        var chkMolstar = new CheckBox
+        {
+            Name = "chkAllowMolstarRemoteFetch",
+            Text = "Mol* 3D Viewer remote PDB / AlphaFold structure downloads (models.rcsb.org, alphafold.ebi.ac.uk)",
+            AutoSize = true,
+            Margin = new Padding(0, 3, 0, 3)
+        };
+        var chkUpdates = new CheckBox
+        {
+            Name = "chkAllowUpdateCheck",
+            Text = "GitHub Releases update check ([Check for Updates] button)",
+            AutoSize = true,
+            Margin = new Padding(0, 3, 0, 3)
+        };
+
+        servicePanel.Controls.Add(chkPubChem, 0, 0);
+        servicePanel.Controls.Add(chkMolstar, 0, 1);
+        servicePanel.Controls.Add(chkUpdates, 0, 2);
+        grpServices.Controls.Add(servicePanel);
+
+        var grpCache = new GroupBox
+        {
+            Text = "Offline Local Engines && Persistent Cache",
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding((int)(12 * dpiScale), (int)(8 * dpiScale), (int)(12 * dpiScale), (int)(10 * dpiScale))
+        };
+
+        var cacheLayout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink
+        };
+
+        var lblOfflineNote = new Label
+        {
+            Text = "Indigo 2D rendering, EPAM Ketcher, local descriptors, the built-in 104-compound catalog, and local Mol* .pdb/.cif files always work 100% offline. Previously resolved PubChem entries are cached locally for 30 days.",
+            AutoSize = true,
+            MaximumSize = new Size((int)(660 * dpiScale), 0),
+            ForeColor = SystemColors.GrayText,
+            Margin = new Padding(0, 0, 0, (int)(8 * dpiScale))
+        };
+
+        var cacheActionFlow = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = false,
+            Margin = Padding.Empty
+        };
+
+        var btnClearCache = DialogHelper.CreateStandardButton("Clear Local PubChem Cache", (int)(180 * dpiScale), btnH, new Padding(0, 0, (int)(10 * dpiScale), 0));
+        btnClearCache.Name = "btnClearPubChemCache";
+        var lblCacheStatus = new Label
+        {
+            Text = "",
+            AutoSize = true,
+            UseMnemonic = false,
+            ForeColor = Color.FromArgb(22, 101, 52),
+            Margin = new Padding(0, (int)(6 * dpiScale), 0, 0)
+        };
+        btnClearCache.Click += (_, _) =>
+        {
+            try
+            {
+                Smiles2Img.Rendering.PubChemResolver.ClearLocalDiskCache();
+                lblCacheStatus.ForeColor = Color.FromArgb(22, 101, 52);
+                lblCacheStatus.Text = "Cleared local PubChem cache.";
+            }
+            catch
+            {
+                lblCacheStatus.ForeColor = Color.FromArgb(185, 28, 28);
+                lblCacheStatus.Text = "Could not clear local cache.";
+            }
+        };
+        cacheActionFlow.Controls.Add(btnClearCache);
+        cacheActionFlow.Controls.Add(lblCacheStatus);
+
+        cacheLayout.Controls.Add(lblOfflineNote, 0, 0);
+        cacheLayout.Controls.Add(cacheActionFlow, 0, 1);
+        grpCache.Controls.Add(cacheLayout);
+
+        bool syncingUi = false;
+        void RefreshUiFromPolicy()
+        {
+            syncingUi = true;
+            try
+            {
+                bool locked = NetworkPolicyManager.IsPolicyLocked;
+                bool online = NetworkPolicyManager.IsOnlineEnabled;
+
+                chkOnlineMaster.Checked = online;
+                chkOnlineMaster.Enabled = !locked;
+
+                chkPubChem.Checked = NetworkPolicyManager.AllowPubChemLookup;
+                chkMolstar.Checked = NetworkPolicyManager.AllowMolstarRemoteFetch;
+                chkUpdates.Checked = NetworkPolicyManager.AllowUpdateCheck;
+
+                bool subEnabled = !locked && online;
+                chkPubChem.Enabled = subEnabled;
+                chkMolstar.Enabled = subEnabled;
+                chkUpdates.Enabled = subEnabled;
+
+                if (locked)
+                {
+                    lblStatusBanner.ForeColor = Color.FromArgb(180, 83, 9);
+                    lblStatusBanner.Text = $"Locked Offline by {NetworkPolicyManager.PolicyLockReason}";
+                }
+                else if (online)
+                {
+                    lblStatusBanner.ForeColor = Color.FromArgb(22, 101, 52);
+                    lblStatusBanner.Text = "Online Lookup: ON — External requests permitted for enabled services below.";
+                }
+                else
+                {
+                    lblStatusBanner.ForeColor = Color.FromArgb(180, 83, 9);
+                    lblStatusBanner.Text = "Online Lookup: OFF (Offline Mode) — All external network requests are blocked.";
+                }
+            }
+            finally
+            {
+                syncingUi = false;
+            }
+        }
+
+        chkOnlineMaster.CheckedChanged += (_, _) =>
+        {
+            if (syncingUi) return;
+            NetworkPolicyManager.SetOnlineLookupEnabled(chkOnlineMaster.Checked);
+            RefreshUiFromPolicy();
+        };
+        chkPubChem.CheckedChanged += (_, _) =>
+        {
+            if (syncingUi) return;
+            NetworkPolicyManager.SetGranularPreferences(allowPubChem: chkPubChem.Checked);
+            RefreshUiFromPolicy();
+        };
+        chkMolstar.CheckedChanged += (_, _) =>
+        {
+            if (syncingUi) return;
+            NetworkPolicyManager.SetGranularPreferences(allowMolstarRemoteFetch: chkMolstar.Checked);
+            RefreshUiFromPolicy();
+        };
+        chkUpdates.CheckedChanged += (_, _) =>
+        {
+            if (syncingUi) return;
+            NetworkPolicyManager.SetGranularPreferences(allowUpdateCheck: chkUpdates.Checked);
+            RefreshUiFromPolicy();
+        };
+
+        RefreshUiFromPolicy();
+
+        layout.Controls.Add(lblStatusBanner, 0, 0);
+        layout.Controls.Add(chkOnlineMaster, 0, 1);
+        layout.Controls.Add(grpServices, 0, 2);
+        layout.Controls.Add(grpCache, 0, 3);
+        tab.Controls.Add(layout);
+    }
+
     public static string BuildFullNoticesText()
     {
         var sb = new StringBuilder();
@@ -602,6 +840,7 @@ public sealed class AboutDialog : Form
 
     private static string? FetchLatestGitHubReleaseTag()
     {
+        if (!NetworkPolicyManager.CanCheckUpdates) return null;
         try
         {
             System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;

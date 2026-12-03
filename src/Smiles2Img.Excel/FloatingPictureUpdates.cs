@@ -60,7 +60,11 @@ internal static class FloatingPictureUpdates
                 try
                 {
                     var sheet = ResolveWorksheet(application, group.First().Caller);
-                    if (sheet == null) continue;
+                    if (sheet == null)
+                    {
+                        DiagnosticLog.Warn("FloatUpdates", "ResolveWorksheet returned null for SheetId=" + group.First().Caller.SheetId);
+                        continue;
+                    }
                     var index = FloatingPictures.Index(sheet);
                     foreach (var item in group)
                     {
@@ -71,13 +75,13 @@ internal static class FloatingPictureUpdates
                         }
                         catch (Exception error)
                         {
-                            LogDisplay.WriteLine("SMILES2IMG.FLOAT picture update: " + error.Message);
+                            DiagnosticLog.Warn("FloatUpdates", "SMILES2IMG.FLOAT picture update: " + error.Message);
                         }
                     }
                 }
                 catch (Exception error)
                 {
-                    LogDisplay.WriteLine("SMILES2IMG.FLOAT sheet update: " + error.Message);
+                    DiagnosticLog.Warn("FloatUpdates", "SMILES2IMG.FLOAT sheet update: " + error.Message);
                 }
             }
         }

@@ -150,8 +150,22 @@ public static class MoleculeActionHelper
         RenderOptions? options,
         out QuickInsertResolution? resolution,
         bool resolvePubChem = true)
+        => TryResolveQuickInsertInput(rawInput, options, out resolution, out _, resolvePubChem);
+
+    /// <summary>
+    /// Resolves and renders quick-insert input, reporting <paramref name="blockedByOffline"/> when
+    /// a plausible chemical name or valid CAS number was not in the local offline catalog and
+    /// external PubChem lookup is blocked by the active network policy.
+    /// </summary>
+    public static bool TryResolveQuickInsertInput(
+        string? rawInput,
+        RenderOptions? options,
+        out QuickInsertResolution? resolution,
+        out bool blockedByOffline,
+        bool resolvePubChem = true)
     {
         resolution = null;
+        blockedByOffline = false;
         if (string.IsNullOrWhiteSpace(rawInput))
             return false;
 
@@ -181,9 +195,17 @@ public static class MoleculeActionHelper
         if (!isCas && !LooksLikeChemicalNameOrCas(trimmed))
             return false;
 
-        var resolvedSmiles = resolvePubChem
-            ? PubChemResolver.ResolveNameToSmiles(trimmed)
-            : PubChemResolver.ResolveNameToSmilesOffline(trimmed);
+        var resolvedSmiles = PubChemResolver.ResolveNameToSmilesOffline(trimmed);
+        if (string.IsNullOrWhiteSpace(resolvedSmiles) && resolvePubChem)
+        {
+            if (!NetworkPolicyManager.CanUsePubChem)
+            {
+                blockedByOffline = true;
+                return false;
+            }
+            resolvedSmiles = PubChemResolver.ResolveNameToSmiles(trimmed);
+        }
+
         if (string.IsNullOrWhiteSpace(resolvedSmiles))
             return false;
 
@@ -199,7 +221,7 @@ public static class MoleculeActionHelper
         {
             try
             {
-                resolvedName = PubChemResolver.ResolveCompound(smiles ?? resolvedSmiles, timeoutMs: 1).CompoundName;
+                resolvedName = PubChemResolver.ResolveCompoundOffline(smiles ?? resolvedSmiles).CompoundName;
             }
             catch { }
         }
@@ -216,6 +238,61 @@ public static class MoleculeActionHelper
             ResolvedName = !string.IsNullOrWhiteSpace(resolvedName) ? resolvedName : trimmed
         };
         return true;
+    }
+
+    /// <summary>
+    /// Handles an interactive Paste Structure / QuickInsert candidate that was blocked by Offline Mode,
+    /// showing an administrator lock notice or offering a 1-click "Enable Online Lookup &amp; Retry" prompt.
+    /// Returns true if the user enabled Online Lookup and PubChem resolved a valid structure.
+    /// </summary>
+    public static bool TryHandleQuickInsertOfflineBlocked(
+        string candidate,
+        RenderOptions? options,
+        IntPtr ownerHwnd,
+        out QuickInsertResolution? resolution)
+    {
+        resolution = null;
+        var trimmed = candidate?.Trim() ?? "";
+        if (string.IsNullOrEmpty(trimmed)) return false;
+
+        if (NetworkPolicyManager.IsPolicyLocked)
+        {
+            DialogHelper.ShowInfo(
+                $"\"{trimmed}\" is not in the built-in 104-compound offline catalog.\n\n" +
+                $"Online PubChem lookup is disabled by {NetworkPolicyManager.PolicyLockReason}.",
+                ownerHwnd);
+            return false;
+        }
+
+        if (NetworkPolicyManager.IsOnlineEnabled && !NetworkPolicyManager.AllowPubChemLookup)
+        {
+            DialogHelper.ShowInfo(
+                $"\"{trimmed}\" is not in the built-in 104-compound offline catalog.\n\n" +
+                "PubChem Lookup is disabled in About -> Network & Privacy.",
+                ownerHwnd);
+            return false;
+        }
+
+        var dr = DialogHelper.ConfirmYesNo(
+            $"\"{trimmed}\" is not in the built-in 104-compound offline catalog, and Online Lookup is currently OFF.\n\n" +
+            "Click [Yes] to enable Online Lookup and query PubChem now, or [No] to cancel.",
+            DialogHelper.ToOwner(ownerHwnd));
+
+        if (dr != DialogResult.Yes)
+            return false;
+
+        NetworkPolicyManager.SetOnlineLookupEnabled(true);
+        if (TryResolveQuickInsertInput(trimmed, options, out var retryRes, out _, resolvePubChem: true) &&
+            retryRes != null && retryRes.PngBytes != null && retryRes.PngBytes.Length > 0)
+        {
+            resolution = retryRes;
+            return true;
+        }
+
+        DialogHelper.ShowInfo(
+            $"Online Lookup is now enabled, but PubChem could not find a chemical structure for \"{trimmed}\".",
+            ownerHwnd);
+        return false;
     }
 
     public static bool ConfirmQuickInsertIfNeeded(QuickInsertResolution? resolution, IntPtr ownerHwnd)
@@ -291,7 +368,9 @@ public static class MoleculeActionHelper
         if (meta == null || string.IsNullOrWhiteSpace(meta.Pdb))
             return null;
 
-        (string Title, double? WeightKDa) pdbInfo = resolvePubChem ? PubChemResolver.ResolvePdb(meta.Pdb) : ("", null);
+        (string Title, double? WeightKDa) pdbInfo = resolvePubChem
+            ? PubChemResolver.ResolvePdb(meta.Pdb)
+            : PubChemResolver.ResolvePdbOffline(meta.Pdb);
         return new MoleculeInfo
         {
             CompoundName = !string.IsNullOrEmpty(pdbInfo.Title) ? pdbInfo.Title : $"PDB {meta.Pdb}",
@@ -386,7 +465,10 @@ public static class MoleculeActionHelper
             var info = getInfo(true);
             if (info == null || string.IsNullOrWhiteSpace(info.CompoundName))
             {
-                MoleculeNotification.NotifyWarning("Substance Name", emptyWarning);
+                string msg = (info != null && !NetworkPolicyManager.CanUsePubChem)
+                    ? NetworkPolicyManager.GetPubChemBlockedMessage("Name not in local catalog")
+                    : emptyWarning;
+                MoleculeNotification.NotifyWarning("Substance Name", msg);
                 return;
             }
             SafeClipboard.SetText(info.CompoundName);
@@ -475,7 +557,14 @@ public static class MoleculeActionHelper
             string text = info.FormatClipboardSummary(format);
             string? html = info.FormatHtmlForSummary(format);
             SafeClipboard.SetTextAndHtml(text, html);
-            MoleculeNotification.NotifyCopied(copiedTitle, info.SubstanceName ?? info.Formula ?? fallbackDetail);
+            var detail = info.SubstanceName ?? info.Formula ?? fallbackDetail;
+            if (string.IsNullOrWhiteSpace(info.CompoundName) &&
+                !info.IsReaction && !info.HasQueryOrDummyAtoms && !info.IsMacromolecule &&
+                !NetworkPolicyManager.CanUsePubChem)
+            {
+                detail += " (local properties; Online Lookup OFF)";
+            }
+            MoleculeNotification.NotifyCopied(copiedTitle, detail);
         }
         catch (Exception ex)
         {
@@ -487,13 +576,17 @@ public static class MoleculeActionHelper
     {
         try
         {
-            var info = getInfo(true);
+            // Never auto-transmit SMILES to PubChem when opening Molecule Info;
+            // resolve only local Indigo descriptors + built-in catalog + local disk cache (<100ms).
+            // Users can explicitly opt in via the [Lookup Name on PubChem] button inside the dialog.
+            var info = getInfo(false);
             if (info == null)
             {
                 DialogHelper.ShowInfo(emptyMessage, ownerHwnd);
                 return;
             }
 
+            info = MoleculeRenderer.AttachLocalCompoundName(info);
             MoleculeInfoDialog.ShowModal(info, "Molecule Info & Chemical Properties", DialogHelper.ToOwner(ownerHwnd));
         }
         catch (Exception ex)

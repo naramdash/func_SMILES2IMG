@@ -5,6 +5,7 @@ using ExcelDna.Integration;
 using ExcelDna.Integration.CustomUI;
 using ExcelDna.Logging;
 using Smiles2Img.Editor;
+using Smiles2Img.Notifications;
 using Excel = Microsoft.Office.Interop.Excel;
 
 namespace Smiles2Img;
@@ -12,6 +13,9 @@ namespace Smiles2Img;
 [ComVisible(true)]
 public class SmilesRibbon : ExcelRibbon
 {
+    private static SmilesRibbon? _activeInstance;
+    private IRibbonUI? _ribbon;
+
     public SmilesRibbon()
     {
         FriendlyName = "func_SMILES2IMG (Ribbon UI)";
@@ -21,6 +25,7 @@ public class SmilesRibbon : ExcelRibbon
     public override string GetCustomUI(string RibbonID)
     {
         return RibbonXmlBuilder.BuildCustomUiDocument(
+            onLoad: "OnRibbonLoad",
             tabGroups:
             [
                 RibbonXmlBuilder.BuildExcelInsertGroup(),
@@ -46,6 +51,7 @@ public class SmilesRibbon : ExcelRibbon
                     }
                 }),
                 RibbonXmlBuilder.BuildExcelDiagnosticsGroup(),
+                RibbonXmlBuilder.BuildRibbonNetworkGroup("grpExcelNetwork"),
                 RibbonXmlBuilder.BuildRibbonAboutGroup("grpAbout", "btnOpenDocs", "btnAbout", "Excel")
             ],
             contextMenus:
@@ -205,6 +211,50 @@ public class SmilesRibbon : ExcelRibbon
 
     public void OnResetImageCache(IRibbonControl control)
         => RunMacroSafe(() => CellImages.ResetAndRebuildActiveWorkbook());
+
+    public void OnRibbonLoad(IRibbonUI ribbonUI)
+    {
+        _ribbon = ribbonUI;
+        _activeInstance = this;
+        NetworkPolicyManager.EnsureWatcherStarted();
+    }
+
+    internal static void InvalidateOnlineToggle()
+    {
+        try { _activeInstance?._ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
+    }
+
+    internal static void DetachPolicySync()
+    {
+        _activeInstance = null;
+    }
+
+    public bool GetOnlineLookupPressed(IRibbonControl control) => NetworkPolicyManager.IsOnlineEnabled;
+    public bool GetOnlineLookupEnabled(IRibbonControl control) => !NetworkPolicyManager.IsPolicyLocked;
+    public string GetOnlineLookupLabel(IRibbonControl control) => NetworkPolicyManager.GetRibbonLabel();
+    public string GetOnlineLookupScreentip(IRibbonControl control) => NetworkPolicyManager.GetRibbonScreentip();
+    public string GetOnlineLookupSupertip(IRibbonControl control) => NetworkPolicyManager.GetRibbonSupertip();
+
+    public void OnToggleOnlineLookup(IRibbonControl control, bool pressed)
+    {
+        RunDirectSafe(() =>
+        {
+            if (NetworkPolicyManager.IsPolicyLocked)
+            {
+                try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
+                MoleculeNotification.NotifyWarning("Online Lookup Locked", NetworkPolicyManager.PolicyLockReason);
+                return;
+            }
+
+            NetworkPolicyManager.SetOnlineLookupEnabled(pressed);
+            try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
+
+            if (pressed)
+                MoleculeNotification.NotifyCopied("Online Lookup ON", "PubChem & Mol* remote lookups enabled");
+            else
+                MoleculeNotification.NotifyWarning("Online Lookup OFF", "Offline Mode active (external lookups blocked)");
+        });
+    }
 
     public void OnOpenDocs(IRibbonControl control)
         => RunDirectSafe(() => DialogHelper.OpenUrl(AboutDialog.GetDocsUrl("Excel")));

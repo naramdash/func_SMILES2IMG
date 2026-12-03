@@ -29,7 +29,19 @@ public static class PubChemResolver
     private const string DiskMutexName = @"Local\func_SMILES2IMG_PubChemCacheMutex";
 
     private static readonly long NegativeCacheTtlTicks = TimeSpan.FromSeconds(60).Ticks;
+    private static readonly long TransientNegativeCacheTtlTicks = TimeSpan.FromSeconds(5).Ticks;
     private static readonly long DiskCacheTtlTicks = TimeSpan.FromDays(30).Ticks;
+
+    // PubChem PUG REST enforces a 5 req/s quota; cap outbound requests at 4 req/s per process.
+    private const int PubChemMaxRequestsPerWindow = 4;
+    private static readonly SemaphoreSlim PubChemRateGate = new(1, 1);
+    private static readonly Queue<long> PubChemRequestTimestampsMs = new(PubChemMaxRequestsPerWindow + 1);
+    private static readonly System.Diagnostics.Stopwatch MonotonicClock = System.Diagnostics.Stopwatch.StartNew();
+
+    // Test hooks for deterministic offline/rate-limit/backoff verification (internal only).
+    internal static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? HttpSendOverride { get; set; }
+    internal static int RateLimitWindowMs { get; set; } = 1000;
+    internal static int RetryBaseDelayMs { get; set; } = 350;
 
     private static readonly ConcurrentDictionary<string, (string CompoundName, string IupacName, long SavedUtcTicks)> SmilesCache = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, long> FailedSmilesLookupUtcTicks = new(StringComparer.Ordinal);
@@ -231,6 +243,24 @@ public static class PubChemResolver
 
     private static readonly Dictionary<string, (string CompoundName, string IupacName)> BuiltInSmilesToCompound;
     private static readonly Dictionary<string, string> BuiltInCommonChemicals;
+    private static readonly Lazy<Dictionary<string, (string CompoundName, string IupacName)>> BuiltInCanonicalSmilesToCompound =
+        new(BuildCanonicalOfflineMap, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    private static Dictionary<string, (string CompoundName, string IupacName)> BuildCanonicalOfflineMap()
+    {
+        var map = new Dictionary<string, (string CompoundName, string IupacName)>(OfflineCatalog.Length * 2, StringComparer.Ordinal);
+        foreach (var entry in OfflineCatalog)
+        {
+            var pair = (entry.CommonName, entry.IupacName);
+            var rawCan = MoleculeRenderer.TryConvertToSmiles(entry.Smiles);
+            if (!string.IsNullOrWhiteSpace(rawCan))
+                map[rawCan!] = pair;
+            var aromCan = MoleculeRenderer.TryGetAromatizedCanonicalSmiles(entry.Smiles);
+            if (!string.IsNullOrWhiteSpace(aromCan))
+                map[aromCan!] = pair;
+        }
+        return map;
+    }
 
     static PubChemResolver()
     {
@@ -284,11 +314,155 @@ public static class PubChemResolver
         return false;
     }
 
-    private static void RecordNegativeCache(ConcurrentDictionary<string, long> cache, string key)
+    private static void RecordNegativeCache(ConcurrentDictionary<string, long> cache, string key, bool isTransient = false)
     {
         if (cache.Count >= NegativeCacheLimit)
             cache.Clear();
-        cache[key] = DateTime.UtcNow.Ticks + NegativeCacheTtlTicks;
+        long ttl = isTransient ? TransientNegativeCacheTtlTicks : NegativeCacheTtlTicks;
+        cache[key] = DateTime.UtcNow.Ticks + ttl;
+    }
+
+    /// <summary>
+    /// Clears all short-term negative lookup caches (called immediately when Online Lookup transitions OFF -> ON).
+    /// </summary>
+    public static void ClearNegativeCaches()
+    {
+        FailedSmilesLookupUtcTicks.Clear();
+        FailedNameLookupUtcTicks.Clear();
+        FailedPdbLookupUtcTicks.Clear();
+    }
+
+    /// <summary>
+    /// Clears all in-memory and persistent local PubChem/PDB disk caches (does not affect the built-in 104-compound catalog).
+    /// </summary>
+    public static void ClearLocalDiskCache()
+    {
+        SmilesCache.Clear();
+        NameToSmilesCache.Clear();
+        PdbCache.Clear();
+        ClearNegativeCaches();
+        _smilesCacheDirty = false;
+        _nameCacheDirty = false;
+
+        try
+        {
+            lock (FileLock)
+            {
+                using var mutex = new Mutex(false, DiskMutexName);
+                bool acquired = false;
+                try
+                {
+                    try { acquired = mutex.WaitOne(1500); }
+                    catch (AbandonedMutexException) { acquired = true; }
+
+                    foreach (var fileName in new[] { SmilesCacheFileName, NameCacheFileName })
+                    {
+                        var path = GetCacheFilePath(fileName, ensureDir: false);
+                        try { if (File.Exists(path)) File.Delete(path); } catch { }
+                    }
+                }
+                finally
+                {
+                    if (acquired)
+                    {
+                        try { mutex.ReleaseMutex(); } catch { }
+                    }
+                }
+            }
+        }
+        catch { }
+    }
+
+    internal static void ResetRateLimiterForTest()
+    {
+        PubChemRateGate.Wait();
+        try { PubChemRequestTimestampsMs.Clear(); }
+        finally { PubChemRateGate.Release(); }
+    }
+
+    private static async Task WaitForPubChemRateSlotAsync(CancellationToken ct)
+    {
+        await PubChemRateGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            int windowMs = Math.Max(0, RateLimitWindowMs);
+            if (windowMs <= 0) return;
+
+            while (true)
+            {
+                long nowMs = MonotonicClock.ElapsedMilliseconds;
+                while (PubChemRequestTimestampsMs.Count > 0 && nowMs - PubChemRequestTimestampsMs.Peek() >= windowMs)
+                    PubChemRequestTimestampsMs.Dequeue();
+
+                if (PubChemRequestTimestampsMs.Count < PubChemMaxRequestsPerWindow)
+                {
+                    PubChemRequestTimestampsMs.Enqueue(nowMs);
+                    return;
+                }
+
+                long oldestMs = PubChemRequestTimestampsMs.Peek();
+                int delayMs = (int)Math.Max(15, windowMs - (nowMs - oldestMs) + 5);
+                await Task.Delay(delayMs, ct).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            PubChemRateGate.Release();
+        }
+    }
+
+    private static async Task<HttpResponseMessage> SendWithRateLimitAndRetryAsync(
+        Func<HttpRequestMessage> requestFactory,
+        bool usePubChemRateLimit,
+        CancellationToken ct)
+    {
+        const int maxRetries = 2;
+        for (int attempt = 0; ; attempt++)
+        {
+            if (usePubChemRateLimit)
+                await WaitForPubChemRateSlotAsync(ct).ConfigureAwait(false);
+
+            using var req = requestFactory();
+            var send = HttpSendOverride;
+            var resp = send != null
+                ? await send(req, ct).ConfigureAwait(false)
+                : await SharedHttpClient.SendAsync(req, ct).ConfigureAwait(false);
+
+            int status = (int)resp.StatusCode;
+            bool isRetryable = status == 503 || status == 429;
+            if (!isRetryable || attempt >= maxRetries)
+                return resp;
+
+            int delayMs = ComputeRetryDelayMs(resp, attempt);
+            resp.Dispose();
+            if (delayMs > 0)
+                await Task.Delay(delayMs, ct).ConfigureAwait(false);
+        }
+    }
+
+    private static int ComputeRetryDelayMs(HttpResponseMessage resp, int attempt)
+    {
+        try
+        {
+            var retryAfter = resp.Headers?.RetryAfter;
+            if (retryAfter?.Delta != null)
+            {
+                int secMs = (int)retryAfter.Delta.Value.TotalMilliseconds;
+                if (secMs > 0)
+                    return Math.Min(2500, Math.Max(50, secMs));
+            }
+        }
+        catch { }
+
+        int baseMs = Math.Max(0, RetryBaseDelayMs);
+        if (baseMs == 0) return 0;
+        return Math.Min(2500, baseMs * (1 << attempt));
+    }
+
+    private static bool IsTransientStatus(HttpStatusCode statusCode)
+    {
+        int code = (int)statusCode;
+        return code == 429 || code == 503 || code == 502 || code == 504 || code == 500;
     }
 
     private static bool IsCacheExpired(long savedUtcTicks)
@@ -488,6 +662,9 @@ public static class PubChemResolver
         if (BuiltInSmilesToCompound.TryGetValue(s, out var builtIn))
             return builtIn;
 
+        if (BuiltInCanonicalSmilesToCompound.Value.TryGetValue(s, out var builtInCanonical))
+            return builtInCanonical;
+
         EnsureCacheLoaded();
         if (SmilesCache.TryGetValue(s, out var cached))
         {
@@ -501,7 +678,8 @@ public static class PubChemResolver
 
     /// <summary>
     /// Resolves compound title and IUPAC name from PubChem given a SMILES string.
-    /// Uses single-flight deduplication and debounced persistent disk caching.
+    /// Always checks the built-in catalog and local disk cache first; external requests are gated
+    /// by NetworkPolicyManager.CanUsePubChem (default OFF) and single-flight deduplicated.
     /// </summary>
     public static (string CompoundName, string IupacName) ResolveCompound(string? smiles, int timeoutMs = 2500)
     {
@@ -511,6 +689,10 @@ public static class PubChemResolver
         var offline = ResolveCompoundOffline(s);
         if (!string.IsNullOrEmpty(offline.CompoundName) || !string.IsNullOrEmpty(offline.IupacName))
             return offline;
+
+        // Offline policy: never transmit SMILES externally and do not pollute negative cache.
+        if (!NetworkPolicyManager.CanUsePubChem)
+            return ("", "");
 
         if (IsNegativelyCached(FailedSmilesLookupUtcTicks, s))
             return ("", "");
@@ -531,18 +713,21 @@ public static class PubChemResolver
 
     private static async Task<(string CompoundName, string IupacName)> FetchCompoundFromPubChemAsync(string smiles, int timeoutMs)
     {
+        bool transientFailure = false;
         try
         {
-            using var cts = new CancellationTokenSource(timeoutMs);
-            using var req = new HttpRequestMessage(HttpMethod.Post, "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/Title,IUPACName/JSON")
-            {
-                Content = new StringContent("smiles=" + Uri.EscapeDataString(smiles), Encoding.UTF8, "application/x-www-form-urlencoded")
-            };
+            using var cts = new CancellationTokenSource(Math.Max(timeoutMs, 4000));
+            using var resp = await SendWithRateLimitAndRetryAsync(
+                () => new HttpRequestMessage(HttpMethod.Post, "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/Title,IUPACName/JSON")
+                {
+                    Content = new StringContent("smiles=" + Uri.EscapeDataString(smiles), Encoding.UTF8, "application/x-www-form-urlencoded")
+                },
+                usePubChemRateLimit: true,
+                cts.Token).ConfigureAwait(false);
 
-            using var resp = await SharedHttpClient.SendAsync(req, cts.Token).ConfigureAwait(false);
             if (!resp.IsSuccessStatusCode)
             {
-                RecordNegativeCache(FailedSmilesLookupUtcTicks, smiles);
+                RecordNegativeCache(FailedSmilesLookupUtcTicks, smiles, isTransient: IsTransientStatus(resp.StatusCode));
                 return ("", "");
             }
 
@@ -566,16 +751,19 @@ public static class PubChemResolver
                 }
             }
         }
-        catch { }
+        catch
+        {
+            transientFailure = true;
+        }
 
-        RecordNegativeCache(FailedSmilesLookupUtcTicks, smiles);
+        RecordNegativeCache(FailedSmilesLookupUtcTicks, smiles, isTransient: transientFailure);
         return ("", "");
     }
 
     /// <summary>
-    /// Resolves macromolecule title and molecular weight in kDa from RCSB PDB given a PDB ID.
+    /// Resolves cached macromolecule title and weight from local memory without performing any network call.
     /// </summary>
-    public static (string Title, double? WeightKDa) ResolvePdb(string? pdbId, int timeoutMs = 2500)
+    public static (string Title, double? WeightKDa) ResolvePdbOffline(string? pdbId)
     {
         if (string.IsNullOrWhiteSpace(pdbId)) return ("", null);
         var id = pdbId!.Trim().ToUpperInvariant();
@@ -586,6 +774,25 @@ public static class PubChemResolver
                 return (cached.Title, cached.WeightKDa);
             PdbCache.TryRemove(id, out _);
         }
+
+        return ("", null);
+    }
+
+    /// <summary>
+    /// Resolves macromolecule title and molecular weight in kDa from RCSB PDB given a PDB ID.
+    /// External requests are gated by NetworkPolicyManager.CanUsePubChem (default OFF).
+    /// </summary>
+    public static (string Title, double? WeightKDa) ResolvePdb(string? pdbId, int timeoutMs = 2500)
+    {
+        if (string.IsNullOrWhiteSpace(pdbId)) return ("", null);
+        var id = pdbId!.Trim().ToUpperInvariant();
+
+        var cached = ResolvePdbOffline(id);
+        if (!string.IsNullOrEmpty(cached.Title) || cached.WeightKDa.HasValue)
+            return cached;
+
+        if (!NetworkPolicyManager.CanUsePubChem)
+            return ("", null);
 
         if (IsNegativelyCached(FailedPdbLookupUtcTicks, id))
             return ("", null);
@@ -606,14 +813,19 @@ public static class PubChemResolver
 
     private static async Task<(string Title, double? WeightKDa)> FetchPdbFromRcsbAsync(string id, int timeoutMs)
     {
+        bool transientFailure = false;
         try
         {
             using var cts = new CancellationTokenSource(timeoutMs);
             var url = $"https://data.rcsb.org/rest/v1/core/entry/{Uri.EscapeDataString(id)}";
-            using var resp = await SharedHttpClient.GetAsync(url, cts.Token).ConfigureAwait(false);
+            using var resp = await SendWithRateLimitAndRetryAsync(
+                () => new HttpRequestMessage(HttpMethod.Get, url),
+                usePubChemRateLimit: false,
+                cts.Token).ConfigureAwait(false);
+
             if (!resp.IsSuccessStatusCode)
             {
-                RecordNegativeCache(FailedPdbLookupUtcTicks, id);
+                RecordNegativeCache(FailedPdbLookupUtcTicks, id, isTransient: IsTransientStatus(resp.StatusCode));
                 return ("", null);
             }
 
@@ -643,9 +855,12 @@ public static class PubChemResolver
                 return (title, mw);
             }
         }
-        catch { }
+        catch
+        {
+            transientFailure = true;
+        }
 
-        RecordNegativeCache(FailedPdbLookupUtcTicks, id);
+        RecordNegativeCache(FailedPdbLookupUtcTicks, id, isTransient: transientFailure);
         return ("", null);
     }
 
@@ -701,7 +916,8 @@ public static class PubChemResolver
 
     /// <summary>
     /// Resolves a chemical name, IUPAC name, or CAS registry number to a canonical SMILES string.
-    /// Checks the built-in catalog first, then persistent local cache, then PubChem REST API (single-flight).
+    /// Checks the built-in catalog first, then persistent local cache, then PubChem REST API
+    /// (gated by NetworkPolicyManager.CanUsePubChem, rate-limited to 4 req/s, single-flight).
     /// </summary>
     public static string? ResolveNameToSmiles(string? nameOrCas, int timeoutMs = 3000)
     {
@@ -723,6 +939,10 @@ public static class PubChemResolver
             NameToSmilesCache.TryRemove(q, out _);
         }
 
+        // Offline policy: never issue external request and never record negative cache.
+        if (!NetworkPolicyManager.CanUsePubChem)
+            return null;
+
         if (IsNegativelyCached(FailedNameLookupUtcTicks, q))
             return null;
 
@@ -742,14 +962,19 @@ public static class PubChemResolver
 
     private static async Task<string?> FetchNameToSmilesFromPubChemAsync(string query, int timeoutMs)
     {
+        bool transientFailure = false;
         try
         {
-            using var cts = new CancellationTokenSource(timeoutMs);
+            using var cts = new CancellationTokenSource(Math.Max(timeoutMs, 5000));
             var url = $"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{Uri.EscapeDataString(query)}/property/IsomericSMILES,CanonicalSMILES,ConnectivitySMILES/JSON";
-            using var resp = await SharedHttpClient.GetAsync(url, cts.Token).ConfigureAwait(false);
+            using var resp = await SendWithRateLimitAndRetryAsync(
+                () => new HttpRequestMessage(HttpMethod.Get, url),
+                usePubChemRateLimit: true,
+                cts.Token).ConfigureAwait(false);
+
             if (!resp.IsSuccessStatusCode)
             {
-                RecordNegativeCache(FailedNameLookupUtcTicks, query);
+                RecordNegativeCache(FailedNameLookupUtcTicks, query, isTransient: IsTransientStatus(resp.StatusCode));
                 return null;
             }
 
@@ -775,9 +1000,12 @@ public static class PubChemResolver
                 }
             }
         }
-        catch { }
+        catch
+        {
+            transientFailure = true;
+        }
 
-        RecordNegativeCache(FailedNameLookupUtcTicks, query);
+        RecordNegativeCache(FailedNameLookupUtcTicks, query, isTransient: transientFailure);
         return null;
     }
 }

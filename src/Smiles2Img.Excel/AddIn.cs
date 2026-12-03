@@ -4,13 +4,16 @@ using ExcelDna.Integration;
 using ExcelDna.IntelliSense;
 using ExcelDna.Logging;
 using Smiles2Img.Editor;
+using Smiles2Img.Notifications;
 using Smiles2Img.Rendering;
+using Excel = Microsoft.Office.Interop.Excel;
 
 namespace Smiles2Img;
 
 public sealed class AddIn : IExcelAddIn
 {
     internal static volatile bool IsOpen;
+    private static bool _policySubscribed;
 
     public void AutoOpen()
     {
@@ -18,6 +21,12 @@ public sealed class AddIn : IExcelAddIn
         {
             IsOpen = true;
             DiagnosticLog.ExternalSink = msg => { try { LogDisplay.WriteLine(msg); } catch { } };
+            NetworkPolicyManager.EnsureWatcherStarted();
+            if (!_policySubscribed)
+            {
+                _policySubscribed = true;
+                NetworkPolicyManager.PolicyChanged += OnNetworkPolicyChanged;
+            }
             ExcelAsyncUtil.QueueAsMacro(() =>
             {
                 try { IntelliSenseServer.Install(); }
@@ -34,9 +43,42 @@ public sealed class AddIn : IExcelAddIn
         }
     }
 
+    private static void OnNetworkPolicyChanged(bool isOnlineNow, bool transitionedToOnline)
+    {
+        if (!IsOpen) return;
+        ExcelAsyncUtil.QueueAsMacro(() =>
+        {
+            SmilesRibbon.InvalidateOnlineToggle();
+            if (transitionedToOnline)
+            {
+                try
+                {
+                    var app = (Excel.Application)ExcelDnaUtil.Application;
+                    int recalculated = KetcherEditor.RecalculateBlockedNameFormulas(app);
+                    if (recalculated > 0)
+                    {
+                        MoleculeNotification.NotifyCopied(
+                            "Online Lookup ON",
+                            $"Recalculating {recalculated} #N/A name formula cell(s)");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    DiagnosticLog.Warn("AddIn", "Auto-recalc on Online Lookup ON failed: " + ex.Message);
+                }
+            }
+        });
+    }
+
     public void AutoClose()
     {
         DiagnosticLog.ExternalSink = null;
+        if (_policySubscribed)
+        {
+            _policySubscribed = false;
+            NetworkPolicyManager.PolicyChanged -= OnNetworkPolicyChanged;
+        }
+        try { SmilesRibbon.DetachPolicySync(); } catch { }
         try { PooledWebView2DialogForm.DisposeAllPooled(); } catch { }
         try { PubChemResolver.FlushDirtyCaches(); } catch { }
         try { CellImageUpdates.ClearPending(); } catch { }

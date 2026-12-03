@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Smiles2Img.Notifications;
 using Smiles2Img.Rendering;
@@ -38,7 +39,8 @@ public sealed class MoleculeInfoDialog : Form
 
     public MoleculeInfoDialog(MoleculeInfo info, string? title = null)
     {
-        _info = info ?? throw new ArgumentNullException(nameof(info));
+        if (info == null) throw new ArgumentNullException(nameof(info));
+        _info = MoleculeRenderer.AttachLocalCompoundName(info);
 
         bool isCompactEntity = _info.IsReaction || _info.IsMacromolecule || _info.HasQueryOrDummyAtoms;
         float dpiScale = DialogHelper.ConfigureStandardForm(
@@ -110,9 +112,27 @@ public sealed class MoleculeInfoDialog : Form
 
         var headerContainer = DialogHelper.CreateHeaderStrip(dpiScale, heading, subheading, rightVisual: picPreview);
 
+        bool canOfferPubChemLookup = !_info.IsReaction &&
+                                     !_info.IsMacromolecule &&
+                                     !_info.HasQueryOrDummyAtoms &&
+                                     !string.IsNullOrWhiteSpace(_info.Smiles) &&
+                                     string.IsNullOrWhiteSpace(_info.CompoundName);
+        bool canOfferPdbLookup = _info.IsMacromolecule &&
+                                 !string.IsNullOrWhiteSpace(_info.Smiles) &&
+                                 _info.Smiles.StartsWith("PDB:", StringComparison.OrdinalIgnoreCase) &&
+                                 _info.CompoundName.StartsWith("PDB ", StringComparison.OrdinalIgnoreCase);
+
+        string defaultStatusText = "Double-click any row, click Copy, or press Ctrl+C / Enter to copy a value.";
+        if ((canOfferPubChemLookup || canOfferPdbLookup) && !NetworkPolicyManager.CanUsePubChem)
+        {
+            defaultStatusText = NetworkPolicyManager.IsPolicyLocked
+                ? $"Offline Mode ({NetworkPolicyManager.PolicyLockReason}) — local properties shown."
+                : "Online Lookup is OFF — enable it on the SMILES ribbon to look up unlisted names.";
+        }
+
         _lblStatus = new Label
         {
-            Text = "Double-click any row, click Copy, or press Ctrl+C / Enter to copy a value.",
+            Text = defaultStatusText,
             UseMnemonic = false,
             ForeColor = SystemColors.GrayText,
             Dock = DockStyle.Fill,
@@ -129,6 +149,28 @@ public sealed class MoleculeInfoDialog : Form
             Anchor = AnchorStyles.Right,
             Margin = Padding.Empty
         };
+
+        Button? btnLookupOnline = null;
+        if (canOfferPubChemLookup || canOfferPdbLookup)
+        {
+            string lookupLabel = canOfferPdbLookup ? "Lookup PDB Title" : "Lookup Name on PubChem";
+            btnLookupOnline = DialogHelper.CreateStandardButton(
+                lookupLabel,
+                (int)((canOfferPdbLookup ? 132 : 168) * dpiScale),
+                btnH,
+                new Padding(0, 0, (int)(8 * dpiScale), 0));
+            btnLookupOnline.Name = "btnLookupPubChem";
+            bool onlineAllowed = NetworkPolicyManager.CanUsePubChem;
+            btnLookupOnline.Enabled = onlineAllowed;
+            _toolTip.SetToolTip(
+                btnLookupOnline,
+                onlineAllowed
+                    ? (canOfferPdbLookup
+                        ? "Queries RCSB PDB REST API for macromolecule title and weight"
+                        : "Sends SMILES to NCBI PubChem REST API to resolve common and IUPAC names")
+                    : NetworkPolicyManager.GetPubChemBlockedMessage("Online lookup"));
+            actionFlow.Controls.Add(btnLookupOnline);
+        }
 
         var cboFormat = new ComboBox
         {
@@ -253,11 +295,123 @@ public sealed class MoleculeInfoDialog : Form
                 row.Cells[colVal.Index].ToolTipText = $"{propertyName}: {displayValue}\nDouble-click or press Ctrl+C to copy";
         }
 
-        string nameVal = !string.IsNullOrWhiteSpace(_info.CompoundName) ? _info.CompoundName : "(Unregistered or hypothetical compound)";
+        string nameVal;
+        if (!string.IsNullOrWhiteSpace(_info.CompoundName))
+            nameVal = _info.CompoundName;
+        else if (!canOfferPubChemLookup)
+            nameVal = "(Unregistered or hypothetical compound)";
+        else if (NetworkPolicyManager.IsPolicyLocked)
+            nameVal = "(Offline — disabled by administrator policy)";
+        else if (!NetworkPolicyManager.IsOnlineEnabled)
+            nameVal = "(Offline — not in local catalog)";
+        else if (!NetworkPolicyManager.AllowPubChemLookup)
+            nameVal = "(PubChem Lookup disabled in About -> Network & Privacy)";
+        else
+            nameVal = "(Not in local catalog — click Lookup Name on PubChem)";
+
         AddPropertyRow("Substance Name", nameVal, _info.CompoundName);
+        int nameRowIndex = 0;
 
         if (!string.IsNullOrWhiteSpace(_info.IupacName) && !string.Equals(_info.IupacName, _info.CompoundName, StringComparison.OrdinalIgnoreCase))
             AddPropertyRow("IUPAC Name", _info.IupacName, _info.IupacName);
+
+        if (btnLookupOnline != null)
+        {
+            btnLookupOnline.Click += async (_, _) =>
+            {
+                if (!NetworkPolicyManager.CanUsePubChem)
+                {
+                    _lblStatus.ForeColor = Color.FromArgb(180, 83, 9);
+                    _lblStatus.Text = NetworkPolicyManager.GetPubChemBlockedMessage("Online lookup");
+                    return;
+                }
+
+                btnLookupOnline.Enabled = false;
+                _lblStatus.ForeColor = SystemColors.GrayText;
+                _lblStatus.Text = canOfferPdbLookup
+                    ? "Querying RCSB PDB REST API..."
+                    : "Querying NCBI PubChem REST API...";
+
+                try
+                {
+                    if (canOfferPdbLookup)
+                    {
+                        var pdbId = _info.Smiles.Substring(4).Trim();
+                        var (pdbTitle, weightKDa) = await Task.Run(() => PubChemResolver.ResolvePdb(pdbId));
+                        if (IsDisposed) return;
+
+                        if (!string.IsNullOrWhiteSpace(pdbTitle))
+                        {
+                            _info.CompoundName = pdbTitle;
+                            if (weightKDa.HasValue && weightKDa.Value > 0)
+                                _info.MolecularWeight = weightKDa.Value * 1000.0;
+
+                            var row = dgv.Rows[nameRowIndex];
+                            row.Cells[colVal.Index].Value = pdbTitle;
+                            row.Cells[colAction.Index] = new DataGridViewButtonCell { Value = "Copy" };
+                            row.Tag = (PropertyName: "Substance Name", Payload: pdbTitle);
+                            btnLookupOnline.Visible = false;
+                            _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
+                            _lblStatus.Text = $"Resolved PDB {pdbId} metadata from RCSB.";
+                        }
+                        else
+                        {
+                            btnLookupOnline.Enabled = true;
+                            _lblStatus.ForeColor = Color.FromArgb(180, 83, 9);
+                            _lblStatus.Text = $"Could not resolve metadata for PDB '{pdbId}' from RCSB.";
+                        }
+                    }
+                    else
+                    {
+                        var (compoundName, iupacName) = await Task.Run(() => PubChemResolver.ResolveCompound(_info.Smiles));
+                        if (IsDisposed) return;
+
+                        var resolvedName = !string.IsNullOrWhiteSpace(compoundName) ? compoundName : iupacName;
+                        if (!string.IsNullOrWhiteSpace(resolvedName))
+                        {
+                            _info.CompoundName = resolvedName;
+                            _info.IupacName = iupacName;
+
+                            var row = dgv.Rows[nameRowIndex];
+                            row.Cells[colVal.Index].Value = resolvedName;
+                            row.Cells[colAction.Index] = new DataGridViewButtonCell { Value = "Copy" };
+                            row.Tag = (PropertyName: "Substance Name", Payload: resolvedName);
+                            row.Cells[colVal.Index].ToolTipText = $"Substance Name: {resolvedName}\nDouble-click or press Ctrl+C to copy";
+
+                            if (!string.IsNullOrWhiteSpace(iupacName) &&
+                                !string.Equals(iupacName, resolvedName, StringComparison.OrdinalIgnoreCase))
+                            {
+                                var icon = UiIcons.GetPropertyIcon("IUPAC Name", dpiScale);
+                                dgv.Rows.Insert(nameRowIndex + 1, icon, "IUPAC Name", iupacName, "Copy");
+                                var iupacRow = dgv.Rows[nameRowIndex + 1];
+                                iupacRow.Tag = (PropertyName: "IUPAC Name", Payload: iupacName);
+                                iupacRow.Cells[colVal.Index].ToolTipText = $"IUPAC Name: {iupacName}\nDouble-click or press Ctrl+C to copy";
+                            }
+
+                            btnLookupOnline.Visible = false;
+                            _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
+                            _lblStatus.Text = "Resolved substance name from PubChem (cached locally for 30 days).";
+                        }
+                        else
+                        {
+                            dgv.Rows[nameRowIndex].Cells[colVal.Index].Value = "(Unregistered or hypothetical compound)";
+                            btnLookupOnline.Enabled = true;
+                            _lblStatus.ForeColor = Color.FromArgb(180, 83, 9);
+                            _lblStatus.Text = "No matching compound name found on PubChem.";
+                        }
+                    }
+                }
+                catch
+                {
+                    if (!IsDisposed)
+                    {
+                        btnLookupOnline.Enabled = NetworkPolicyManager.CanUsePubChem;
+                        _lblStatus.ForeColor = Color.FromArgb(185, 28, 28);
+                        _lblStatus.Text = "Online lookup failed — check network connection and try again.";
+                    }
+                }
+            };
+        }
 
         if (!_info.IsReaction && !_info.HasQueryOrDummyAtoms)
         {

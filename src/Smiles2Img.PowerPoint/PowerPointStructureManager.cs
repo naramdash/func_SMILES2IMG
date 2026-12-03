@@ -498,41 +498,81 @@ public static partial class PowerPointStructureManager
             catch { }
 
             var hwnd = GetHwnd(app);
-            GetSelectedShapeOrText(app, out var selectedShape, out var selectedText);
-            if (!string.IsNullOrWhiteSpace(selectedText) &&
-                MoleculeActionHelper.TryResolveQuickInsertInput(selectedText, RenderOptions.Default, out var selRes) &&
-                selRes != null && selRes.PngBytes != null && selRes.PngBytes.Length > 0)
-            {
-                if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(selRes, hwnd))
-                    return;
+            string? offlineBlockedCandidate = null;
+            bool offlineBlockedReplaceShape = false;
 
-                if (isShapeSelection && IsReplaceableTextShape(selectedShape))
+            GetSelectedShapeOrText(app, out var selectedShape, out var selectedText);
+            if (!string.IsNullOrWhiteSpace(selectedText))
+            {
+                if (MoleculeActionHelper.TryResolveQuickInsertInput(selectedText, RenderOptions.Default, out var selRes, out var selBlocked) &&
+                    selRes != null && selRes.PngBytes != null && selRes.PngBytes.Length > 0)
                 {
-                    var (slideWidth, slideHeight) = GetSlideDimensions(app);
-                    var (left, top, width, height) = StructureMetadata.FitTextBoxReplacementBounds(
-                        selectedShape!.Left, selectedShape.Top, selectedShape.Width, selectedShape.Height,
-                        slideWidth, slideHeight, selRes.PngBytes);
-                    selectedShape.Delete();
-                    InsertMoleculeAsPictureAt(slide, selRes.Ket, selRes.Smiles ?? "", selRes.PngBytes, left, top, width, height);
+                    if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(selRes, hwnd))
+                        return;
+
+                    if (isShapeSelection && IsReplaceableTextShape(selectedShape))
+                    {
+                        var (slideWidth, slideHeight) = GetSlideDimensions(app);
+                        var (left, top, width, height) = StructureMetadata.FitTextBoxReplacementBounds(
+                            selectedShape!.Left, selectedShape.Top, selectedShape.Width, selectedShape.Height,
+                            slideWidth, slideHeight, selRes.PngBytes);
+                        selectedShape.Delete();
+                        InsertMoleculeAsPictureAt(slide, selRes.Ket, selRes.Smiles ?? "", selRes.PngBytes, left, top, width, height);
+                        return;
+                    }
+
+                    InsertMoleculeAsPicture(app, slide, selRes.Ket, selRes.Smiles ?? "", selRes.PngBytes);
                     return;
                 }
-
-                InsertMoleculeAsPicture(app, slide, selRes.Ket, selRes.Smiles ?? "", selRes.PngBytes);
-                return;
+                if (selBlocked)
+                {
+                    offlineBlockedCandidate = selectedText;
+                    offlineBlockedReplaceShape = isShapeSelection && IsReplaceableTextShape(selectedShape);
+                }
             }
 
             if (SafeClipboard.ContainsText())
             {
                 var clipText = SafeClipboard.GetText()?.Trim();
-                if (MoleculeActionHelper.TryResolveQuickInsertInput(clipText, RenderOptions.Default, out var clipRes) &&
-                    clipRes != null && clipRes.PngBytes != null && clipRes.PngBytes.Length > 0)
+                if (!string.IsNullOrWhiteSpace(clipText))
                 {
-                    if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(clipRes, hwnd))
-                        return;
+                    if (MoleculeActionHelper.TryResolveQuickInsertInput(clipText, RenderOptions.Default, out var clipRes, out var clipBlocked) &&
+                        clipRes != null && clipRes.PngBytes != null && clipRes.PngBytes.Length > 0)
+                    {
+                        if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(clipRes, hwnd))
+                            return;
 
-                    InsertMoleculeAsPicture(app, slide, clipRes.Ket, clipRes.Smiles ?? "", clipRes.PngBytes);
-                    return;
+                        InsertMoleculeAsPicture(app, slide, clipRes.Ket, clipRes.Smiles ?? "", clipRes.PngBytes);
+                        return;
+                    }
+                    if (clipBlocked && offlineBlockedCandidate == null)
+                    {
+                        offlineBlockedCandidate = clipText;
+                        offlineBlockedReplaceShape = false;
+                    }
                 }
+            }
+
+            if (!string.IsNullOrEmpty(offlineBlockedCandidate))
+            {
+                if (MoleculeActionHelper.TryHandleQuickInsertOfflineBlocked(
+                        offlineBlockedCandidate!, RenderOptions.Default, hwnd, out var retryRes) &&
+                    retryRes != null && retryRes.PngBytes != null && retryRes.PngBytes.Length > 0 &&
+                    MoleculeActionHelper.ConfirmQuickInsertIfNeeded(retryRes, hwnd))
+                {
+                    if (offlineBlockedReplaceShape && selectedShape != null)
+                    {
+                        var (slideWidth, slideHeight) = GetSlideDimensions(app);
+                        var (left, top, width, height) = StructureMetadata.FitTextBoxReplacementBounds(
+                            selectedShape.Left, selectedShape.Top, selectedShape.Width, selectedShape.Height,
+                            slideWidth, slideHeight, retryRes.PngBytes);
+                        selectedShape.Delete();
+                        InsertMoleculeAsPictureAt(slide, retryRes.Ket, retryRes.Smiles ?? "", retryRes.PngBytes, left, top, width, height);
+                        return;
+                    }
+                    InsertMoleculeAsPicture(app, slide, retryRes.Ket, retryRes.Smiles ?? "", retryRes.PngBytes);
+                }
+                return;
             }
 
             DialogHelper.ShowInfo(

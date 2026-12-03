@@ -149,6 +149,28 @@ public static partial class MoleculeRenderer
         return null;
     }
 
+    /// <summary>
+    /// Computes Indigo's aromatized canonical SMILES matching ComputeMoleculeInfoCore() without
+    /// calculating full descriptors or InChI. Used to index OfflineCatalog reverse lookup keys.
+    /// </summary>
+    internal static string? TryGetAromatizedCanonicalSmiles(string? smiles)
+    {
+        if (string.IsNullOrWhiteSpace(smiles)) return null;
+        try
+        {
+            var session = GetSession();
+            using var mol = session.Indigo.loadMolecule(smiles!.Trim());
+            if (mol.countAtoms() <= 0) return null;
+            try { mol.dearomatize(); } catch { }
+            try { mol.aromatize(); } catch { }
+            return mol.canonicalSmiles() ?? mol.smiles();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static string? TryConvertToKet(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;

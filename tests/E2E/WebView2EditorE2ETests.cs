@@ -99,14 +99,33 @@ internal static class WebView2EditorE2ETests
 
     private static void RunMolstarWebView2UiE2E()
     {
-        // E2E 4: Live WebView2 + Mol* 3D Viewer UI (1CRN WebGL Render -> Full UI Viewport Screenshot + 3D PNG + State Snapshot)
-        using (var molForm = new MolstarForm("PowerPoint Slide", "1CRN")
+        // E2E 4A: Live WebView2 + Mol* 3D Viewer in Offline Mode (Default) — verifies Chromium 403 firewall blocks external fetch
+        using (NetworkPolicyManager.UseIsolatedTestScope())
         {
-            AutoApplyAfterLoadForTest = true
-        })
-        {
+            Check(NetworkPolicyManager.IsOffline, "Mol* E2E 4A runs in default Offline Mode");
+            using var molOffline = new MolstarForm("PowerPoint Slide", "")
+            {
+                AutoApplyAfterLoadForTest = true,
+                ProbeExternalUrlForTest = "https://data.rcsb.org/rest/v1/core/entry/1CRN"
+            };
+            var drOffline = molOffline.ShowDialog();
+            Check(drOffline == DialogResult.OK, "E2E MolstarForm #4A (Offline) returned DialogResult.OK");
+            Check(molOffline.BlockedExternalRequestCount >= 1,
+                $"E2E MolstarForm #4A WebView2 firewall blocked external request (blocked={molOffline.BlockedExternalRequestCount})");
+            Check(molOffline.ResultUiViewportPngBytes != null && molOffline.ResultUiViewportPngBytes.Length > 5000,
+                "E2E MolstarForm #4A captured offline banner + WebView2 viewport screenshot");
+            File.WriteAllBytes("output/samples/e2e_ui_molstar_offline.png", molOffline.ResultUiViewportPngBytes!);
+
+            // E2E 4B: Live WebView2 + Mol* 3D Viewer with Online Lookup ON (1CRN WebGL Render -> Viewport + 3D PNG + Snapshot)
+            NetworkPolicyManager.SetOnlineLookupEnabled(true);
+            using var molForm = new MolstarForm("PowerPoint Slide", "1CRN")
+            {
+                AutoApplyAfterLoadForTest = true
+            };
             var dr4 = molForm.ShowDialog();
             Check(dr4 == DialogResult.OK, "E2E MolstarForm #4 returned DialogResult.OK");
+            Check(molForm.BlockedExternalRequestCount == 0,
+                $"E2E MolstarForm #4 Online Mode blocked 0 requests (blocked={molForm.BlockedExternalRequestCount})");
             Check(molForm.Width >= 900 && molForm.Height >= 600, $"E2E MolstarForm #4 window size valid ({molForm.Width}x{molForm.Height})");
             Check(molForm.ResultImageBytes != null && molForm.ResultImageBytes.Length > 500, "E2E MolstarForm #4 captured 3D WebGL screenshot PNG bytes");
             Check(molForm.ResultUiViewportPngBytes != null && molForm.ResultUiViewportPngBytes.Length > 5000, "E2E MolstarForm #4 captured full WebView2 UI viewport screenshot");
@@ -120,7 +139,7 @@ internal static class WebView2EditorE2ETests
                 Check(bmp4.Width >= 100 && bmp4.Height >= 100, $"E2E MolstarForm #4 screenshot dimensions ({bmp4.Width}x{bmp4.Height}) are valid");
             }
             File.WriteAllBytes("output/samples/e2e_molstar_1crn.png", molForm.ResultImageBytes!);
-            PassSuite($"E2E UI + WebView2 Mol* 3D #4: Window & Viewport UI ({molForm.ResultUiViewportPngBytes!.Length} B) + 1CRN WebGL PNG ({molForm.ResultImageBytes!.Length} B)");
+            PassSuite($"E2E UI + WebView2 Mol* 3D #4: Offline Firewall ({molOffline.BlockedExternalRequestCount} blocked) + Online 1CRN WebGL PNG ({molForm.ResultImageBytes!.Length} B)");
         }
     }
 
@@ -219,7 +238,7 @@ internal static class WebView2EditorE2ETests
             }
 
             var tabs = FindControl<TabControl>(aboutDlg)!;
-            Check(tabs != null && tabs.TabPages.Count == 3, "AboutDialog contains 3 standard tabs");
+            Check(tabs != null && tabs.TabPages.Count == 4, "AboutDialog contains 4 standard tabs (incl. Network & Privacy)");
             tabs!.SelectedIndex = 1;
             Application.DoEvents();
             var compGrid = FindControl<DataGridView>(tabs.TabPages[1])!;
@@ -241,6 +260,16 @@ internal static class WebView2EditorE2ETests
             {
                 aboutDlg.DrawToBitmap(bmp3, new Rectangle(0, 0, aboutDlg.Width, aboutDlg.Height));
                 bmp3.Save("output/samples/e2e_ui_about_tab3.png", System.Drawing.Imaging.ImageFormat.Png);
+            }
+
+            tabs.SelectedIndex = 3;
+            Application.DoEvents();
+            Check(FindControl<CheckBox>(tabs.TabPages[3], c => c.Name == "chkOnlineLookupMaster") != null,
+                "AboutDialog Tab 4 hosts Network & Privacy controls");
+            using (var bmp4 = new Bitmap(aboutDlg.Width, aboutDlg.Height))
+            {
+                aboutDlg.DrawToBitmap(bmp4, new Rectangle(0, 0, aboutDlg.Width, aboutDlg.Height));
+                bmp4.Save("output/samples/e2e_ui_about_tab4_network.png", System.Drawing.Imaging.ImageFormat.Png);
             }
 
             aboutDlg.Close();

@@ -46,6 +46,9 @@ internal static class UiAndRibbonUnitTests
         Check(!string.IsNullOrWhiteSpace(molstarFp) && molstarFp.Contains("-"), "Molstar bundle fingerprint is generated");
         var molstarFolder = MolstarAssetManager.EnsureMolstarFolder();
         Check(Directory.Exists(molstarFolder) && File.Exists(Path.Combine(molstarFolder, "index.html")), "Molstar offline bundle extracted cleanly");
+        var molstarHtml = File.ReadAllText(Path.Combine(molstarFolder, "index.html"));
+        Check(molstarHtml.Contains("setOnlinePolicy") && molstarHtml.Contains("offline-banner") && molstarHtml.Contains("notifyExternalRequestBlocked"),
+            "Molstar index.html includes offline banner and live setOnlinePolicy/firewall hooks");
 
         PassSuite("Unit: Ketcher & Mol* Offline Bundle Extraction & SHA-256 Fingerprints");
     }
@@ -115,6 +118,13 @@ internal static class UiAndRibbonUnitTests
 
         foreach (var (hostName, doc) in new[] { ("Excel", excelDoc), ("Word", wordDoc), ("PowerPoint", pptDoc) })
         {
+            Check(doc.Descendants().Any(e => e.Name.LocalName == "toggleButton" &&
+                                             (string?)e.Attribute("id") == RibbonXmlBuilder.OnlineLookupToggleId &&
+                                             (string?)e.Attribute("onAction") == "OnToggleOnlineLookup" &&
+                                             (string?)e.Attribute("getPressed") == "GetOnlineLookupPressed" &&
+                                             (string?)e.Attribute("getEnabled") == "GetOnlineLookupEnabled" &&
+                                             (string?)e.Attribute("imageMso") == "FilePermission"),
+                $"{hostName}: Online Lookup <toggleButton> with verified FilePermission imageMso is present");
             Check(doc.Descendants().Any(e => e.Name.LocalName == "button" &&
                                              (string?)e.Attribute("onAction") == "OnOpenDocs" &&
                                              (string?)e.Attribute("label") == "Online Docs" &&

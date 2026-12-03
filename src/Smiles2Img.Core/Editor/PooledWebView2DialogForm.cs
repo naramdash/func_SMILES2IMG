@@ -25,6 +25,10 @@ public abstract class PooledWebView2DialogForm : Form
     private bool _forceDispose;
 
     public bool IsPooled { get; set; }
+    public int BlockedExternalRequestCount { get; private set; }
+
+    protected void ResetBlockedRequestCount() => BlockedExternalRequestCount = 0;
+    protected virtual void OnBlockedExternalRequest(string uri) { }
 
     protected PooledWebView2DialogForm(
         int targetBaseW,
@@ -89,7 +93,12 @@ public abstract class PooledWebView2DialogForm : Form
             await WebView2HostHelper.InitializeWebViewCoreAsync(
                 WebView,
                 VirtualHostName,
-                assetFolder);
+                assetFolder,
+                uri =>
+                {
+                    BlockedExternalRequestCount++;
+                    OnBlockedExternalRequest(uri);
+                });
 
             WebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
             WebView.CoreWebView2.Navigate($"https://{VirtualHostName}/index.html");

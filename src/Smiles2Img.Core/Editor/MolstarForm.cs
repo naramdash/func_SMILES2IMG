@@ -24,6 +24,8 @@ public sealed class MolstarForm : PooledWebView2DialogForm
     public bool ResultEmbedInDoc { get; private set; } = true;
     public string ResultBackground { get; set; } = "transparent";
     public bool AutoApplyAfterLoadForTest { get; set; }
+    internal string? ProbeExternalUrlForTest { get; set; }
+    private bool _policySubscribed;
 
     protected override string VirtualHostName => "molstar.local";
     protected override string EditorDisplayName => "Mol* 3D viewer";
@@ -52,6 +54,8 @@ public sealed class MolstarForm : PooledWebView2DialogForm
         this.initialStructure = initialStructure ?? "";
         this.initialSnapshotJson = initialSnapshotJson;
         Text = $"Mol* 3D Molecular Viewer - {this.contextTitle}";
+        NetworkPolicyManager.PolicyChanged += OnNetworkPolicyChanged;
+        _policySubscribed = true;
     }
 
     public void Reconfigure(string newContextTitle, string newInitialStructure, string? newInitialSnapshotJson = null)
@@ -60,9 +64,77 @@ public sealed class MolstarForm : PooledWebView2DialogForm
         initialStructure = newInitialStructure ?? "";
         initialSnapshotJson = newInitialSnapshotJson;
         ClearResultBuffers();
+        ResetBlockedRequestCount();
         DialogResult = DialogResult.None;
         Text = $"Mol* 3D Molecular Viewer - {contextTitle}";
         NeedsReinitOnShow = true;
+    }
+
+    private void OnNetworkPolicyChanged(bool isOnlineNow, bool transitionedToOnline)
+    {
+        if (IsDisposed || !IsHandleCreated || !IsWebViewReady) return;
+        try
+        {
+            void Push()
+            {
+                if (!IsDisposed && WebView.CoreWebView2 != null)
+                    PushOnlinePolicyToWebView();
+            }
+            if (InvokeRequired) BeginInvoke((Action)Push);
+            else Push();
+        }
+        catch { }
+    }
+
+    private static string GetMolstarOfflineBannerMessage()
+    {
+        if (NetworkPolicyManager.IsPolicyLocked)
+            return $"Offline Mode ({NetworkPolicyManager.PolicyLockReason}) — Open a local .pdb / .cif / .sdf file.";
+        if (!NetworkPolicyManager.IsOnlineEnabled)
+            return "Offline Mode — Open a local .pdb / .cif / .sdf file, or enable Online Lookup on the SMILES ribbon to fetch from RCSB/AlphaFold.";
+        if (!NetworkPolicyManager.AllowMolstarRemoteFetch)
+            return "Mol* Remote Fetch is disabled in About -> Network & Privacy — Open a local .pdb / .cif / .sdf file.";
+        return "";
+    }
+
+    private void PushOnlinePolicyToWebView()
+    {
+        if (WebView.CoreWebView2 == null) return;
+        bool canRemote = NetworkPolicyManager.CanUseMolstarRemoteFetch;
+        var bannerMsg = WebView2HostHelper.EscapeJs(GetMolstarOfflineBannerMessage());
+        WebView.ExecuteScriptAsync($"if (window.setOnlinePolicy) window.setOnlinePolicy({(canRemote ? "true" : "false")}, '{bannerMsg}');");
+    }
+
+    protected override void OnBlockedExternalRequest(string uri)
+    {
+        if (IsDisposed || !IsHandleCreated || WebView.CoreWebView2 == null) return;
+        try
+        {
+            var escapedUri = WebView2HostHelper.EscapeJs(uri);
+            void Notify()
+            {
+                if (!IsDisposed && WebView.CoreWebView2 != null)
+                    WebView.ExecuteScriptAsync($"if (window.notifyExternalRequestBlocked) window.notifyExternalRequestBlocked('{escapedUri}');");
+            }
+            if (InvokeRequired) BeginInvoke((Action)Notify);
+            else Notify();
+        }
+        catch { }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && !IsPooled && _policySubscribed)
+        {
+            _policySubscribed = false;
+            NetworkPolicyManager.PolicyChanged -= OnNetworkPolicyChanged;
+        }
+        base.Dispose(disposing);
+        if (IsDisposed && _policySubscribed)
+        {
+            _policySubscribed = false;
+            NetworkPolicyManager.PolicyChanged -= OnNetworkPolicyChanged;
+        }
     }
 
     protected override void ClearResultBuffers()
@@ -89,6 +161,8 @@ public sealed class MolstarForm : PooledWebView2DialogForm
         var escapedContext = WebView2HostHelper.EscapeJs(contextTitle);
         var escapedInitial = WebView2HostHelper.EscapeJs(initialStructure);
         var escapedSnapshot = WebView2HostHelper.EscapeJs(initialSnapshotJson);
+        bool canRemote = NetworkPolicyManager.CanUseMolstarRemoteFetch;
+        var escapedBanner = WebView2HostHelper.EscapeJs(GetMolstarOfflineBannerMessage());
 
         var script = $@"
             (async function() {{
@@ -99,7 +173,8 @@ public sealed class MolstarForm : PooledWebView2DialogForm
                     }}
                 }} catch (e) {{}}
                 if (window.initMolstar) {{
-                    await window.initMolstar('{escapedContext}', '{escapedInitial}', '{escapedSnapshot}');
+                    await window.initMolstar('{escapedContext}', '{escapedInitial}', '{escapedSnapshot}', {(canRemote ? "true" : "false")}, '{escapedBanner}');
+                    {(!string.IsNullOrWhiteSpace(ProbeExternalUrlForTest) ? $"try {{ await fetch('{WebView2HostHelper.EscapeJs(ProbeExternalUrlForTest)}'); }} catch (e) {{}}" : "")}
                     {(AutoApplyAfterLoadForTest ? @"try { if (viewer && viewer.plugin && (!viewer.plugin.managers.structure.hierarchy.current.structures || viewer.plugin.managers.structure.hierarchy.current.structures.length === 0)) { await viewer.loadStructureFromData('HEADER    WATER\nHETATM    1  O   HOH A   1       0.000   0.000   0.000  1.00  0.00           O\nEND\n', 'pdb', false); } } catch (e) {} setTimeout(async function() { if (typeof handleApply === 'function') await handleApply(); }, 600);" : "")}
                 }}
             }})();

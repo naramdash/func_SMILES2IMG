@@ -21,6 +21,9 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     private object? addInInst;
     private ThreadMouseDoubleClickHook? mouseHook;
     private bool isEditing = false;
+    private IRibbonUI? _ribbon;
+    private Control? _uiMarshalControl;
+    private bool _policySubscribed;
 
     public void OnConnection(object Application, ext_ConnectMode ConnectMode, object AddInInst, ref Array custom)
     {
@@ -54,6 +57,14 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     {
         try
         {
+            if (_policySubscribed)
+            {
+                _policySubscribed = false;
+                NetworkPolicyManager.PolicyChanged -= OnNetworkPolicyChanged;
+            }
+            try { _uiMarshalControl?.Dispose(); } catch { }
+            _uiMarshalControl = null;
+            _ribbon = null;
             try { PooledWebView2DialogForm.DisposeAllPooled(); } catch { }
             try { Smiles2Img.Rendering.PubChemResolver.FlushDirtyCaches(); } catch { }
 
@@ -129,6 +140,17 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         return true;
     }
 
+    public bool ExecuteRibbonToggleAction(string actionName, bool pressed)
+    {
+        var method = GetType().GetMethod(actionName, BindingFlags.Public | BindingFlags.Instance);
+        if (method == null) return false;
+        method.Invoke(this, new object?[] { null, pressed });
+        return true;
+    }
+
+    public bool IsOnlineLookupEnabled() => NetworkPolicyManager.IsOnlineEnabled;
+    public string GetOnlineLookupRibbonLabel() => NetworkPolicyManager.GetRibbonLabel();
+
     public string GetCustomUI(string RibbonID)
     {
         return RibbonXmlBuilder.BuildCustomUiDocument(
@@ -162,6 +184,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
                         DarkBtnId = "btnPptBatchDark"
                     }
                 }),
+                RibbonXmlBuilder.BuildRibbonNetworkGroup("grpPptNetwork"),
                 RibbonXmlBuilder.BuildRibbonAboutGroup("grpPptAbout", "btnPptOpenDocs", "btnPptAbout", "PowerPoint")
             ],
             contextMenus:
@@ -210,7 +233,77 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
             ]);
     }
 
-    public void OnRibbonLoad(IRibbonUI ribbonUI) { }
+    public void OnRibbonLoad(IRibbonUI ribbonUI)
+    {
+        _ribbon = ribbonUI;
+        try
+        {
+            if (_uiMarshalControl == null)
+            {
+                _uiMarshalControl = new Control();
+                _ = _uiMarshalControl.Handle;
+            }
+        }
+        catch { }
+
+        NetworkPolicyManager.EnsureWatcherStarted();
+        if (!_policySubscribed)
+        {
+            _policySubscribed = true;
+            NetworkPolicyManager.PolicyChanged += OnNetworkPolicyChanged;
+        }
+    }
+
+    private void OnNetworkPolicyChanged(bool isOnlineNow, bool transitionedToOnline)
+    {
+        void InvalidateToggle()
+        {
+            try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
+        }
+
+        try
+        {
+            var marshal = _uiMarshalControl;
+            if (marshal != null && !marshal.IsDisposed && marshal.IsHandleCreated && marshal.InvokeRequired)
+            {
+                marshal.BeginInvoke((Action)InvalidateToggle);
+                return;
+            }
+        }
+        catch { }
+        InvalidateToggle();
+    }
+
+    public bool GetOnlineLookupPressed(IRibbonControl control) => NetworkPolicyManager.IsOnlineEnabled;
+    public bool GetOnlineLookupEnabled(IRibbonControl control) => !NetworkPolicyManager.IsPolicyLocked;
+    public string GetOnlineLookupLabel(IRibbonControl control) => NetworkPolicyManager.GetRibbonLabel();
+    public string GetOnlineLookupScreentip(IRibbonControl control) => NetworkPolicyManager.GetRibbonScreentip();
+    public string GetOnlineLookupSupertip(IRibbonControl control) => NetworkPolicyManager.GetRibbonSupertip();
+
+    public void OnToggleOnlineLookup(IRibbonControl control, bool pressed)
+    {
+        try
+        {
+            if (NetworkPolicyManager.IsPolicyLocked)
+            {
+                try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
+                Smiles2Img.Notifications.MoleculeNotification.NotifyWarning("Online Lookup Locked", NetworkPolicyManager.PolicyLockReason);
+                return;
+            }
+
+            NetworkPolicyManager.SetOnlineLookupEnabled(pressed);
+            try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
+
+            if (pressed)
+                Smiles2Img.Notifications.MoleculeNotification.NotifyCopied("Online Lookup ON", "PubChem & Mol* remote lookups enabled");
+            else
+                Smiles2Img.Notifications.MoleculeNotification.NotifyWarning("Online Lookup OFF", "Offline Mode active (external lookups blocked)");
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Error("PowerPointAddIn", "Online Lookup toggle error: " + ex.Message);
+        }
+    }
 
     private void RunSafe(Action<MSPowerPoint.Application> action)
     {

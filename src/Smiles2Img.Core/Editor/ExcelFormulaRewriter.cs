@@ -37,9 +37,25 @@ public static class ExcelFormulaRewriter
         @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:SMILES2IMG|KET2IMG|INCHI2IMG|NAME2IMG)(?:\.FLOAT)?\s*\(",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex NameLookupCallRegex = new(
+        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:NAME2IMG(?:\.FLOAT)?|NAME2SMILES|SMILES2NAME|INCHI2NAME|KET2NAME)\s*\(",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly Regex BatchPrefixExprRegex = new(
         @"^""(?:color|bw|white)\s+""\s*&\s*\((?<inner>[\s\S]*)\)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>
+    /// Returns true when the Excel formula invokes any PubChem-capable name/CAS lookup UDF
+    /// (NAME2IMG, NAME2IMG.FLOAT, NAME2SMILES, SMILES2NAME, INCHI2NAME, KET2NAME) outside string literals.
+    /// </summary>
+    public static bool IsNameLookupFormula(string? formula)
+    {
+        if (string.IsNullOrWhiteSpace(formula)) return false;
+        var trimmed = formula!.Trim();
+        if (!trimmed.StartsWith("=", StringComparison.Ordinal)) return false;
+        return NameLookupCallRegex.IsMatch(StripFormulaLiteralsAndQuotedSheets(trimmed));
+    }
 
     public static FormulaRewriteStatus TryRewriteImageStyle(
         string? formula,
@@ -246,10 +262,13 @@ public static class ExcelFormulaRewriter
         return false;
     }
 
-    private static bool ContainsImageCallOutsideStrings(string formula)
+    private static bool ContainsImageCallOutsideStrings(string formula) =>
+        CompositeImageCallRegex.IsMatch(StripFormulaLiteralsAndQuotedSheets(formula));
+
+    private static string StripFormulaLiteralsAndQuotedSheets(string formula)
     {
         // Strip double-quoted string literals and single-quoted sheet names ('SMILES2IMG(1)'!A1)
-        // so literals or sheet names mentioning an image UDF aren't misclassified as composite calls.
+        // so literals or sheet names mentioning a UDF aren't misclassified as real calls.
         var stripped = new StringBuilder(formula.Length);
         bool inString = false;
         bool inQuotedSheet = false;
@@ -298,7 +317,7 @@ public static class ExcelFormulaRewriter
             }
         }
 
-        return CompositeImageCallRegex.IsMatch(stripped.ToString());
+        return stripped.ToString();
     }
 
     private static string RewriteStyleArgument(string rawArg3, string targetStyle)

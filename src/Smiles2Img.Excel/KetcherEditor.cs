@@ -295,18 +295,24 @@ public static partial class KetcherEditor
 
             // 2. Selection-first parity (matches Word & PowerPoint): check single active cell plain text before clipboard
             QuickInsertResolution? resolution = null;
+            string? offlineBlockedCandidate = null;
             if (app.ActiveCell is Excel.Range activeCell)
             {
                 string cellFormula = Convert.ToString((object?)activeCell.Formula) ?? "";
                 string cellVal = Convert.ToString((object?)activeCell.Value2)?.Trim() ?? "";
-                if (!cellFormula.StartsWith("=", StringComparison.Ordinal) &&
-                    !string.IsNullOrEmpty(cellVal) &&
-                    MoleculeActionHelper.TryResolveQuickInsertInput(cellVal, RenderOptions.Default, out var cellResolution) &&
-                    cellResolution != null)
+                if (!cellFormula.StartsWith("=", StringComparison.Ordinal) && !string.IsNullOrEmpty(cellVal))
                 {
-                    if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(cellResolution, ExcelDnaUtil.WindowHandle))
-                        return;
-                    resolution = cellResolution;
+                    if (MoleculeActionHelper.TryResolveQuickInsertInput(cellVal, RenderOptions.Default, out var cellResolution, out var cellBlocked) &&
+                        cellResolution != null)
+                    {
+                        if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(cellResolution, ExcelDnaUtil.WindowHandle))
+                            return;
+                        resolution = cellResolution;
+                    }
+                    else if (cellBlocked)
+                    {
+                        offlineBlockedCandidate = cellVal;
+                    }
                 }
             }
 
@@ -314,14 +320,33 @@ public static partial class KetcherEditor
             if (resolution == null)
             {
                 string? rawInput = SafeClipboard.ContainsText() ? SafeClipboard.GetText()?.Trim() : null;
-                if (!string.IsNullOrEmpty(rawInput) &&
-                    MoleculeActionHelper.TryResolveQuickInsertInput(rawInput, RenderOptions.Default, out var clipResolution) &&
-                    clipResolution != null)
+                if (!string.IsNullOrEmpty(rawInput))
                 {
-                    if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(clipResolution, ExcelDnaUtil.WindowHandle))
-                        return;
-                    resolution = clipResolution;
+                    if (MoleculeActionHelper.TryResolveQuickInsertInput(rawInput, RenderOptions.Default, out var clipResolution, out var clipBlocked) &&
+                        clipResolution != null)
+                    {
+                        if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(clipResolution, ExcelDnaUtil.WindowHandle))
+                            return;
+                        resolution = clipResolution;
+                    }
+                    else if (clipBlocked && offlineBlockedCandidate == null)
+                    {
+                        offlineBlockedCandidate = rawInput;
+                    }
                 }
+            }
+
+            if (resolution == null && !string.IsNullOrEmpty(offlineBlockedCandidate))
+            {
+                if (!MoleculeActionHelper.TryHandleQuickInsertOfflineBlocked(
+                        offlineBlockedCandidate!, RenderOptions.Default, ExcelDnaUtil.WindowHandle, out var retryResolution) ||
+                    retryResolution == null)
+                {
+                    return;
+                }
+                if (!MoleculeActionHelper.ConfirmQuickInsertIfNeeded(retryResolution, ExcelDnaUtil.WindowHandle))
+                    return;
+                resolution = retryResolution;
             }
 
             if (resolution == null || resolution.PngBytes == null || resolution.PngBytes.Length == 0)
@@ -465,6 +490,87 @@ public static partial class KetcherEditor
         {
             return false;
         }
+    }
+
+    internal const int ExcelErrorNaComCode = unchecked((int)0x800A07FA); // xlErrNA (2042) = -2146826246 (#N/A)
+
+    /// <summary>
+    /// Marks all #N/A PubChem-dependent name lookup formula cells (NAME2IMG, NAME2IMG.FLOAT,
+    /// NAME2SMILES, SMILES2NAME, INCHI2NAME, KET2NAME) on the active worksheet as dirty and triggers
+    /// recalculation when Online Lookup transitions from OFF to ON.
+    /// </summary>
+    public static int RecalculateBlockedNameFormulas(Excel.Application app)
+    {
+        const int MaxCellsToScan = 5000;
+        int recalculated = 0;
+
+        try
+        {
+            if (app?.ActiveSheet is not Excel.Worksheet sheet)
+                return 0;
+
+            Excel.Range? errRange = null;
+            try
+            {
+                errRange = sheet.UsedRange.SpecialCells(
+                    Excel.XlCellType.xlCellTypeFormulas,
+                    Excel.XlSpecialCellsValue.xlErrors);
+            }
+            catch
+            {
+                // COMException 0x800A03EC ("No cells were found") when no error formula cells exist.
+                return 0;
+            }
+
+            if (errRange == null) return 0;
+
+            int scanned = 0;
+            foreach (Excel.Range area in errRange.Areas)
+            {
+                foreach (Excel.Range cell in area.Cells)
+                {
+                    if (++scanned > MaxCellsToScan) break;
+                    try
+                    {
+                        var val = cell.Value2;
+                        if (val is int errCode && errCode == ExcelErrorNaComCode)
+                        {
+                            var formula = Convert.ToString((object?)cell.Formula);
+                            if (ExcelFormulaRewriter.IsNameLookupFormula(formula))
+                            {
+                                cell.Dirty();
+                                recalculated++;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+                if (scanned > MaxCellsToScan) break;
+            }
+
+            if (recalculated > 0)
+            {
+                try { sheet.Calculate(); } catch { }
+            }
+        }
+        catch (Exception ex)
+        {
+            LogDisplay.WriteLine("Auto-recalculate #N/A name formulas failed: " + ex.Message);
+        }
+
+        return recalculated;
+    }
+
+    [ExcelCommand(Name = "ToggleOnlineLookupOnCommand", MenuName = "SMILES2IMG", MenuText = "Enable Online Lookup")]
+    public static void ToggleOnlineLookupOnCommand()
+    {
+        NetworkPolicyManager.SetOnlineLookupEnabled(true);
+    }
+
+    [ExcelCommand(Name = "ToggleOnlineLookupOffCommand", MenuName = "SMILES2IMG", MenuText = "Disable Online Lookup (Offline Mode)")]
+    public static void ToggleOnlineLookupOffCommand()
+    {
+        NetworkPolicyManager.SetOnlineLookupEnabled(false);
     }
 
     [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Insert 3D Structure (Mol*)")]

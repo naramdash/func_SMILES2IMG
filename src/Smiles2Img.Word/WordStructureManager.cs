@@ -383,13 +383,22 @@ public static partial class WordStructureManager
 
             var sel = app.Selection;
             var hwnd = GetHwnd(app);
+            string? offlineBlockedCandidate = null;
+            bool offlineBlockedClearSelection = false;
+
             bool TryInsertCandidate(string? raw, bool clearSelection = false)
             {
                 var candidate = CleanWordText(raw);
-                if (candidate == null ||
-                    !MoleculeActionHelper.TryResolveQuickInsertInput(candidate, RenderOptions.Default, out var res) ||
+                if (candidate == null) return false;
+
+                if (!MoleculeActionHelper.TryResolveQuickInsertInput(candidate, RenderOptions.Default, out var res, out var blocked) ||
                     res == null || res.PngBytes == null || res.PngBytes.Length == 0)
                 {
+                    if (blocked && offlineBlockedCandidate == null)
+                    {
+                        offlineBlockedCandidate = candidate;
+                        offlineBlockedClearSelection = clearSelection;
+                    }
                     return false;
                 }
 
@@ -422,6 +431,20 @@ public static partial class WordStructureManager
 
             if (SafeClipboard.ContainsText() && TryInsertCandidate(SafeClipboard.GetText()))
                 return;
+
+            if (!string.IsNullOrEmpty(offlineBlockedCandidate))
+            {
+                if (MoleculeActionHelper.TryHandleQuickInsertOfflineBlocked(
+                        offlineBlockedCandidate!, RenderOptions.Default, hwnd, out var retryRes) &&
+                    retryRes != null && retryRes.PngBytes != null && retryRes.PngBytes.Length > 0 &&
+                    MoleculeActionHelper.ConfirmQuickInsertIfNeeded(retryRes, hwnd))
+                {
+                    if (offlineBlockedClearSelection && sel != null)
+                        sel.Text = "";
+                    InsertMoleculeAsPicture(app, retryRes.Ket, retryRes.Smiles ?? "", retryRes.PngBytes);
+                }
+                return;
+            }
 
             DialogHelper.ShowInfo(
                 "No valid SMILES, InChI, KET, or chemical name/CAS found in selection or clipboard.\nPlease copy or highlight a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) first.",

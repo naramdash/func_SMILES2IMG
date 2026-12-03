@@ -124,31 +124,52 @@ public static partial class MoleculeRenderer
         if (string.IsNullOrEmpty(resolved.CompoundName) && string.IsNullOrEmpty(resolved.IupacName))
             return offlineInfo;
 
-        return new MoleculeInfo
-        {
-            CompoundName = resolved.CompoundName,
-            IupacName = resolved.IupacName,
-            IsMacromolecule = offlineInfo.IsMacromolecule,
-            HasQueryOrDummyAtoms = offlineInfo.HasQueryOrDummyAtoms,
-            Formula = offlineInfo.Formula,
-            MolecularWeight = offlineInfo.MolecularWeight,
-            ExactMass = offlineInfo.ExactMass,
-            LogP = offlineInfo.LogP,
-            HasLogP = offlineInfo.HasLogP,
-            Tpsa = offlineInfo.Tpsa,
-            HasTpsa = offlineInfo.HasTpsa,
-            TpsaWithSP = offlineInfo.TpsaWithSP,
-            HasTpsaWithSP = offlineInfo.HasTpsaWithSP,
-            HeavyAtomCount = offlineInfo.HeavyAtomCount,
-            RingCount = offlineInfo.RingCount,
-            AromaticRingCount = offlineInfo.AromaticRingCount,
-            Fsp3 = offlineInfo.Fsp3,
-            Smiles = offlineInfo.Smiles,
-            InChI = offlineInfo.InChI,
-            InChIKey = offlineInfo.InChIKey,
-            IsReaction = offlineInfo.IsReaction
-        };
+        return CloneWithNames(offlineInfo, resolved.CompoundName, resolved.IupacName);
     }
+
+    /// <summary>
+    /// Returns a copy of <paramref name="info"/> enriched with compound/IUPAC names from the built-in
+    /// offline catalog or local 30-day cache only (zero network requests).
+    /// </summary>
+    public static MoleculeInfo AttachLocalCompoundName(MoleculeInfo info)
+    {
+        if (info == null || info.IsReaction || info.IsMacromolecule || info.HasQueryOrDummyAtoms || string.IsNullOrWhiteSpace(info.Smiles))
+            return info!;
+        if (!string.IsNullOrWhiteSpace(info.CompoundName) || !string.IsNullOrWhiteSpace(info.IupacName))
+            return info;
+
+        var resolved = PubChemResolver.ResolveCompoundOffline(info.Smiles);
+        if (string.IsNullOrEmpty(resolved.CompoundName) && string.IsNullOrEmpty(resolved.IupacName))
+            return info;
+
+        return CloneWithNames(info, resolved.CompoundName, resolved.IupacName);
+    }
+
+    private static MoleculeInfo CloneWithNames(MoleculeInfo source, string compoundName, string iupacName) =>
+        new()
+        {
+            CompoundName = compoundName,
+            IupacName = iupacName,
+            IsMacromolecule = source.IsMacromolecule,
+            HasQueryOrDummyAtoms = source.HasQueryOrDummyAtoms,
+            Formula = source.Formula,
+            MolecularWeight = source.MolecularWeight,
+            ExactMass = source.ExactMass,
+            LogP = source.LogP,
+            HasLogP = source.HasLogP,
+            Tpsa = source.Tpsa,
+            HasTpsa = source.HasTpsa,
+            TpsaWithSP = source.TpsaWithSP,
+            HasTpsaWithSP = source.HasTpsaWithSP,
+            HeavyAtomCount = source.HeavyAtomCount,
+            RingCount = source.RingCount,
+            AromaticRingCount = source.AromaticRingCount,
+            Fsp3 = source.Fsp3,
+            Smiles = source.Smiles,
+            InChI = source.InChI,
+            InChIKey = source.InChIKey,
+            IsReaction = source.IsReaction
+        };
 
     private static MoleculeInfo? ComputeMoleculeInfoCore(string input)
     {
