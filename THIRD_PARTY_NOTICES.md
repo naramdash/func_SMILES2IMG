@@ -14,10 +14,13 @@ This software incorporates or connects with the following open-source and third-
 
 | Component | Version | License | Authors / Organization | Website / Repository |
 | :--- | :--- | :--- | :--- | :--- |
+| **RDKit** *(Native Clang Build)* | 2026.09.3 | [BSD-3-Clause](https://opensource.org/licenses/BSD-3-Clause) | Greg Landrum & RDKit Contributors | [github.com/rdkit/rdkit](https://github.com/rdkit/rdkit) |
 | **EPAM Ketcher** | 3.21.0 | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | EPAM Systems, Inc. | [github.com/epam/ketcher](https://github.com/epam/ketcher) |
 | **EPAM Indigo & Indigo.Net** | 1.49.0 | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) | EPAM Systems, Inc. | [github.com/epam/Indigo](https://github.com/epam/Indigo) |
 | **Mol\* 3D Viewer** | 5.13.1 | [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0) / MIT | Mol\* Contributors | [github.com/molstar/molstar](https://github.com/molstar/molstar) |
-| **IUPAC InChI Toolkit** | 1.07.1 | [IUPAC/InChI-Trust #1.0](https://www.inchi-trust.org/download/104/LICENCE.pdf) | IUPAC & InChI Trust Limited | [inchi-trust.org](https://www.inchi-trust.org) |
+| **IUPAC InChI Toolkit** | 1.07.3 | [IUPAC/InChI-Trust #1.0](https://www.inchi-trust.org/download/104/LICENCE.pdf) | IUPAC & InChI Trust Limited | [inchi-trust.org](https://www.inchi-trust.org) |
+| **Boost C++ Headers** | 1.87.0 | [BSL-1.0](https://www.boost.org/LICENSE_1_0.txt) | Boost Contributors | [boost.org](https://www.boost.org) |
+| **RingDecomposerLib** | 1.1.3 | [BSD-3-Clause](https://opensource.org/licenses/BSD-3-Clause) | Matthias Rarey / University of Hamburg | [github.com/rareylab/RingDecomposerLib](https://github.com/rareylab/RingDecomposerLib) |
 | **Excel-DNA & IntelliSense**| 1.9.0 | [zlib](https://licenses.nuget.org/Zlib) / [MIT](https://licenses.nuget.org/MIT) | Govert van Drimmelen | [github.com/Excel-DNA/ExcelDna](https://github.com/Excel-DNA/ExcelDna) |
 | **Microsoft.Web.WebView2** | 1.0.4370.26 | [Microsoft Software License](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) | Microsoft Corporation | [developer.microsoft.com/webview2](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) |
 | **System.Drawing.Common** | 4.7.2 | [MIT](https://licenses.nuget.org/MIT) | .NET Foundation and Contributors | [github.com/dotnet/runtime](https://github.com/dotnet/runtime) |
@@ -25,6 +28,33 @@ This software incorporates or connects with the following open-source and third-
 ---
 
 ## Detailed Component Notices & Licenses
+
+### 0. RDKit (Native Clang Build — `smiles2img_rdkit.dll`)
+* **Project:** Open-source cheminformatics toolkit for physicochemical descriptors, SMARTS substructure matching, canonical SMILES, and InChI integration
+* **Copyright:** Copyright (c) 2006-2026 Greg Landrum and other RDKit contributors
+* **License:** BSD 3-Clause License (statically linked with Boost 1.87.0 header-only templates under BSL-1.0, RingDecomposerLib v1.1.3 under BSD 3-Clause, and IUPAC InChI v1.07.3)
+* **Repository:** https://github.com/rdkit/rdkit
+
+```
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+  * Redistributions of source code must retain the above copyright notice,
+    this list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above copyright notice,
+    this list of conditions and the following disclaimer in the documentation
+    and/or other materials provided with the distribution.
+  * Neither the name of the copyright holder nor the names of its contributors
+    may be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED.
+```
+
+---
 
 ### 1. EPAM Ketcher
 * **Project:** Standalone 2D Chemical Structure Editor & KET format serializer
@@ -49,7 +79,7 @@ limitations under the License.
 ---
 
 ### 2. EPAM Indigo & Indigo.Net
-* **Project:** Cheminformatics computation engine, molecular layout generator, and rasterizer
+* **Project:** 2D molecular layout generator, PNG/SVG structure rasterizer, and Ketcher KET JSON bridge
 * **Copyright:** Copyright (c) 2009-2024 EPAM Systems, Inc.
 * **License:** Apache License, Version 2.0
 * **Repository:** https://github.com/epam/Indigo

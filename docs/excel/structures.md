@@ -19,7 +19,7 @@ Both formulas share the exact same **4-argument signature `(input, [background],
 
 | Input Column | Modern Excel (365 / 2024+) | Legacy Excel (2016–2021) | Notes |
 | :--- | :--- | :--- | :--- |
-| **SMILES String** | `=SMILES2IMG(B2, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(...)` | Also auto-detects single-molecule/reaction KET JSON |
+| **SMILES / Reaction (`>>`)** | `=SMILES2IMG(B2, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(...)` | Renders single molecules & reaction SMILES (`>>`, `>agent>`); also auto-detects InChI and KET JSON |
 | **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [bg], [style], [transform])` | `=INCHI2IMG.FLOAT(...)` | Renders standard PubChem/ChEMBL/NIST InChI strings directly |
 
 ## 2. Build a Multi-Row Structure Table

@@ -176,14 +176,14 @@ public static class Functions
         => EvaluateNamePropertyAsyncAware(smiles, "SMILES2NAME");
 
     [ExcelFunction(Name = "SMILES2MW", Category = "SMILES", IsThreadSafe = true,
-        Description = "Average molecular weight in g/mol (number, 2 dec, offline Indigo). Isotopes & salts/counterions included as drawn. #N/A on queries/reactions.", IsMacroType = false)]
+        Description = "Average molecular weight in g/mol (number, 2 dec, offline RDKit). Isotopes & salts/counterions included as drawn. #N/A on queries/reactions.", IsMacroType = false)]
     public static object SmilesMW(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles)
         => EvaluateMoleculeProperty(smiles, "SMILES2MW",
             info => info.MolecularWeight > 0 ? Math.Round(info.MolecularWeight, 2, MidpointRounding.AwayFromZero) : (object?)null);
 
     [ExcelFunction(Name = "SMILES2FORMULA", Category = "SMILES", IsThreadSafe = true,
-        Description = "Hill chemical formula (text, offline Indigo). Salts/counterions included as drawn; isotopes folded to element symbol. #N/A on queries/reactions.", IsMacroType = false)]
+        Description = "Hill chemical formula (text, offline RDKit). Salts/counterions & net ion charges included as drawn. #N/A on queries/reactions.", IsMacroType = false)]
     public static object SmilesFormula(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles)
         => EvaluateMoleculeProperty(smiles, "SMILES2FORMULA",
@@ -196,13 +196,13 @@ public static class Functions
         => EvaluateKetFunction(ket, "KET2NAME", k => EvaluateNamePropertyAsyncAware(k, "KET2NAME"));
 
     [ExcelFunction(Name = "KET2MW", Category = "SMILES", IsThreadSafe = true,
-        Description = "Average molecular weight in g/mol (number, 2 dec, offline Indigo) for strict single-molecule KET. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
+        Description = "Average molecular weight in g/mol (number, 2 dec, offline RDKit) for strict single-molecule KET. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
     public static object KetMW(
         [ExcelArgument(Name = "ket", Description = ArgKetScalarDesc)] string ket)
         => EvaluateKetFunction(ket, "KET2MW", SmilesMW);
 
     [ExcelFunction(Name = "KET2FORMULA", Category = "SMILES", IsThreadSafe = true,
-        Description = "Hill chemical formula (text, offline Indigo) for strict single-molecule KET JSON. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
+        Description = "Hill chemical formula (text, offline RDKit) for strict single-molecule KET JSON. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
     public static object KetFormula(
         [ExcelArgument(Name = "ket", Description = ArgKetScalarDesc)] string ket)
         => EvaluateKetFunction(ket, "KET2FORMULA", SmilesFormula);
@@ -313,32 +313,32 @@ public static class Functions
         => EvaluateInchiFunction(inchi, "INCHI2NAME", i => EvaluateNamePropertyAsyncAware(i, "INCHI2NAME"));
 
     [ExcelFunction(Name = "INCHI2MW", Category = "SMILES", IsThreadSafe = true,
-        Description = "Average molecular weight in g/mol (number, 2 dec, offline Indigo) for strict InChI. Isotopes & salts included as drawn; #VALUE! if not InChI.", IsMacroType = false)]
+        Description = "Average molecular weight in g/mol (number, 2 dec, offline RDKit) for strict InChI. Isotopes & salts included as drawn; #VALUE! if not InChI.", IsMacroType = false)]
     public static object InchiMW(
         [ExcelArgument(Name = "inchi", Description = ArgInchiScalarDesc)] string inchi)
         => EvaluateInchiFunction(inchi, "INCHI2MW", SmilesMW);
 
     [ExcelFunction(Name = "INCHI2FORMULA", Category = "SMILES", IsThreadSafe = true,
-        Description = "Hill chemical formula (text, offline Indigo) for strict IUPAC InChI. Salts included as drawn; #VALUE! if not InChI.", IsMacroType = false)]
+        Description = "Hill chemical formula (text, offline RDKit) for strict IUPAC InChI. Salts & ion charges included as drawn; #VALUE! if not InChI.", IsMacroType = false)]
     public static object InchiFormula(
         [ExcelArgument(Name = "inchi", Description = ArgInchiScalarDesc)] string inchi)
         => EvaluateInchiFunction(inchi, "INCHI2FORMULA", SmilesFormula);
 
     [ExcelFunction(Name = "SMILES2EXACTMASS", Category = "SMILES", IsThreadSafe = true,
-        Description = "Neutral monoisotopic exact mass M in Da (4 dec, offline Indigo; add/sub 1.0073 for [M+H]+/[M-H]-). Isotopes & salts included as drawn.", IsMacroType = false)]
+        Description = "Monoisotopic exact mass in Da (4 dec, offline RDKit; includes electron-mass correction on ions). Isotopes & salts included as drawn.", IsMacroType = false)]
     public static object SmilesExactMass(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles)
         => EvaluateMoleculeProperty(smiles, "SMILES2EXACTMASS",
             info => info.ExactMass > 0 ? Math.Round(info.ExactMass, 4, MidpointRounding.AwayFromZero) : (object?)null);
 
     [ExcelFunction(Name = "INCHI2EXACTMASS", Category = "SMILES", IsThreadSafe = true,
-        Description = "Neutral monoisotopic exact mass M in Da (4 dec, offline Indigo) for strict InChI. Isotopes & salts included as drawn; #VALUE! if not InChI.", IsMacroType = false)]
+        Description = "Monoisotopic exact mass in Da (4 dec, offline RDKit) for strict InChI. Isotopes & salts included as drawn; #VALUE! if not InChI.", IsMacroType = false)]
     public static object InchiExactMass(
         [ExcelArgument(Name = "inchi", Description = ArgInchiScalarDesc)] string inchi)
         => EvaluateInchiFunction(inchi, "INCHI2EXACTMASS", SmilesExactMass);
 
     [ExcelFunction(Name = "KET2EXACTMASS", Category = "SMILES", IsThreadSafe = true,
-        Description = "Neutral monoisotopic exact mass M in Da (4 dec, offline Indigo) for strict single-molecule KET. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
+        Description = "Monoisotopic exact mass in Da (4 dec, offline RDKit) for strict single-molecule KET. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
     public static object KetExactMass(
         [ExcelArgument(Name = "ket", Description = ArgKetScalarDesc)] string ket)
         => EvaluateKetFunction(ket, "KET2EXACTMASS", SmilesExactMass);
@@ -353,7 +353,7 @@ public static class Functions
                 resolvePubChem: false, allowReaction: false));
 
     [ExcelFunction(Name = "SMILES2LOGP", Category = "SMILES", IsThreadSafe = true,
-        Description = "Predicted LogP (Wildman-Crippen, 2 dec, offline Indigo). Model only (not experimental/XLogP3); #N/A on transition metals/queries/reactions.", IsMacroType = false)]
+        Description = "Predicted LogP (Wildman-Crippen, 2 dec, offline RDKit). Model only (not experimental/XLogP3); #N/A on transition metals/queries/reactions.", IsMacroType = false)]
     public static object SmilesLogP(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles)
         => EvaluateMoleculeProperty(smiles, "SMILES2LOGP", info => info.HasLogP ? Math.Round(info.LogP, 2, MidpointRounding.AwayFromZero) : (object?)null);
@@ -384,7 +384,7 @@ public static class Functions
     }
 
     [ExcelFunction(Name = "SMILES2TPSA", Category = "SMILES", IsThreadSafe = true,
-        Description = "Ertl TPSA in Å² (2 dec, offline Indigo). Default FALSE=N/O only (RDKit); TRUE=+S/P (PubChem). #N/A on transition metals/queries/reactions.", IsMacroType = false)]
+        Description = "Ertl TPSA in Å² (2 dec, offline RDKit). Default FALSE=N/O only (RDKit); TRUE=+S/P (PubChem). #N/A on transition metals/queries/reactions.", IsMacroType = false)]
     public static object SmilesTpsa(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles,
         [ExcelArgument(Name = "include_sp", Description = ArgTpsaIncludeSpDesc)] object? includeSp = null)
@@ -411,61 +411,61 @@ public static class Functions
         => EvaluateKetFunction(ket, "KET2TPSA", k => SmilesTpsa(k, includeSp));
 
     [ExcelFunction(Name = "SMILES2HEAVY", Category = "SMILES", IsThreadSafe = true,
-        Description = "Heavy (non-hydrogen) atom count (integer, offline Indigo). Evaluates salts/counterions as drawn; #N/A on queries/reactions.", IsMacroType = false)]
+        Description = "Heavy (non-hydrogen) atom count (integer, offline RDKit). Evaluates salts/counterions as drawn; #N/A on queries/reactions.", IsMacroType = false)]
     public static object SmilesHeavy(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles)
         => EvaluateMoleculeProperty(smiles, "SMILES2HEAVY", info => info.HeavyAtomCount);
 
     [ExcelFunction(Name = "INCHI2HEAVY", Category = "SMILES", IsThreadSafe = true,
-        Description = "Heavy (non-hydrogen) atom count (integer, offline Indigo) for strict IUPAC InChI. Evaluates salts as drawn; #VALUE! if not InChI.", IsMacroType = false)]
+        Description = "Heavy (non-hydrogen) atom count (integer, offline RDKit) for strict IUPAC InChI. Evaluates salts as drawn; #VALUE! if not InChI.", IsMacroType = false)]
     public static object InchiHeavy(
         [ExcelArgument(Name = "inchi", Description = ArgInchiScalarDesc)] string inchi)
         => EvaluateInchiFunction(inchi, "INCHI2HEAVY", SmilesHeavy);
 
     [ExcelFunction(Name = "KET2HEAVY", Category = "SMILES", IsThreadSafe = true,
-        Description = "Heavy (non-hydrogen) atom count (integer, offline Indigo) for strict single-molecule KET JSON. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
+        Description = "Heavy (non-hydrogen) atom count (integer, offline RDKit) for strict single-molecule KET JSON. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
     public static object KetHeavy(
         [ExcelArgument(Name = "ket", Description = ArgKetScalarDesc)] string ket)
         => EvaluateKetFunction(ket, "KET2HEAVY", SmilesHeavy);
 
     [ExcelFunction(Name = "SMILES2RINGS", Category = "SMILES", IsThreadSafe = true,
-        Description = "Total ring count (SSSR integer, offline Indigo). Evaluates all fragments/salts as drawn; #N/A on queries/reactions.", IsMacroType = false)]
+        Description = "Total ring count (SymmSSSR integer, offline RDKit). Evaluates all fragments/salts as drawn; #N/A on queries/reactions.", IsMacroType = false)]
     public static object SmilesRings(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles)
         => EvaluateMoleculeProperty(smiles, "SMILES2RINGS", info => info.RingCount);
 
     [ExcelFunction(Name = "INCHI2RINGS", Category = "SMILES", IsThreadSafe = true,
-        Description = "Total ring count (SSSR integer, offline Indigo) for strict IUPAC InChI. #VALUE! if not InChI; #N/A if unparseable.", IsMacroType = false)]
+        Description = "Total ring count (SymmSSSR integer, offline RDKit) for strict IUPAC InChI. #VALUE! if not InChI; #N/A if unparseable.", IsMacroType = false)]
     public static object InchiRings(
         [ExcelArgument(Name = "inchi", Description = ArgInchiScalarDesc)] string inchi)
         => EvaluateInchiFunction(inchi, "INCHI2RINGS", SmilesRings);
 
     [ExcelFunction(Name = "KET2RINGS", Category = "SMILES", IsThreadSafe = true,
-        Description = "Total ring count (SSSR integer, offline Indigo) for strict single-molecule KET JSON. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
+        Description = "Total ring count (SymmSSSR integer, offline RDKit) for strict single-molecule KET JSON. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
     public static object KetRings(
         [ExcelArgument(Name = "ket", Description = ArgKetScalarDesc)] string ket)
         => EvaluateKetFunction(ket, "KET2RINGS", SmilesRings);
 
     [ExcelFunction(Name = "SMILES2AROMATIC", Category = "SMILES", IsThreadSafe = true,
-        Description = "Aromatic ring count (SSSR integer, offline) via Indigo generic aromaticity model. May differ from RDKit/Daylight on non-benzenoids (e.g. Azulene).", IsMacroType = false)]
+        Description = "Aromatic ring count (SymmSSSR integer, offline RDKit aromaticity model). Evaluates all fragments/salts; #N/A on queries/reactions.", IsMacroType = false)]
     public static object SmilesAromatic(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles)
         => EvaluateMoleculeProperty(smiles, "SMILES2AROMATIC", info => info.AromaticRingCount);
 
     [ExcelFunction(Name = "INCHI2AROMATIC", Category = "SMILES", IsThreadSafe = true,
-        Description = "Aromatic ring count (SSSR integer, offline; Indigo generic model) for strict IUPAC InChI. #VALUE! if not InChI.", IsMacroType = false)]
+        Description = "Aromatic ring count (SymmSSSR integer, offline RDKit model) for strict IUPAC InChI. #VALUE! if not InChI.", IsMacroType = false)]
     public static object InchiAromatic(
         [ExcelArgument(Name = "inchi", Description = ArgInchiScalarDesc)] string inchi)
         => EvaluateInchiFunction(inchi, "INCHI2AROMATIC", SmilesAromatic);
 
     [ExcelFunction(Name = "KET2AROMATIC", Category = "SMILES", IsThreadSafe = true,
-        Description = "Aromatic ring count (SSSR integer, offline; Indigo generic model) for strict single-molecule KET. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
+        Description = "Aromatic ring count (SymmSSSR integer, offline RDKit model) for strict single-molecule KET. #VALUE! if not KET; #N/A on reactions.", IsMacroType = false)]
     public static object KetAromatic(
         [ExcelArgument(Name = "ket", Description = ArgKetScalarDesc)] string ket)
         => EvaluateKetFunction(ket, "KET2AROMATIC", SmilesAromatic);
 
     [ExcelFunction(Name = "SMILES2FSP3", Category = "SMILES", IsThreadSafe = true,
-        Description = "Fraction of sp3 carbons (sp3 C / total C, 0.00-1.00, 2 dec, offline Indigo). Returns 0.00 for carbon-free molecules (e.g. H2O, NaCl).", IsMacroType = false)]
+        Description = "Fraction of sp3 carbons (sp3 C / total C, 0.00-1.00, 2 dec, offline RDKit). Returns 0.00 for carbon-free molecules (e.g. H2O, NaCl).", IsMacroType = false)]
     public static object SmilesFsp3(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles)
         => EvaluateMoleculeProperty(smiles, "SMILES2FSP3", info => Math.Round(info.Fsp3, 2, MidpointRounding.AwayFromZero));
@@ -483,7 +483,7 @@ public static class Functions
         => EvaluateKetFunction(ket, "KET2FSP3", SmilesFsp3);
 
     [ExcelFunction(Name = "SMILES.MATCH", Category = "SMILES", IsThreadSafe = true,
-        Description = "Offline SMARTS/SMILES substructure match (Indigo) -> TRUE/FALSE. Auto-detects SMILES/InChI/KET target; #VALUE! on bad syntax or reaction.", IsMacroType = false)]
+        Description = "Offline SMARTS/SMILES substructure match (RDKit, stereo-aware) -> TRUE/FALSE. Auto-detects SMILES/InChI/KET target; #VALUE! on bad syntax or reaction.", IsMacroType = false)]
     public static object SmilesMatch(
         [ExcelArgument(Name = "target", Description = "Target SMILES, InChI, or single-molecule KET string/cell. Returns #VALUE! on invalid syntax or reaction.")] string target,
         [ExcelArgument(Name = "query", Description = ArgSmartsQueryDesc)] string query)

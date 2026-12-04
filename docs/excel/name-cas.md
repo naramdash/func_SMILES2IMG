@@ -14,9 +14,16 @@ Render 2D chemical structures directly from **English chemical names**, **common
 
 <FeatureMedia id="excel-name-cas" />
 
-## 1. Built-In Offline Dictionary + Local PubChem Cache
+## 1. Built-In Offline Dictionary + Opt-In PubChem Cache (`Online Lookup`)
 
-`=NAME2IMG(name_or_cas, [background], [style], [transform])` (and `=NAME2IMG.FLOAT` on Excel 2016–2021) checks an internal offline chemical dictionary first. For any compound outside the built-in catalog, `func_SMILES2IMG` performs a one-time PubChem lookup and caches valid resolutions on disk for **30 days** (`%LOCALAPPDATA%\Smiles2Img`) so future workbooks open offline without re-querying. Numeric CAS strings also validate check digits locally—invalid CAS numbers (such as `"50-78-3"`) return `#N/A` directly without a network request.
+`=NAME2IMG(name_or_cas, [background], [style], [transform])` (and `=NAME2IMG.FLOAT` on Excel 2016–2021) checks the **built-in 115-compound offline catalog** and any **30-day local disk cache** (`%LOCALAPPDATA%\Smiles2Img`) first—so common drugs, solvents, amino acids, and CAS numbers render **100% offline** with zero network traffic.
+
+::: info Offline-by-Default (`Online Lookup: OFF`) & Automatic `#N/A` Recalculation
+To protect proprietary research, **`[SMILES]` ➔ `[Online Lookup]` defaults to `OFF`**:
+* Any compound outside the built-in catalog/cache returns **`#N/A`** without sending requests (accompanied by a single non-intrusive toast and a `Diagnostics Log` entry).
+* Click **`[SMILES]` ➔ `[Online Lookup]`** to turn it **`ON`**: `func_SMILES2IMG` clears negative caches and **automatically recalculates `#N/A` name-lookup cells** (`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`) on the active sheet—using built-in **4 req/s throttling** and **`503`/`429` retry backoff** so dragging dozens of rows resolves cleanly and caches on disk for **30 days**.
+* Numeric CAS strings always validate check digits locally—invalid CAS numbers (such as `"50-78-3"`) return `#N/A` directly without a network request.
+:::
 
 | Category | Built-In Offline Entries (Examples) | Excel Formula Example |
 | :--- | :--- | :--- |

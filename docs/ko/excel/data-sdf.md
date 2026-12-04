@@ -17,7 +17,7 @@
 
 ## 1. 화학 표기법 상호 변환 함수 목록
 
-모든 변환 함수는 엑셀 텍스트(`String`)를 반환합니다(`*2NAME` / `NAME2*` 는 내장 사전 + 로컬 캐시 PubChem 조회, SMILES · InChI · KET 상호 변환은 오프라인 계산):
+모든 변환 함수는 엑셀 텍스트(`String`)를 반환합니다(SMILES · InChI · KET · InChIKey 구조 변환은 **100% 오프라인** 계산, `NAME2SMILES` · `*2NAME`은 내장 115종 사전 + 30일 로컬 캐시 오프라인 조회 후 **`[SMILES]` ➔ `[Online Lookup]`** `ON` 시 PubChem 조회):
 
 | 변환 방향 | 엑셀 수식 | 결과 예시 (`Aspirin`) |
 | :--- | :--- | :--- |
@@ -43,5 +43,4 @@
 ## 관련 가이드
 
 - [**부분구조 검색 (SAR)**](/ko/excel/sar) — `=SMILES.MATCH`, `=INCHI.MATCH`, `=KET.MATCH` 골격 필터링
-- [**SDF 파일 가져오기**](/ko/excel/sdf) — 외부 `.sdf`/`.mol` 파일을 11열 라이브 수식 시트로 불러오기
 - [**49개 함수 전체 개요**](/ko/excel/formulas) — 전체 49개 엑셀 수식 규격 및 반환 타입 한눈에 보기

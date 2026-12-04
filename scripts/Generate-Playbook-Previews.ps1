@@ -76,7 +76,7 @@ try {
                 @{ Name = '6. Reactions & KET';       Zoom = 78; Cell = 'E4'; Out = 'excel-07.webp' },
                 @{ Name = '7. Real-World Workflows';  Zoom = 82; Cell = 'D6'; Out = 'excel-08.webp' },
                 @{ Name = '8. Legacy Excel (.FLOAT)'; Zoom = 74; Cell = 'G4'; Out = 'excel-09.webp' },
-                @{ Name = '9. Ribbon, SDF & Ref';     Zoom = 80; Cell = 'B6'; Out = 'excel-10.webp' }
+                @{ Name = '9. Ribbon & Reference';    Zoom = 80; Cell = 'B6'; Out = 'excel-10.webp' }
             )
             foreach ($tab in $excelTabs) {
                 $ws = $wb.Worksheets.Item($tab.Name)

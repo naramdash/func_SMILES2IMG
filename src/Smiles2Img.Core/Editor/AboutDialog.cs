@@ -29,6 +29,15 @@ public sealed class AboutDialog : Form
     [
         new()
         {
+            Name = "RDKit (Native Clang Build)",
+            Version = "2026.09.3",
+            License = "BSD 3-Clause License",
+            Website = "https://github.com/rdkit/rdkit",
+            Copyright = "Copyright (c) 2006-2026 Greg Landrum and RDKit contributors",
+            Description = "Industry-standard cheminformatics calculation engine powering physicochemical descriptors (MW, ExactMass, Formula, LogP, TPSA, Rings, Fsp3), chirality-aware SMARTS matching, canonical SMILES, and InChI/InChIKey generation."
+        },
+        new()
+        {
             Name = "EPAM Ketcher",
             Version = "3.21.0",
             License = "Apache License 2.0",
@@ -43,7 +52,7 @@ public sealed class AboutDialog : Form
             License = "Apache License 2.0",
             Website = "https://github.com/epam/Indigo",
             Copyright = "Copyright (c) 2009-2024 EPAM Systems, Inc.",
-            Description = "Cheminformatics engine providing molecular layout computation, aromatization, local property calculation, and high-resolution PNG rendering."
+            Description = "2D molecular layout engine, high-resolution PNG/SVG structure rasterizer, substructure highlighting/alignment renderer, and Ketcher KET JSON bridge."
         },
         new()
         {
@@ -57,7 +66,7 @@ public sealed class AboutDialog : Form
         new()
         {
             Name = "IUPAC InChI Toolkit",
-            Version = "1.07.1",
+            Version = "1.07.3",
             License = "IUPAC / InChI-Trust Licence #1.0",
             Website = "https://www.inchi-trust.org",
             Copyright = "Copyright (c) IUPAC and InChI Trust Limited",
@@ -635,7 +644,7 @@ public sealed class AboutDialog : Form
 
         var lblOfflineNote = new Label
         {
-            Text = "Indigo 2D rendering, EPAM Ketcher, local descriptors, the built-in 104-compound catalog, and local Mol* .pdb/.cif files always work 100% offline. Previously resolved PubChem entries are cached locally for 30 days.",
+            Text = "RDKit descriptors/SMARTS, Indigo 2D rendering, EPAM Ketcher, the built-in 115-compound catalog, and local Mol* .pdb/.cif files always work 100% offline. Previously resolved PubChem entries are cached locally for 30 days.",
             AutoSize = true,
             MaximumSize = new Size((int)(660 * dpiScale), 0),
             ForeColor = SystemColors.GrayText,
@@ -805,6 +814,12 @@ public sealed class AboutDialog : Form
             sb.AppendLine();
         }
 
+        sb.AppendLine("Notice regarding RDKit & BSD 3-Clause License:");
+        sb.AppendLine("smiles2img_rdkit.dll statically links RDKit (BSD 3-Clause), RingDecomposerLib (BSD 3-Clause),");
+        sb.AppendLine("Boost C++ Headers (Boost Software License 1.0), and IUPAC InChI 1.07.3.");
+        sb.AppendLine("Redistribution and use in source and binary forms, with or without modification,");
+        sb.AppendLine("are permitted provided that the BSD 3-Clause conditions in THIRD_PARTY_NOTICES.md are met.");
+        sb.AppendLine();
         sb.AppendLine("Notice regarding Microsoft Visual C++ Runtime:");
         sb.AppendLine("Indigo.Net includes Microsoft Visual C++ runtime DLLs (vcruntime140.dll, msvcp140.dll).");
         sb.AppendLine("Their respective Microsoft license terms apply; they are not relicensed under Apache-2.0.");

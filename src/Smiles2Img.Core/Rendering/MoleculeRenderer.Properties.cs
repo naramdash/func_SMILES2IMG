@@ -145,8 +145,9 @@ public static partial class MoleculeRenderer
         return CloneWithNames(info, resolved.CompoundName, resolved.IupacName);
     }
 
-    private static MoleculeInfo CloneWithNames(MoleculeInfo source, string compoundName, string iupacName) =>
-        new()
+    private static MoleculeInfo CloneWithNames(MoleculeInfo source, string compoundName, string iupacName)
+    {
+        var clone = new MoleculeInfo
         {
             CompoundName = compoundName,
             IupacName = iupacName,
@@ -166,213 +167,329 @@ public static partial class MoleculeRenderer
             AromaticRingCount = source.AromaticRingCount,
             Fsp3 = source.Fsp3,
             Smiles = source.Smiles,
-            InChI = source.InChI,
-            InChIKey = source.InChIKey,
             IsReaction = source.IsReaction
         };
+        clone.CopyInchiStateFrom(source);
+        return clone;
+    }
 
-    private static MoleculeInfo? ComputeMoleculeInfoCore(string input)
+    /// <summary>
+    /// Uses Indigo exclusively to parse Ketcher KET JSON and bridge single-molecule structures
+    /// to an MDL Molfile block so RDKit performs all descriptor, SMARTS, and identifier computations
+    /// with 100% parity against SMILES and InChI inputs.
+    /// </summary>
+    internal static bool TryBridgeKetToMolBlock(
+        string ketInput,
+        out string? molBlock,
+        out bool isReaction,
+        out string? reactionSmiles,
+        out bool hasIndigoQueryOrDummy,
+        out string? fallbackSmiles)
     {
-        if (IsSingleLineSmilesCandidate(input) && !HasValidSmilesBrackets(input))
-            return null;
+        molBlock = null;
+        isReaction = false;
+        reactionSmiles = null;
+        hasIndigoQueryOrDummy = false;
+        fallbackSmiles = null;
+
+        var cleanKet = CleanKet(ketInput);
+        if (string.IsNullOrWhiteSpace(cleanKet)) return false;
 
         try
         {
             var session = GetSession();
             var indigo = session.Indigo;
-            var inchi = session.Inchi;
+
+            IndigoObject? mol = null;
+            try { mol = indigo.loadMolecule(cleanKet); }
+            catch { }
+
+            if (mol != null)
+            {
+                using (mol)
+                {
+                    if (mol.countAtoms() <= 0)
+                        return false;
+
+                    foreach (IndigoObject atom in mol.iterateAtoms())
+                    {
+                        using (atom)
+                        {
+                            if (atom.isPseudoatom() || atom.isRSite() || atom.isTemplateAtom())
+                            {
+                                hasIndigoQueryOrDummy = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    try { indigo.setOption("molfile-saving-mode", "auto"); } catch { }
+                    try { molBlock = mol.molfile(); } catch { }
+                    if (hasIndigoQueryOrDummy || string.IsNullOrWhiteSpace(molBlock))
+                    {
+                        try { fallbackSmiles = mol.canonicalSmiles() ?? mol.smiles(); }
+                        catch { try { fallbackSmiles = mol.smiles(); } catch { } }
+                    }
+                    return !string.IsNullOrWhiteSpace(molBlock) || hasIndigoQueryOrDummy;
+                }
+            }
 
             try
             {
-                IndigoObject? mol = null;
-                try
+                using var rxn = indigo.loadReaction(cleanKet);
+                if (CountReactionAtoms(rxn) > 0)
                 {
-                    mol = IsInchi(input)
-                        ? inchi.loadMolecule(NormalizeInchi(input))
-                        : indigo.loadMolecule(input);
-                }
-                catch { }
-
-                bool hasAtoms = false;
-                try { hasAtoms = mol != null && mol.countAtoms() > 0; } catch { }
-                if (!hasAtoms)
-                {
-                    try { mol?.Dispose(); } catch { }
-                }
-                else if (mol != null)
-                {
-                    using (mol)
-                    {
-                        if (!IsKet(input) && GetBadValenceError(mol) != null)
-                            return null;
-
-                        var hasQueryOrDummyAtoms = false;
-                        var hasTransitionMetal = false;
-                        foreach (IndigoObject atom in mol.iterateAtoms())
-                        {
-                            using (atom)
-                            {
-                                if (atom.isPseudoatom() || atom.isRSite() || atom.isTemplateAtom())
-                                {
-                                    hasQueryOrDummyAtoms = true;
-                                    break;
-                                }
-                                if (!hasTransitionMetal && IsTransitionOrInnerTransitionMetal(atom.atomicNumber()))
-                                    hasTransitionMetal = true;
-                            }
-                        }
-
-                        var rawFormula = "";
-                        double mw = 0;
-                        double exact = 0;
-                        int heavyAtoms = 0;
-                        int rings = 0;
-                        double logP = 0;
-                        bool hasLogP = false;
-                        double tpsa = 0;
-                        bool hasTpsa = false;
-                        double tpsaWithSP = 0;
-                        bool hasTpsaWithSP = false;
-                        int aromaticRings = 0;
-                        double fsp3 = 0.0;
-                        var canSmiles = "";
-
-                        if (hasQueryOrDummyAtoms)
-                        {
-                            try { canSmiles = mol.canonicalSmiles() ?? mol.smiles() ?? ""; }
-                            catch { try { canSmiles = mol.smiles() ?? ""; } catch { } }
-                        }
-                        else
-                        {
-                            try { rawFormula = mol.grossFormula()?.Replace(" ", "") ?? ""; } catch { }
-                            try { mw = Math.Round(mol.molecularWeight(), 4, MidpointRounding.AwayFromZero); } catch { }
-                            try { exact = mol.monoisotopicMass(); } catch { }
-                            try { heavyAtoms = mol.countHeavyAtoms(); } catch { }
-                            try { rings = mol.countSSSR(); } catch { }
-
-                            using var analysisMol = mol.clone();
-                            try { analysisMol.dearomatize(); } catch { }
-                            try { analysisMol.aromatize(); } catch { }
-
-                            if (!hasTransitionMetal)
-                            {
-                                try
-                                {
-                                    // Bypass Indigo.Net checkResult(double) negative-return bug via direct IndigoLib + GetLastIndigoError.
-                                    indigo.setSessionID();
-                                    IndigoLib.indigoSetErrorMessage("");
-                                    double rawLogP = IndigoLib.indigoLogP(analysisMol.self);
-                                    string err = NativeIndigo.GetLastIndigoError();
-                                    if (string.IsNullOrEmpty(err) && !double.IsNaN(rawLogP) && !double.IsInfinity(rawLogP))
-                                    {
-                                        logP = Math.Round(rawLogP, 2, MidpointRounding.AwayFromZero);
-                                        if (logP == 0) logP = 0.0;
-                                        hasLogP = true;
-                                    }
-                                }
-                                catch { }
-
-                                try { tpsa = Math.Round((double)analysisMol.tpsa(false), 2, MidpointRounding.AwayFromZero); hasTpsa = true; } catch { }
-                                try { tpsaWithSP = Math.Round((double)analysisMol.tpsa(true), 2, MidpointRounding.AwayFromZero); hasTpsaWithSP = true; } catch { }
-                            }
-
-                            try
-                            {
-                                foreach (IndigoObject ring in analysisMol.iterateSSSR())
-                                {
-                                    using (ring)
-                                    {
-                                        bool allAromatic = true;
-                                        int bondCount = 0;
-                                        foreach (IndigoObject b in ring.iterateBonds())
-                                        {
-                                            using (b)
-                                            {
-                                                bondCount++;
-                                                if (b.bondOrder() != 4)
-                                                {
-                                                    allAromatic = false;
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                        if (bondCount > 0 && allAromatic)
-                                            aromaticRings++;
-                                    }
-                                }
-
-                                int totalCarbons = 0;
-                                int sp3Carbons = 0;
-                                foreach (IndigoObject atom in analysisMol.iterateAtoms())
-                                {
-                                    using (atom)
-                                    {
-                                        if (!atom.isPseudoatom() && !atom.isRSite() && !atom.isTemplateAtom() && atom.atomicNumber() == 6)
-                                        {
-                                            totalCarbons++;
-                                            if (string.Equals(atom.getHybridizationStr(), "SP3", StringComparison.OrdinalIgnoreCase))
-                                                sp3Carbons++;
-                                        }
-                                    }
-                                }
-                                if (totalCarbons > 0)
-                                    fsp3 = Math.Round((double)sp3Carbons / totalCarbons, 2, MidpointRounding.AwayFromZero);
-                            }
-                            catch { }
-
-                            try { canSmiles = analysisMol.canonicalSmiles() ?? mol.canonicalSmiles() ?? ""; }
-                            catch { try { canSmiles = mol.canonicalSmiles() ?? mol.smiles() ?? ""; } catch { } }
-                        }
-
-                        string canInchi = "";
-                        string canInchiKey = "";
-                        try
-                        {
-                            if (IsInchi(input))
-                            {
-                                canInchi = NormalizeInchi(input);
-                                canInchiKey = inchi.getInchiKey(canInchi) ?? "";
-                            }
-                            else if (!hasQueryOrDummyAtoms)
-                            {
-                                canInchi = inchi.getInchi(mol) ?? "";
-                                if (!string.IsNullOrEmpty(canInchi))
-                                    canInchiKey = inchi.getInchiKey(canInchi) ?? "";
-                            }
-                        }
-                        catch { }
-
-                        return new MoleculeInfo
-                        {
-                            HasQueryOrDummyAtoms = hasQueryOrDummyAtoms,
-                            Formula = rawFormula,
-                            MolecularWeight = mw,
-                            ExactMass = exact,
-                            LogP = logP,
-                            HasLogP = hasLogP,
-                            Tpsa = tpsa,
-                            HasTpsa = hasTpsa,
-                            TpsaWithSP = tpsaWithSP,
-                            HasTpsaWithSP = hasTpsaWithSP,
-                            HeavyAtomCount = heavyAtoms,
-                            RingCount = rings,
-                            AromaticRingCount = aromaticRings,
-                            Fsp3 = fsp3,
-                            Smiles = canSmiles,
-                            InChI = canInchi,
-                            InChIKey = canInchiKey,
-                            IsReaction = false
-                        };
-                    }
+                    isReaction = true;
+                    try { reactionSmiles = rxn.smiles() ?? ""; } catch { reactionSmiles = ""; }
+                    return !string.IsNullOrEmpty(reactionSmiles);
                 }
             }
             catch { }
+        }
+        catch { }
 
+        return false;
+    }
+
+    internal static bool TryPrepareRdkitInput(
+        string input,
+        out string rdkitInput,
+        out int rdkitFormat,
+        out bool isReaction,
+        out string? reactionSmiles,
+        out bool hasIndigoQueryOrDummy,
+        out string? fallbackSmiles)
+    {
+        rdkitInput = "";
+        rdkitFormat = NativeRdkit.FormatSmiles;
+        isReaction = false;
+        reactionSmiles = null;
+        hasIndigoQueryOrDummy = false;
+        fallbackSmiles = null;
+
+        if (string.IsNullOrWhiteSpace(input)) return false;
+
+        if (IsKet(input))
+        {
+            if (!TryBridgeKetToMolBlock(input, out var molBlock, out isReaction, out reactionSmiles, out hasIndigoQueryOrDummy, out fallbackSmiles))
+                return false;
+            if (isReaction)
+                return true;
+            if (!string.IsNullOrWhiteSpace(molBlock))
+            {
+                rdkitInput = molBlock!;
+                rdkitFormat = NativeRdkit.FormatMolBlock;
+                return true;
+            }
+            return hasIndigoQueryOrDummy;
+        }
+
+        if (IsInchi(input))
+        {
+            rdkitInput = NormalizeInchi(input);
+            rdkitFormat = NativeRdkit.FormatInchi;
+            return true;
+        }
+
+        if (IsReactionSmiles(input))
+        {
             try
             {
-                using var rxn = indigo.loadReaction(input);
-                var totalAtoms = CountReactionAtoms(rxn);
-                if (totalAtoms > 0)
+                var session = GetSession();
+                using var rxn = session.Indigo.loadReaction(input);
+                if (CountReactionAtoms(rxn) > 0)
+                {
+                    isReaction = true;
+                    try { reactionSmiles = rxn.smiles() ?? ""; } catch { reactionSmiles = ""; }
+                    return !string.IsNullOrEmpty(reactionSmiles);
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        if (IsSingleLineSmilesCandidate(input) && !HasValidSmilesBrackets(input))
+            return false;
+
+        if (input.IndexOf("M  END", StringComparison.Ordinal) >= 0)
+        {
+            rdkitInput = input;
+            rdkitFormat = NativeRdkit.FormatMolBlock;
+            return true;
+        }
+
+        rdkitInput = input;
+        rdkitFormat = NativeRdkit.FormatSmiles;
+        return true;
+    }
+
+    internal static string? TryComputeInchiViaIndigoFallback(string originalInput)
+    {
+        try
+        {
+            var session = GetSession();
+            using var mol = IsKet(originalInput)
+                ? session.Indigo.loadMolecule(CleanKet(originalInput))
+                : session.Indigo.loadMolecule(originalInput);
+            if (mol.countAtoms() <= 0) return null;
+            var res = session.Inchi.getInchi(mol);
+            return !string.IsNullOrWhiteSpace(res) && res.StartsWith("InChI=", StringComparison.Ordinal) ? res : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static MoleculeInfo? ComputeMoleculeInfoCore(string input)
+    {
+        if (!TryPrepareRdkitInput(
+                input,
+                out var rdkitInput,
+                out var rdkitFormat,
+                out var isReaction,
+                out var reactionSmiles,
+                out var hasIndigoQueryOrDummy,
+                out var fallbackSmiles))
+        {
+            return null;
+        }
+
+        if (isReaction)
+        {
+            return new MoleculeInfo
+            {
+                Smiles = reactionSmiles ?? "",
+                IsReaction = true
+            };
+        }
+
+        if (string.IsNullOrWhiteSpace(rdkitInput))
+        {
+            if (hasIndigoQueryOrDummy)
+            {
+                return new MoleculeInfo
+                {
+                    HasQueryOrDummyAtoms = true,
+                    Smiles = fallbackSmiles ?? "",
+                    IsReaction = false
+                };
+            }
+            return null;
+        }
+
+        if (NativeRdkit.TryAnalyze(rdkitInput, rdkitFormat, out var analysis, out var formula, out var canSmiles))
+        {
+            var hasQueryOrDummy = hasIndigoQueryOrDummy || analysis.HasQueryOrDummyAtoms != 0;
+
+            double mw = 0;
+            double exact = 0;
+            double logP = 0;
+            bool hasLogP = false;
+            double tpsa = 0;
+            bool hasTpsa = false;
+            double tpsaWithSP = 0;
+            bool hasTpsaWithSP = false;
+            int heavyAtoms = 0;
+            int rings = 0;
+            int aromaticRings = 0;
+            double fsp3 = 0.0;
+            var resolvedFormula = "";
+
+            if (!hasQueryOrDummy)
+            {
+                resolvedFormula = formula;
+                mw = Math.Round(analysis.MolecularWeight, 4, MidpointRounding.AwayFromZero);
+                exact = analysis.ExactMass;
+                heavyAtoms = analysis.HeavyAtomCount;
+                rings = analysis.RingCount;
+                aromaticRings = analysis.AromaticRingCount;
+                fsp3 = Math.Round(analysis.Fsp3, 2, MidpointRounding.AwayFromZero);
+
+                if (analysis.HasLogP != 0)
+                {
+                    logP = Math.Round(analysis.LogP, 2, MidpointRounding.AwayFromZero);
+                    if (logP == 0) logP = 0.0;
+                    hasLogP = true;
+                }
+                if (analysis.HasTpsa != 0)
+                {
+                    tpsa = Math.Round(analysis.Tpsa, 2, MidpointRounding.AwayFromZero);
+                    if (tpsa == 0) tpsa = 0.0;
+                    hasTpsa = true;
+                }
+                if (analysis.HasTpsaWithSP != 0)
+                {
+                    tpsaWithSP = Math.Round(analysis.TpsaWithSP, 2, MidpointRounding.AwayFromZero);
+                    if (tpsaWithSP == 0) tpsaWithSP = 0.0;
+                    hasTpsaWithSP = true;
+                }
+            }
+
+            var info = new MoleculeInfo
+            {
+                HasQueryOrDummyAtoms = hasQueryOrDummy,
+                Formula = resolvedFormula,
+                MolecularWeight = mw,
+                ExactMass = exact,
+                LogP = logP,
+                HasLogP = hasLogP,
+                Tpsa = tpsa,
+                HasTpsa = hasTpsa,
+                TpsaWithSP = tpsaWithSP,
+                HasTpsaWithSP = hasTpsaWithSP,
+                HeavyAtomCount = heavyAtoms,
+                RingCount = rings,
+                AromaticRingCount = aromaticRings,
+                Fsp3 = fsp3,
+                Smiles = !string.IsNullOrEmpty(canSmiles) ? canSmiles : (fallbackSmiles ?? ""),
+                IsReaction = false
+            };
+
+            if (!hasQueryOrDummy)
+            {
+                var capturedRdkitInput = rdkitInput;
+                var capturedRdkitFormat = rdkitFormat;
+                var capturedOriginalInput = input;
+                info.AttachLazyInchiResolver(() =>
+                {
+                    if (capturedRdkitFormat == NativeRdkit.FormatInchi)
+                    {
+                        var key = NativeRdkit.TryInchiToInchiKey(capturedRdkitInput) ?? "";
+                        return (capturedRdkitInput, key);
+                    }
+
+                    var inchi = NativeRdkit.TryToInchi(capturedRdkitInput, capturedRdkitFormat)
+                        ?? TryComputeInchiViaIndigoFallback(capturedOriginalInput)
+                        ?? "";
+                    var inchiKey = !string.IsNullOrEmpty(inchi)
+                        ? (NativeRdkit.TryInchiToInchiKey(inchi) ?? "")
+                        : "";
+                    return (inchi, inchiKey);
+                });
+            }
+
+            return info;
+        }
+
+        if (hasIndigoQueryOrDummy)
+        {
+            return new MoleculeInfo
+            {
+                HasQueryOrDummyAtoms = true,
+                Smiles = fallbackSmiles ?? "",
+                IsReaction = false
+            };
+        }
+
+        // Reaction fallback for non-canonical reaction strings that lack '>>' until parsed by Indigo.
+        if (!IsKet(input) && !IsInchi(input) && input.IndexOf('>') >= 0)
+        {
+            try
+            {
+                var session = GetSession();
+                using var rxn = session.Indigo.loadReaction(input);
+                if (CountReactionAtoms(rxn) > 0)
                 {
                     var rxnSmiles = "";
                     try { rxnSmiles = rxn.smiles() ?? ""; } catch { }
@@ -388,7 +505,6 @@ public static partial class MoleculeRenderer
             }
             catch { }
         }
-        catch { }
 
         return null;
     }
@@ -398,59 +514,27 @@ public static partial class MoleculeRenderer
         if (string.IsNullOrWhiteSpace(targetInput) || string.IsNullOrWhiteSpace(queryInput))
             return null;
 
-        try
-        {
-            var session = GetSession();
-            var indigo = session.Indigo;
-            using var targetMol = TryLoadMoleculeForAnalysis(session, targetInput!);
-            if (targetMol == null) return null;
-
-            try { targetMol.dearomatize(); } catch { }
-            try { targetMol.aromatize(); } catch { }
-
-            var queryObj = session.GetOrLoadCachedQuery(queryInput!.Trim());
-            if (queryObj == null) return null;
-
-            using var matcher = indigo.substructureMatcher(targetMol);
-            using var match = matcher.match(queryObj);
-            return match != null;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static IndigoObject? TryLoadMoleculeForAnalysis(IndigoSession session, string rawInput)
-    {
-        var input = StripStructurePrefixes(rawInput, out _);
+        var input = StripStructurePrefixes(targetInput, out _);
         if (string.IsNullOrWhiteSpace(input)) return null;
-        if (IsSingleLineSmilesCandidate(input) && !HasValidSmilesBrackets(input)) return null;
 
         try
         {
-            if (IsInchi(input))
+            if (!TryPrepareRdkitInput(
+                    input,
+                    out var rdkitTarget,
+                    out var rdkitFormat,
+                    out var isReaction,
+                    out _,
+                    out _,
+                    out _))
             {
-                var m = session.Inchi.loadMolecule(NormalizeInchi(input));
-                if (m.countAtoms() > 0) return m;
-                m.Dispose();
                 return null;
             }
-            else
-            {
-                var m = session.Indigo.loadMolecule(input);
-                if (m.countAtoms() > 0)
-                {
-                    if (!IsKet(input) && GetBadValenceError(m) != null)
-                    {
-                        m.Dispose();
-                        return null;
-                    }
-                    return m;
-                }
-                m.Dispose();
+
+            if (isReaction || string.IsNullOrWhiteSpace(rdkitTarget))
                 return null;
-            }
+
+            return NativeRdkit.TrySubstructMatch(rdkitTarget, rdkitFormat, queryInput!.Trim(), useChirality: true);
         }
         catch
         {
@@ -458,6 +542,7 @@ public static partial class MoleculeRenderer
         }
     }
 
+    // Retained exclusively for Indigo 2D rendering helpers (hl:<SMARTS> highlighting and align:<SMARTS> depiction).
     private static IndigoObject? TryLoadQueryForMatching(Indigo indigo, string query)
     {
         try

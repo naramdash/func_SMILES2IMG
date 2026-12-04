@@ -49,13 +49,17 @@ Clicking **`[SMILES] ➔ [Copy SVG]`** (or right-clicking ➔ **`Chemical Struct
 <FeatureMedia id="common-molecule-info" />
 
 ### Key Calculated Properties at a Glance
-1. **Substance Name:** Common IUPAC / PubChem name (`Aspirin`)
+1. **Substance Name:** Built-in 115-compound catalog & local 30-day cache resolve instantly offline (`Aspirin`); for unlisted compounds, `Molecule Info` never auto-uploads your SMILES—click the explicit **`[Lookup Name on PubChem]`** button inside the dialog (active when `[SMILES] ➔ [Online Lookup]` is `ON`) to query PubChem on demand.
 2. **Chemical Formula:** Standard Hill notation (`C9H8O4`)
 3. **Molecular Weight (MW):** Standard weight (`180.16 g/mol`)
 4. **Monoisotopic Exact Mass:** High-resolution MS mass (`180.0423 Da`)
 5. **LogP & TPSA:** Octanol/water partition (`1.31`) & polar surface area (`63.60 Å²`)
 6. **Rings, Aromaticity & 3D Complexity:** Heavy Atoms (`13`), Total Rings (`1`), Aromatic Rings (`1`), and Fraction Csp3 (`Fsp3: 0.11`)
 7. **Standard Identifiers:** Canonical SMILES, IUPAC InChI, and 27-character InChIKey
+
+::: tip Reliable Guardrails for Queries & Unavailable Descriptors
+For query / R-group (`*`, `[R1]`) structures, multi-component reaction schemes, or molecules whose LogP/TPSA cannot be parameterized, `Molecule Info` displays `—` (and leaves the corresponding column empty in 12-column TSV exports) rather than printing misleading `0.00` values.
+:::
 
 ### 📋 5 Copy Formats Tailored to Where You're Pasting
 

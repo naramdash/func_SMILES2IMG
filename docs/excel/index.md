@@ -1,6 +1,6 @@
 # Excel Overview
 
-Use **`func_SMILES2IMG`** in Microsoft Excel to render crisp 2D chemical structures inside cells, compute molecular properties and 3D complexity locally across rows, screen compound libraries with SMARTS, and import `.sdf` chemical databases.
+Use **`func_SMILES2IMG`** in Microsoft Excel to render crisp 2D chemical structures inside cells, compute molecular properties and 3D complexity locally across rows, and screen compound libraries with SMARTS.
 
 <FeatureMedia id="excel-overview" />
 
@@ -46,4 +46,4 @@ Increase **row height** (`62–80 pt`) and **column width** to scale the molecul
 | **Structure Images** | [**SMILES, InChI**](/excel/structures) · [**Names, Solvents, CAS**](/excel/name-cas) · [**Reaction Schemes (KET)**](/excel/reactions) · [**Styles & Highlights**](/excel/styles-reactions) | `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `=KET2IMG`, `.FLOAT` |
 | **Properties & 3D** | [**Formula, MW, Exact Mass**](/excel/properties) · [**LogP, TPSA & 3D**](/excel/lipinski-adme) | `=SMILES2MW`, `=INCHI2LOGP`, `=KET2TPSA`, `=SMILES2FSP3` |
 | **SAR & Identifiers** | [**Substructure Search**](/excel/sar) · [**Identifier Conversion**](/excel/data-sdf) | `=SMILES.MATCH`, `=INCHI.MATCH`, `=KET2SMILES`, `=SMILES2INCHIKEY` |
-| **Sheet Tools & 3D** | [**SDF Import**](/excel/sdf) · [**Batch Style, TSV, 3D**](/excel/tools-export) · [**Ribbon & Context Menus**](/excel/ribbon) | `[Import SDF]`, `[Batch Style]`, `[Copy TSV]`, `[3D Structure (Mol*)]` |
+| **Sheet Tools & 3D** | [**Batch Style, TSV, 3D**](/excel/tools-export) · [**Ribbon & Context Menus**](/excel/ribbon) | `[Batch Style]`, `[Copy TSV]`, `[Copy SVG]`, `[3D Structure (Mol*)]` |

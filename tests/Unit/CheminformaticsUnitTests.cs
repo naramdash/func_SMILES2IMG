@@ -90,8 +90,8 @@ internal static class CheminformaticsUnitTests
             $"SMILES2LOGP for Glycine ~ -0.97, got: {Functions.SmilesLogP("NCC(=O)O")}");
         Check(Functions.SmilesLogP("CO") is double lpMeoh && Math.Abs(lpMeoh - (-0.39)) < 0.05,
             $"SMILES2LOGP for Methanol ~ -0.39, got: {Functions.SmilesLogP("CO")}");
-        Check(Functions.SmilesLogP("O") is double lpWater && Math.Abs(lpWater - (-0.44)) < 0.05,
-            $"SMILES2LOGP for Water ~ -0.44, got: {Functions.SmilesLogP("O")}");
+        Check(Functions.SmilesLogP("O") is double lpWater && Math.Abs(lpWater - (-0.82)) < 0.05,
+            $"SMILES2LOGP for Water ~ -0.82 (RDKit Crippen), got: {Functions.SmilesLogP("O")}");
         Check(Functions.SmilesLogP("CC(=O)Oc1ccccc1C(=O)O") is double lpAsp && Math.Abs(lpAsp - 1.31) < 0.05,
             $"SMILES2LOGP for Aspirin ~ 1.31, got: {Functions.SmilesLogP("CC(=O)Oc1ccccc1C(=O)O")}");
 

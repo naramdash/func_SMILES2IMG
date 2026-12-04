@@ -1,6 +1,6 @@
 # 자주 묻는 질문 (FAQ)
 
-스타일 변환, 벡터 SVG 복사, `.sdf` 파일 연동, 물성 표 복사, 업데이트 등 자주 묻는 활용 질문 모음입니다. 공통 오류는 [설치 보안 차단](/ko/guide/troubleshooting/install), [리본 탭 미표시](/ko/guide/troubleshooting/ribbon-tab), [문서 공유](/ko/guide/troubleshooting/document-sharing)에서, 앱별 오류는 [Excel](/ko/excel/troubleshooting/formula-errors), [Word](/ko/word/troubleshooting/double-click), [PowerPoint](/ko/powerpoint/troubleshooting/dark-slides), [편집기](/ko/editor/troubleshooting/webview2-loading) 트러블슈팅에서 확인하세요.
+스타일 변환, 벡터 SVG 복사, 물성 표 복사, 업데이트 등 자주 묻는 활용 질문 모음입니다. 공통 오류는 [설치 보안 차단](/ko/guide/troubleshooting/install), [리본 탭 미표시](/ko/guide/troubleshooting/ribbon-tab), [문서 공유](/ko/guide/troubleshooting/document-sharing)에서, 앱별 오류는 [Excel](/ko/excel/troubleshooting/formula-errors), [Word](/ko/word/troubleshooting/double-click), [PowerPoint](/ko/powerpoint/troubleshooting/dark-slides), [편집기](/ko/editor/troubleshooting/webview2-loading) 트러블슈팅에서 확인하세요.
 
 ## 1. 논문용 스타일 · 벡터(SVG)
 
@@ -14,11 +14,7 @@
 ### Q. Adobe Illustrator나 Inkscape용 벡터(`.svg`)로 복사할 수 있나요?
 네! 분자 셀이나 그림을 선택하고 상단 리본 **`[SMILES]` ➔ `[Copy SVG]`** (또는 우클릭 ➔ **`Chemical Structure` ➔ `Copy Vector SVG`**)를 클릭하면 확대해도 깨지지 않는 벡터 그래픽으로 복사되어 바로 붙여넣을 수 있습니다.
 
-## 2. `.sdf` 파일 & 분자 물성 표 복사
-
-### Q. 엑셀에서 `.sdf` 화학 데이터 파일을 열 수 있나요?
-네! 엑셀 상단 **`[SMILES]` ➔ `[Import SDF]`** 버튼을 사용하세요:
-* **`Import SDF (.sdf)...`:** `.sdf` 파일을 읽어 새 시트에 11개 물성·식별자 열(`Name`, `Structure`, `SMILES`, `Formula`, `MW (g/mol)`, `Exact Mass`, `LogP`, `TPSA`, `Rings`, `Aromatic Rings`, `Fsp3`)을 갖춘 라이브 수식 표를 자동 생성합니다.
+## 2. 분자 물성 표 복사
 
 ### Q. 분자량, 화학식, LogP, TPSA 정보를 표로 한 번에 복사하려면?
 분자 셀이나 그림을 **우클릭 ➔ `Chemical Structure` ➔ `Copy Molecule Info`** 메뉴에서 원하는 서식을 고르세요:
@@ -30,14 +26,14 @@
 ## 3. 보안 · 호환성 · 업데이트
 
 ### Q. 그린 구조식이 외부 서버로 전송되나요?
-**아니요. 핵심 2D 렌더링, 2D 편집, 모든 물성·SAR 계산은 내 PC에서 로컬로 처리됩니다.** 인터넷은 미캐시 PubChem 이름/CAS 조회, Mol\* PDB 코드 다운로드, 업데이트 확인을 직접 호출할 때만 선택적으로 사용됩니다. 자세한 내용은 [로컬 우선 보안 & 문서 공유](/ko/guide/#privacy)를 참고하세요.
+**아니요. `func_SMILES2IMG`는 기본 오프라인 모드(`Online Lookup: OFF`)로 동작합니다.** 모든 RDKit `2026.09.3` 물성·SAR·InChI 계산, 2D Indigo 렌더링, Ketcher 편집, 내장 115종 화합물 사전, 30일 로컬 캐시, Mol\* 로컬 `.pdb`/`.cif` 파일은 외부 통신 0건(Chromium WebView2 `403` 방화벽 포함)으로 실행됩니다. PubChem·RCSB/AlphaFold·GitHub 업데이트 조회는 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 직접 **`ON`**으로 켤 때만 허용되며, 기업 IT는 `SMILES2IMG_OFFLINE=1` 또는 GPO(`OfflineOnly=1`)로 영구 잠글 수 있습니다. 자세한 내용은 [로컬 우선 기본 오프라인 보안](/ko/guide/#privacy)을 참고하세요.
 
 ### Q. `=SMILES2IMG`와 `=SMILES2IMG.FLOAT` 중 무엇을 써야 하나요?
 * **Microsoft 365 / Excel 2024 이상:** 셀 안 네이티브 이미지로 정렬·필터와 연동되는 `=SMILES2IMG(A2)`를 사용하세요.
 * **Excel 2016 / 2019 / 2021:** 뒤에 `.FLOAT`를 붙인 `=SMILES2IMG.FLOAT(A2)`를 사용하면 셀 크기에 맞춰 움직이는 그림 도형으로 생성됩니다.
 
 ### Q. 새 버전 업데이트는 어떻게 하나요?
-상단 리본 **`[SMILES]` ➔ `[About func_SMILES2IMG]`** 창에서 **`[Check for Updates]`** 버튼을 누르거나, [PowerShell 설치 명령](/ko/guide/install)을 다시 실행하면 최신 버전으로 업그레이드됩니다:
+상단 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 켠 뒤 **`[About func_SMILES2IMG]`** 창에서 **`[Check for Updates]`** 버튼을 누르거나, [PowerShell 설치 명령](/ko/guide/install)을 다시 실행하면 최신 버전으로 업그레이드됩니다:
 
 <FeatureMedia id="common-about-dialog" />
 

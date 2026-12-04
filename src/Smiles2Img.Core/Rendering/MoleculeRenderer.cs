@@ -154,8 +154,8 @@ public static partial class MoleculeRenderer
     }
 
     /// <summary>
-    /// Fast offline check for whether a short string is likely a valid SMILES or reaction SMILES,
-    /// using the thread-local Indigo session without allocating a new engine instance.
+    /// Fast offline check for whether a short string is likely a valid SMILES or reaction SMILES.
+    /// Uses native RDKit for single-molecule SMILES and Indigo for reaction SMILES.
     /// </summary>
     public static bool IsLikelySmiles(string? text)
     {
@@ -169,14 +169,13 @@ public static partial class MoleculeRenderer
 
         try
         {
-            var session = GetSession();
             if (IsReactionSmiles(trimmed))
             {
+                var session = GetSession();
                 using var rxn = session.Indigo.loadReaction(trimmed);
                 return rxn.countMolecules() > 0;
             }
-            using var mol = session.Indigo.loadMolecule(trimmed);
-            return mol.countAtoms() > 0 && GetBadValenceError(mol) == null;
+            return NativeRdkit.Validate(trimmed, NativeRdkit.FormatSmiles);
         }
         catch
         {

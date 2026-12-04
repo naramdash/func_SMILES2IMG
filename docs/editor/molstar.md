@@ -14,7 +14,8 @@ Type a 4-letter PDB code (e.g., `1CRN`, `4HHB`, `6LU7`) or open a local structur
 <FeatureMedia id="common-molstar-3d" />
 
 ::: tip 💡 Key Highlights of the Built-in 3D Protein Viewer (Mol*)
-* **Direct 4-Letter PDB Lookup:** Type `1CRN`, `4HHB`, or `6LU7` to fetch the crystal structure immediately, or open local `.pdb`, `.cif`, and `.sdf` files.
+* **Offline-by-Default Privacy (`Online Lookup: OFF`):** By default, Mol\* opens with an inline offline banner and blocks remote fetches (via a Chromium WebView2 `403` firewall) so you can safely open local `.pdb`, `.cif`, `.bcif`, `.mol`, and `.sdf` files or re-edit embedded sessions with zero network traffic.
+* **Direct 4-Letter PDB Lookup (`Online Lookup: ON`):** Toggle **`[SMILES]` ➔ `[Online Lookup]`** **`ON`** on the ribbon to fetch public structures (`1CRN`, `4HHB`, `6LU7`, AlphaFold) live from RCSB/PDBe without restarting Mol\*.
 * **Live 360° Rotation on Slides (`.glb`):** Drag with your mouse right on your PowerPoint slide, Word page, or Excel sheet to rotate and zoom the protein in 3D.
 * **Double-Click Re-Editing Across PCs:** **Double-click** any inserted 3D model or 2D picture to reopen the viewer at the exact same camera angle and style!
 :::
@@ -23,10 +24,10 @@ Type a 4-letter PDB code (e.g., `1CRN`, `4HHB`, `6LU7`) or open a local structur
 
 ### Step 1. Open the Mol* Viewer
 * Click **`[3D Structure (Mol*)]`** on the **`[SMILES]`** ribbon tab (or right-click ➔ **`Chemical Structure ➔ 3D Structure (Mol*)...`**).
-* 💡 **Excel Shortcut:** If your selected Excel cell already contains a 4-letter PDB code like `1CRN` or `4HHB`, opening Mol\* loads that structure automatically!
+* 💡 **Online Fetch vs. Local File:** To fetch public PDB codes like `1CRN` or `4HHB` remotely (or auto-load a PDB code from a selected Excel cell/Word text/PowerPoint TextBox), toggle **`[SMILES]` ➔ `[Online Lookup]`** **`ON`** first. When `OFF`, click **`Open File...`** to load local structure files completely offline.
 
 ### Step 2. Load & Style Your Structure
-1. Enter a **4-character PDB ID** in the top bar and click **`Fetch`**, or click **`Open File...`** to load a local `.pdb`, `.cif`, `.bcif`, `.ent`, `.mol`, `.sdf`, `.molj`, or `.molx` file.
+1. Click **`Open File...`** to load a local `.pdb`, `.cif`, `.bcif`, `.ent`, `.mol`, `.sdf`, `.molj`, or `.molx` file offline—or with **`[Online Lookup: ON]`**, enter a **4-character PDB ID** in the top bar and click **`Fetch`**.
 2. Customize the visual style:
    * **Cartoon / Ribbon:** Highlight α-helices, β-sheets, and loops.
    * **Ball & Stick / Surface:** Inspect binding pockets, active-site residues, and cofactors.

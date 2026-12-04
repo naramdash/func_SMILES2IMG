@@ -35,12 +35,11 @@ Embed 360°-rotatable 3D macromolecular models (`.glb`) or transparent 2D protei
 
 <FeatureMedia id="common-molstar-3d" />
 
-1. **Auto-Detect PDB ID from Cell:** Type a 4-character PDB code (such as `1CRN`, `4HHB`, `6LU7`, or `1BNA`) in a cell, keep that cell selected, and click **`[SMILES]` ➔ `[3D Structure (Mol*)]`**—Mol\* reads the cell value and fetches that PDB entry immediately. *(From a blank cell, you can search any PDB/AlphaFold code or open a local `.pdb` / `.cif` / `.sdf` file offline.)*
+1. **Local Files Offline or Auto-Detect PDB ID Online:** With the default **`[Online Lookup: OFF]`**, Mol\* opens offline without automatic remote downloads so you can open local `.pdb` / `.cif` / `.sdf` files safely. Turn **`[SMILES]` ➔ `[Online Lookup]`** **`ON`** to fetch public entries directly—if your selected cell already contains a 4-character PDB code (`1CRN`, `4HHB`, `6LU7`, `1BNA`), Mol\* loads that entry immediately.
 2. **Choose Mode & Representation:** Configure **Cartoon**, **Surface**, or **Ball & Stick** views and select **`3D Model (GLB)`** for live rotation on the worksheet or **`2D Picture`** for a lightweight transparent PNG.
 3. **Edit Later at the Same Angle:** Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (**`Apply to Worksheet`**). **Double-click** the placed protein object anytime to reopen Mol\* with your saved representation and camera viewpoint.
 
 ## Related Guides
 
 - [**Ribbon & Context Menus**](/excel/ribbon) — Complete Excel `[SMILES]` ribbon map, 3 cell/picture context menus, and the Indigo parser log
-- [**SDF Import**](/excel/sdf) — Import `.sdf`/`.mol` files into an 11-column live worksheet
 - [**Mol\* 3D Viewer Manual**](/editor/molstar) — Protein representations, ligand binding sites, and offline local PDB/CIF loading

@@ -1,6 +1,6 @@
 # Excel 개요
 
-Microsoft Excel에서 **`func_SMILES2IMG`** 를 사용하면 셀 수식으로 2D 화학 구조식을 렌더링하고, 분자 물성·LogP/TPSA·3D 복잡도·SMARTS 부분구조 검색을 로컬 오프라인으로 계산하며, `.sdf` 화학 데이터베이스를 수식 시트로 불러올 수 있습니다.
+Microsoft Excel에서 **`func_SMILES2IMG`** 를 사용하면 셀 수식으로 2D 화학 구조식을 렌더링하고, 분자 물성·LogP/TPSA·3D 복잡도·SMARTS 부분구조 검색을 로컬 오프라인으로 계산할 수 있습니다.
 
 <FeatureMedia id="excel-overview" />
 
@@ -46,4 +46,4 @@ Microsoft Excel에서 **`func_SMILES2IMG`** 를 사용하면 셀 수식으로 2D
 | **구조식 이미지** | [**SMILES · InChI**](/ko/excel/structures) · [**시약명 · 용매 · CAS**](/ko/excel/name-cas) · [**합성 반응식 (KET)**](/ko/excel/reactions) · [**스타일 · 하이라이트**](/ko/excel/styles-reactions) | `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `=KET2IMG`, `.FLOAT` |
 | **물성 · 3D 지표** | [**화학식 · 분자량 · 정밀질량**](/ko/excel/properties) · [**LogP · TPSA · 3D**](/ko/excel/lipinski-adme) | `=SMILES2MW`, `=INCHI2LOGP`, `=KET2TPSA`, `=SMILES2FSP3` |
 | **SAR · 식별자** | [**부분구조 검색 (SMARTS)**](/ko/excel/sar) · [**표기법 변환 · InChIKey**](/ko/excel/data-sdf) | `=SMILES.MATCH`, `=INCHI.MATCH`, `=KET2SMILES`, `=SMILES2INCHIKEY` |
-| **시트 도구 · 3D** | [**SDF 파일 가져오기**](/ko/excel/sdf) · [**일괄 스타일 · TSV · 3D**](/ko/excel/tools-export) · [**리본 · 우클릭 메뉴**](/ko/excel/ribbon) | `[Import SDF]`, `[Batch Style]`, `[Copy TSV]`, `[3D Structure (Mol*)]` |
+| **시트 도구 · 3D** | [**일괄 스타일 · TSV · 3D**](/ko/excel/tools-export) · [**리본 · 우클릭 메뉴**](/ko/excel/ribbon) | `[Batch Style]`, `[Copy TSV]`, `[Copy SVG]`, `[3D Structure (Mol*)]` |

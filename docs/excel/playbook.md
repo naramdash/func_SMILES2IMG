@@ -31,7 +31,7 @@ Practice all 49 Excel chemical formulas, physicochemical & 3D screening tables, 
 | **`6. Reactions & KET`** | Real Aspirin & Paracetamol synthesis reaction schemes and single-molecule KET canvases | `=KET2IMG`, `=KET2SMILES`, `=KET2FORMULA`, `=KET2MW`, double-click Ketcher editing |
 | **`7. Real-World Workflows`** | Copy-ready Organic Stoichiometry Scale-Up calculator (`mg` & `% yield`) + Hit-to-Lead MPO Triage | Live `=SMILES2MW(C6)*H6` scaling & `IF(AND(...))` candidate scoring |
 | **`8. Legacy Excel (.FLOAT)`** | Cell-anchored floating picture shapes for Excel 2016, 2019, and 2021 compatibility | `=SMILES2IMG.FLOAT`, `=NAME2IMG.FLOAT` |
-| **`9. Ribbon, SDF & Ref`** | Complete `[SMILES]` Ribbon & 3-level context menu map, `.sdf` 11-col import guide, all 49 UDFs & error fixes | Full offline desktop reference (`#N/A`, `#VALUE!`, `#NAME?`) |
+| **`9. Ribbon & Reference`** | Complete `[SMILES]` Ribbon & 3-level context menu map, all 49 UDFs & error fixes | Full offline desktop reference (`#N/A`, `#VALUE!`, `#NAME?`) |
 
 ## Related Guides
 

@@ -8,7 +8,7 @@
 
 | Office 앱 | 주요 활용 | 가이드 |
 | :--- | :--- | :--- |
-| <AppBadge app="excel" /> | 화합물명·CAS·SMILES·InChI를 셀 안 2D 구조식(`=SMILES2IMG`, `=NAME2IMG`)으로 자동 렌더링하고, 49개 물성·3D·변환·SAR 함수 계산과 `.sdf` 가져오기를 한 번에 처리합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/excel/)</span> |
+| <AppBadge app="excel" /> | 화합물명·CAS·SMILES·InChI를 셀 안 2D 구조식(`=SMILES2IMG`, `=NAME2IMG`)으로 자동 렌더링하고, 49개 물성·3D·변환·SAR 함수 계산을 한 번에 처리합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/excel/)</span> |
 | <AppBadge app="word" /> | 논문 본문과 화합물 SAR 표에 인라인 구조식을 배치하고, `Molecule Info`로 물성을 정확히 복사하며, ACS 학술지 흑백 일괄 변환과 벡터 SVG 복사를 지원합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/word/)</span> |
 | <AppBadge app="powerpoint" /> | 슬라이드 텍스트 상자를 투명 다크 모드 구조식으로 변환하고, 발표 중 360° 회전하는 3D 단백질(`.glb`) 삽입과 덱 전체 `Batch Style` 전환을 지원합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/powerpoint/)</span> |
 
@@ -30,15 +30,19 @@
 | **3D 단백질 뷰어** | **Mol\* 내장 (360° 회전 `.glb` 모델 & 2D 캡처)** | 별도 3D 프로그램 필요 | 미지원 |
 | **설치 권한** | **관리자 권한 불필요** (유저 영역 설치) | 관리자(Admin) 설치 및 라이선스 인증 필요 | 설치 마법사 실행 |
 
-## 로컬 우선(Local-First) 보안 & 문서 공유 {#privacy}
+## 로컬 우선(Local-First) 기본 오프라인 보안 & 문서 공유 {#privacy}
 
-### 로컬 처리 vs. 선택적 네트워크 사용
-핵심 2D 구조식 렌더링(**EPAM Indigo**), 2D 스케처(**EPAM Ketcher**), 3D 뷰어 런타임(**Mol\***), 모든 물성·3D·SAR 계산, `.sdf` 가져오기, Batch Style, SVG 복사는 **내 PC에서 로컬로 실행**되며 구조식을 외부 서버로 전송하지 않습니다.
+### 기본 오프라인 보호(`Online Lookup: OFF`) 및 실시간 토글 제어
+핵심 물성·3D·SAR·InChI 계산(**네이티브 Clang RDKit `2026.09.3`**), 2D 구조식 렌더링(**EPAM Indigo `1.49.0`**), 2D 스케처(**EPAM Ketcher**), 3D 뷰어 런타임(**Mol\***), 내장 115종 화합물 사전, Batch Style, SVG 복사는 **100% 내 PC에서 로컬로 실행**됩니다.
 
-아래 선택 기능을 직접 호출할 때만 인터넷에 접속합니다:
-1. **PubChem 물질명 / CAS 조회:** 내장 사전에 없는 화합물 이름·CAS 번호를 조회할 때(`=NAME2IMG`, `=NAME2SMILES`, `=SMILES2NAME`, `Molecule Info` 물질명) PubChem에 1회 조회하고 결과를 디스크에 로컬 캐시합니다.
-2. **Mol\* PDB 코드 다운로드:** 4자리 PDB 코드(`1CRN`, `6LU7` 등)로 공개 3D 구조를 불러올 때 RCSB PDB / PDBe에서 다운로드합니다(로컬 `.pdb`/`.cif` 파일 열기는 오프라인 작동).
-3. **업데이트 확인 및 온라인 설치:** `About` 창에서 **`[Check for Updates]`** 버튼을 누르거나 `install.ps1`을 실행할 때 GitHub Releases에 접속합니다.
+비공개 신약 후보물질 및 지식재산(IP) 보호를 위해 Excel·Word·PowerPoint 전체에서 **`[Online Lookup]` 기본값이 `OFF`(오프라인 모드)**로 설정되어 있습니다:
+* **백그라운드 외부 전송 0건:** `Online Lookup`이 `OFF`인 동안에는 모든 외부 네트워크 요청이 차단되며, Mol\*·Ketcher 내부에도 실시간 Chromium WebView2 `403` 방화벽이 작동합니다.
+* **명시적 Opt-In (`Molecule Info`):** **`Molecule Info`** 창을 열 때는 SMILES를 외부로 자동 전송하지 않고 `< 100 ms` 내에 로컬 물성·내장 사전·30일 로컬 캐시 이름만 즉시 표시합니다. 미등록 물질의 이름 조회는 `Online Lookup`이 `ON`일 때 창 안의 **`[Lookup Name on PubChem]`** 버튼을 직접 눌렀을 때만 실행됩니다.
+* **필요할 때 원클릭 토글:** 상단 리본 **`[SMILES]` ➔ `[Online Lookup]`** 버튼을 누르거나(실행 중인 Excel·Word·PowerPoint 간 실시간 동기화), **`About func_SMILES2IMG` ➔ `Network & Privacy`** 탭에서 세부 서비스 3종 및 **`[Clear Local PubChem Cache]`**를 관리할 수 있습니다:
+  1. **PubChem 이름 / CAS & RCSB 메타데이터 조회:** 미등록 화합물명·CAS(`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`)를 초당 4회 스로틀링·`503`/`429` 재시도 백오프로 안전하게 조회하고 로컬 디스크에 30일간 캐시합니다. Excel에서 `Online Lookup`을 `OFF ➔ ON`으로 켜면 활성 시트의 **`#N/A` 이름 조회 수식이 자동으로 재계산**됩니다.
+  2. **Mol\* 원격 3D 다운로드:** 4자리 PDB 코드(`1CRN`, `4HHB`, `6LU7` 등)로 RCSB PDB / PDBe / AlphaFold 구조를 가져옵니다 *(로컬 `.pdb`/`.cif`/`.sdf` 파일은 오프라인에서 항상 열 수 있음)*.
+  3. **GitHub 업데이트 확인:** `About` 창의 **`[Check for Updates]`** 버튼으로 최신 릴리스를 확인합니다.
+* **기업 IT 영구 잠금:** 환경 변수 **`SMILES2IMG_OFFLINE=1`** 또는 Windows 그룹 정책(GPO) 레지스트리 **`HKLM\SOFTWARE\Policies\func_SMILES2IMG\OfflineOnly = 1`**(또는 `HKCU`)을 설정하면 3개 Office 앱의 리본 토글이 `OFF` 상태로 영구 잠금(`Online Lookup (Locked)`)됩니다.
 
 ### 추가 기능이 없는 PC / Mac에서 문서 열기
 * **Word (`.docx`) & PowerPoint (`.pptx`):** 2D 구조식은 표준 고해상도 PNG 그림으로, 3D 단백질은 표준 `.glb` 3D 모델로 문서에 저장됩니다. 추가 기능이 설치되지 않은 Windows, **macOS**, 아이패드, 웹 오피스에서도 깨짐 없이 열람·인쇄·PDF 저장이 가능합니다.

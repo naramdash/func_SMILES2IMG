@@ -21,4 +21,4 @@
 ## 관련 트러블슈팅
 
 - [**Word 더블클릭 편집**](/ko/word/troubleshooting/double-click) — 공유된 Word/PowerPoint 파일에서 Alt Text 메타데이터가 편집을 유지하는 원리
-- [**자주 묻는 질문 (FAQ)**](/ko/guide/faq) — ACS 흑백 변환, 벡터 SVG 복사, .sdf 연동 및 업데이트 안내
+- [**자주 묻는 질문 (FAQ)**](/ko/guide/faq) — ACS 흑백 변환, 벡터 SVG 복사, 물성 표 복사 및 업데이트 안내

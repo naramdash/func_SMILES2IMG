@@ -1,27 +1,29 @@
-# 합성 반응식 (KET)
+# 합성 반응식 (`>>` SMILES · KET)
 
-반응 화살표(`➔`), `+` 기호, 촉매·용매·온도 조건 및 원자 배치 좌표까지 포함된 **다단계 유기 합성 반응식**을 `=KET2IMG` 수식으로 엑셀 셀에 저장하고, 언제든 **Ketcher 2D** 로 다시 열어 무손실 편집할 수 있습니다.
+반응식 SMILES(`>>`, `>reagent>`)를 **`=SMILES2IMG`** 로 바로 렌더링하거나, 반응 화살표(`➔`), `+` 기호, 촉매·용매·온도 조건 및 원자 배치 좌표까지 포함된 **다단계 유기 합성 반응식**을 **`=KET2IMG`** 수식으로 엑셀 셀에 저장해 언제든 **Ketcher 2D** 로 무손실 재편집할 수 있습니다.
 
 <FormulaTable
-  title="합성 반응식 (KET) 시트"
-  :columns='["반응식 / KET", "수식"]'
+  title="합성 반응식 (SMILES · KET) 시트"
+  :columns='["반응식 SMILES / KET", "수식"]'
   :rows='[
-    { input: "CC(=O)O.OCC>>CC(=O)OCC", formula: "=KET2IMG(A2)", desc: "유기 합성 반응식 표준 컬러 렌더링", out: "컬러 반응식" },
-    { input: "CC(=O)O.OCC>>CC(=O)OCC", formula: "=KET2IMG(A3, \"\", \"bw\")", desc: "논문 투고용 ACS 흑백 반응식 렌더링", out: "흑백 반응식" }
+    { input: "CC(=O)O.OCC>>CC(=O)OCC.O", formula: "=SMILES2IMG(A2)", desc: "반응식 SMILES(>>) 표준 컬러 렌더링", out: "컬러 반응식" },
+    { input: "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", formula: "=SMILES2IMG(A3, \"\", \"bw\")", desc: "화살표 위 촉매 포함 ACS 흑백 반응식 렌더링", out: "흑백 반응식" }
   ]'
 />
 
 <FeatureMedia id="excel-reactions-ket" />
 
-## 1. 반응식 삽입 및 무손실 재편집 방법
+## 1. 반응식 SMILES(`>>`) 직접 렌더링 vs. 무손실 KET 캔버스
 
-1. 빈 셀을 선택하고 상단 리본에서 **`[SMILES]` ➔ `[Insert / Edit (KET)]`** 를 클릭합니다. *(참고: **`[Insert / Edit (SMILES)]`** 에서 화살표나 다중 분자를 그려도 자동으로 `=KET2IMG(...)` 수식으로 저장됩니다.)*
-2. 오프라인 **Ketcher 2D 편집기**에서 반응물, `+`, 반응 화살표(`➔`), 화살표 위·아래의 시약/촉매/온도 텍스트, 생성물을 그립니다.
-3. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 를 누르면 `=KET2IMG("...")` (Excel 2016~2021은 `=KET2IMG.FLOAT("...")`) 수식으로 삽입됩니다.
-4. 추후 해당 셀을 **더블클릭**하면 Ketcher 2D 가 다시 열리며 화살표 위치·각도·시약 주석이 그대로 복원됩니다.
+* **반응식 SMILES 직접 렌더링 (`=SMILES2IMG` / `=SMILES2IMG.FLOAT`):** 표준 반응식 SMILES(`반응물>>생성물` 또는 `반응물>시약>생성물`, 예: `CC(=O)O.OCC>[H+]>CC(=O)OCC.O`)를 `=SMILES2IMG(A2)`에 바로 넣으면 `[배경색]`, `[스타일]`(`"bw"`, `"white"`, `"hl:..."`)과 함께 오프라인 Indigo 엔진으로 즉시 렌더링됩니다. 빈 반응식(`>>`)이나 원자가 오류가 있는 반응식은 `#VALUE!`로 차단됩니다.
+* **무손실 Ketcher 2D 반응식 (`=KET2IMG` / `=KET2IMG.FLOAT`):** 다단계 합성, 자유 화살표 각도, 온도/용매 주석, 정확한 2D 좌표 보존이 필요할 때 사용합니다:
+  1. 빈 셀을 선택하고 상단 리본에서 **`[SMILES]` ➔ `[Insert / Edit (KET)]`** 를 클릭합니다. *(참고: **`[Insert / Edit (SMILES)]`** 에서 화살표나 다중 분자를 그려도 자동으로 `=KET2IMG(...)` 수식으로 저장됩니다.)*
+  2. 오프라인 **Ketcher 2D 편집기**에서 반응물, `+`, 반응 화살표(`➔`), 화살표 위·아래의 시약/촉매/온도 텍스트, 생성물을 그립니다.
+  3. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 를 누르면 `=KET2IMG("...")` (Excel 2016~2021은 `=KET2IMG.FLOAT("...")`) 수식으로 삽입됩니다.
+  4. 추후 해당 셀을 **더블클릭**하면 Ketcher 2D 가 다시 열리며 화살표 위치·각도·시약 주석이 그대로 복원됩니다.
 
-::: tip `=SMILES2IMG` 에서도 KET JSON 을 자동 감지합니다
-한 열에 단일 SMILES 문자열과 Ketcher KET 문자열이 섞여 있더라도 `=SMILES2IMG(A2)` 가 KET JSON 을 자동으로 판별해 반응식 렌더러로 처리합니다.
+::: tip `=SMILES2IMG` 의 자동 형식 감지
+한 열에 단일 SMILES 문자열, 반응식 SMILES(`>>`), IUPAC InChI, Ketcher KET JSON이 섞여 있더라도 `=SMILES2IMG(A2)` 가 각 형식을 자동 판별해 알맞은 렌더러로 처리합니다.
 :::
 
 ## 2. 반응식에도 공용 스타일(`[bg]`, `[style]`) 바로 적용

@@ -32,11 +32,11 @@ features:
     link: /ko/excel/properties
   - icon:
       src: /icons/database.svg
-      alt: 표기법 변환, SAR 검색 및 SDF 가져오기
+      alt: 표기법 변환, SAR 검색 및 InChIKey
       width: '28'
       height: '28'
-    title: "표기법 변환 · SAR · .sdf 연동"
-    details: "이름·CAS·SMILES·KET·InChI·InChIKey 상호 변환, SMARTS 부분구조 검색, .sdf 파일 가져오기를 한 번에 처리합니다."
+    title: "표기법 변환 · SAR · InChIKey"
+    details: "이름·CAS·SMILES·KET·InChI·InChIKey 상호 변환, 중복 화합물 정리, SMARTS 부분구조 검색을 한 번에 처리합니다."
     link: /ko/excel/formulas
   - icon:
       src: /icons/excel.svg

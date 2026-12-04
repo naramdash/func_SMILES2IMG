@@ -24,7 +24,7 @@ All four descriptors work with SMILES, InChI, and single-molecule KET cells via 
 | **Chemical Formula** | `=SMILES2FORMULA(A2)` | `=INCHI2FORMULA(A2)` · `=KET2FORMULA(A2)` | `C9H8O4` | **Offline** · Standard Hill notation (`String`) |
 | **Molecular Weight (MW)** | `=SMILES2MW(A2)` | `=INCHI2MW(A2)` · `=KET2MW(A2)` | `180.16` | **Offline** · Numeric `Double` in g/mol (2 decimals) |
 | **Exact Mass (HRMS)** | `=SMILES2EXACTMASS(A2)` | `=INCHI2EXACTMASS(A2)` · `=KET2EXACTMASS(A2)` | `180.0423` | **Offline** · Monoisotopic mass in Da (4 decimals) |
-| **Substance Name** | `=SMILES2NAME(A2)` | `=INCHI2NAME(A2)` · `=KET2NAME(A2)` | `Aspirin` | Built-in dictionary + PubChem lookup (30-day local disk cache, `String`) |
+| **Substance Name** | `=SMILES2NAME(A2)` | `=INCHI2NAME(A2)` · `=KET2NAME(A2)` | `Aspirin` | Built-in 115-compound catalog + 30-day local cache offline; PubChem when `Online Lookup` is `ON` (`String`) |
 
 ## 2. Template 1: Organic Synthesis Stoichiometry Calculator (ELN)
 
@@ -52,7 +52,7 @@ Use `=SMILES2EXACTMASS(A2)` (accurate to 4 decimal places) to compute calculated
 | **`[M - H]-`** *(ESI Negative)* | `=ROUND(SMILES2EXACTMASS(A2) - 1.007276, 4)` | `179.0350` |
 
 ::: info Salts, Isotopes & Non-Molecule Inputs
-* **Salts & Counterions:** Multi-component structures (`CN(C)C(=N)NC(=N)N.Cl`, `[Na+].CC(=O)[O-]`) are evaluated across the complete salt as drawn, reflecting counterion mass and formula directly.
+* **Salts, Ions & Counterions:** Multi-component structures (`CN(C)C(=N)NC(=N)N.Cl`, `[Na+].CC(=O)[O-]`) are evaluated across the complete salt as drawn. Charged ions preserve net charge in Hill formulas (`CC(=O)OCC[N+](C)(C)C` ➔ `C7H16NO2+`) and include electron-mass correction in `=SMILES2EXACTMASS` (matching RDKit).
 * **Isotopic Labels:** Heavy isotopes (`[2H]`, `[13CH3]`) update `MW` and `Exact Mass` with exact isotopic masses, while `=SMILES2FORMULA` outputs standard IUPAC Hill notation (`[2H]C([2H])([2H])S(=O)C([2H])([2H])[2H]` ➔ `C2H6OS`).
 * **Queries & Reactions:** Query R-groups (`*`, `[R1]`) and multi-component reactions (`>>`) return `#N/A` on single-molecule scalar formulas so unphysical numbers are never produced.
 :::

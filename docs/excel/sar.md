@@ -30,8 +30,8 @@ Combine `=SMILES.MATCH` with exact physicochemical thresholds to prioritize drug
 =IF(AND(SMILES2MW(A2)<=500, SMILES2LOGP(A2)<=4, SMILES.MATCH(A2, "c1ccncc1")), "Priority Lead", "Exclude")
 ```
 
-::: info SMARTS Matching Convention
-Standard Daylight/RDKit **SMARTS** is parsed first. Uppercase `C` / `N` match aliphatic atoms and lowercase `c` / `n` match aromatic atoms; use atomic numbers (`[#6]`, `[#7]`) when matching either. Target aromaticity is normalized under EPAM Indigo's `generic` model so Kekule and lowercase aromatic SMILES match identically.
+::: info SMARTS Matching Convention (RDKit `2026.09.3`, Stereochemistry-Aware)
+`*.MATCH` evaluates standard Daylight/RDKit **SMARTS** (including recursive `$(...)` patterns, heteroatom neighbor primitives `Z`/`z`, tetrahedral *R/S* chirality, and alkene *E/Z* double-bond geometry with `useChirality=true`) across `SMILES`, `InChI`, and `KET` targets. Uppercase `C` / `N` match aliphatic atoms and lowercase `c` / `n` match aromatic atoms; use atomic numbers (`[#6]`, `[#7]`) when matching either. Target aromaticity is sanitized under RDKit's standard model so Kekule and lowercase aromatic SMILES match identically. *(Visual `hl:` highlighting inside `...2IMG` renders via EPAM Indigo.)*
 :::
 
 ## 2. Copy-Ready Dictionary: 12 Common Functional Group SMARTS
@@ -57,5 +57,4 @@ Use these standard SMILES/SMARTS patterns with `=SMILES.MATCH` (`INCHI.MATCH` / 
 
 - [**Identifier Conversion**](/excel/data-sdf) — Standardize Name/CAS/SMILES/KET/InChIKey strings and deduplicate compound tables
 - [**LogP, TPSA & 3D**](/excel/lipinski-adme) — Pair SAR scaffold filters with LogP, TPSA, and Fsp3 cutoffs
-- [**SDF Import**](/excel/sdf) — Import `.sdf` screening libraries directly into an 11-column live Excel SAR table
 - [**Styles & Highlights**](/excel/styles-reactions) — Customize highlight options alongside `"bw"`, `"num"`, and dark mode

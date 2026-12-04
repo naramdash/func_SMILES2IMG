@@ -13,8 +13,9 @@ next:
 
 <FeatureMedia id="common-molstar-3d" />
 
-::: tip 💡 내장 3D 단백질 뷰어 (Mol*) 3대 핵심 장점
-* **PDB 코드 4자리로 즉시 호출:** `1CRN`, `4HHB`, `6LU7` 같은 코드만 입력하면 구조를 바로 불러오며, 로컬 `.pdb`, `.cif`, `.sdf` 파일 열기도 지원합니다.
+::: tip 💡 내장 3D 단백질 뷰어 (Mol*) 핵심 특징
+* **기본 오프라인 보안 (`Online Lookup: OFF`):** 기본적으로 Mol\*은 상단 오프라인 배너를 표시하고 외부 요청을 Chromium WebView2 `403` 방화벽으로 차단해, 내 PC의 `.pdb` · `.cif` · `.bcif` · `.mol` · `.sdf` 파일과 임베드 세션을 외부 통신 0건으로 안전하게 다룹니다.
+* **PDB 코드 4자리로 즉시 호출 (`Online Lookup: ON`):** 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 **`ON`**으로 켜면 재시작 없이 `1CRN`, `4HHB`, `6LU7`, AlphaFold 구조를 바로 내려받습니다.
 * **발표 중 마우스로 돌려보는 실제 3D 모델 (`.glb`):** 여러 각도의 캡처 사진을 따로 넣을 필요 없이, 슬라이드 쇼 도중 마우스로 직접 360° 회전·확대하며 시연할 수 있습니다.
 * **더블클릭 양방향 재편집:** 문서에 넣은 3D 모델이나 2D 그림을 **더블클릭**하면 마지막에 맞췄던 카메라 각도와 리본 색상 그대로 다시 열려 바로 수정됩니다!
 :::
@@ -23,10 +24,10 @@ next:
 
 ### Step 1. Mol* 뷰어 열기
 * 상단 **`[SMILES]`** 리본 탭에서 **`[3D Structure (Mol*)]`** 버튼을 클릭합니다 (또는 우클릭 ➔ **`Chemical Structure ➔ 3D Structure (Mol*)...`**).
-* 💡 **엑셀 꿀팁:** 엑셀 셀에 `1CRN`이나 `4HHB` 같은 4자리 PDB 코드가 적혀 있는 상태에서 버튼을 누르면, 입력할 필요 없이 해당 단백질을 자동으로 즉시 불러옵니다!
+* 💡 **온라인 조회 vs. 로컬 파일:** `1CRN`, `4HHB` 같은 공개 PDB 코드를 원격으로 내려받거나(또는 선택한 Excel 셀/Word 텍스트/PowerPoint 텍스트 상자의 PDB 코드를 자동 로드하려면) 먼저 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 **`ON`**으로 켜세요. `OFF` 상태에서는 **`Open File...`**로 로컬 구조 파일을 완전 오프라인으로 열 수 있습니다.
 
 ### Step 2. 구조 불러오기 & 스타일 꾸미기
-1. 상단 입력창에 **4자리 PDB ID**를 입력하고 **`Fetch`** 버튼을 누르거나, **`Open File...`** 버튼으로 내 PC의 구조 파일(`.pdb`, `.cif`, `.bcif`, `.ent`, `.mol`, `.sdf`, `.molj`, `.molx`)을 엽니다.
+1. **`Open File...`** 버튼으로 내 PC의 구조 파일(`.pdb`, `.cif`, `.bcif`, `.ent`, `.mol`, `.sdf`, `.molj`, `.molx`)을 오프라인으로 열거나, **`[Online Lookup: ON]`** 상태에서 상단 입력창에 **4자리 PDB ID**를 입력하고 **`Fetch`** 버튼을 누릅니다.
 2. 원하는 표현 방식을 선택합니다:
    * **Cartoon / Ribbon:** α-나선과 β-시트 등 단백질 2차 구조를 한눈에 표현
    * **Ball & Stick / Surface:** 리간드 결합 부위(Binding pocket)와 활성 잔기 분석

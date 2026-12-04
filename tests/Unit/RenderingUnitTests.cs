@@ -111,8 +111,8 @@ internal static class RenderingUnitTests
                     Check(desc.Contains("RDKit") && desc.Contains("PubChem"),
                         $"ExcelFunction {fnAttr.Name} states RDKit vs PubChem TPSA mode");
                 if (fnAttr.Name.EndsWith("2AROMATIC", StringComparison.Ordinal))
-                    Check(desc.Contains("generic"),
-                        $"ExcelFunction {fnAttr.Name} states Indigo generic aromaticity model");
+                    Check(desc.Contains("RDKit"),
+                        $"ExcelFunction {fnAttr.Name} states RDKit aromaticity model");
                 if (fnAttr.Name.EndsWith("2FSP3", StringComparison.Ordinal))
                     Check(desc.Contains("0.00"),
                         $"ExcelFunction {fnAttr.Name} states 0.00 range / carbon-free convention");

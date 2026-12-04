@@ -86,7 +86,7 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 | | `FontSize` | `btnRibbonExcelCopyName` (화합물 명칭 텍스트 복사) |
 | | `Subscript` | `btnRibbonExcelCopyFormula` (화학식 $X_2$ 아래첨자 복사) |
 | | `Calculator` | `btnRibbonExcelCopyMW` (분자량 계산값 복사) |
-| | `FilePermission` | `btnRibbonExcelSubCopyInchiKey` (InChIKey 보안 키 복사) |
+| | `FilePermission` | `btnRibbonExcelSubCopyInchiKey` (InChIKey 보안 키 복사), `tglOnlineLookup` (Network 그룹 `Online Lookup` 리본 토글) |
 | | `FileDocumentInspect` | `btnRibbonExcelCopyAllSummary` (전체 요약 검사/복사) |
 | | `TableInsert` | `btnRibbonExcelCopyTsv` (TSV 엑셀 행 복사) |
 | | `Bullets` | `btnRibbonExcelCopyMultiLine` (글머리 기호 목록 복사) |
@@ -96,7 +96,6 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 | | `BlackAndWhiteGrayscale` | `btnBatchStyleBw` (학술 논문용 흑백) |
 | | `BlackAndWhiteLightGrayscale` | `btnBatchStyleWhiteBg` (흰색 사각형 - 흰색 배경) |
 | | `BlackAndWhiteBlack` | `btnBatchStyleDark` (검은색 사각형 - 다크모드) |
-| **SDF 파일** | `ImportTextFile` | `btnImportSdf` (SDF 파일 가져오기) |
 | **진단 & 정보** | `WatchWindow` | `btnRibbonExcelDiagnostics` (시스템 상태 모니터링 안경) |
 | | `Info` | `btnRibbonExcelAbout` (버전 및 정보창) |
 | **컨텍스트 메뉴** | `DesignMode` | 우클릭 분자 편집 메뉴 |
@@ -141,7 +140,7 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 
 ## 4. 기능 추가·변경 시 문서 및 Office 예제 파일(Playbook) 필수 동기화 규칙
 
-기능(Excel 수식, 리본/우클릭 메뉴, Ketcher 2D / Mol\* 3D 옵션, Batch Style 프리셋, Molecule Info 복사 서식, `.sdf` 입출력 등)을 추가하거나 변경할 때는 **코드만 수정하고 끝내지 말고, 웹 문서와 3종 공식 오피스 예제 파일(Playbook)을 반드시 함께 동기화**하십시오.
+기능(Excel 수식, 리본/우클릭 메뉴, Ketcher 2D / Mol\* 3D 옵션, Batch Style 프리셋, Molecule Info 복사 서식 등)을 추가하거나 변경할 때는 **코드만 수정하고 끝내지 말고, 웹 문서와 3종 공식 오피스 예제 파일(Playbook)을 반드시 함께 동기화**하십시오.
 
 ### 필수 동기화 대상
 1. **웹 문서 (영문·한국어 쌍)**: `docs/` 및 `docs/ko/` 하위 해당 가이드 페이지, `README.md`
@@ -188,7 +187,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-All-Playboo
 | **225%** *(표준)* | `216 DPI` | **`2766 × 1844 px`** | 3:2 표준 클로즈업 + 본문 확장 프레이밍 |
 
 - **`1230 × 820` DIPs (3:2) 선정 이유**:
-  1. **가로 `1230 DIPs`**: Excel `SMILES` 리본의 전체 14개 버튼(`Online Docs` 포함)이 접히지 않고 한 줄에 펼쳐지며, `SDFImport` 11/12열(`A–L`) 전체가 가로 잘림 없이 들어옵니다.
+  1. **가로 `1230 DIPs`**: Excel `SMILES` 리본의 전체 버튼(`Online Docs` 포함)이 접히지 않고 한 줄에 펼쳐지며, 10~12열(`A–L`) 전체가 가로 잘림 없이 들어옵니다.
   2. **세로 `820 DIPs` (3:2)**: 상단 고정 리본 UI 비율은 컴팩트하게 유지하면서 본문 세로 노출 영역을 16:9 대비 30~50% 확장하여 Excel 구조식 행 4~8개, Word 본문 표·구조식, PowerPoint 슬라이드(`~73%` 줌)가 한눈에 들어옵니다.
 
 ### 🔍 호스트 애플리케이션별 필수 Zoom 및 UI 스케일 규격 (`1230 × 820` DIPs 기준)
@@ -215,7 +214,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-All-Playboo
 - `docs/public/examples/previews/excel-01.webp`, `word-01.webp`, `ppt-01.webp`: **3:2 비율(`1380×920`), 리본 미접힘 및 본문 구조식·표·슬라이드(`~73%` 줌)가 시원하게 보이는지** 확인
 - `docs/public/media/word-overview/shot.webp`: 원고 페이지 폭이 전체 창 폭의 **50% 이상**이며 3:2 세로 공간에 본문과 요약 표가 함께 노출되는지 여부
 - `docs/public/media/powerpoint-overview/shot.webp`: 3:2 창에서 리본과 슬라이드 비율 균형 여부
-- `docs/public/media/excel-sdf-workflow/shot.webp`: 11열(`A–K`/`A–L`) 가로 잘림 없음 확인
 - 우측 상단 제목 표시줄 마스킹: 계정 배지/`plan`/초록 아이콘 노출 0건 & 리본 탭 행 무침범 확인
 - 문서 무결성 검증: `node scripts/audit-docs-links.js`, `node scripts/audit-docs-media.js`, `npm.cmd run docs:build` 모두 오류 0건
 

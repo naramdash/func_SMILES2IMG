@@ -1,27 +1,29 @@
-# Reaction Schemes (KET)
+# Reaction Schemes (`>>` SMILES & KET)
 
-Embed complete, multi-step organic synthesis pathways—including reaction arrows (`➔`), `+` signs, catalysts, solvents, and stereochemical layouts—directly inside Excel cells via `=KET2IMG` while keeping lossless coordinate editing in **Ketcher 2D**.
+Render reaction SMILES (`>>`, `>reagent>`) directly with **`=SMILES2IMG`**, or embed multi-step organic synthesis pathways—including custom arrow layouts, `+` signs, catalysts, solvents, and stereochemical coordinates—via **`=KET2IMG`** with lossless round-trip editing in **Ketcher 2D**.
 
 <FormulaTable
-  title="Reaction Scheme (KET) Sheet"
-  :columns='["Reaction / KET", "Formula"]'
+  title="Reaction Scheme (SMILES & KET) Sheet"
+  :columns='["Reaction SMILES / KET", "Formula"]'
   :rows='[
-    { input: "CC(=O)O.OCC>>CC(=O)OCC", formula: "=KET2IMG(A2)", desc: "Render reaction scheme in standard IUPAC color", out: "Color reaction" },
-    { input: "CC(=O)O.OCC>>CC(=O)OCC", formula: "=KET2IMG(A3, \"\", \"bw\")", desc: "Render monochrome ACS reaction scheme", out: "B&W reaction" }
+    { input: "CC(=O)O.OCC>>CC(=O)OCC.O", formula: "=SMILES2IMG(A2)", desc: "Render reaction SMILES (>>) in standard IUPAC color", out: "Color reaction" },
+    { input: "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", formula: "=SMILES2IMG(A3, \"\", \"bw\")", desc: "Render monochrome ACS reaction with reagent above arrow", out: "B&W reaction" }
   ]'
 />
 
 <FeatureMedia id="excel-reactions-ket" />
 
-## 1. How to Insert & Re-Edit a Reaction Scheme Cell
+## 1. Direct Reaction SMILES (`>>`) vs. Lossless KET Canvases
 
-1. Select a blank target cell and click **`[SMILES]` ➔ `[Insert / Edit (KET)]`** on the Excel ribbon (note: **`[Insert / Edit (SMILES)]`** also automatically saves as `=KET2IMG(...)` whenever reaction arrows or multiple components are drawn).
-2. Draw reactants, reaction arrows (`➔`), `+` symbols, catalysts/temperatures above/below the arrow, and products inside the offline **Ketcher 2D** editor.
-3. Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to embed the scheme as `=KET2IMG("...")` (or `=KET2IMG.FLOAT("...")` on Excel 2016–2021).
-4. **Double-click** that cell anytime to reopen Ketcher—every arrow angle, reagent layout, stereocenter, and text annotation reloads intact for updating.
+* **Direct Reaction SMILES (`=SMILES2IMG` / `=SMILES2IMG.FLOAT`):** Pass standard reaction SMILES (`reactants>>products` or `reactants>reagents>products`, such as `CC(=O)O.OCC>[H+]>CC(=O)OCC.O`) straight into `=SMILES2IMG(A2)` with full `[bg]`, `[style]` (`"bw"`, `"white"`, `"hl:..."`), and offline Indigo layout support. Empty (`>>`) or invalid-valence reaction strings return `#VALUE!`.
+* **Lossless Ketcher 2D Diagrams (`=KET2IMG` / `=KET2IMG.FLOAT`):** Use KET JSON whenever you need multi-step cascades, custom arrow angles, temperature/solvent text annotations, or exact atom coordinates:
+  1. Select a blank target cell and click **`[SMILES]` ➔ `[Insert / Edit (KET)]`** on the Excel ribbon *(note: **`[Insert / Edit (SMILES)]`** also automatically saves as `=KET2IMG(...)` whenever reaction arrows or multiple components are drawn)*.
+  2. Draw reactants, reaction arrows (`➔`), `+` symbols, catalysts/temperatures above/below the arrow, and products inside the offline **Ketcher 2D** editor.
+  3. Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to embed the scheme as `=KET2IMG("...")` (or `=KET2IMG.FLOAT("...")` on Excel 2016–2021).
+  4. **Double-click** that cell anytime to reopen Ketcher—every arrow angle, reagent layout, stereocenter, and text annotation reloads intact for updating.
 
 ::: tip Auto-Detection with `=SMILES2IMG`
-Even if a column mixes single-molecule SMILES strings and Ketcher KET strings, `=SMILES2IMG(A2)` automatically detects KET JSON and routes it through the Ketcher reaction renderer seamlessly.
+Even if a column mixes single-molecule SMILES strings, reaction SMILES (`>>`), IUPAC InChI strings, and Ketcher KET JSON strings, `=SMILES2IMG(A2)` automatically detects each format and renders it seamlessly.
 :::
 
 ## 2. Applying Shared Styles (`[bg]`, `[style]`) to Reaction Schemes

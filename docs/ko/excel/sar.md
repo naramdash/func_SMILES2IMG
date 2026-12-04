@@ -30,8 +30,8 @@
 =IF(AND(SMILES2MW(A2)<=500, SMILES2LOGP(A2)<=4, SMILES.MATCH(A2, "c1ccncc1")), "우선 후보", "제외")
 ```
 
-::: info SMARTS 문법 규격 안내
-`*.MATCH` 와 `hl:` 는 표준 Daylight/RDKit **SMARTS** 를 우선 해석합니다. 대문자 `C`, `N` 은 지방족(aliphatic) 원자를, 소문자 `c`, `n` 은 방향족 원자를 의미하므로 둘 다 찾으려면 원자 번호 표기(`[#6]`, `[#7]`)를 사용하세요. 대상 분자는 Indigo `generic` 방향족 모델로 정규화되므로 케쿨레 표기와 방향족 SMILES가 동일하게 매칭됩니다.
+::: info SMARTS 문법 규격 안내 (RDKit `2026.09.3`, 입체화학 인식)
+`*.MATCH` 는 표준 Daylight/RDKit **SMARTS**(재귀 쿼리 `$(...)`, 헤테로원자 인접 프리미티브 `Z`/`z`, 사면체 *R/S* 카이랄성 및 이중결합 *E/Z* 기하이성질체 `useChirality=true` 포함)를 `SMILES` · `InChI` · `KET` 대상에 동일하게 적용합니다. 대문자 `C`, `N` 은 지방족 원자를, 소문자 `c`, `n` 은 방향족 원자를 의미하므로 둘 다 찾으려면 원자 번호 표기(`[#6]`, `[#7]`)를 사용하세요. 대상 분자는 RDKit 표준 방향족성 모델로 정규화되므로 케쿨레 표기와 방향족 SMILES가 동일하게 매칭됩니다. *(`...2IMG`의 시각적 `hl:` 하이라이트 렌더링은 EPAM Indigo가 담당합니다.)*
 :::
 
 ## 2. 바로 복사해 쓰는 12대 필수 작용기 SMARTS 패턴 사전
@@ -57,5 +57,4 @@
 
 - [**표기법 변환 · InChIKey**](/ko/excel/data-sdf) — 시약명·CAS·SMILES·KET·InChIKey 표준화 및 중복 화합물 제거
 - [**LogP · TPSA · 3D**](/ko/excel/lipinski-adme) — SAR 골격 필터와 LogP, TPSA, Fsp3 지표 결합하기
-- [**SDF 파일 가져오기**](/ko/excel/sdf) — 외부 `.sdf` 화합물 라이브러리를 11열 라이브 엑셀 SAR 시트로 한 번에 불러오기
 - [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — `hl:` 강조를 `"bw"`, `"num"`, 다크 모드와 함께 조합하기

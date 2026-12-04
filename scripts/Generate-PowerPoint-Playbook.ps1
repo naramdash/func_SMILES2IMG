@@ -63,6 +63,14 @@ function Get-1CrnPngBytes([IntPtr]$ownerHwnd) {
         $b = [System.IO.File]::ReadAllBytes($diskCache)
         if ($b.Length -gt 8000) { return ,$b }
     }
+    $samplePng = Join-Path $repoRoot 'output\samples\e2e_molstar_1crn.png'
+    if (Test-Path -LiteralPath $samplePng) {
+        $b = [System.IO.File]::ReadAllBytes($samplePng)
+        if ($b.Length -gt 8000) { return ,$b }
+    }
+    $wasOnline = [Smiles2Img.NetworkPolicyManager]::IsOnlineEnabled
+    if (-not $wasOnline) { [void][Smiles2Img.NetworkPolicyManager]::SetOnlineLookupEnabled($true) }
+    try {
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $form = New-Object Smiles2Img.MolstarForm('PowerPoint Slide', '1CRN', $null)
         $form.AutoApplyAfterLoadForTest = $true
@@ -84,6 +92,9 @@ function Get-1CrnPngBytes([IntPtr]$ownerHwnd) {
         Start-Sleep -Milliseconds 500
     }
     throw 'Could not obtain live 1CRN PNG from MolstarForm.'
+    } finally {
+        if (-not $wasOnline) { [void][Smiles2Img.NetworkPolicyManager]::SetOnlineLookupEnabled($false) }
+    }
 }
 
 # BGR color palette (PowerPoint COM uses BGR 0xBBGGRR!)
@@ -269,7 +280,7 @@ try {
         Add-Text $s1 ($cx + 16) 332 244 26 $roadCards[$i].Title 12.5 $true $C_SKY | Out-Null
         Add-Text $s1 ($cx + 16) 364 244 92 $roadCards[$i].Body 10.5 $false $C_TEXT_MUTED | Out-Null
     }
-    Add-Text $s1 48 492 864 24 'Local-First Privacy: 2D rendering, Ketcher 2D, reaction KET, SVG & properties run offline. Optional PubChem name & RCSB PDB fetch use the network.' 9.5 $false 0x9E8B7B | Out-Null
+    Add-Text $s1 48 492 864 24 'Offline-by-Default Privacy (Online Lookup: OFF): RDKit 2026.09.3 descriptors, Indigo 2D rendering, Ketcher 2D, KET, SVG, 115-compound catalog & local .pdb/.cif run offline. Toggle [Online Lookup] ON for PubChem / RCSB.' 9.0 $false 0x9E8B7B | Out-Null
     $s1.NotesPage.Shapes.Placeholders.Item(2).TextFrame.TextRange.Text = "Welcome to the func_SMILES2IMG PowerPoint Playbook! Start by double-clicking the Caffeine molecule on the right side of Slide 1 to open EPAM Ketcher 2D directly inside PowerPoint."
 
     # =========================================================================
@@ -279,24 +290,25 @@ try {
     $s2 = New-DarkSlide $pres 'Slide 2 · Quick Reference' 'PowerPoint [SMILES] Ribbon & 3-Level Context Menu' 'Everything you need on one slide — no web documentation required' `
         'Use Slide 2 as your built-in command cheat sheet. Every command on the top [SMILES] Ribbon tab is also accessible via Right-Click -> Chemical Structure >.'
 
-    $tblShape = $s2.Shapes.AddTable(9, 4, 36, 110, 888, 384)
+    $tblShape = $s2.Shapes.AddTable(10, 4, 36, 106, 888, 392)
     $tbl = $tblShape.Table
-    $tbl.Columns.Item(1).Width = 150
-    $tbl.Columns.Item(2).Width = 205
-    $tbl.Columns.Item(3).Width = 175
-    $tbl.Columns.Item(4).Width = 358
+    $tbl.Columns.Item(1).Width = 148
+    $tbl.Columns.Item(2).Width = 212
+    $tbl.Columns.Item(3).Width = 172
+    $tbl.Columns.Item(4).Width = 356
     $s2Data = @(
-        @('Group / Menu',      'Command',                  'How to Access',              'Action in Microsoft PowerPoint'),
-        @('Insert Structure',  'Insert / Edit Structure',  'Ribbon / Double-Click',      'Open Ketcher 2D to sketch or re-edit selected molecule/reaction in place'),
-        @('Insert Structure',  '3D Structure (Mol*)',      'Ribbon -> [SMILES]',         'Load PDB ID (1CRN, 4HHB, 6LU7) or local .pdb/.cif as 3D GLB or 2D PNG'),
-        @('Insert Structure',  'Paste Structure',          'Ribbon / Right-Click',       'Convert selected TextBox (SMILES/InChI/Name) or clipboard in-place'),
-        @('Structure Tools',   'Copy SMILES / InChI / KET','Ribbon / Right-Click',       'Extract exact chemical identifier or lossless KET JSON from any slide shape'),
-        @('Structure Tools',   'Copy SVG',                 'Ribbon / Right-Click',       'Copy lossless Vector SVG straight into Adobe Illustrator / A0 posters'),
-                @('Structure Tools',   'Molecule Info',            'Ribbon / Right-Click',       'Inspect 12 descriptors live or copy Multi-Line List / TSV / Markdown / JSON'),
-        @('Structure Tools',   'Batch Style',              'Ribbon -> Batch Style',      'Restyle selection or deck: Dark Mode (White Ink), Color, ACS B&W, or White BG'),
-        @('Right-Click Menu',  'Chemical Structure > ...', 'Right-Click Shape / Text',   '3-level cascading menu for editing, copying, and Molecule Info formats')
+        @('Group / Menu',      'Command',                    'How to Access',              'Action in Microsoft PowerPoint'),
+        @('Insert Structure',  'Insert / Edit Structure',    'Ribbon / Double-Click',      'Open Ketcher 2D to sketch or re-edit selected molecule/reaction in place'),
+        @('Insert Structure',  '3D Structure (Mol*)',        'Ribbon -> [SMILES]',         'Open local .pdb/.cif offline, or toggle [Online Lookup] ON for 1CRN/4HHB/6LU7'),
+        @('Insert Structure',  'Paste Structure',            'Ribbon / Right-Click',       'Convert selected TextBox (SMILES/InChI/Name) or clipboard in-place'),
+        @('Structure Tools',   'Copy SMILES / InChI / KET',  'Ribbon / Right-Click',       'Extract exact chemical identifier or lossless KET JSON from any slide shape'),
+        @('Structure Tools',   'Copy SVG',                   'Ribbon / Right-Click',       'Copy lossless Vector SVG straight into Adobe Illustrator / A0 posters'),
+        @('Structure Tools',   'Molecule Info',              'Ribbon / Right-Click',       'Instant local 12 descriptors + opt-in PubChem lookup; TSV/List/Markdown/JSON'),
+        @('Structure Tools',   'Batch Style',                'Ribbon -> Batch Style',      'Restyle selection or deck: Dark Mode (White Ink), Color, ACS B&W, or White BG'),
+        @('Network',           'Online Lookup (Default OFF)','Ribbon -> Toggle',           'Gates PubChem, Mol* remote fetch & updates live across Office (Env/GPO lockable)'),
+        @('Right-Click/About', 'Context Menu · About',       'Right-Click / About Tab',    '3-level Chemical Structure menu; About -> Network & Privacy & Clear Cache')
     )
-    for ($r = 1; $r -le 9; $r++) {
+    for ($r = 1; $r -le 10; $r++) {
         for ($c = 1; $c -le 4; $c++) {
             $cell = $tbl.Cell($r, $c)
             $cell.Shape.Fill.Solid()
@@ -304,7 +316,7 @@ try {
             $tr = $cell.Shape.TextFrame.TextRange
             $tr.Text = $s2Data[$r - 1][$c - 1]
             $tr.Font.Name = 'Segoe UI'
-            $tr.Font.Size = if ($r -eq 1) { 10.5 } else { 9.8 }
+            $tr.Font.Size = if ($r -eq 1) { 10.0 } else { 9.2 }
             $tr.Font.Bold = if ($r -eq 1 -or $c -eq 2) { -1 } else { 0 }
             $tr.Font.Color.RGB = if ($r -eq 1) { $C_WHITE } elseif ($c -eq 2) { $C_SKY } else { 0xEFE7E0 }
         }
@@ -409,7 +421,7 @@ try {
 
     [void](Add-Card $s6 540 114 384 374 $C_CARD_DARK $C_CARD_LINE)
     Add-Text $s6 560 130 344 26 '3-STEP 3D WORKFLOW IN POWERPOINT' 11 $true $C_SKY | Out-Null
-    Add-Text $s6 560 162 344 134 "1. Click [SMILES] -> [3D Structure (Mol*)].`r`r2. Enter a 4-letter PDB code (1CRN, 4HHB, 6LU7, 1BNA) and click [Fetch] — or click [Open File...] for offline local .pdb / .cif / .sdf files.`r`r3. Pick an output mode & click [Apply to Slide]:" 10.5 $false $C_WHITE | Out-Null
+    Add-Text $s6 560 162 344 134 "1. Click [SMILES] -> [3D Structure (Mol*)].`r`r2. Click [Open File...] offline (default Online Lookup: OFF), or toggle [Online Lookup] ON to fetch 1CRN/4HHB/6LU7.`r`r3. Pick an output mode & click [Apply to Slide]:" 10.2 $false $C_WHITE | Out-Null
     [void](Add-Card $s6 560 306 344 74 0x2A170F $C_TEAL_DARK)
     Add-Text $s6 572 314 320 60 "3D Model (GLB)  [PowerPoint 2019+/365]`rRotate 360° live during talks + combine with PowerPoint's Morph slide transition!" 9.8 $false $C_TEXT_MUTED | Out-Null
     [void](Add-Card $s6 560 392 344 74 0x2A170F $C_CARD_LINE)
@@ -466,7 +478,7 @@ try {
         @{
             Title = '3. Built-In Quick Troubleshooting'
             Color = $C_CORAL
-            Body  = "• White box on dark slide?`r  Run [Batch Style] -> [Dark Mode], or pick [Background: Transparent] in Ketcher / Mol*.`r`r• 3D GLB not supported?`r  Needs PowerPoint 2019+/365; use Mol* [2D Picture] mode on older versions.`r`r• Missing [SMILES] tab?`r  File -> Options -> Add-ins -> Manage: COM Add-ins -> check func_SMILES2IMG."
+            Body  = "• White box on dark slide?`r  Run [Batch Style] -> [Dark Mode], or pick [Background: Transparent] in Ketcher / Mol*.`r`r• Mol* Fetch button disabled?`r  Toggle [SMILES] -> [Online Lookup] ON, or use [Open File...] for local .pdb/.cif offline.`r`r• Missing [SMILES] tab / 3D GLB?`r  Check COM Add-ins; GLB needs PPT 2019+/365."
         }
     )
     for ($i = 0; $i -lt 3; $i++) {

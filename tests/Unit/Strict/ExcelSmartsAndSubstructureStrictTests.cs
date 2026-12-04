@@ -271,7 +271,7 @@ internal static class ExcelSmartsAndSubstructureStrictTests
             ("CC(=O)O.OCC>>CC(=O)OCC.O", "CCO"),
             ("CCO", "[INVALID_SMARTS"),
             ("CCO", "((("),
-            ("CCO", "[Zz]")
+            ("CCO", "[Qq]")
         ];
         foreach (var (t, q) in badMatchCalls)
         {

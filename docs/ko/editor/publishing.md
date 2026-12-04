@@ -49,13 +49,17 @@ Excel 시트, Word 논문, PowerPoint 발표 자료 전체의 구조식을 **학
 <FeatureMedia id="common-molecule-info" />
 
 ### 한눈에 확인 가능한 주요 물성 지표
-1. **Substance Name (물질명):** IUPAC / PubChem 일반명 (`Aspirin`)
+1. **Substance Name (물질명):** 내장 115종 사전 및 30일 로컬 캐시는 오프라인으로 즉시 표시(`Aspirin`)됩니다. 미등록 물질은 창을 열 때 SMILES를 자동 전송하지 않으며, **`[SMILES]` ➔ `[Online Lookup: ON]`** 상태에서 창 안의 **`[Lookup Name on PubChem]`** 버튼을 직접 눌렀을 때만 PubChem을 조회합니다.
 2. **Chemical Formula (화학식):** 표준 Hill 표기법 (`C9H8O4`)
 3. **Molecular Weight (분자량):** 평균 분자량 (`180.16 g/mol`)
 4. **Monoisotopic Mass (정밀 질량):** 질량분석(HRMS)용 단일동위원소 질량 (`180.0423 Da`)
 5. **LogP & TPSA:** 옥탄올/물 분배계수(`1.31`) 및 위상 극성 표면적(`63.60 Å²`)
 6. **고리 · 방향족성 · 3D 복잡도:** 중원자 수(`13`), 전체 고리(`1`), 방향족 고리(`1`), 3D 입체 비율(`Fsp3: 0.11`)
 7. **표준 식별자 3종:** Canonical SMILES, IUPAC InChI, 27자리 InChIKey
+
+::: tip R-그룹 · 쿼리 및 계산 불가 물성 안전 표시
+R-기(`*`, `[R1]`)가 포함된 쿼리 구조, 다성분 반응식, 또는 LogP·TPSA 파라미터를 계산할 수 없는 분자의 경우 `Molecule Info` 창과 요약 포맷은 오해를 유발하는 `0.00` 대신 `—` (12열 TSV 복사에서는 빈 셀)로 안전하게 표시합니다.
+:::
 
 ### 📋 붙여넣을 곳에 맞춰 골라 쓰는 5가지 일괄 복사 서식
 

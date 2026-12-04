@@ -35,12 +35,11 @@
 
 <FeatureMedia id="common-molstar-3d" />
 
-1. **셀의 4자리 PDB 코드 자동 로드:** 엑셀 셀에 `1CRN`, `4HHB`, `6LU7`, `1BNA` 같은 4자리 PDB 코드가 입력된 상태에서 셀을 선택하고 **`[SMILES]`** ➔ **`[3D Structure (Mol*)]`** 를 클릭하면 해당 단백질이 자동으로 열립니다. *(빈 셀에서 열면 PDB/AlphaFold 검색이나 로컬 `.pdb` · `.cif` · `.sdf` 파일 오프라인 열기가 가능합니다.)*
+1. **오프라인 로컬 파일 또는 온라인 셀 PDB 코드 자동 로드:** 기본 **`[Online Lookup: OFF]`**에서는 원격 다운로드 없이 오프라인으로 열려 로컬 `.pdb` · `.cif` · `.sdf` 파일을 안전하게 불러올 수 있습니다. 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 **`ON`**으로 켜면 활성 셀에 적힌 4자리 PDB 코드(`1CRN`, `4HHB`, `6LU7`, `1BNA`)를 선택 후 실행할 때 해당 단백질이 자동으로 로드됩니다.
 2. **표현 스타일 및 출력 형식 선택:** **Cartoon**, **Surface**, **Ball & Stick** 등을 설정하고 **`3D Model (GLB)`** (시트 위 3D 회전 개체) 또는 **`2D Picture`** (고해상도 투명 PNG)를 고릅니다.
 3. **동일 각도로 언제든 재편집:** <kbd>Ctrl</kbd> + <kbd>Enter</kbd>로 시트에 배치한 뒤, 나중에 단백질 개체를 **더블클릭**하면 마지막 카메라 시점과 표현 그대로 Mol\*이 다시 열립니다.
 
 ## 관련 가이드
 
 - [**리본 · 우클릭 메뉴**](/ko/excel/ribbon) — Excel `[SMILES]` 리본 전체 명령, 3종 우클릭 메뉴 및 Indigo 파서 진단 로그
-- [**SDF 파일 가져오기**](/ko/excel/sdf) — `.sdf`/`.mol` 파일을 11열 라이브 수식 시트로 바로 불러오기
 - [**Mol\* 3D 뷰어 상세 매뉴얼**](/ko/editor/molstar) — 단백질 표현 방식, 리간드 포켓 강조 및 오프라인 로컬 PDB 파일 활용

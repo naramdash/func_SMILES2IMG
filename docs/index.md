@@ -32,11 +32,11 @@ features:
     link: /excel/properties
   - icon:
       src: /icons/database.svg
-      alt: Conversion, SAR Screening & SDF Import
+      alt: Conversion, SAR Screening & InChIKey
       width: '28'
       height: '28'
-    title: "Conversion, SAR & .sdf Import"
-    details: "Convert between Name, CAS, SMILES, KET, InChI, and InChIKey, run SMARTS substructure screening, or import .sdf libraries."
+    title: "Conversion, SAR & InChIKey"
+    details: "Convert between Name, CAS, SMILES, KET, InChI, and InChIKey, deduplicate compound tables, and run SMARTS substructure screening."
     link: /excel/formulas
   - icon:
       src: /icons/excel.svg

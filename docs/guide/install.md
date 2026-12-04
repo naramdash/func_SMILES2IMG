@@ -9,6 +9,13 @@ Install **`func_SMILES2IMG`** across Microsoft Excel, Word, and PowerPoint—**n
 
 <QuickInstallBox inline />
 
+::: tip Preview Release (`v2.0.0-preview.3` — Native Clang RDKit 2026.09.3 Engine & Offline-by-Default)
+Want to try the latest preview featuring the native Clang-compiled **RDKit `2026.09.3`** descriptor/SMARTS/InChI engine and Offline-by-Default privacy controls? Run:
+```powershell
+$v='v2.0.0-preview.3'; irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/dev/install.ps1 | iex
+```
+:::
+
 3. **Right-click** the **Windows Start button (`⊞`)** on your taskbar and click **`Terminal`** *(Windows 11)* or **`Windows PowerShell`** *(Windows 10 — regular mode, **no Administrator rights required**)*.
 4. **Right-click once** inside the opened PowerShell window to automatically paste the command.
 5. Press <kbd>Enter</kbd> and wait until **`[SUCCESS]`** appears.

@@ -42,8 +42,80 @@ public sealed class MoleculeInfo
     public bool IsReaction { get; set; }
     public bool IsMacromolecule { get; set; }
 
-    public string InChI { get; set; } = "";
-    public string InChIKey { get; set; } = "";
+    private readonly object _inchiSync = new();
+    private string _inchi = "";
+    private string _inchiKey = "";
+    private volatile bool _inchiResolved = true;
+    private Func<(string InChI, string InChIKey)>? _inchiResolver;
+
+    internal void AttachLazyInchiResolver(Func<(string InChI, string InChIKey)> resolver)
+    {
+        lock (_inchiSync)
+        {
+            _inchiResolver = resolver;
+            _inchiResolved = false;
+        }
+    }
+
+    internal void CopyInchiStateFrom(MoleculeInfo source)
+    {
+        if (source._inchiResolved || source._inchiResolver == null)
+        {
+            lock (_inchiSync)
+            {
+                _inchi = source._inchi;
+                _inchiKey = source._inchiKey;
+                _inchiResolved = true;
+                _inchiResolver = null;
+            }
+        }
+        else
+        {
+            lock (_inchiSync)
+            {
+                _inchiResolver = source._inchiResolver;
+                _inchiResolved = false;
+            }
+        }
+    }
+
+    private void EnsureInchiResolved()
+    {
+        if (_inchiResolved) return;
+        lock (_inchiSync)
+        {
+            if (_inchiResolved) return;
+            var resolver = _inchiResolver;
+            if (resolver != null)
+            {
+                try
+                {
+                    var (inchi, key) = resolver();
+                    _inchi = inchi ?? "";
+                    _inchiKey = key ?? "";
+                }
+                catch
+                {
+                    _inchi = "";
+                    _inchiKey = "";
+                }
+            }
+            _inchiResolved = true;
+            _inchiResolver = null;
+        }
+    }
+
+    public string InChI
+    {
+        get { EnsureInchiResolved(); return _inchi; }
+        set { lock (_inchiSync) { _inchi = value ?? ""; _inchiResolved = true; _inchiResolver = null; } }
+    }
+
+    public string InChIKey
+    {
+        get { EnsureInchiResolved(); return _inchiKey; }
+        set { lock (_inchiSync) { _inchiKey = value ?? ""; _inchiResolved = true; _inchiResolver = null; } }
+    }
 
     private bool ShowSmallMoleculeDescriptors => !IsReaction && !IsMacromolecule && !HasQueryOrDummyAtoms;
     private bool HasComputedLogP => ShowSmallMoleculeDescriptors && HasLogP;

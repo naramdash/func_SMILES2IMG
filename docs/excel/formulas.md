@@ -4,7 +4,7 @@ Every **`func_SMILES2IMG`** formula follows a unified **`=<INPUT>2<OUTPUT>`** de
 
 ::: tip Two Shared Pipelines Across All 49 Functions
 * **Structure Image Output (`8` functions):** `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, and `=KET2IMG` (plus their `.FLOAT` equivalents) share the identical 4-argument signature `(input, [bg], [style], [transform])` and the same pure EPAM Indigo renderer.
-* **Scalar Output (`41` functions):** Property, 3D complexity, SMARTS substructure match, and identifier conversion functions return native Excel numbers, booleans (`TRUE`/`FALSE`), or strings—ready for `IF`, `FILTER`, `SORT`, `XLOOKUP`, and stoichiometry math (`MW × mmol`). `INCHI2*` and `KET2*` strictly validate their respective format inputs (`#VALUE!` on mismatch).
+* **Scalar Output (`41` functions):** Property, 3D complexity, stereochemistry-aware SMARTS match, and identifier conversion functions execute on native Clang-compiled **RDKit `2026.09.3`** + **IUPAC InChI `1.07.3`** and return native Excel numbers, booleans (`TRUE`/`FALSE`), or strings—ready for `IF`, `FILTER`, `SORT`, `XLOOKUP`, and stoichiometry math (`MW × mmol`). `INCHI2*` and `KET2*` strictly validate their respective format inputs (`#VALUE!` on mismatch).
 :::
 
 ## ⭐ Top 5 Ready-to-Copy Formulas
@@ -39,7 +39,7 @@ All 4 input formats share `(input, [bg], [style], [transform])` ([SMILES, InChI]
 
 | Input Notation (`Arg 1`) | Microsoft 365 / Excel 2024+ | Excel 2016–2021 | Example |
 | :--- | :--- | :--- | :--- |
-| **SMILES** *(auto-detects KET)* | `=SMILES2IMG(cell, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(...)` | `=SMILES2IMG(A2)` |
+| **SMILES / Reaction (`>>`)** *(auto-detects InChI & KET)* | `=SMILES2IMG(cell, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(...)` | `=SMILES2IMG(A2)` |
 | **Name or CAS #** | `=NAME2IMG(name_or_cas, [bg], [style], [transform])` | `=NAME2IMG.FLOAT(...)` | `=NAME2IMG("Aspirin")` |
 | **IUPAC InChI** | `=INCHI2IMG(cell, [bg], [style], [transform])` | `=INCHI2IMG.FLOAT(...)` | `=INCHI2IMG(A2)` |
 | **Reaction / Canvas (KET)** | `=KET2IMG(cell, [bg], [style], [transform])` | `=KET2IMG.FLOAT(...)` | `=KET2IMG(A2)` |
@@ -52,7 +52,7 @@ All 4 input formats share `(input, [bg], [style], [transform])` ([SMILES, InChI]
 
 ## 2. Formula, MW, Exact Mass, Name (`12`)
 
-Except for online common-name lookups (`*2NAME`, cached locally after 1 query), all property calculations run **locally offline** ([Formula, MW, Exact Mass](/excel/properties)):
+All mass/formula calculations run **100% locally offline** via native RDKit `2026.09.3`. `*2NAME` (`=SMILES2NAME`, `=INCHI2NAME`, `=KET2NAME`) resolves the built-in 115-compound catalog and 30-day local cache offline, and queries PubChem only when **`[SMILES]` ➔ `[Online Lookup]`** is **`ON`** ([Formula, MW, Exact Mass](/excel/properties)):
 
 | Output | SMILES Input | InChI Input | KET Input | Type | Aspirin (`A2`) |
 | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -70,7 +70,7 @@ Full parity across SMILES, InChI, and KET inputs ([LogP, TPSA & 3D](/excel/lipin
 | **LogP (Crippen)** | `=SMILES2LOGP(A2)` | `=INCHI2LOGP(A2)` | `=KET2LOGP(A2)` | `Double` | `1.31` |
 | **TPSA (Å²)** | `=SMILES2TPSA(A2, [include_sp])` | `=INCHI2TPSA(A2, [include_sp])` | `=KET2TPSA(A2, [include_sp])` | `Double` | `63.60` |
 | **Heavy Atoms** | `=SMILES2HEAVY(A2)` | `=INCHI2HEAVY(A2)` | `=KET2HEAVY(A2)` | `Integer` | `13` |
-| **Total Rings (SSSR)** | `=SMILES2RINGS(A2)` | `=INCHI2RINGS(A2)` | `=KET2RINGS(A2)` | `Integer` | `1` |
+| **Total Rings (SymmSSSR)** | `=SMILES2RINGS(A2)` | `=INCHI2RINGS(A2)` | `=KET2RINGS(A2)` | `Integer` | `1` |
 | **Aromatic Rings** | `=SMILES2AROMATIC(A2)` | `=INCHI2AROMATIC(A2)` | `=KET2AROMATIC(A2)` | `Integer` | `1` |
 | **Fraction Csp³ (Fsp³)** | `=SMILES2FSP3(A2)` | `=INCHI2FSP3(A2)` | `=KET2FSP3(A2)` | `Double` | `0.11` |
 
@@ -105,13 +105,15 @@ All 8 `...2IMG` and `...2IMG.FLOAT` functions share these exact styling paramete
 | **Background `[bg]`** | `""` / `"trans"` · `"white"` · `#RRGGBB` | `"transparent"`, CSS color names | Transparent canvas, opaque white box, or custom background fill |
 | **Color / Monochrome** | `color` · `bw` | `cpk`, `mono`, `black`, `grayscale` | Standard IUPAC element coloring or ACS B&W line art |
 | **Custom Ink** | `white` · `ink=#HEX` | `light`, `line=#HEX`, `base=#HEX` | White bonds for dark mode or custom hex/CSS ink color |
-| **Highlight** | `hl:<smarts>` | `highlight:<smarts>`, `hl=<smarts>` | Colors atoms/bonds matching a SMILES/SMARTS pattern |
+| **Highlight** | `hl:<smarts>` · `hl(#HEX):<smarts>` | `highlight:<smarts>`, `hl-color=#HEX` | Colors atoms/bonds matching one or multiple SMILES/SMARTS queries (union highlight) |
+| **SAR Alignment** | `align:<smarts>` | `align=<smarts>` *(3rd or 4th arg)* | Rigid-body 2D scaffold alignment across SAR series (preserves *R/S* stereochemistry) |
+| **Line & Resolution** | `thin` · `bold` · `hd` · `compact` | `thick`, `highres`, `dpi=300` | Adjusts bond stroke thickness and output pixel resolution |
 | **Labels** | `num` · `stereo` · `h` · `all-c` | `idx`, `chiral`, `unfoldh`, `carbon` | Atom numbers, CIP *R/S*/*E/Z*, explicit `-H`, explicit `C` labels |
-| **Rotations** | `rot90` · `rot180` · `rot270` | *(accepted in 3rd or 4th arg)* | Rigid planar clockwise rotations (preserves stereochemistry) |
+| **Rotations** | `rot90` · `rot180` · `rot270` · `rot<deg>` | e.g., `rot30`, `rot-45` *(3rd or 4th arg)* | Rigid planar clockwise rotations (preserves stereochemistry) |
 
 ## 7. Status & Error Code Quick Reference
 
 | Code | Meaning | Resolution |
 | :---: | :--- | :--- |
-| **`#N/A`** | Offline network, compound name not found on PubChem (`*2NAME`, `NAME2*`), or uncomputable property/conversion. | Check network connectivity, compound spelling, or input type (e.g., reaction or R-group `*` passed to single-molecule property). *(`...2IMG` formulas stay briefly blank while queued rendering completes.)* |
-| **`#VALUE!`** | Syntax error, non-InChI passed to `INCHI2*`, non-KET passed to `KET2*`, or invalid formula syntax. | Open **`[SMILES]` ➔ `[Diagnostics]`** to inspect the exact EPAM Indigo parser message. |
+| **`#N/A`** | `Online Lookup` is `OFF` (default) for an unlisted compound name, compound not found on PubChem (`*2NAME`, `NAME2*`), transition-metal/organometallic `LogP`/`TPSA` guardrail, or uncomputable property/conversion. | For unlisted names, click **`[SMILES]` ➔ `[Online Lookup]`** (`ON`) to auto-recalculate `#N/A` name cells; otherwise check spelling or input type (e.g., reaction, R-group `*`, or transition-metal complex on Crippen `LogP`/Ertl `TPSA`). *(`...2IMG` formulas stay briefly blank while queued rendering completes.)* |
+| **`#VALUE!`** | Syntax error, non-InChI passed to `INCHI2*`, non-KET passed to `KET2*`, or invalid formula syntax. | Open **`[SMILES]` ➔ `[Diagnostics]` ➔ `Show Diagnostics Log`** to inspect the exact EPAM Indigo parser message. |

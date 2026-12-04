@@ -82,10 +82,14 @@ export default defineConfig({
           { text: navApp('powerpoint', 'PowerPoint'), link: '/powerpoint/', activeMatch: '^/powerpoint/' },
           { text: 'Editor', link: '/editor/', activeMatch: '^/editor/' },
           {
-            text: 'v1.9.1',
+            text: 'v2.0.0-preview.3',
             items: [
               {
-                text: 'Release Notes (v1.9.1)',
+                text: 'Preview Release (v2.0.0-preview.3)',
+                link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v2.0.0-preview.3'
+              },
+              {
+                text: 'Stable Release (v1.9.1)',
                 link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v1.9.1'
               },
               {
@@ -174,7 +178,6 @@ export default defineConfig({
               text: 'Sheet Tools & 3D',
               collapsed: false,
               items: [
-                { text: 'SDF Import', link: '/excel/sdf' },
                 { text: 'Batch Style, TSV, 3D', link: '/excel/tools-export' },
                 { text: 'Ribbon & Context Menus', link: '/excel/ribbon' }
               ]
@@ -333,10 +336,14 @@ export default defineConfig({
           { text: navApp('powerpoint', 'PowerPoint'), link: '/ko/powerpoint/', activeMatch: '^/ko/powerpoint/' },
           { text: '편집기', link: '/ko/editor/', activeMatch: '^/ko/editor/' },
           {
-            text: 'v1.9.1',
+            text: 'v2.0.0-preview.3',
             items: [
               {
-                text: '최신 릴리스 노트 (v1.9.1)',
+                text: '프리뷰 릴리스 (v2.0.0-preview.3)',
+                link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v2.0.0-preview.3'
+              },
+              {
+                text: '안정 릴리스 (v1.9.1)',
                 link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v1.9.1'
               },
               {
@@ -425,7 +432,6 @@ export default defineConfig({
               text: '시트 도구 · 3D',
               collapsed: false,
               items: [
-                { text: 'SDF 파일 가져오기', link: '/ko/excel/sdf' },
                 { text: '일괄 스타일 · TSV · 3D', link: '/ko/excel/tools-export' },
                 { text: '리본 · 우클릭 메뉴', link: '/ko/excel/ribbon' }
               ]

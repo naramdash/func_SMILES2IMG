@@ -19,7 +19,7 @@
 
 | 입력 데이터 | Microsoft 365 / Excel 2024+ | Excel 2016~2021용 | 특징 |
 | :--- | :--- | :--- | :--- |
-| **SMILES 문자열** | `=SMILES2IMG(B2, [배경색], [스타일], [변형])` | `=SMILES2IMG.FLOAT(...)` | KET JSON 입력도 자동 판별 |
+| **SMILES / 반응식 (`>>`)** | `=SMILES2IMG(B2, [배경색], [스타일], [변형])` | `=SMILES2IMG.FLOAT(...)` | 단일 분자·반응식 SMILES(`>>`, `>시약>`) 직접 렌더링 및 InChI·KET JSON 자동 판별 |
 | **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [배경색], [스타일], [변형])` | `=INCHI2IMG.FLOAT(...)` | PubChem·ChEMBL·NIST 표준 InChI 직접 렌더링 |
 
 ## 2. 수백 행 구조식 표 만들기

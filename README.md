@@ -6,8 +6,9 @@
 [![Docs KO](https://img.shields.io/badge/문서-🇰🇷%20한국어%20가이드-0f766e.svg)](https://naramdash.github.io/func_SMILES2IMG/ko/)
 [![Framework](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4.svg)](https://dotnet.microsoft.com/)
 [![Excel-DNA](https://img.shields.io/badge/Excel--DNA-1.9.0-green.svg)](https://excel-dna.net/)
+[![RDKit](https://img.shields.io/badge/RDKit%20(Clang)-2026.09.3-38BDF8.svg)](https://www.rdkit.org/)
 [![EPAM Indigo](https://img.shields.io/badge/EPAM%20Indigo-1.49.0-orange.svg)](https://lifescience.opensource.epam.com/indigo/)
-[![EPAM Ketcher](https://img.shields.io/badge/EPAM%20Ketcher-v3.18.0-blueviolet.svg)](https://lifescience.opensource.epam.com/ketcher/)
+[![EPAM Ketcher](https://img.shields.io/badge/EPAM%20Ketcher-v3.21.0-blueviolet.svg)](https://lifescience.opensource.epam.com/ketcher/)
 [![Mol* Viewer](https://img.shields.io/badge/Mol*--Viewer-v5.13.1-teal.svg)](https://molstar.org/)
 
 > Type a compound name or SMILES to render 2D chemical structures, molecular weights, LogP/TPSA, and 3D complexity metrics across Excel rows. Double-click any cell or picture to sketch in 2D with embedded EPAM Ketcher, or rotate 3D proteins with Mol\* — **free, open-source, and local-first (no admin rights required).**
@@ -35,6 +36,9 @@ Open **PowerShell** and run this single command to automatically install, config
 ```powershell
 # Latest stable release (v1.9.1)
 irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/install.ps1 | iex
+
+# Latest preview release (v2.0.0-preview.3 — Native Clang RDKit 2026.09.3 engine + Offline-by-Default)
+$v='v2.0.0-preview.3'; irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/dev/install.ps1 | iex
 ```
 
 > **What the installer automates:**  
@@ -50,12 +54,12 @@ irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/install.ps1
 ## ✨ Key Features
 
 * ⚡ **Real-Time In-Cell Chemical Rendering:** `=SMILES2IMG(A2)`, `=KET2IMG(A2)`, `=INCHI2IMG(A2)`, and `=NAME2IMG(A2)` render native cell pictures in Microsoft Excel that scale with row/column sizing and recalculate dynamically, with substructure highlighting (`"hl:c1ccccc1"`).
-* 🔬 **Comprehensive Offline Cheminformatics (SMILES · InChI · KET Parity):** Direct cell formulas `=SMILES2NAME`, `=NAME2SMILES`, `=KET2SMILES`, `*2MW`, `*2EXACTMASS`, `*2FORMULA`, `*2INCHI`, `*2INCHIKEY`, `*2LOGP`, `*2TPSA`, `*2HEAVY`, `*2RINGS`, `*2AROMATIC`, `*2FSP3`, `=SMILES.MATCH`, `=INCHI.MATCH`, and `=KET.MATCH`.
-* 📋 **Molecule Info, Vector SVG Copy & Lossless Batch Style:** Right-click context submenu and Ribbon tools across Excel, Word, and PowerPoint to copy Substance Name, Formula, MW, SMILES, InChI, InChIKey, or **Vector SVG (`Copy SVG`)**, normalize structure styles losslessly while keeping highlights and rotations (**`Batch Style`**), and import 11-column `.sdf` chemical database tables in Excel (**`Import SDF`**).
+* 🔬 **Comprehensive Offline Cheminformatics (Native Clang RDKit `2026.09.3` — SMILES · InChI · KET Parity):** Direct cell formulas `=SMILES2NAME`, `=NAME2SMILES`, `=KET2SMILES`, `*2MW`, `*2EXACTMASS`, `*2FORMULA`, `*2INCHI`, `*2INCHIKEY`, `*2LOGP`, `*2TPSA`, `*2HEAVY`, `*2RINGS`, `*2AROMATIC`, `*2FSP3`, `=SMILES.MATCH`, `=INCHI.MATCH`, and `=KET.MATCH` (stereochemistry-aware *R/S* & *E/Z* SMARTS, IUPAC InChI `1.07.3`, bit-for-bit parity with official Python RDKit).
+* 📋 **Molecule Info, Vector SVG Copy & Lossless Batch Style:** Right-click context submenu and Ribbon tools across Excel, Word, and PowerPoint to copy Substance Name, Formula, MW, SMILES, InChI, InChIKey, or **Vector SVG (`Copy SVG`)**, and normalize structure styles losslessly while keeping highlights and rotations (**`Batch Style`**).
 * ✏️ **Embedded Ketcher 2D Visual Sketcher:** Offline molecular editor with warm WebView2 instance reuse supporting atoms, bonds, rings, charges, and multi-step reaction schemes.
 * 🧬 **Embedded Mol\* 3D Macromolecular Viewer:** Visualize proteins, nucleic acids, and complexes directly across Excel, PowerPoint, and Word. Download PDB structures by ID, insert rotatable 3D GLB models or 2D publication images, and re-edit anytime with double-click.
 * 🔄 **Lossless Document Persistence:** KET coordinates, chemical annotations, and Mol* 3D session recipes (`.molj`) are stored losslessly inside document XML metadata (`CustomXMLParts`), allowing seamless re-editing when sharing files with collaborators.
-* 🛡️ **Local-First & Privacy-Preserving:** Core 2D rendering (EPAM Indigo), 2D sketching (EPAM Ketcher), and all physicochemical/SAR calculations run locally on your PC. Internet access is only used optionally for uncached PubChem name/CAS lookups, RCSB PDB ID fetches in Mol\*, and manual update checks.
+* 🛡️ **Offline-by-Default Privacy (`Online Lookup: OFF`):** Core physicochemical/SMARTS/InChI calculations (**native Clang RDKit `2026.09.3`**), 2D rendering (**EPAM Indigo `1.49.0`**), 2D sketching (**EPAM Ketcher**), the built-in 115-compound catalog, and local Mol\* `.pdb`/`.cif` files run 100% offline with a real-time Chromium WebView2 `403` firewall. Toggle **`[SMILES]` ➔ `[Online Lookup]`** `ON` anytime for PubChem lookups (with 4 req/s throttling, `503`/`429` retry, and automatic Excel `#N/A` recalculation), RCSB/AlphaFold 3D fetch, or GitHub update checks—or lock it permanently offline via `SMILES2IMG_OFFLINE=1` / GPO (`OfflineOnly=1`).
 
 ---
 
@@ -103,20 +107,23 @@ func_SMILES2IMG/
 ├── package.json                        # VitePress documentation dependencies and scripts
 ├── .editorconfig & .vscode/            # Enforces UTF-8 (no BOM) & CRLF across editors
 ├── .github/workflows/                  # GitHub Actions workflows
-│   ├── ci.yml                          # Release build + 31 Unit/WebView2 E2E test suites
+│   ├── ci.yml                          # Release build + 47 Unit/Strict/WebView2 E2E test suites
 │   ├── release.yml                     # Release packaging, installer encoding check & GitHub Release
 │   └── deploy-docs.yml                 # Docs link & live-media audits + GitHub Pages deployment
 ├── docs/                               # VitePress documentation source
 │   ├── .vitepress/                     # VitePress config, i18n routing & minimal Vue components (FeatureMedia, FormulaTable, QuickInstallBox, PlaybookPreview, ImageLightbox, SidebarToggle)
-│   ├── public/                         # Live Office media (/media/<id>/* PNG/WebM/MP4/VTT), showcase XLSX & sample SDF
+│   ├── public/                         # Live Office media (/media/<id>/* WebP/WebM/MP4/VTT) & Playbook examples
 │   ├── guide/                          # English Guide (/guide/, /guide/faq)
 │   ├── excel/                          # English Excel (/excel/, structures, properties, sar, formulas)
 │   ├── word/ & powerpoint/ & editor/   # English Word, PowerPoint, and shared Editor (Ketcher, Mol*, publishing)
 │   └── ko/                             # Korean mirror (ko/guide, ko/excel, ko/word, ko/powerpoint, ko/editor)
+├── native/                             # LLVM clang-cl static C-ABI bridge for official RDKit 2026.09.3 + InChI 1.07.3
+│   └── rdkit-bridge/                   # smiles2img_rdkit.h / smiles2img_rdkit.cpp / CMakeLists.txt
 ├── src/
-│   ├── Smiles2Img.Core/                # Shared rendering, Ketcher 2D, Mol* 3D, UI & COM core (net48)
-│   │   ├── Rendering/                  # EPAM Indigo 1.49.0 wrapper (MoleculeRenderer, MoleculeInfo, SdfManager, PubChemResolver)
-│   │   ├── Editor/                     # Ketcher v3.18.0 & Mol* v5.13.1 (WebView2 1.0.4314.35), RibbonXmlBuilder, WebView2HostHelper, MoleculeActionHelper
+│   ├── Smiles2Img.Core/                # Shared rendering, Ketcher 2D, Mol* 3D, NetworkPolicyManager, UI & COM core (net48)
+│   │   ├── native/                     # Statically linked (/MT, KERNEL32.dll only) win-x64 & win-x86 smiles2img_rdkit.dll
+│   │   ├── Rendering/                  # NativeRdkit (RDKit 2026.09.3 descriptors/SMARTS/InChI) & Indigo 1.49.0 (2D PNG/SVG & KET bridge)
+│   │   ├── Editor/                     # Ketcher v3.21.0 & Mol* v5.13.1 (WebView2 1.0.4370.26), RibbonXmlBuilder, WebView2HostHelper, MoleculeActionHelper
 │   │   ├── Notifications/              # Non-intrusive floating badges and notification service
 │   │   └── COM/                        # Shared Office COM interfaces (IDTExtensibility2, IRibbonExtensibility)
 │   ├── Smiles2Img.Excel/               # Excel-DNA standalone XLL add-in (net48)
@@ -125,7 +132,7 @@ func_SMILES2IMG/
 │   │   ├── CellImages.cs               # In-cell image cache manager
 │   │   ├── FloatingPictures.cs         # Cell-anchored floating shape manager
 │   │   ├── SmilesRibbon.cs             # [SMILES] ribbon tab & right-click context menu callbacks
-│   │   ├── KetcherEditor.cs            # Ketcher commands, quick paste, SDF import, molecule info & double-click hooks
+│   │   ├── KetcherEditor.cs            # Ketcher commands, quick paste, Batch Style, molecule info & double-click hooks
 │   │   ├── KetcherEditor.ShapesAndCells.cs # KET canvas shape & formula cell extraction/insertion helpers
 │   │   └── ExcelMolstarManager.cs      # Mol* 3D viewer integration, floating GLB/PNG insertion & session re-editing
 │   ├── Smiles2Img.Word/                # Word COM add-in DLL (net48)
@@ -139,7 +146,7 @@ func_SMILES2IMG/
 ├── dist/                               # Distribution output directory (generated by Release build / packaging)
 │   ├── x64/                            # 64-bit standalone XLL, Word/PowerPoint DLLs & func_SMILES2IMG-x64.zip
 │   └── x86/                            # 32-bit standalone XLL, Word/PowerPoint DLLs & func_SMILES2IMG-x86.zip
-├── examples/                           # Self-contained interactive Playbooks (Excel .xlsx, Word .docx, PowerPoint .pptx) & sample SDF
+├── examples/                           # Self-contained interactive Playbooks (Excel .xlsx, Word .docx, PowerPoint .pptx)
 ├── assets/                             # Visual showcase assets & documentation screenshots
 ├── tests/                              # Categorized Unit & E2E test suites
 │   ├── Unit/                           # RenderingUnitTests, CheminformaticsUnitTests, UiAndRibbonUnitTests
@@ -190,7 +197,7 @@ dotnet build Smiles2Img.sln -c Release
 powershell -ExecutionPolicy Bypass -File scripts\Package-Release.ps1
 ```
 
-The resulting packed XLLs in `dist/x64/` and `dist/x86/` contain all dependencies (ExcelDna, IntelliSense, Indigo C++ runtimes) within a single self-extracting archive.
+The resulting packed XLLs in `dist/x64/` and `dist/x86/` contain all dependencies (ExcelDna, IntelliSense, Clang-built RDKit `2026.09.3`, Indigo `1.49.0` 2D renderer) within a single self-extracting archive.
 
 ### Documentation Build Command
 To develop or build the VitePress documentation locally:
@@ -210,15 +217,15 @@ npm run docs:preview
 
 ## 🧪 Automated Testing & Verification
 
-### 1. Category 1 Unit Tests (25 Suites) + Category 2 WebView2 / WinForms UI E2E (6 Suites)
-Runs **31 test suites** (no Microsoft Office installation required): verifies 2D PNG/SVG rendering, stereochemical rendering, transforms, molecule properties and complexity descriptors (`Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`), a 57-compound real-substance benchmark & SMILES↔InChI↔KET parity matrix (`RealSubstanceEdgeCaseTests`), Excel/Word/PowerPoint Ribbon & ContextMenu XML (`ValidateRibbonXml` + `VerifiedValidOfficeImageMsos`), `ExcelFormulaRewriter`, `ThreadMouseDoubleClickHook` filtering, WinForms dialogs (`MoleculeInfoDialog`, `AboutDialog`, `CopiedToast`), and live WebView2 Ketcher v3.18.0 + Mol\* v5.13.1 round-trip UI capture:
+### 1. Category 1 Unit + Strict Tests (41 Suites) + Category 2 WebView2 / WinForms UI E2E (6 Suites)
+Runs **47 test suites** (no Microsoft Office installation required; **4,394 strict unit cases**): verifies native Clang RDKit `2026.09.3` parity, stereo-aware *R/S* & *E/Z* SMARTS, 16-thread concurrency (`RdkitEngineUnitTests`), 2D PNG/SVG rendering, stereochemical rendering, transforms, molecule properties and complexity descriptors (`Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`), a 57-compound real-substance benchmark & SMILES↔InChI↔KET parity matrix (`RealSubstanceEdgeCaseTests`), `NetworkPolicyManager` offline-by-default / Env·GPO lock / 4 req/s PubChem throttling & `503`/`429` backoff / WebView2 `403` firewall (`NetworkPolicyUnitTests`), Excel/Word/PowerPoint Ribbon `<toggleButton>` & ContextMenu XML (`ValidateRibbonXml` + `VerifiedValidOfficeImageMsos`), `ExcelFormulaRewriter`, `ThreadMouseDoubleClickHook` filtering, WinForms dialogs (`MoleculeInfoDialog` Opt-In PubChem, `AboutDialog` 4 tabs incl. `Network & Privacy`, `CopiedToast`), and live WebView2 Ketcher v3.21.0 + Mol\* v5.13.1 (offline `403` firewall + online `1CRN`) round-trip UI capture:
 
 ```powershell
 dotnet run --project tests -c Release
 ```
 
-### 2. Full End-to-End Test Suite Including Live Office COM/XLL Automation (32 Suites)
-Executes all 31 Unit & WebView2 UI suites plus live Microsoft **Word (COM)**, **PowerPoint (COM)**, and **Excel (Live `.xll` UDFs, SDF Import, Batch Style & Modal UI popups)** automation:
+### 2. Full End-to-End Test Suite Including Live Office COM/XLL Automation (48 Suites)
+Executes all 47 Unit & WebView2 UI suites plus live Microsoft **Word (COM)**, **PowerPoint (COM)**, and **Excel (Live `.xll` UDFs, Reaction SMILES, Batch Style, `Online Lookup` `OFF → ON` `#N/A` auto-recalculation & Modal UI popups)** automation:
 
 ```powershell
 dotnet run --project tests -c Release -- --full
@@ -251,4 +258,4 @@ npm run docs:build
 ## 📄 License & Third-Party Notices
 
 * Licensed under the [MIT License](LICENSE).
-* See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licenses and copyright notices of embedded third-party components (EPAM Indigo `1.49.0`, EPAM Ketcher `v3.18.0`, Mol\* `v5.13.1`, IUPAC InChI Toolkit `1.07.1`, Excel-DNA `1.9.0`, Microsoft Edge WebView2 `1.0.4314.35`).
+* See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licenses and copyright notices of embedded third-party components (RDKit `2026.09.3` BSD-3-Clause, EPAM Indigo `1.49.0`, EPAM Ketcher `v3.21.0`, Mol\* `v5.13.1`, IUPAC InChI Toolkit `1.07.3`, Boost `1.87.0` headers, RingDecomposerLib `1.1.3`, Excel-DNA `1.9.0`, Microsoft Edge WebView2 `1.0.4370.26`).

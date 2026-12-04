@@ -81,6 +81,7 @@ internal static class Program
 
         (string Category, string Name, Action Run)[] unitGroups =
         [
+            ("unit", "RdkitEngineUnitTests", RdkitEngineUnitTests.RunAll),
             ("unit", "RenderingUnitTests", RenderingUnitTests.RunAll),
             ("unit", "CheminformaticsUnitTests", CheminformaticsUnitTests.RunAll),
             ("unit", "RealSubstanceEdgeCaseTests", RealSubstanceEdgeCaseTests.RunAll),

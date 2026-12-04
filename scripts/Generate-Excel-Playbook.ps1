@@ -3,7 +3,7 @@
     Generates the official self-contained func_SMILES2IMG Excel Interactive Playbook
     (10 tabs: Quick Start -> Core Rendering -> Properties/3D -> SAR/SMARTS ->
     Conversions -> Styles -> Reactions/KET -> Real-World Lab Workflows -> Legacy .FLOAT ->
-    Complete 49-Function, Ribbon & SDF Reference).
+    Complete 49-Function & Ribbon Reference).
 #>
 param(
     [string]$AddInPath = (Join-Path $PSScriptRoot '..\dist\x64\Smiles2Img-AddIn64-packed.xll'),
@@ -278,7 +278,7 @@ try {
         @{ Name = '6. Reactions & KET';        Color = 0x52731E }, # Olive Teal
         @{ Name = '7. Real-World Workflows';   Color = 0x2647D2 }, # Coral Red
         @{ Name = '8. Legacy Excel (.FLOAT)';  Color = 0x336633 }, # Forest
-        @{ Name = '9. Ribbon, SDF & Ref';      Color = 0x3B291E }  # Slate Navy
+        @{ Name = '9. Ribbon & Reference';     Color = 0x3B291E }  # Slate Navy
     )
     $sheets = @()
     for ($i = 0; $i -lt 10; $i++) {
@@ -295,20 +295,20 @@ try {
     $s0 = $sheets[0]
     Set-BannerAndCallout $s0 7 `
         "func_SMILES2IMG v$addinVersion — Self-Contained Microsoft Excel Playbook" `
-        "No web documentation needed! Explore all 10 tabs from basics to real-world lab workflows. SMILES/InChI/KET rendering, all 41 property/SAR/conversion formulas, and Ketcher 2D run locally offline; optional PubChem Name/CAS lookup and Mol* PDB fetch use the network once and cache locally." `
+        "No web documentation needed! Explore all 10 tabs from basics to real-world lab workflows. Offline-by-Default (Online Lookup: OFF): RDKit 2026.09.3 descriptors/SMARTS/InChI (41 formulas), Indigo 2D rendering, Ketcher 2D, and the built-in 115-compound catalog run 100% offline. Toggle [SMILES] -> [Online Lookup] ON anytime to auto-recalculate unlisted PubChem names or fetch RCSB PDBs." `
         0x6E760F
 
     Add-SectionHeader $s0 4 7 'A. Interactive Sandbox — Try Editing Any Input (Col C) or Double-Click Any Structure Cell (Col E)'
     $t0Headers = @('#', 'Capability', 'Editable Input', 'Formula Syntax (Copyable)', 'Live Result (In-Cell)', 'How to Try It Right Now', 'What You Learn')
     $t0Widths  = @(5, 22, 26, 36, 26, 30, 48)
     $t0Rows = @(
-        @(1, 'Name -> 2D Structure',   'Aspirin',                              '=NAME2IMG(C6)',                  '', 'Change "Aspirin" to "Caffeine"',        'Resolves chemical names via PubChem (cached) into crisp in-cell 2D pictures'),
+        @(1, 'Name -> 2D Structure',   'Aspirin',                              '=NAME2IMG(C6)',                  '', 'Change "Aspirin" to "Caffeine"',        'Built-in 115-compound catalog works offline; toggle [Online Lookup: ON] for unlisted PubChem names'),
         @(2, 'CAS -> 2D Structure',    '58-08-2',                              '=NAME2IMG(C7)',                  '', 'Try "50-78-2" (Aspirin)',               'Direct CAS registry number lookup without knowing SMILES'),
         @(3, 'SMILES -> 2D Structure', 'CC(=O)Oc1ccccc1C(=O)O',                '=SMILES2IMG(C8)',                '', 'Double-click Col E to open Ketcher',    'Offline local Indigo rendering; scales cleanly when resizing rows/columns'),
         @(4, 'InChI -> 2D Structure',  'InChI=1S/C8H9NO2/c1-6(10)9-7-2-4-8(11)5-3-7/h2-5,11H,1H3,(H,9,10)', '=INCHI2IMG(C9)', '', 'Edit InChI or double-click cell', 'Direct rendering from IUPAC Standard InChI identifiers'),
         @(5, 'Molecular Weight (MW)',  'CC(=O)Oc1ccccc1C(=O)O',                '=SMILES2MW(C10)',                '', 'Use in math: =SMILES2MW(C10)*10',       'Returns a native Excel Double (180.16) for stoichiometry & mass formulas'),
         @(6, 'Chemical Formula',       'CC(=O)Oc1ccccc1C(=O)O',                '=SMILES2FORMULA(C11)',           '', 'Combine with text: & operator',         'Local offline Hill formula (C9H8O4) without server calls'),
-        @(7, 'TPSA (Polar Surface)',   'CC(=O)Oc1ccccc1C(=O)O',                '=SMILES2TPSA(C12)',              '', 'Pass TRUE: =SMILES2TPSA(C12,TRUE)',     'Indigo Ertl TPSA (A^2; optional TRUE includes S/P atoms)'),
+        @(7, 'TPSA (Polar Surface)',   'CC(=O)Oc1ccccc1C(=O)O',                '=SMILES2TPSA(C12)',              '', 'Pass TRUE: =SMILES2TPSA(C12,TRUE)',     'RDKit Ertl TPSA (A^2; optional TRUE includes S/P atoms)'),
         @(8, 'Substructure Match',     'CC(=O)Oc1ccccc1C(=O)O',                '=SMILES.MATCH(C13, "c1ccccc1")', '', 'Swap "c1ccccc1" -> "C(=O)O"',           'Returns TRUE/FALSE for SMARTS/SMILES pharmacophore filtering'),
         @(9, 'ACS Publication B&W',    'CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O',      '=SMILES2IMG(C14, , "bw stereo")','', 'Or click Ribbon -> Batch Style',        'Combine tokens: pure black ACS journal line art + chiral R/S labels'),
         @(10,'Dark Mode (White Ink)',  'Cn1cnc2c1c(=O)n(C)c(=O)n2C',           '=SMILES2IMG(C15, "#1E293B", "white")','', 'Right-click -> Copy Vector SVG',    'High-contrast white carbon bonds over dark cells or conference slides')
@@ -341,7 +341,7 @@ try {
         @('6', '6. Reactions & KET',       'Advanced',     'Multi-step reaction schemes & KET JSON',       '=KET2IMG, =KET2SMILES, =KET2FORMULA, =KET2MW',    'Double-click Aspirin synthesis in Ketcher', 'Synthetic chemistry'),
         @('7', '7. Real-World Workflows',  'Production',   'Copy-ready Stoichiometry & MPO Triage labs',   'Live mg/mmol scaling + Yield % + MPO IF/AND',     'Change Target mmol (H6) to rescale lab',    'Daily bench & med-chem'),
         @('8', '8. Legacy Excel (.FLOAT)', 'Compat',       'Excel 2016 / 2019 / 2021 floating shapes',     '=SMILES2IMG.FLOAT, =NAME2IMG.FLOAT',              '10 floating cell-anchored shapes',          'Excel 2016-2021 users'),
-        @('9', '9. Ribbon, SDF & Ref',     'Reference',    'Complete 49-UDF catalog, Ribbon & .SDF guide', 'All 49 UDFs, 3-level context menu, Error codes',  'Import any .sdf file via [Import SDF]',     'Offline desktop reference')
+        @('9', '9. Ribbon & Reference',    'Reference',    'Complete 49-UDF catalog & Ribbon guide',     'All 49 UDFs, 3-level context menu, Error codes',  'Quick lookup for every Ribbon & UDF tool',    'Offline desktop reference')
     )
     Add-StyledTable $s0 18 $mapHeaders $mapRows @{} 0x475569 @() 28 @(2,4,5,6,7) @()
 
@@ -401,7 +401,7 @@ try {
     )
     Set-BannerAndCallout $s2 $t2Cols.Length `
         '2. Physicochemical Descriptors & 3D Complexity Dashboard (Offline Engine)' `
-        'EPAM Indigo Wildman-Crippen LogP & Ertl TPSA paired with 3D complexity metrics: Fsp3 >= 0.25 and fewer Aromatic Rings help improve solubility. All numeric outputs work directly inside AVERAGE / SUM / COUNTIF / IF!' `
+        'RDKit 2026.09.3 Wildman-Crippen LogP & Ertl TPSA paired with 3D complexity metrics: Fsp3 >= 0.25 and fewer Aromatic Rings help improve solubility. All numeric outputs work directly inside AVERAGE / SUM / COUNTIF / IF!' `
         0x417C10
 
     $t2Drugs = @(
@@ -572,7 +572,7 @@ try {
     $s5 = $sheets[5]
     Set-BannerAndCallout $s5 7 `
         '5. Drawing Styles, Publication ACS B&W, Dark Mode & Geometric Transforms' `
-        'Syntax: =SMILES2IMG(smiles, [bg], [style], [transform]). Mix multiple style tokens with spaces ("bw num stereo") or pipes ("bw|stereo"). Change Cell B3 to preview all 16 styles on your own molecule!' `
+        'Syntax: =SMILES2IMG(smiles, [bg], [style], [transform]). Mix tokens with spaces ("bw num stereo") or pipes ("bw|stereo"), align SAR series with "align:<SMARTS>", or highlight multiple patterns with custom colors ("hl(#2563EB):..."). Change Cell B3 to preview all 20 styles!' `
         0x0066CC
 
     Invoke-Excel {
@@ -607,7 +607,11 @@ try {
         @(13, 'Rotate 90 deg CW',        '(default)',   'transform="rot90"',          '=SMILES2IMG($B$3, , , "rot90")',                             '', 'Compact vertical orientation for narrow columns'),
         @(14, 'Rotate 180 deg',          '(default)',   'transform="rot180"',         '=SMILES2IMG($B$3, , , "rot180")',                            '', '180-degree planar orientation alignment'),
         @(15, 'Rotate 270 deg CW',       '(default)',   'transform="rot270"',          '=SMILES2IMG($B$3, , , "rot270")',                            '', '270-degree planar rotation (stereo-safe)'),
-        @(16, 'All-in-One Combined',     '"white"',     '"bw num stereo", "rot90"',    '=SMILES2IMG($B$3, "white", "bw num stereo", "rot90")',     '', 'White BG + B&W + Numbers + Stereo + Rot90')
+        @(16, 'All-in-One Combined',     '"white"',     '"bw num stereo", "rot90"',    '=SMILES2IMG($B$3, "white", "bw num stereo", "rot90")',       '', 'White BG + B&W + Numbers + Stereo + Rot90'),
+        @(17, 'Multi-Query Custom Color','(default)',   '"bw hl(#2563EB):c1ccccc1 hl:C(=O)O"', '=SMILES2IMG($B$3, , "bw hl(#2563EB):c1ccccc1 hl:C(=O)O")', '', 'Union highlight of multiple SMARTS in custom blue'),
+        @(18, 'SAR Scaffold Alignment',  '(default)',   'transform="align:c1ccccc1"',  '=SMILES2IMG($B$3, , "stereo", "align:c1ccccc1")',            '', 'Rigid-body 2D core alignment across SAR rows (R/S safe)'),
+        @(19, 'Arbitrary Rotation 30°',  '(default)',   'transform="rot30"',           '=SMILES2IMG($B$3, , , "rot30")',                             '', 'Any clockwise planar angle rot<deg> (e.g. rot30, rot-45)'),
+        @(20, 'Bold + HD Print (300dpi)','(default)',   '"bold hd"',                   '=SMILES2IMG($B$3, , "bold hd")',                             '', 'Heavier bond strokes (thin/bold) + HD resolution (hd/compact)')
     )
     $t5Formulas = @{
         'F' = @(
@@ -626,7 +630,11 @@ try {
             '=SMILES2IMG($B$3, , , "rot90")',
             '=SMILES2IMG($B$3, , , "rot180")',
             '=SMILES2IMG($B$3, , , "rot270")',
-            '=SMILES2IMG($B$3, "white", "bw num stereo", "rot90")'
+            '=SMILES2IMG($B$3, "white", "bw num stereo", "rot90")',
+            '=SMILES2IMG($B$3, , "bw hl(#2563EB):c1ccccc1 hl:C(=O)O")',
+            '=SMILES2IMG($B$3, , "stereo", "align:c1ccccc1")',
+            '=SMILES2IMG($B$3, , , "rot30")',
+            '=SMILES2IMG($B$3, , "bold hd")'
         )
     }
     Add-StyledTable $s5 4 $t5Headers $t5Rows $t5Formulas 0x0080E6 $t5Widths 74 @(2,4,5,7) @(3,4,5)
@@ -641,19 +649,20 @@ try {
         'Interactive Exercise: Double-click any cell in Col E to launch Ketcher 2D with full arrows, + signs, and exact 2D coordinates restored. Single-molecule KET cells also support all =KET2SMILES / =KET2* / =KET.MATCH parity UDFs!' `
         0x52731E
 
-    $t6Headers = @('#', 'Diagram / Reaction Title', 'KET JSON Data (Truncated View)', 'Image Formula', 'Live Rendered KET Diagram', 'Formula (=KET2FORMULA)', 'MW (=KET2MW)', 'Workflow & Round-Trip Notes')
-    $t6Widths  = @(5, 24, 24, 22, 34, 18, 14, 42)
+    $t6Headers = @('#', 'Diagram / Reaction Title', 'KET JSON / Reaction SMILES', 'Image Formula', 'Live Rendered Diagram', 'Formula (=KET2FORMULA)', 'MW (=KET2MW)', 'Workflow & Round-Trip Notes')
+    $t6Widths  = @(5, 24, 26, 22, 34, 18, 14, 42)
     $t6Rows = @(
-        @(1, 'Aspirin Synthesis (Reaction)',     $ketAspirinRxn,     '=KET2IMG(C4)', '', 'Reaction Scheme', 'Multi-Comp', 'Salicylic Acid + Acetic Anhydride -> Aspirin. Double-click Col E to edit arrows!'),
-        @(2, 'Paracetamol Synthesis (Reaction)', $ketParacetamolRxn, '=KET2IMG(C5)', '', 'Reaction Scheme', 'Multi-Comp', '4-Aminophenol + Acetic Anhydride -> Paracetamol. Preserves full reaction layout!'),
-        @(3, 'Aspirin (Single-Mol KET)',         $ketAspirinMol,     '=KET2IMG(C6)', '', '', '', 'Exact 2D coords + live =KET2SMILES, =KET2FORMULA, =KET2MW & =KET2LOGP'),
-        @(4, 'Caffeine (Single-Mol KET)',        $ketCaffeineMol,    '=KET2IMG(C7)', '', '', '', 'Exact ring orientation preserved across save/reopen/share'),
-        @(5, 'Ibuprofen (Single-Mol KET)',       $ketIbuprofenMol,   '=KET2IMG(C8)', '', '', '', 'Exact 2D coords + chiral stereobonds + full =KET2* / =KET.MATCH parity')
+        @(1, 'Aspirin Synthesis (KET)',          $ketAspirinRxn,                  '=KET2IMG(C4)',    '', 'Reaction Scheme', 'Multi-Comp', 'Salicylic Acid + Acetic Anhydride -> Aspirin. Double-click Col E to edit arrows!'),
+        @(2, 'Paracetamol Synthesis (KET)',      $ketParacetamolRxn,              '=KET2IMG(C5)',    '', 'Reaction Scheme', 'Multi-Comp', '4-Aminophenol + Acetic Anhydride -> Paracetamol. Preserves full reaction layout!'),
+        @(3, 'Fischer Esterification (>>)',      'CC(=O)O.OCC>[H+]>CC(=O)OCC.O',  '=SMILES2IMG(C6)', '', 'Reaction SMILES', 'Multi-Comp', 'Direct Reaction SMILES (>>, >reagent>) rendered natively by =SMILES2IMG()!'),
+        @(4, 'Aspirin (Single-Mol KET)',         $ketAspirinMol,                  '=KET2IMG(C7)',    '', '', '', 'Exact 2D coords + live =KET2SMILES, =KET2FORMULA, =KET2MW & =KET2LOGP'),
+        @(5, 'Caffeine (Single-Mol KET)',        $ketCaffeineMol,                 '=KET2IMG(C8)',    '', '', '', 'Exact ring orientation preserved across save/reopen/share'),
+        @(6, 'Ibuprofen (Single-Mol KET)',       $ketIbuprofenMol,                '=KET2IMG(C9)',    '', '', '', 'Exact 2D coords + chiral stereobonds + full =KET2* / =KET.MATCH parity')
     )
     $t6Formulas = @{
-        'E' = @('=KET2IMG(C4)','=KET2IMG(C5)','=KET2IMG(C6)','=KET2IMG(C7)','=KET2IMG(C8)');
-        'F' = @('Reaction Scheme','Reaction Scheme','=KET2FORMULA(C6)','=KET2FORMULA(C7)','=KET2FORMULA(C8)');
-        'G' = @('N/A (Reaction)','N/A (Reaction)','=KET2MW(C6)','=KET2MW(C7)','=KET2MW(C8)')
+        'E' = @('=KET2IMG(C4)','=KET2IMG(C5)','=SMILES2IMG(C6)','=KET2IMG(C7)','=KET2IMG(C8)','=KET2IMG(C9)');
+        'F' = @('Reaction Scheme','Reaction Scheme','Reaction SMILES','=KET2FORMULA(C7)','=KET2FORMULA(C8)','=KET2FORMULA(C9)');
+        'G' = @('N/A (Reaction)','N/A (Reaction)','N/A (Reaction)','=KET2MW(C7)','=KET2MW(C8)','=KET2MW(C9)')
     }
     Add-StyledTable $s6 3 $t6Headers $t6Rows $t6Formulas 0x628A24 $t6Widths 88 @(2,4,8) @(4,6)
 
@@ -737,7 +746,7 @@ try {
     $t8Widths  = @(5, 14, 16, 28, 22, 46, 28, 42)
     $t8Rows = @(
         @(1,  'SMILES',    'Ethanol',      'CCO',                              'Default Color',    '=SMILES2IMG.FLOAT(D4)',                                      '', 'Anchored floating shape that moves & resizes with cell'),
-        @(2,  'Name',      'Aspirin',      'Aspirin',                          'Name Lookup',      '=NAME2IMG.FLOAT(D5)',                                        '', 'PubChem name lookup works identically in .FLOAT mode'),
+        @(2,  'Name',      'Aspirin',      'Aspirin',                          'Name Lookup',      '=NAME2IMG.FLOAT(D5)',                                        '', 'Built-in 115-compound catalog offline; toggle [Online Lookup: ON] for unlisted PubChem names'),
         @(3,  'Background','Paracetamol',  'CC(=O)Nc1ccc(O)cc1',               'White Canvas',     '=SMILES2IMG.FLOAT(D6, "white")',                             '', 'Opaque white background card'),
         @(4,  'Monochrome','Aspirin',      'CC(=O)Oc1ccccc1C(=O)O',            'ACS B&W',          '=SMILES2IMG.FLOAT(D7, , "bw")',                              '', 'Monochrome patent/journal line art on Excel 2016-2021'),
         @(5,  'Stereo',    'L-Lactic Acid','C[C@H](O)C(=O)O',                  'Chiral R/S',       '=SMILES2IMG.FLOAT(D8, , "stereo")',                          '', 'Displays absolute stereochemistry labels'),
@@ -764,30 +773,30 @@ try {
     Add-StyledTable $s8 3 $t8Headers $t8Rows $t8Formulas 0x3D7A3D $t8Widths 76 @(2,3,4,6,8) @(4,6)
 
     # =========================================================================
-    # TAB 9: Complete Offline Reference (Ribbon, 3-Level Menu, SDF & All 49 UDFs)
+    # TAB 9: Complete Offline Reference (Ribbon, 3-Level Menu & All 49 UDFs)
     # =========================================================================
-    Write-Host '[10/10] Building Tab 9: Complete 49-Function, Ribbon & SDF Reference...' -ForegroundColor Yellow
+    Write-Host '[10/10] Building Tab 9: Complete 49-Function & Ribbon Reference...' -ForegroundColor Yellow
     $s9 = $sheets[9]
     Set-BannerAndCallout $s9 6 `
-        "9. Complete Offline Desktop Reference — [SMILES] Ribbon, .SDF Import & All 49 Excel Functions" `
-        "Everything you need in one tab: exact v$addinVersion Ribbon buttons, 3-level right-click menu, 11-column .sdf import guide, all 49 functions, and #N/A / #VALUE! / #NAME? fixes." `
+        "9. Complete Offline Desktop Reference — [SMILES] Ribbon & All 49 Excel Functions" `
+        "Everything you need in one tab: exact v$addinVersion Ribbon buttons, 3-level right-click menu, all 49 functions, and #N/A / #VALUE! / #NAME? fixes." `
         0x3B291E
 
-    Add-SectionHeader $s9 4 6 'A. Excel [SMILES] Ribbon Tab, 3-Level Right-Click Menu & .SDF Import Workflow'
+    Add-SectionHeader $s9 4 6 'A. Excel [SMILES] Ribbon Tab & 3-Level Right-Click Menu Reference'
     $r9Headers = @('Ribbon Group', 'Exact Button / Menu Label', 'How to Access', 'Primary Action', 'Output / Export Options', 'Tips & Cross-App Notes')
     $r9Widths  = @(18, 28, 22, 34, 32, 42)
     $r9Rows = @(
         @('Insert Structure', 'Insert / Edit (SMILES)',     'Ribbon / Double-Click',       'Opens EPAM Ketcher 2D editor',                    'Inserts =SMILES2IMG or =KET2IMG',          'Double-click any molecule cell to edit in place'),
         @('Insert Structure', 'Insert / Edit (InChI)',      'Ribbon -> [SMILES]',          'Opens Ketcher / inserts IUPAC InChI formula',     'Inserts =INCHI2IMG(...)',                  'Best for regulatory & PubChem InChI tables'),
         @('Insert Structure', 'Insert / Edit (KET)',        'Ribbon -> [SMILES]',          'Inserts lossless KET reaction / canvas formula',  'Inserts =KET2IMG(...)',                    'Preserves reaction arrows, +, and labels'),
-        @('Insert Structure', '3D Structure (Mol*)',        'Ribbon -> [SMILES]',          'Opens Mol* 3D protein viewer (PDB / local file)', '3D Model (.glb) or Transparent 2D PNG',    'Try PDB IDs: 1CRN, 4HHB, 6LU7, 1BNA'),
-        @('Insert Structure', 'Paste Structure',            'Ribbon or Right-Click',       'Converts clipboard SMILES/InChI/KET/Name',        'Places structure directly on the sheet',   'Confirmation prompt guards ambiguous words/names'),
+        @('Insert Structure', '3D Structure (Mol*)',        'Ribbon -> [SMILES]',          'Opens Mol* 3D viewer (local .pdb/.cif offline)',  '3D Model (.glb) or Transparent 2D PNG',    'Toggle [Online Lookup: ON] to fetch 1CRN/4HHB/6LU7'),
+        @('Insert Structure', 'Paste Structure',            'Ribbon or Right-Click',       'Converts active cell, 1-col range, or clipboard', 'Writes formulas directly or in adjacent empty col', 'Select A2:A20 plain SMILES to batch-fill B2:B20'),
         @('Structure Tools',  'Copy SMILES / InChI / KET',  'Ribbon or Right-Click',       'Extracts exact identifier from selected cell',    'Plain text onto clipboard',                'Right-click -> Chemical Structure > ...'),
         @('Structure Tools',  'Copy SVG',                   'Ribbon or Right-Click',       'Copies lossless vector SVG graphics',             'Paste into Illustrator / Inkscape',        'Crisp at any poster/journal DPI'),
-        @('Structure Tools',  'Molecule Info',              'Ribbon or Right-Click',       'Inspects 12 descriptors + 2D preview dialog',     'Summary, 12-col TSV, List, Markdown, JSON','Double-click any row to copy single value'),
-        @('Structure Tools',  'Batch Style',                'Ribbon -> Batch Style',       'Batch restyle across selection or entire sheet',  'Color, ACS B&W, White BG, Dark Mode',      'Losslessly preserves hl:, num, stereo & rot*'),
-        @('Structure Tools',  'Import SDF',                 'Ribbon -> [Import SDF]',      'Imports V2000/V3000 .sdf into live formula sheet','11-col table (MW, LogP, TPSA, Fsp3, etc.)','Live Indigo descriptors refresh on edit'),
-        @('Diagnostics/About','Diagnostics, Docs & About',  'Ribbon -> [SMILES]',          'Inspects Indigo logs, opens /excel/ docs, updates', 'Logs, Online Docs, 3rd-party notices',   'Open Diagnostics on #VALUE!; Online Docs for guides')
+        @('Structure Tools',  'Molecule Info',              'Ribbon or Right-Click',       'Instant local 12 descriptors + 2D preview dialog','Summary, 12-col TSV, List, Markdown, JSON','Opt-in [Lookup Name on PubChem] when Online ON'),
+        @('Structure Tools',  'Batch Style',                'Ribbon -> Batch Style',       'Batch restyle across selection or entire sheet',  'Color, ACS B&W, White BG, Dark Mode',      'Preserves hl:, align:, bold/hd, num, stereo, rot*'),
+        @('Network',          'Online Lookup (Default OFF)','Ribbon -> [SMILES] Toggle',   'Gates PubChem, Mol* remote fetch & Update Check', 'OFF->ON auto-recalculates #N/A name cells','Synced across Office; lockable via SMILES2IMG_OFFLINE=1'),
+        @('Diagnostics/About','Diagnostics & About',        'Ribbon -> [SMILES]',          'Logs, Cache Rebuild, Docs, Network & Privacy tab','Parser log, Clear PubChem Cache, Licenses','About -> Network & Privacy for per-service toggles')
     )
     Add-StyledTable $s9 5 $r9Headers $r9Rows @{} 0x475569 $r9Widths 30 @(1,2,3,4,5,6) @()
 
@@ -805,10 +814,10 @@ try {
         @('SMILES Props (9)',     'SMILES2FORMULA',    '=SMILES2FORMULA(smiles)',                         'Text (String)',   'Offline',  'Hill molecular formula (e.g. C9H8O4)'),
         @('SMILES Props (9)',     'SMILES2MW',         '=SMILES2MW(smiles)',                              'Number (Double)', 'Offline',  'Average molecular weight (g/mol)'),
         @('SMILES Props (9)',     'SMILES2EXACTMASS',  '=SMILES2EXACTMASS(smiles)',                       'Number (Double)', 'Offline',  'Monoisotopic exact mass for HRMS (Da)'),
-        @('SMILES Props (9)',     'SMILES2LOGP',       '=SMILES2LOGP(smiles)',                            'Number (Double)', 'Offline',  'Indigo Wildman-Crippen octanol-water LogP'),
-        @('SMILES Props (9)',     'SMILES2TPSA',       '=SMILES2TPSA(smiles, [include_sp])',              'Number (Double)', 'Offline',  'Indigo Ertl TPSA (A^2; [include_sp]=TRUE for S/P)'),
+        @('SMILES Props (9)',     'SMILES2LOGP',       '=SMILES2LOGP(smiles)',                            'Number (Double)', 'Offline',  'RDKit Wildman-Crippen octanol-water LogP'),
+        @('SMILES Props (9)',     'SMILES2TPSA',       '=SMILES2TPSA(smiles, [include_sp])',              'Number (Double)', 'Offline',  'RDKit Ertl TPSA (A^2; [include_sp]=TRUE for S/P)'),
         @('SMILES Props (9)',     'SMILES2HEAVY',      '=SMILES2HEAVY(smiles)',                           'Number (Int)',    'Offline',  'Heavy (non-hydrogen) atom count'),
-        @('SMILES Props (9)',     'SMILES2RINGS',      '=SMILES2RINGS(smiles)',                           'Number (Int)',    'Offline',  'Total ring count (SSSR)'),
+        @('SMILES Props (9)',     'SMILES2RINGS',      '=SMILES2RINGS(smiles)',                           'Number (Int)',    'Offline',  'Total ring count (RDKit SymmSSSR)'),
         @('SMILES Props (9)',     'SMILES2AROMATIC',   '=SMILES2AROMATIC(smiles)',                        'Number (Int)',    'Offline',  'Aromatic ring count'),
         @('SMILES Props (9)',     'SMILES2FSP3',       '=SMILES2FSP3(smiles)',                            'Number (Double)', 'Offline',  'Fraction of sp3 carbons (0.00-1.00)'),
         @('SAR Search (3)',       'SMILES.MATCH',      '=SMILES.MATCH(targetSmiles, querySmarts)',        'Boolean',         'Offline',  'TRUE if SMILES target contains SMARTS/SMILES substructure'),
@@ -849,7 +858,7 @@ try {
     Add-SectionHeader $s9 69 6 'C. Built-In Troubleshooting Guide (#N/A, #VALUE!, #NAME? & Sharing Workbooks)'
     $trHeaders = @('Symptom / Code', 'Cause', 'Exact Fix', 'Notes', 'Applies To', 'Quick Check')
     $trRows = @(
-        @('#N/A (Missing)',   'Offline network, PubChem name missing, or uncomputable input', 'Check internet, name spelling, or single-molecule input', 'Cached locally up to 30 days', 'Name / Property UDFs', 'Normal for R-groups (*)'),
+        @('#N/A (Missing)',   'Online Lookup OFF (default) for unlisted name, R-group, or metal LogP/TPSA', 'Toggle Ribbon [SMILES] -> [Online Lookup] ON (auto-recalcs #N/A)', 'Built-in 115 compounds work offline; metal keeps MW/Formula', 'Name / Property UDFs', 'Check [Online Lookup] toggle'),
         @('#VALUE! (Error)',  'Invalid SMILES/InChI syntax or empty cell',    'Click Ribbon [SMILES] -> [Diagnostics]',      'Shows exact Indigo parser error',   'All UDFs',            'Check unclosed rings'),
         @('#NAME? (Missing)', 'Add-in not loaded or Excel 2016-2021',         'Re-run install.ps1 or append .FLOAT',         'See Tab 8 for .FLOAT formulas',     'Excel 2016-2021',     'File -> Options -> Add-ins'),
         @('Sharing .xlsx',  'Co-author on macOS or PC without add-in',      'Cached PNG images & values stay visible',     'Avoid Ctrl+Alt+F9 without add-in',  'All Excel versions',  'Export PDF for lock')

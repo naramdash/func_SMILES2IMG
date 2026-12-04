@@ -8,7 +8,7 @@ Instead of copy-pasting static screenshots from external drawing tools, write si
 
 | Office App | What You Can Do | Guide |
 | :--- | :--- | :--- |
-| <AppBadge app="excel" /> | Render compound names, CAS numbers, SMILES, or InChI into live in-cell 2D structures (`=SMILES2IMG`, `=NAME2IMG`), run 49 property, 3D complexity, conversion, and SAR formulas across tables, and import `.sdf` files. | <span class="s2i-nowrap">[Overview →](/excel/)</span> |
+| <AppBadge app="excel" /> | Render compound names, CAS numbers, SMILES, or InChI into live in-cell 2D structures (`=SMILES2IMG`, `=NAME2IMG`), and run 49 property, 3D complexity, conversion, and SAR formulas across tables. | <span class="s2i-nowrap">[Overview →](/excel/)</span> |
 | <AppBadge app="word" /> | Insert crisp inline structures into manuscripts and fixed-width SAR tables, copy descriptors cleanly via `Molecule Info`, switch the whole document to ACS B&W, and copy lossless Vector SVG. | <span class="s2i-nowrap">[Overview →](/word/)</span> |
 | <AppBadge app="powerpoint" /> | Convert slide textboxes into transparent dark-mode structures, embed 360°-rotatable 3D proteins (`.glb`), and switch deck themes with `Batch Style`. | <span class="s2i-nowrap">[Overview →](/powerpoint/)</span> |
 
@@ -30,15 +30,19 @@ All three apps include the built-in offline **[Ketcher 2D](/editor/)** sketcher 
 | **3D Macromolecules** | **Built-in Mol\* (rotatable `.glb` 3D models & 2D PNG)** | Requires separate 3D software | Not supported |
 | **Installation Rights** | **No Admin rights needed** (per-user PowerShell setup) | Requires Admin installer & license activation | Requires setup wizard |
 
-## Local-First Privacy & Cross-Platform Sharing {#privacy}
+## Local-First Privacy, Offline-by-Default & Sharing {#privacy}
 
-### Local Execution vs. Optional Network Calls
-Core 2D rendering (**EPAM Indigo**), 2D sketching (**EPAM Ketcher**), 3D viewer runtime (**Mol\***), all physicochemical/3D/SAR calculations, `.sdf` import, Batch Style, and SVG copy run **locally on your PC** without uploading your structures.
+### Offline-by-Default Protection & `Online Lookup` Toggle
+Core physicochemical/3D/SAR/InChI calculations (**native Clang RDKit `2026.09.3`**), 2D rendering (**EPAM Indigo `1.49.0`**), 2D sketching (**EPAM Ketcher**), the 3D viewer runtime (**Mol\***), the built-in 115-compound offline catalog, Batch Style, and SVG copy run **100% locally on your PC**.
 
-Internet access is used **only when you explicitly invoke** one of these optional features:
-1. **PubChem Name / CAS Lookup:** Resolving an uncached compound name or CAS number (`=NAME2IMG`, `=NAME2SMILES`, `=SMILES2NAME`, or Substance Name in `Molecule Info`) queries PubChem once and caches the result locally on disk.
-2. **RCSB PDB Fetch in Mol\*:** Downloading a public 3D structure by 4-letter PDB code (`1CRN`, `6LU7`, etc.) fetches from RCSB PDB / PDBe (opening local `.pdb`/`.cif` files works offline).
-3. **Updates & Online Installer:** Clicking **`[Check for Updates]`** in `About` or running `install.ps1` connects to GitHub Releases.
+To protect proprietary structures and intellectual property, **`[Online Lookup]` defaults to `OFF` (Offline Mode)** across Excel, Word, and PowerPoint:
+* **Zero Background Uploads:** While `Online Lookup` is `OFF`, all external network requests are blocked—including a real-time Chromium WebView2 `403` firewall inside Mol\* and Ketcher.
+* **Explicit Opt-In (`Molecule Info`):** Opening **`Molecule Info`** always displays local descriptors, built-in catalog names, and local 30-day cached names in `< 100 ms` without transmitting SMILES. Clicking **`[Lookup Name on PubChem]`** inside the dialog queries PubChem only when `Online Lookup` is enabled.
+* **Toggle On Demand:** Click **`[SMILES]` ➔ `[Online Lookup]`** on the ribbon (synced live across running Excel, Word, and PowerPoint windows) or configure per-service checkboxes and **`[Clear Local PubChem Cache]`** under **`About func_SMILES2IMG` ➔ `Network & Privacy`** to enable any of these 3 optional online services:
+  1. **PubChem Name / CAS & RCSB Metadata Lookup:** Resolves unlisted compound names/CAS (`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`) with automatic 4 req/s throttling, `503`/`429` retry backoff, and 30-day local disk caching. In Excel, switching `Online Lookup` from `OFF` to `ON` **automatically recalculates `#N/A` name-lookup formula cells** on the active sheet.
+  2. **Mol\* Remote 3D Fetch:** Downloads public crystal/AlphaFold structures by 4-letter PDB code (`1CRN`, `4HHB`, `6LU7`, etc.) from RCSB PDB / PDBe / AlphaFold *(local `.pdb`/`.cif`/`.sdf` files always open offline)*.
+  3. **GitHub Update Check:** Clicking **`[Check for Updates]`** in `About` checks GitHub Releases.
+* **Enterprise IT Hard Lock:** Organizations can permanently lock external lookups off (disabling the ribbon toggle across all 3 Office apps) by setting environment variable **`SMILES2IMG_OFFLINE=1`** or Windows Group Policy registry **`HKLM\SOFTWARE\Policies\func_SMILES2IMG\OfflineOnly = 1`** (or `HKCU`).
 
 ### Viewing Documents Without the Add-In (Mac & Colleagues)
 * **Word (`.docx`) & PowerPoint (`.pptx`):** 2D structures are saved as standard high-DPI PNG images and 3D proteins as standard `.glb` 3D models—anyone on Windows, **macOS**, iPad, or Office for the Web can view, print, and export to PDF without installing the add-in.

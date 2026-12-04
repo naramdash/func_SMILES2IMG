@@ -75,17 +75,30 @@ internal static class AuthoritativeChemistryData
     internal const double Mass81Br = 80.9162897;
 
     private static readonly Regex FormulaTokenRegex = new(@"([A-Z][a-z]?)(\d*)", RegexOptions.Compiled);
+    private static readonly Regex ChargeSuffixRegex = new(@"([+-])(\d*)$", RegexOptions.Compiled);
+    private const double ElectronMassDa = 0.000548579909;
 
     /// <summary>
-    /// Computes independent first-principles average MW (IUPAC 2021) and monoisotopic exact mass (AME 2020)
-    /// directly from a Hill chemical formula string (completely independent of EPAM Indigo).
+    /// Computes independent first-principles average MW (IUPAC 2021) and monoisotopic exact mass (AME 2020,
+    /// including electron-mass correction on charged ions) directly from a Hill chemical formula string.
     /// </summary>
     internal static (double AverageMw, double MonoisotopicMass) ComputeTheoreticalMassFromFormula(string hillFormula)
     {
+        int netCharge = 0;
+        string body = hillFormula;
+        var cm = ChargeSuffixRegex.Match(hillFormula);
+        if (cm.Success)
+        {
+            int sign = cm.Groups[1].Value == "+" ? 1 : -1;
+            int mag = string.IsNullOrEmpty(cm.Groups[2].Value) ? 1 : int.Parse(cm.Groups[2].Value, CultureInfo.InvariantCulture);
+            netCharge = sign * mag;
+            body = hillFormula.Substring(0, cm.Index);
+        }
+
         double avg = 0.0;
         double mono = 0.0;
         int parsedLength = 0;
-        foreach (Match m in FormulaTokenRegex.Matches(hillFormula))
+        foreach (Match m in FormulaTokenRegex.Matches(body))
         {
             string elem = m.Groups[1].Value;
             int count = string.IsNullOrEmpty(m.Groups[2].Value) ? 1 : int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
@@ -95,8 +108,9 @@ internal static class AuthoritativeChemistryData
             avg += aw * count;
             mono += mm * count;
         }
-        if (parsedLength != hillFormula.Length)
+        if (parsedLength != body.Length)
             throw new InvalidOperationException($"Formula '{hillFormula}' could not be completely tokenized.");
+        mono -= netCharge * ElectronMassDa;
         return (avg, mono);
     }
 
@@ -204,7 +218,7 @@ internal static class AuthoritativeChemistryData
         new("Norepinephrine",    "Drug", "NC[C@H](O)c1ccc(O)c(O)c1",                "C8H11NO3",   12,  1, 1, 2, 8,  86.71,  86.71, "SFLSHLFXELFNJZ-QMMMGPOBSA-N", "51-41-2"),
         new("GABA",              "Drug", "NCCCC(=O)O",                              "C4H9NO2",     7,  0, 0, 3, 4,  63.32,  63.32, "BTCSSZJGUNDROE-UHFFFAOYSA-N", "56-12-2"),
         new("Histamine",         "Drug", "NCCc1c[nH]cn1",                           "C5H9N3",      8,  1, 1, 2, 5,  54.70,  54.70, "NTYJJOPFIAHURM-UHFFFAOYSA-N", "51-45-6"),
-        new("Acetylcholine",     "Drug", "CC(=O)OCC[N+](C)(C)C",                    "C7H16NO2",   10,  0, 0, 6, 7,  26.30,  26.30, "OIPILFWXSMYKGL-UHFFFAOYSA-N", null, false),
+        new("Acetylcholine",     "Drug", "CC(=O)OCC[N+](C)(C)C",                    "C7H16NO2+",  10,  0, 0, 6, 7,  26.30,  26.30, "OIPILFWXSMYKGL-UHFFFAOYSA-N", null, false),
         new("Metformin",         "Drug", "CN(C)C(=N)NC(=N)N",                       "C4H11N5",     9,  0, 0, 2, 4,  88.99,  88.99, "XZWYZXLIPXDOLR-UHFFFAOYSA-N", "657-24-9"),
         new("Atorvastatin",      "Drug", "CC(C)c1c(C(=O)Nc2ccccc2)c(c(n1CC[C@@H](C[C@@H](CC(=O)O)O)O)c3ccc(F)cc3)c4ccccc4", "C33H35FN2O5", 41, 4, 4, 9, 33, 111.79, 111.79, "XUKUURHRXDUEBC-SVBPBHIXSA-N", "134523-00-5"),
         new("Warfarin",          "Drug", "CC(=O)CC(c1ccccc1)c1c(O)c2ccccc2oc1=O",   "C19H16O4",   23,  3, 3, 3, 19, 67.51,  67.51, "PJVWKTKQMONHTI-UHFFFAOYSA-N", "81-81-2"),
@@ -216,17 +230,17 @@ internal static class AuthoritativeChemistryData
         new("Ciprofloxacin",     "Drug", "O=C(O)c1cn(C2CC2)c2cc(N3CCNCC3)c(F)cc2c1=O", "C17H18FN3O3", 24, 4, 2, 7, 17, 74.57, 74.57, "MYSWGUAQZAJSOK-UHFFFAOYSA-N", "85721-33-1"),
         new("Sulfamethoxazole",  "Drug", "Cc1cc(NS(=O)(=O)c2ccc(N)cc2)no1",         "C10H11N3O3S", 17, 2, 2, 1, 10, 98.20, 106.58, "JLKIGFTWXXRPMT-UHFFFAOYSA-N", "723-46-6"),
         new("Trimethoprim",      "Drug", "COc1cc(Cc2cnc(N)nc2N)cc(OC)c1OC",         "C14H18N4O3", 21,  2, 2, 4, 14, 105.51, 105.51, "IEDVJHCEMCRBQM-UHFFFAOYSA-N", "738-70-5"),
-        new("Zidovudine",        "Drug", "Cc1cn([C@H]2C[C@H](N=[N+]=[N-])[C@@H](CO)O2)c(=O)[nH]c1=O", "C10H13N5O4", 19, 2, 1, 6, 10, 96.70, 96.70, null, "30516-87-1", false),
+        new("Zidovudine",        "Drug", "Cc1cn([C@H]2C[C@H](N=[N+]=[N-])[C@@H](CO)O2)c(=O)[nH]c1=O", "C10H13N5O4", 19, 2, 1, 6, 10, 133.08, 133.08, null, "30516-87-1", false),
         new("Bortezomib",        "Drug", "CC(C)C[C@H](NC(=O)[C@H](Cc1ccccc1)NC(=O)c1cnccn1)B(O)O", "C19H25BN4O4", 28, 2, 2, 7, 19, 124.44, 124.44, "GXJABQQUPOEUTA-RDJZCZTQSA-N", "179324-69-7"),
         new("Morphine",          "Drug", "CN1CC[C@]23[C@@H]4Oc5c3c(C[C@@H]1[C@@H]2C=C[C@@H]4O)ccc5O", "C17H19NO3", 21, 5, 1, 9, 17, 52.93, 52.93, "BQJCRHHNABKAKU-ORWBNGGBSA-N", "57-27-2"),
         new("Codeine",           "Drug", "COc1ccc2c3c1O[C@H]1[C@@H](O)C=C[C@H]4[C@@H](C2)N(C)CC[C@]314", "C18H21NO3", 22, 5, 1, 10, 18, 41.93, 41.93, "OROGSEYTTFOCAN-DNJOTXNNSA-N", "76-57-3"),
-        new("Artemisinin",       "Drug", "C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@]23OO4", "C15H22O5", 20, 4, 0, 14, 15, 53.99, 53.99, "BLUAFEHZUWYNDE-GZEPNZDPSA-N", "63968-64-9"),
+        new("Artemisinin",       "Drug", "C[C@@H]1CC[C@H]2[C@@H](C)C(=O)O[C@@H]3O[C@@]4(C)CC[C@@H]1[C@]23OO4", "C15H22O5", 20, 5, 0, 14, 15, 53.99, 53.99, "BLUAFEHZUWYNDE-GZEPNZDPSA-N", "63968-64-9"),
         new("Cholesterol",       "Drug", "C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C@@H](C4)O)C)C", "C27H46O", 28, 4, 0, 25, 27, 20.23, 20.23, "HVYWMOMLDIMFJA-DPAQBDIFSA-N", "57-88-5"),
         new("Paclitaxel",        "Drug", "CC1=C2[C@@]([C@]([C@H]([C@@H]3[C@]4([C@H](OC4)C[C@@H]([C@]3(C(=O)[C@@H]2OC(=O)C)C)O)OC(=O)C)OC(=O)c5ccccc5)(C[C@@H]1OC(=O)[C@H](O)[C@@H](NC(=O)c6ccccc6)c7ccccc7)O)(C)C", "C47H51NO14", 62, 7, 3, 21, 47, 221.29, 221.29, "RCINICONZNJXQF-MZXODVADSA-N", "33069-62-4"),
         new("Cyclosporine A",    "Drug", @"CC[C@@H]1NC(=O)[C@H]([C@H](O)[C@H](C)C\C=C\C)N(C)C(=O)[C@H](C(C)C)N(C)C(=O)[C@H](CC(C)C)N(C)C(=O)[C@H](CC(C)C)N(C)C(=O)[C@H](C)NC(=O)[C@H](C)NC(=O)[C@H](CC(C)C)N(C)C(=O)[C@@H](NC(=O)[C@H](CC(C)C)N(C)C(=O)CN(C)C1=O)C(C)C", "C62H111N11O12", 85, 1, 0, 49, 62, 278.80, 278.80, "PMATZTZNYRCHOR-RCAXAPJVSA-N", "59865-13-3"),
 
         // ================= Solvents, Acids, Sugars & Lab Reagents =================
-        new("Water",             "Solvent", "O",                                    "H2O",         1,  0, 0, 0, 0,   0.00,   0.00, "XLYOFNOQVPJJNP-UHFFFAOYSA-N", "7732-18-5"),
+        new("Water",             "Solvent", "O",                                    "H2O",         1,  0, 0, 0, 0,  31.50,  31.50, "XLYOFNOQVPJJNP-UHFFFAOYSA-N", "7732-18-5"),
         new("Methanol",          "Solvent", "CO",                                   "CH4O",        2,  0, 0, 1, 1,  20.23,  20.23, "OKKJLVBELUTLKV-UHFFFAOYSA-N", "67-56-1"),
         new("Ethanol",           "Solvent", "CCO",                                  "C2H6O",       3,  0, 0, 2, 2,  20.23,  20.23, "LFQSCWFLJHTTHZ-UHFFFAOYSA-N", "64-17-5"),
         new("Isopropanol",       "Solvent", "CC(C)O",                               "C3H8O",       4,  0, 0, 3, 3,  20.23,  20.23, "KFZMGEQAYNKOFK-UHFFFAOYSA-N", "67-63-0"),
@@ -276,8 +290,8 @@ internal static class AuthoritativeChemistryData
         new("Anthracene",        "Aromatic",    "c1ccc2cc3ccccc3cc2c1",             "C14H10",     14,  3, 3, 0, 14,  0.00,   0.00, "MWPLVEDNUUSJAV-UHFFFAOYSA-N", "120-12-7"),
         new("Biphenyl",          "Aromatic",    "c1ccc(-c2ccccc2)cc1",              "C12H10",     12,  2, 2, 0, 12,  0.00,   0.00, "ZUOUZKKEUPVFJK-UHFFFAOYSA-N", "92-52-4"),
         new("Cyclopropane",      "Cage",        "C1CC1",                            "C3H6",        3,  1, 0, 3, 3,   0.00,   0.00, "LVZWSLJZHVFIQJ-UHFFFAOYSA-N", "75-19-4"),
-        new("Adamantane",        "Cage",        "C1C2CC3CC1CC(C2)C3",               "C10H16",     10,  3, 0, 10, 10, 0.00,   0.00, "ORILYTVJVMAKLC-UHFFFAOYSA-N", "281-23-2"),
-        new("Cubane",            "Cage",        "C12C3C4C1C5C2C3C45",               "C8H8",        8,  5, 0, 8, 8,   0.00,   0.00, "TXWRERCHRDBNLG-UHFFFAOYSA-N", "277-10-1"),
+        new("Adamantane",        "Cage",        "C1C2CC3CC1CC(C2)C3",               "C10H16",     10,  4, 0, 10, 10, 0.00,   0.00, "ORILYTVJVMAKLC-UHFFFAOYSA-N", "281-23-2"),
+        new("Cubane",            "Cage",        "C12C3C4C1C5C2C3C45",               "C8H8",        8,  6, 0, 8, 8,   0.00,   0.00, "TXWRERCHRDBNLG-UHFFFAOYSA-N", "277-10-1"),
         new("Spiro[4.5]decane",  "Cage",        "C1CCC2(C1)CCCCC2",                 "C10H18",     10,  2, 0, 10, 10, 0.00,   0.00, "CTDQAGUNKPRERK-UHFFFAOYSA-N", "176-63-6"),
         new("Maleic Acid (Z)",   "Stereo",      @"O=C(O)\C=C/C(=O)O",               "C4H4O4",      8,  0, 0, 0, 4,  74.60,  74.60, "VZCYOOQTPOCHFL-UPHRSURJSA-N", "110-16-7"),
         new("Fumaric Acid (E)",  "Stereo",      @"O=C(O)/C=C/C(=O)O",               "C4H4O4",      8,  0, 0, 0, 4,  74.60,  74.60, "VZCYOOQTPOCHFL-OWOJBTEDSA-N", "110-17-8"),
@@ -287,7 +301,7 @@ internal static class AuthoritativeChemistryData
         new("Phosphoric Acid",   "Inorganic",   "OP(=O)(O)O",                       "H3O4P",       5,  0, 0, 0, 0,  77.76,  87.57, "NBIIXXVUZAFLBC-UHFFFAOYSA-N", "7664-38-2"),
         new("Trimethylsilanol",  "Metalloid",   "C[Si](C)(C)O",                     "C3H10OSi",    5,  0, 0, 3, 3,  20.23,  20.23, "AAPLIUHOKVUFCC-UHFFFAOYSA-N", "1066-40-6"),
         new("Ebselen",           "Metalloid",   "O=c1c2ccccc2[se]n1-c1ccccc1",      "C13H9NOSe",  16,  3, 3, 0, 13, 22.00,  22.00, null, "60940-34-3", false),
-        new("TEMPO",             "Radical",     "CC1(C)CCCC(C)(C)N1[O]",            "C9H18NO",    11,  1, 0, 9, 9,   3.24,   3.24, "QYTDEUPAUMOIOP-UHFFFAOYSA-N", "2564-83-2"),
+        new("TEMPO",             "Radical",     "CC1(C)CCCC(C)(C)N1[O]",            "C9H18NO",    11,  1, 0, 9, 9,  23.14,  23.14, "QYTDEUPAUMOIOP-UHFFFAOYSA-N", "2564-83-2"),
         new("Sodium Chloride",   "Salt",        "[Na+].[Cl-]",                      "ClNa",        2,  0, 0, 0, 0,   0.00,   0.00, "FAPWRFPIFSIZLT-UHFFFAOYSA-M", "7647-14-5"),
         new("Sodium Acetate",    "Salt",        "[Na+].CC(=O)[O-]",                 "C2H3NaO2",    5,  0, 0, 1, 2,  40.13,  40.13, "VMHLLURERBWHNL-UHFFFAOYSA-M", "127-09-3", false),
         new("Metformin HCl",     "Salt",        "CN(C)C(=N)NC(=N)N.Cl",             "C4H12ClN5",  10,  0, 0, 2, 4,  88.99,  88.99, "OETHQSJEHLVLGH-UHFFFAOYSA-N", "1115-70-4"),

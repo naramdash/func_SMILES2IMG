@@ -21,4 +21,4 @@ How `.docx`, `.pptx`, and `.xlsx` files created with **`func_SMILES2IMG`** behav
 ## Related Troubleshooting
 
 - [**Word Double-Click Editing**](/word/troubleshooting/double-click) — How Alt Text metadata preserves editability across shared Word & PPT files.
-- [**Frequently Asked Questions (FAQ)**](/guide/faq) — ACS B&W styling, lossless SVG export, .sdf database files, and updates.
+- [**Frequently Asked Questions (FAQ)**](/guide/faq) — ACS B&W styling, lossless SVG export, property tables, and updates.

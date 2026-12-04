@@ -11,16 +11,16 @@ Complete command reference for the Excel **`[SMILES]`** ribbon tab, the 3-level 
 | **Insert Structure** | `Insert / Edit (SMILES)` | Opens Ketcher 2D and writes `=SMILES2IMG("...")` (or `=KET2IMG` for reactions) into the active cell |
 | | `Insert / Edit (InChI)` | Opens Ketcher 2D and writes `=INCHI2IMG("...")` into the active cell |
 | | `Insert / Edit (KET)` | Opens Ketcher 2D and writes lossless `=KET2IMG("...")` JSON into the active cell |
-| | `3D Structure (Mol*)` | Opens Mol\* 3D (auto-loads any 4-character PDB ID in the active cell) to insert a `.glb` 3D model or `.png` picture |
-| | `Paste Structure` | Converts explicit SMILES/InChI/KET/CAS inputs to formula cells; prompts for confirmation on ambiguous short tokens or compound names |
+| | `3D Structure (Mol*)` | Opens Mol\* 3D (loads local `.pdb`/`.cif` offline; when `Online Lookup` is `ON`, auto-loads any 4-character PDB ID in the active cell) to insert a `.glb` 3D model or `.png` picture |
+| | `Paste Structure` | Converts active-cell plain text first (falling back to clipboard), supports multi-row 1-column batch formula insertion into an empty adjacent column, and offers a 1-click prompt to enable `Online Lookup` if an unlisted chemical name is pasted while offline |
 | **Structure Tools** | `Copy SMILES` / `Copy InChI` / `Copy KET` | Extracts canonical SMILES, IUPAC InChI, or KET JSON from the selected formula cell or picture |
 | | `Copy SVG` | Copies lossless vector SVG graphics + XML text to the clipboard for Illustrator, Inkscape, or Office |
-| | `Molecule Info` | Copies individual properties, 12-column TSV/Markdown/Multi-Line summaries, or opens the detailed Molecule Info dialog |
-| | `Batch Style` | Losslessly updates `Standard Color`, `Publication B&W`, `White Background`, or `Dark Mode` while preserving `hl:`, `num`, `stereo`, and `rot90` |
-| | `Import SDF` | Imports an MDL `.sdf` / `.mol` file into a formatted 11-column live formula worksheet |
-| **Diagnostics** | `Diagnostics` | Opens the EPAM Indigo parser log window to inspect exact chemical syntax errors behind `#VALUE!` cells |
+| | `Molecule Info` | Copies individual properties, 12-column TSV/Markdown/Multi-Line summaries, or opens the instant local Molecule Info dialog (with explicit opt-in `[Lookup Name on PubChem]`, SVG/PNG preview copy & salt notice) |
+| | `Batch Style` | Losslessly updates `Standard Color`, `Publication B&W`, `White Background`, or `Dark Mode` while preserving `hl:`, `align:`, `thin`/`bold`/`hd`, `num`, `stereo`, and rotations |
+| **Diagnostics** | `Diagnostics` *(Menu)* | **`Show Diagnostics Log`** opens the parser & offline-policy diagnostics log window; **`Reset & Rebuild Image Cache`** clears and regenerates the workbook's hidden in-cell image store |
+| **Network** | `Online Lookup` *(Toggle, default `OFF`)* | Controls external PubChem, Mol\* remote PDB/AlphaFold, and GitHub update requests live across Excel, Word, and PowerPoint. Switching `OFF ➔ ON` automatically clears negative caches and recalculates `#N/A` name-lookup formulas on the active sheet *(locked `OFF` when `SMILES2IMG_OFFLINE=1` or GPO is set)* |
 | **About** | `Online Docs` | Opens the official Excel documentation portal (`/excel/`) in your web browser |
-| | `About func_SMILES2IMG` | Displays installed version, embedded engine versions, open-source licenses, and update check |
+| | `About func_SMILES2IMG` | Displays installed version, embedded engine versions, open-source licenses, **`Network & Privacy`** granular settings + `[Clear Local PubChem Cache]`, and update check |
 
 ## 2. Right-Click Context Menus (4 Targets)
 
@@ -37,5 +37,4 @@ When a cell formula returns `#VALUE!`, click **`[SMILES]` ➔ `[Diagnostics]`** 
 ## Related Guides
 
 - [**Batch Style, TSV, 3D**](/excel/tools-export) — Practical workflows for lossless sheet styling, 12-column TSV copy, and 3D PDB models
-- [**SDF Import**](/excel/sdf) — 11-column `.sdf` worksheet import into live Excel formulas
 - [**Formula Errors**](/excel/troubleshooting/formula-errors) — Troubleshooting guide for `#NAME?`, `#VALUE!`, and `#N/A` codes

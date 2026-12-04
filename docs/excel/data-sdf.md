@@ -17,7 +17,7 @@ Standardize and deduplicate chemical identifiers across **Name**, **CAS Registry
 
 ## 1. Cross-Notation Conversion Functions
 
-Every identifier conversion returns a native Excel text `String` (`*2NAME` resolves via offline catalog + cached PubChem lookup; SMILES/InChI/KET structural conversions compute offline):
+Every identifier conversion returns a native Excel text `String` (structural conversions between SMILES, InChI, KET, and InChIKey run **100% offline**; `NAME2SMILES` and `*2NAME` resolve the built-in 115-compound catalog + 30-day local cache offline, and query PubChem when **`[SMILES]` ➔ `[Online Lookup]`** is `ON`):
 
 | Conversion Direction | Excel Formula | Example Output (`Aspirin`) |
 | :--- | :--- | :--- |
@@ -43,5 +43,4 @@ Add a canonical helper column using `=SMILES2INCHIKEY(B2)`—because the 27-char
 ## Related Guides
 
 - [**Substructure Search**](/excel/sar) — Screen scaffolds with `=SMILES.MATCH`, `=INCHI.MATCH`, and `=KET.MATCH` (`TRUE`/`FALSE`)
-- [**SDF Import**](/excel/sdf) — Import external `.sdf`/`.mol` libraries into an 11-column live worksheet
 - [**All 49 Functions**](/excel/formulas) — Full parameter catalog across all 49 Excel functions

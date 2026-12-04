@@ -43,8 +43,8 @@ public static class NativeIndigo
             var targetDir = GetOrExtractNativeDirectory(fallbackDirectory);
 
             var dllsToLoad = Environment.Is64BitProcess
-                ? new[] { "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "indigo.dll", "indigo-renderer.dll", "indigo-inchi.dll" }
-                : new[] { "vcruntime140.dll", "msvcp140.dll", "indigo.dll", "indigo-renderer.dll", "indigo-inchi.dll" };
+                ? new[] { "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "indigo.dll", "indigo-renderer.dll", "indigo-inchi.dll", "smiles2img_rdkit.dll" }
+                : new[] { "vcruntime140.dll", "msvcp140.dll", "indigo.dll", "indigo-renderer.dll", "indigo-inchi.dll", "smiles2img_rdkit.dll" };
 
             foreach (var name in dllsToLoad)
             {
@@ -56,8 +56,9 @@ public static class NativeIndigo
                     LoadLibrary(path) == IntPtr.Zero)
                 {
                     var error = Marshal.GetLastWin32Error();
-                    if (name.StartsWith("indigo", StringComparison.OrdinalIgnoreCase))
-                        throw new Win32Exception(error, "Cannot load Indigo native library: " + path);
+                    if (name.StartsWith("indigo", StringComparison.OrdinalIgnoreCase) ||
+                        name.Equals("smiles2img_rdkit.dll", StringComparison.OrdinalIgnoreCase))
+                        throw new Win32Exception(error, "Cannot load native cheminformatics library: " + path);
                 }
             }
 
@@ -101,6 +102,11 @@ public static class NativeIndigo
             }
         }
 
+        return GetOrExtractCachedBundleDirectory();
+    }
+
+    internal static string GetOrExtractCachedBundleDirectory()
+    {
         var bitness = Environment.Is64BitProcess ? "x64" : "x86";
         var assembly = typeof(NativeIndigo).Assembly;
         var prefix = "Smiles2Img.Native." + bitness + ".";
@@ -114,7 +120,8 @@ public static class NativeIndigo
         if (File.Exists(markerFile) &&
             File.Exists(Path.Combine(cacheDir, "indigo.dll")) &&
             File.Exists(Path.Combine(cacheDir, "indigo-renderer.dll")) &&
-            File.Exists(Path.Combine(cacheDir, "indigo-inchi.dll")))
+            File.Exists(Path.Combine(cacheDir, "indigo-inchi.dll")) &&
+            File.Exists(Path.Combine(cacheDir, "smiles2img_rdkit.dll")))
         {
             return cacheDir;
         }

@@ -7,7 +7,7 @@ Explore 6 practical ways **`func_SMILES2IMG`** turns Microsoft Excel into a self
 | [**1. Synthesis ELN & Stoichiometry**](#synthesis-eln) | Auto-fill SMILES, structures, MW, and mg weights from names or CAS | `=NAME2SMILES`, `=SMILES2MW` |
 | [**2. Hit-to-Lead SAR Triage**](#sar-triage) | Highlight query scaffolds and screen transparent ADME thresholds live | `=SMILES.MATCH`, `"hl:"` |
 | [**3. Reagent & Library Deduplication**](#deduplication) | Normalize vendor SMILES variations into `InChIKey` for `COUNTIF` & `XLOOKUP` | `=SMILES2INCHIKEY` |
-| [**4. SDF Import & Office Handoff**](#sdf-handoff) | Convert `.sdf` files to 11-column live tables and reuse schemes in Word/PPT | `[Import SDF]`, `[Batch Style]` |
+| [**4. Batch Style & Office Handoff**](#office-handoff) | Restyle screened tables in one click and reuse structures in Word/PPT | `[Batch Style]`, `[Copy SVG]` |
 | [**5. R-Group Analog Enumeration**](#rgroup-enumeration) | Swap R-groups with `SUBSTITUTE` and preview analog structures & properties offline | `=SUBSTITUTE`, `=SMILES2IMG` |
 | [**6. Dynamic Lead Comparison & FILTER**](#dynamic-comparison) | Compare in-cell structure images dynamically via `XLOOKUP` and `FILTER` (365+) | `=XLOOKUP`, `=FILTER` |
 
@@ -84,19 +84,19 @@ Chemical vendors and papers often write the exact same molecule with different S
 
 ---
 
-## 4. SDF Import & Office Handoff {#sdf-handoff}
+## 4. Batch Style & Office Handoff {#office-handoff}
 
-Import `.sdf` screening libraries exported from RDKit, KNIME, DataWarrior, or PubChem into a live formula sheet, triage hits, and transfer publication-ready structures directly to Word and PowerPoint without redrawing.
+Normalize screened compound sheets to journal or dark-mode themes in one click, then transfer publication-ready structures and property summaries directly to Word and PowerPoint without redrawing.
 
-<FeatureMedia id="excel-sdf-workflow" />
+<FeatureMedia id="excel-ribbon-tools" />
 
-1. **11-Column Import:** Click **`[SMILES]` ➔ `[Import SDF]`** to generate formatted rows with `Name`, `Structure`, `SMILES`, `Formula`, `MW (g/mol)`, `Exact Mass`, `LogP`, `TPSA`, `Rings`, `Aromatic Rings`, and `Fsp3`.
-2. **Batch Restyle:** Filter down to top hits and run **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** (or `Dark Mode`).
+1. **Batch Restyle:** Filter down to top hits and run **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** (or `Dark Mode`) while preserving `hl:`, `num`, `stereo`, and rotations.
+2. **Copy Properties & Vector SVG:** Right-click any molecule cell ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** for a 12-column TSV/Markdown summary, or **`Copy Vector SVG`** for Illustrator/Inkscape.
 3. **Hand Off Without Redrawing:**
    - **To Word:** Copy filtered table rows into Word, or click **`[Copy SMILES]`** / **`[Copy KET]`** and run **`[Paste Structure]`** ([Word Use Cases](/word/use-cases)).
    - **To PowerPoint:** Paste hits onto slides with **`[Paste Structure]`**, then apply **`[Batch Style]` ➔ `[Dark Mode]`** ([PowerPoint Use Cases](/powerpoint/use-cases)).
 
-* **Next:** [**SDF Import**](/excel/sdf) · [**Batch Style, TSV, 3D**](/excel/tools-export) · Playbook **Tab 9**
+* **Next:** [**Batch Style, TSV, 3D**](/excel/tools-export) · [**Ribbon & Context Menus**](/excel/ribbon) · Playbook **Tab 9**
 
 ---
 

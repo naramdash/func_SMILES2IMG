@@ -63,6 +63,14 @@ function Get-1CrnPngBytes([IntPtr]$ownerHwnd) {
         $b = [System.IO.File]::ReadAllBytes($diskCache)
         if ($b.Length -gt 8000) { return ,$b }
     }
+    $samplePng = Join-Path $repoRoot 'output\samples\e2e_molstar_1crn.png'
+    if (Test-Path -LiteralPath $samplePng) {
+        $b = [System.IO.File]::ReadAllBytes($samplePng)
+        if ($b.Length -gt 8000) { return ,$b }
+    }
+    $wasOnline = [Smiles2Img.NetworkPolicyManager]::IsOnlineEnabled
+    if (-not $wasOnline) { [void][Smiles2Img.NetworkPolicyManager]::SetOnlineLookupEnabled($true) }
+    try {
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $form = New-Object Smiles2Img.MolstarForm('Word', '1CRN', $null)
         $form.AutoApplyAfterLoadForTest = $true
@@ -84,6 +92,9 @@ function Get-1CrnPngBytes([IntPtr]$ownerHwnd) {
         Start-Sleep -Milliseconds 500
     }
     throw 'Could not obtain live 1CRN PNG from MolstarForm.'
+    } finally {
+        if (-not $wasOnline) { [void][Smiles2Img.NetworkPolicyManager]::SetOnlineLookupEnabled($false) }
+    }
 }
 
 function Add-Para {
@@ -341,14 +352,14 @@ try {
     $bannerTbl.Borders.Enable = 0
     $bc = $bannerTbl.Cell(1, 1)
     $bc.Shading.BackgroundPatternColor = 0x6E760F # Deep Teal #0F766E (BGR)
-    $bc.TopPadding = 10; $bc.BottomPadding = 10; $bc.LeftPadding = 14; $bc.RightPadding = 14
+    $bc.TopPadding = 7; $bc.BottomPadding = 7; $bc.LeftPadding = 12; $bc.RightPadding = 12
     $bc.Range.Text = "func_SMILES2IMG v$addinVersion — Microsoft Word Interactive Playbook`rSelf-Contained Manuscript & Hands-On Workbook"
     $bc.Range.Font.Name = 'Segoe UI'
     $bc.Range.Font.Color = 0xFFFFFF
-    $bc.Range.Paragraphs.Item(1).Range.Font.Size = 16.5
+    $bc.Range.Paragraphs.Item(1).Range.Font.Size = 14.5
     $bc.Range.Paragraphs.Item(1).Range.Font.Bold = 1
-    $bc.Range.Paragraphs.Item(1).Format.SpaceAfter = 3
-    $bc.Range.Paragraphs.Item(2).Range.Font.Size = 10
+    $bc.Range.Paragraphs.Item(1).Format.SpaceAfter = 2
+    $bc.Range.Paragraphs.Item(2).Range.Font.Size = 9.5
     $bc.Range.Paragraphs.Item(2).Format.SpaceAfter = 0
 
     Add-Para $doc '' 2 $false $false 0x262626 0 2
@@ -357,25 +368,26 @@ try {
         '• Every chemical structure, reaction scheme, and 3D protein figure in this document was inserted using the real func_SMILES2IMG Word Add-in with live embedded metadata (Alt Text + CustomXMLParts).',
         '• Double-click ANY 2D structure or reaction scheme to reopen EPAM Ketcher 2D in place — edit bonds/arrows and press Ctrl+Enter without breaking paragraph layout or table column widths.',
         '• Try the hands-on exercise boxes in Chapters 1-5 to practice Paste Structure, Molecule Info table export, Mol* 3D proteins, Batch Style ACS B&W, and vector SVG copy.',
-        '• Local-First Privacy: 2D rendering, Ketcher 2D, reaction KET storage, SVG export, and all property calculations run offline. Only optional PubChem name lookup and RCSB PDB fetch use the network.'
+        '• Offline-by-Default (Online Lookup: OFF): RDKit 2026.09.3 descriptors, Indigo 2D rendering, Ketcher 2D, KET, SVG, 115-compound catalog, and local .pdb/.cif run offline (WebView2 403 firewall). Toggle [Online Lookup] ON for PubChem / RCSB.'
     ) 0x6E760F 0xF4FBF9
 
-    Add-ChapterHeading $doc '0.' 'Microsoft Word [SMILES] Ribbon & 3-Level Right-Click Menu Reference' $false
+    Add-ChapterHeading $doc '0.' 'Microsoft Word [SMILES] Ribbon & Right-Click Reference' $false
 
-    $ribbonHeaders = @('Ribbon Group / Menu', 'Command', 'How to Access', 'What It Does in Microsoft Word')
-    $ribbonWidths  = @(108, 126, 95, 175)
+    $ribbonHeaders = @('Ribbon Group', 'Command', 'How to Access', 'What It Does in Microsoft Word')
+    $ribbonWidths  = @(90, 114, 86, 214)
     $ribbonRows = @(
-        @('Insert Structure', 'Insert / Edit Structure', 'Ribbon / Double-Click', 'Opens EPAM Ketcher 2D to draw molecules or reaction schemes, or re-edit selected figure in place.'),
-        @('Insert Structure', '3D Structure (Mol*)',     'Ribbon -> [SMILES]',          'Opens Mol* 3D viewer to load PDB IDs (1CRN, 4HHB, 6LU7) or local .pdb/.cif files as 2D PNG or 3D GLB.'),
-        @('Insert Structure', 'Paste Structure',         'Ribbon or Right-Click',       'Converts selected text (SMILES, InChI, KET, or compound name) or clipboard into an inline structure.'),
-        @('Structure Tools',  'Copy SMILES / InChI / KET','Ribbon or Right-Click',      'Extracts the exact SMILES, IUPAC InChI, or lossless KET JSON from any selected structure picture.'),
-        @('Structure Tools',  'Copy SVG',                'Ribbon or Right-Click',       'Copies lossless vector SVG graphics directly to clipboard for Adobe Illustrator or Inkscape.'),
-                @('Structure Tools',  'Molecule Info',           'Ribbon or Right-Click',       'Displays 12 descriptors + 2D preview; copies Summary, 12-col TSV, Multi-Line List, Markdown, or JSON.'),
-        @('Structure Tools',  'Batch Style',             'Ribbon -> Batch Style',       'Document-wide restyle: Standard Color, Publication B&W (ACS), White Background, or Dark Mode.'),
-        @('Right-Click Menu', 'Chemical Structure > ...','Right-Click Text / Picture',  '3-level cascading menu exposing Insert/Edit, Mol* 3D, Paste Structure, Copy SVG, and Copy Molecule Info.'),
-        @('About',            'Online Docs · About',     'Ribbon -> [SMILES]',          'Online Docs opens /word/ guides in browser; About shows version, engines, licenses, and updates.')
+        @('Insert Structure', 'Insert / Edit Structure',   'Ribbon / Dbl-Click',     'Opens EPAM Ketcher 2D to draw molecules or reactions, or re-edit selected figure in place.'),
+        @('Insert Structure', '3D Structure (Mol*)',       'Ribbon -> [SMILES]',     'Opens Mol* 3D viewer (local .pdb/.cif offline; toggle [Online Lookup] ON for 1CRN/4HHB/6LU7).'),
+        @('Insert Structure', 'Paste Structure',           'Ribbon / Right-Click',   'Converts selected text (SMILES, InChI, KET, or compound name) or clipboard into an inline figure.'),
+        @('Structure Tools',  'Copy SMILES / InChI / KET', 'Ribbon / Right-Click',   'Extracts exact SMILES, IUPAC InChI, or lossless KET JSON from any selected structure picture.'),
+        @('Structure Tools',  'Copy SVG',                  'Ribbon / Right-Click',   'Copies lossless vector SVG graphics directly to clipboard for Adobe Illustrator or Inkscape.'),
+        @('Structure Tools',  'Molecule Info',             'Ribbon / Right-Click',   'Instant local 12 descriptors + 2D preview; opt-in [Lookup Name on PubChem]; TSV/MD/JSON copy.'),
+        @('Structure Tools',  'Batch Style',               'Ribbon -> Batch Style',  'Document-wide restyle: Standard Color, Publication B&W (ACS), White Background, or Dark Mode.'),
+        @('Network',          'Online Lookup (Default OFF)','Ribbon -> Toggle',      'Gates PubChem, Mol* remote PDB fetch & Update Check live across Office (Env/GPO lockable).'),
+        @('Right-Click Menu', 'Chemical Structure > ...',  'Right-Click Selection',  '3-level cascading menu exposing Insert/Edit, Mol* 3D, Paste Structure, Copy SVG, and Molecule Info.'),
+        @('About',            'Online Docs · About',       'Ribbon -> [SMILES]',     'Online Docs opens /word/ guides; About includes Network & Privacy settings + Clear PubChem Cache.')
     )
-    Add-StyledWordTable $doc $ribbonHeaders $ribbonRows $ribbonWidths 0x6E760F 8.5 2.5 | Out-Null
+    Add-StyledWordTable $doc $ribbonHeaders $ribbonRows $ribbonWidths 0x6E760F 8.2 2.0 | Out-Null
 
     # =========================================================================
     # PAGE 2: Chapter 1 — Inline Structures & Text-to-Structure Conversion
@@ -496,7 +508,7 @@ try {
     $molRows = @(
         @('2D Picture (PNG)',  'High-DPI PNG',  'Print journals, PDF manuscripts, Word reports',       'Choose BG: Transparent (or White) in Mol* top bar -> click Apply to Document.'),
         @('3D Model (GLB)',    'Embedded .glb', 'Interactive 360-degree review inside Word 2019+/365', 'Select 3D Model (GLB) in Mol* -> drag center 3D handle in Word to rotate freely.'),
-        @('Offline PDB / CIF', 'Local File',    'Firewalled labs blocking RCSB PDB / PDBe access',     'Click [Open File...] in Mol* toolbar to open local .pdb, .cif, .bcif, .sdf, or .mol2.')
+        @('Offline PDB / CIF', 'Local File',    'Default Offline Mode (Online Lookup OFF) or firewalled labs', 'Click [Open File...] in Mol* toolbar offline, or toggle [SMILES] -> [Online Lookup] ON for RCSB fetch.')
     )
     Add-StyledWordTable $doc $molHeaders $molRows $molWidths 0x475569 | Out-Null
 
@@ -521,9 +533,17 @@ try {
         @('Sharing .docx with macOS / co-authors without add-in', 'Word structures are stored as standard embedded PNG/GLB media.', 'Co-authors view and print every figure at full resolution with no add-in required. Chemical metadata stays safely preserved inside the file.'),
         @('Double-clicking a structure does not open Ketcher',    'Plain screenshot lacks Alt Text metadata, or Word COM add-in disabled.', 'Insert structures via [Insert / Edit Structure] or [Paste Structure]. Verify File -> Options -> Add-ins -> Manage: COM Add-ins -> func_SMILES2IMG is checked.'),
         @('Table columns shift after editing a structure',        'Word AutoFit to Contents dynamically resizes columns on replacement.', 'Right-click the table -> AutoFit -> Fixed Column Width so adjacent text columns remain locked.'),
-        @('Mol* cannot fetch PDB IDs behind corporate firewall',  'HTTPS requests to RCSB PDB / PDBe are blocked by network proxy.', 'Download the .pdb or .cif file manually and load it offline via [Open File...] in the Mol* toolbar.')
+        @('Mol* Fetch button is disabled / cannot fetch PDB',     'Online Lookup defaults to OFF (Offline Mode), or corporate proxy blocks RCSB.', 'Toggle [SMILES] -> [Online Lookup] ON to fetch public PDB IDs, or open local .pdb/.cif files offline via [Open File...].')
     )
     Add-StyledWordTable $doc $tsHeaders $tsRows $tsWidths 0x3B291E | Out-Null
+
+    # Verify exact 6-page pagination before saving
+    $doc.Repaginate()
+    $pageCount = [int]$doc.ComputeStatistics(2) # wdStatisticPages
+    Write-Host "  Total Pages      : $pageCount (expected 6)" -ForegroundColor Cyan
+    if ($pageCount -ne 6) {
+        throw "Word Playbook pagination mismatch: expected 6 pages, got $pageCount!"
+    }
 
     # Save DOCX & sync to docs/public/examples/
     Write-Host "`nSaving Word Playbook to: $targetFile" -ForegroundColor Cyan

@@ -23,14 +23,15 @@
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | **지용성 (LogP)** | `=SMILES2LOGP(A2)` | `=INCHI2LOGP(A2)` · `=KET2LOGP(A2)` | `Double` | `1.31` | Wildman-Crippen 옥탄올-물 분배계수 (`≤ 5.0`) |
 | **극성 표면적 (TPSA)** | `=SMILES2TPSA(A2, [S/P포함])` | `=INCHI2TPSA(A2, [S/P])` · `=KET2TPSA(A2, [S/P])` | `Double` | `63.60` | `≤ 140 Å²` 경구; `≤ 90 Å²` CNS BBB (`TRUE`는 S/P 원자 포함) |
-| **중원자 수 (Heavy Atoms)** | `=SMILES2HEAVY(A2)` | `=INCHI2HEAVY(A2)` · `=KET2HEAVY(A2)` | `Integer` | `13` | 수소를 제외한 비수소 원자 개수 (`countHeavyAtoms`) |
-| **전체 고리 수 (SSSR)** | `=SMILES2RINGS(A2)` | `=INCHI2RINGS(A2)` · `=KET2RINGS(A2)` | `Integer` | `1` | 분자 내 최소 고리 집합 전체 개수 |
-| **방향족 고리 수** | `=SMILES2AROMATIC(A2)` | `=INCHI2AROMATIC(A2)` · `=KET2AROMATIC(A2)` | `Integer` | `1` | **≤ 3** 권장 *(EPAM Indigo generic 모델 기준)* |
+| **중원자 수 (Heavy Atoms)** | `=SMILES2HEAVY(A2)` | `=INCHI2HEAVY(A2)` · `=KET2HEAVY(A2)` | `Integer` | `13` | 수소를 제외한 비수소 원자 개수 (`calcNumHeavyAtoms`) |
+| **전체 고리 수 (SymmSSSR)** | `=SMILES2RINGS(A2)` | `=INCHI2RINGS(A2)` · `=KET2RINGS(A2)` | `Integer` | `1` | RDKit 대칭 최소 고리 집합(SymmSSSR) 전체 개수 |
+| **방향족 고리 수** | `=SMILES2AROMATIC(A2)` | `=INCHI2AROMATIC(A2)` · `=KET2AROMATIC(A2)` | `Integer` | `1` | **≤ 3** 권장 *(RDKit 표준 방향족성 모델 기준)* |
 | **입체 탄소 비율 (Fsp³)** | `=SMILES2FSP3(A2)` | `=INCHI2FSP3(A2)` · `=KET2FSP3(A2)` | `Double` | `0.11` | **≥ 0.25** ("Escape from Flatland" `sp³ C / 전체 C`; 무탄소 물질은 `0.00`) |
 
-::: info 화학적 정확성 및 계산 규격 안내 (EPAM Indigo 엔진 기준)
-* **TPSA 모드 및 허용 인자:** 기본값 `=SMILES2TPSA(A2)` 는 Ertl 표준(N, O 원자만 포함, RDKit 기본값과 동일)을 따르며, 2번째 인수로 `TRUE`(또는 `1`, `"yes"`, `"sp"`, `"s"`, `"p"`, `"pubchem"`, `"all"`)를 주면 S, P 원자까지 포함해 PubChem 기준값과 맞출 수 있습니다 (`=SMILES2TPSA(A2, TRUE)`).
-* **전하 표기 · 호변이성질체 · 염 주의사항:** `LogP`와 `TPSA`는 양성자화/형식 전하 표기(예: 양성이온 vs 중성 아미노산, `[N+](=O)[O-]` vs `N(=O)=O`, `[S+]([O-])` vs `S=O`)와 표준 `InChI=1S` 이동 수소(mobile-H)의 아마이드/에놀 호변이성질체 재구성 여부에 민감합니다(정확한 호변이성질체 기준이 필요할 때는 `SMILES` 또는 `KET` 권장). 또한 염·짝이온이나 유기금속·무기물(`NaCl`, `Cisplatin` 등)은 그려진 전체 단편에 대해 Indigo Crippen fallback 계수가 계산되므로 실험 분배계수로 직접 해석하지 마세요.
+::: info 화학적 정확성 및 계산 규격 안내 (네이티브 Clang RDKit `2026.09.3` 엔진 기준)
+* **공식 RDKit 수치 일치:** 41개 물성·SMARTS·식별자 변환 함수는 LLVM Clang으로 정적 빌드한 공식 **RDKit `2026.09.3`** + **IUPAC InChI `1.07.3`** 엔진에서 실행되어 Python RDKit과 비트 수준으로 일치합니다(`KET` 입력도 MDL Molblock 브릿지를 통해 RDKit으로 전달되어 3종 표기법이 100% 일치합니다).
+* **TPSA 모드 및 허용 인자:** 기본값 `=SMILES2TPSA(A2)` 는 Ertl 표준(N, O 원자만 포함, `includeSandP=False`)을 따르며, 2번째 인수로 `TRUE`(또는 `1`, `"yes"`, `"sp"`, `"s"`, `"p"`, `"pubchem"`, `"all"`)를 주면 S, P 원자까지 포함해 PubChem 기준값과 맞출 수 있습니다 (`=SMILES2TPSA(A2, TRUE)`).
+* **전하 표기 · 호변이성질체 · 염 · 금속 착물 가드:** `LogP`와 `TPSA`는 양성자화/형식 전하 표기(예: 양성이온 vs 중성 아미노산, `[N+](=O)[O-]` vs `N(=O)=O`, `[S+]([O-])` vs `S=O`)와 표준 `InChI=1S` 이동 수소(mobile-H)의 아마이드/에놀 호변이성질체 재구성 여부에 민감합니다(정확한 호변이성질체 기준이 필요할 때는 `SMILES` 또는 `KET` 권장). 염·짝이온은 그려진 전체 단편 기준으로 계산되며 Molecule Info 창에 다성분 단편 안내가 표시됩니다. 또한 Wildman-Crippen `LogP` 및 Ertl `TPSA`는 유기분자 전용 모델이므로 **전이금속·란탄족·악티늄족**(`Z = 21~30, 39~48, 57~80, 89~112`, 예: Cisplatin, Ferrocene)이 포함된 착물은 부정확한 추정치 대신 의도적으로 **`#N/A`** 를 반환합니다(분자량·화학식·정밀질량은 정상 계산되며 유기 준금속 `B`, `Si`, `Se`는 계속 지원됩니다).
 * **모호한 HBD/HBA/Lipinski/카이랄 래퍼 미제공:** 툴킷마다 정의가 달라 불일치가 잦은 HBD/HBA/회전결합·블랙박스 `"PASS"`·명시 표기만 세는 카이랄 개수 대신, 분자량(`SMILES2MW`), `LogP`, `TPSA`, `Fsp3`, `Aromatic` 수치를 엑셀 `IF(AND(...))` 수식에 투명하게 조합해 사용하도록 설계했습니다.
 * **쿼리·반응식 가드:** R-기(`*`) 또는 반응식(`>>`)을 스칼라 지표 함수에 넣으면 모두 `#N/A`를 반환합니다.
 :::

@@ -4,7 +4,7 @@
 
 ::: tip 49개 함수를 지배하는 2가지 공용 파이프라인
 * **2D 구조식 이미지 출력 (`8종`):** `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `=KET2IMG` (및 `.FLOAT` 4종)는 모두 동일한 4인수 규격 `(입력, [배경색], [스타일], [회전])` 과 순수 EPAM Indigo 렌더러를 사용합니다. `INCHI2IMG*` 및 `KET2IMG*` 역시 입력 포맷을 엄격히 검증합니다(`#VALUE!` on mismatch).
-* **단일 값 출력 (`41종`):** 물성·3D 지표·SMARTS 검색·식별자 변환 함수는 엑셀 기본 실수·정수·`TRUE`/`FALSE`·문자열을 반환하므로 `IF`, `FILTER`, `SORT`, `XLOOKUP`, 당량 계산(`MW × mmol`)에 바로 결합됩니다. `INCHI2*` 및 `KET2*` 는 입력 포맷을 엄격히 검증해 오작동(`#VALUE!`)을 방지합니다.
+* **단일 값 출력 (`41종`):** 물성·3D 지표·입체화학 인식 SMARTS 검색·식별자 변환 함수는 네이티브 Clang 빌드 **RDKit `2026.09.3`** + **IUPAC InChI `1.07.3`** 엔진에서 실행되어 엑셀 기본 실수·정수·`TRUE`/`FALSE`·문자열을 반환하므로 `IF`, `FILTER`, `SORT`, `XLOOKUP`, 당량 계산(`MW × mmol`)에 바로 결합됩니다. `INCHI2*` 및 `KET2*` 는 입력 포맷을 엄격히 검증해 오작동(`#VALUE!`)을 방지합니다.
 :::
 
 ## ⭐ 실무 필수 수식 Top 5
@@ -39,7 +39,7 @@
 
 | 입력 형식 (`1번째 인수`) | Microsoft 365 / Excel 2024+ | Excel 2016~2021용 | 예시 |
 | :--- | :--- | :--- | :--- |
-| **SMILES** *(KET JSON 자동 감지)* | `=SMILES2IMG(셀, [배경색], [옵션], [회전])` | `=SMILES2IMG.FLOAT(...)` | `=SMILES2IMG(A2)` |
+| **SMILES / 반응식 (`>>`)** *(InChI · KET 자동 감지)* | `=SMILES2IMG(셀, [배경색], [옵션], [회전])` | `=SMILES2IMG.FLOAT(...)` | `=SMILES2IMG(A2)` |
 | **물질명 · CAS 번호** | `=NAME2IMG(이름_또는_CAS, [배경색], [옵션], [회전])` | `=NAME2IMG.FLOAT(...)` | `=NAME2IMG("Aspirin")` |
 | **IUPAC InChI** | `=INCHI2IMG(셀, [배경색], [옵션], [회전])` | `=INCHI2IMG.FLOAT(...)` | `=INCHI2IMG(A2)` |
 | **합성 반응식 · 캔버스 (KET)** | `=KET2IMG(셀, [배경색], [옵션], [회전])` | `=KET2IMG.FLOAT(...)` | `=KET2IMG(A2)` |
@@ -52,7 +52,7 @@
 
 ## 2. 화학식 · 분자량 · 정밀질량 · 물질명 (`12종`)
 
-물질명 조회(`*2NAME`, 1회 조회 후 로컬 캐시)를 제외한 모든 계산은 **로컬 오프라인**으로 동작합니다 ([화학식 · 분자량 · 정밀질량](/ko/excel/properties)):
+화학식·분자량·정밀질량은 네이티브 RDKit `2026.09.3` 엔진에서 **100% 로컬 오프라인**으로 계산됩니다. `*2NAME`(`=SMILES2NAME`, `=INCHI2NAME`, `=KET2NAME`)은 내장 115종 사전·30일 로컬 캐시를 오프라인 조회하며, 미등록 물질은 **`[SMILES]` ➔ `[Online Lookup]`**이 **`ON`**일 때만 PubChem에서 조회합니다 ([화학식 · 분자량 · 정밀질량](/ko/excel/properties)):
 
 | 출력값 | SMILES 입력 | InChI 입력 | KET 입력 | 반환 타입 | 아스피린 (`A2`) |
 | :--- | :--- | :--- | :--- | :---: | :--- |
@@ -70,7 +70,7 @@
 | **지용성 (LogP)** | `=SMILES2LOGP(A2)` | `=INCHI2LOGP(A2)` | `=KET2LOGP(A2)` | `Double` | `1.31` |
 | **극성 표면적 (TPSA)** | `=SMILES2TPSA(A2, [S/P])` | `=INCHI2TPSA(A2, [S/P])` | `=KET2TPSA(A2, [S/P])` | `Double` | `63.60` |
 | **중원자 수** | `=SMILES2HEAVY(A2)` | `=INCHI2HEAVY(A2)` | `=KET2HEAVY(A2)` | `Integer` | `13` |
-| **전체 고리 수 (SSSR)** | `=SMILES2RINGS(A2)` | `=INCHI2RINGS(A2)` | `=KET2RINGS(A2)` | `Integer` | `1` |
+| **전체 고리 수 (SymmSSSR)** | `=SMILES2RINGS(A2)` | `=INCHI2RINGS(A2)` | `=KET2RINGS(A2)` | `Integer` | `1` |
 | **방향족 고리 수** | `=SMILES2AROMATIC(A2)` | `=INCHI2AROMATIC(A2)` | `=KET2AROMATIC(A2)` | `Integer` | `1` |
 | **입체 탄소 비율 (Fsp³)** | `=SMILES2FSP3(A2)` | `=INCHI2FSP3(A2)` | `=KET2FSP3(A2)` | `Double` | `0.11` |
 
@@ -105,13 +105,15 @@ SMILES, InChI, KET 모두 SMILES 및 SMARTS 부분구조 쿼리를 지원합니�
 | **배경색 `[bg]`** | `""` / `"trans"` · `"white"` · `#RRGGBB` | `"transparent"`, CSS 색상명 | 투명 배경, 불투명 흰색 박스, 임의 색상 채우기 |
 | **컬러 / 흑백** | `color` · `bw` | `cpk`, `mono`, `black`, `grayscale` | IUPAC 원소 컬러 또는 논문 투고용 ACS 흑백 선화 |
 | **선 잉크 색상** | `white` · `ink=#HEX` | `light`, `line=#HEX`, `base=#HEX` | 다크 모드 흰색 선 또는 커스텀 hex/CSS 선 색상 |
-| **부분구조 강조** | `hl:<smarts>` | `highlight:<smarts>`, `hl=<smarts>` | 일치하는 SMILES/SMARTS 골격을 컬러로 강조 |
+| **부분구조 강조** | `hl:<smarts>` · `hl(#HEX):<smarts>` | `highlight:<smarts>`, `hl-color=#HEX` | 단일·다중 SMILES/SMARTS 패턴 일치 원자·결합을 합집합 컬러로 강조 |
+| **SAR 골격 정렬** | `align:<smarts>` | `align=<smarts>` *(3·4번째 인수)* | 공통 골격 기준 2D 강체 정렬 (카이랄 *R/S* 입체 보존) |
+| **선 굵기 · 해상도** | `thin` · `bold` · `hd` · `compact` | `thick`, `highres`, `dpi=300` | 결합선 두께 및 인쇄용 고해상도(`hd`)·컴팩트(`compact`) 배율 조절 |
 | **원자 라벨** | `num` · `stereo` · `h` · `all-c` | `idx`, `chiral`, `unfoldh`, `carbon` | 원자 번호, CIP 입체 표시, 수소 펼침, 탄소 `C` 표기 |
-| **평면 회전** | `rot90` · `rot180` · `rot270` | *(3번째 또는 4번째 인수에 사용)* | 2D 평면 시계 방향 회전 (카이랄 입체 보존) |
+| **평면 회전** | `rot90` · `rot180` · `rot270` · `rot<각도>` | 예: `rot30`, `rot-45` *(3·4번째 인수)* | 2D 평면 임의 각도 시계 방향 회전 (카이랄 입체 보존) |
 
 ## 7. 상태 및 오류 코드 안내
 
 | 코드 | 원인 | 해결 방법 |
 | :---: | :--- | :--- |
-| **`#N/A`** | 오프라인 상태, PubChem 미등록 물질(`*2NAME`, `NAME2*`), 또는 R-그룹(`*`)/반응식을 단일 분자 물성에 입력했습니다. | 인터넷 연결이나 입력 형식을 확인하세요. *(`...2IMG` 함수는 대기열 렌더링 완료 전 잠시 빈 셀로 표시된 뒤 자동 갱신됩니다.)* |
-| **`#VALUE!`** | 문법 오류, `INCHI2*` 에 비-InChI 입력, 또는 `KET2*` 에 비-KET 입력이 들어갔습니다. | **`[SMILES]` ➔ `[Diagnostics]`** 를 열어 정확한 EPAM Indigo 파서 오류를 확인하세요. |
+| **`#N/A`** | 미등록 화합물명인데 `Online Lookup`이 `OFF`(기본값)이거나, PubChem 미등록(`*2NAME`, `NAME2*`), 전이금속·유기금속 착물의 `LogP`/`TPSA` 가드, 또는 R-그룹(`*`)/반응식을 단일 분자 물성에 입력했습니다. | 미등록 물질명은 **`[SMILES]` ➔ `[Online Lookup]`**(`ON`)을 켜면 `#N/A` 이름 셀이 자동 재계산됩니다. 그 외에는 철자나 입력 형식을 확인하세요. *(`...2IMG` 함수는 대기열 렌더링 완료 전 잠시 빈 셀로 표시된 뒤 자동 갱신됩니다.)* |
+| **`#VALUE!`** | 문법 오류, `INCHI2*` 에 비-InChI 입력, 또는 `KET2*` 에 비-KET 입력이 들어갔습니다. | **`[SMILES]` ➔ `[Diagnostics]` ➔ `Show Diagnostics Log`** 를 열어 정확한 EPAM Indigo 파서 오류를 확인하세요. |

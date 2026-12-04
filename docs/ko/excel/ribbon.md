@@ -11,16 +11,16 @@ Microsoft Excel 상단 **`[SMILES]`** 리본 탭의 전체 명령, 4가지 대�
 | **Insert Structure** | `Insert / Edit (SMILES)` | 선택한 셀에 대해 Ketcher 2D를 열고 `=SMILES2IMG("...")` 수식을 삽입 (반응식이면 `=KET2IMG` 자동 적용) |
 | | `Insert / Edit (InChI)` | 선택한 셀에 대해 Ketcher 2D를 열고 `=INCHI2IMG("...")` 수식을 삽입 |
 | | `Insert / Edit (KET)` | 선택한 셀에 대해 Ketcher 2D를 열고 무손실 `=KET2IMG("...")` JSON 수식을 삽입 |
-| | `3D Structure (Mol*)` | Mol\* 3D 뷰어 실행 (활성 셀에 4자리 PDB 코드가 적혀 있으면 자동 로드하여 `.glb` 또는 `.png` 삽입) |
-| | `Paste Structure` | SMILES/InChI/KET 및 검증된 CAS 번호를 수식 셀로 변환하며, 모호한 짧은 영단어나 시약명은 확인창 후 안전하게 삽입 |
+| | `3D Structure (Mol*)` | Mol\* 3D 뷰어 실행 (기본 오프라인에서 로컬 `.pdb`/`.cif` 열기; `Online Lookup`이 `ON`이면 활성 셀의 4자리 PDB 코드 자동 로드) |
+| | `Paste Structure` | 활성 셀 텍스트를 우선 변환하고(비어 있으면 클립보드 폴백), 1열 다중 행 선택 시 오른쪽 빈 열에 수식을 일괄 생성하며, 오프라인에서 미등록 시약명 붙여넣기 시 원클릭 `Online Lookup` 전환 안내 제공 |
 | **Structure Tools** | `Copy SMILES` / `Copy InChI` / `Copy KET` | 선택한 수식 셀이나 그림에서 표준 SMILES, IUPAC InChI, KET JSON 추출 복사 |
 | | `Copy SVG` | Illustrator, Inkscape, Office 포스터용 무손실 벡터 SVG 그래픽 + XML 코드 복사 |
-| | `Molecule Info` | 개별 물성, 12열 TSV·요약·목록·Markdown 복사 또는 상세 물성 창 열기 |
-| | `Batch Style` | 기존 `hl:`, `num`, `stereo`, 회전 옵션을 보존한 채 `Standard Color`, `Publication B&W`, `White Background`, `Dark Mode` 로 무손실 전환 |
-| | `Import SDF` | `.sdf` / `.mol` 파일을 11열 라이브 수식 시트로 바로 가져오기 |
-| **Diagnostics** | `Diagnostics` | `#VALUE!` 수식 오류의 정확한 화학 문법 원인을 기록한 EPAM Indigo 파서 진단 로그 창 열기 |
+| | `Molecule Info` | 개별 물성, 12열 TSV·요약·목록·Markdown 복사 또는 즉시 열리는 로컬 상세 물성 창 (`[Lookup Name on PubChem]` 명시적 Opt-In, 2D SVG/PNG 미리보기 복사, 다성분 염 안내 포함) |
+| | `Batch Style` | 기존 `hl:`, `align:`, `thin`/`bold`/`hd`, `num`, `stereo`, 회전 옵션을 보존한 채 `Standard Color`, `Publication B&W`, `White Background`, `Dark Mode` 로 무손실 전환 |
+| **Diagnostics** | `Diagnostics` *(드롭다운 메뉴)* | **`Show Diagnostics Log`** 로 `#VALUE!` 파서·오프라인 차단 진단 로그 창을 열거나, **`Reset & Rebuild Image Cache`** 로 현재 통합 문서의 셀 내장 이미지 캐시를 초기화·재생성 |
+| **Network** | `Online Lookup` *(토글, 기본 `OFF`)* | PubChem 조회, Mol\* 원격 PDB/AlphaFold 다운로드, GitHub 업데이트 확인을 Excel·Word·PowerPoint 전체에서 실시간 온/오프합니다. `OFF ➔ ON` 전환 시 네거티브 캐시를 비우고 활성 시트의 `#N/A` 이름 수식을 자동 재계산합니다 *(GPO/`SMILES2IMG_OFFLINE=1` 시 잠금)* |
 | **About** | `Online Docs` | 웹 브라우저에서 Excel 공식 문서 카테고리 인트로(`/excel/`) 즉시 열기 |
-| | `About func_SMILES2IMG` | 설치 버전, 내장 엔진 버전, 서드파티 라이선스 확인 및 업데이트 체크 |
+| | `About func_SMILES2IMG` | 설치 버전, 내장 엔진 버전, 서드파티 라이선스, **`Network & Privacy`** 세부 설정 + `[Clear Local PubChem Cache]` 및 업데이트 체크 |
 
 ## 2. 우클릭 컨텍스트 메뉴 (4가지 대상 지원)
 
@@ -37,5 +37,4 @@ Microsoft Excel 상단 **`[SMILES]`** 리본 탭의 전체 명령, 4가지 대�
 ## 관련 가이드
 
 - [**일괄 스타일 · TSV · 3D**](/ko/excel/tools-export) — 무손실 시트 일괄 스타일 변환, 12열 TSV 복사 및 셀 PDB 기반 3D 단백질 삽입 활용법
-- [**SDF 파일 가져오기**](/ko/excel/sdf) — `.sdf` / `.mol` 11열 라이브 수식 시트 가져오기
 - [**수식 오류**](/ko/excel/troubleshooting/formula-errors) — `#NAME?`, `#VALUE!`, `#N/A` 오류 코드별 원인 및 해결 방법

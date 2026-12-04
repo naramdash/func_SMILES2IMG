@@ -1,12 +1,11 @@
 # 오프라인 PDB 파일
 
-사내 방화벽이 RCSB PDB / PDBe 외부 접속을 차단할 때 **Mol\* 3D**에서 3D 단백질 구조를 오프라인으로 여는 방법입니다.
+기본 오프라인 모드(**`Online Lookup: OFF`**)이거나 사내 방화벽이 RCSB PDB / PDBe 외부 접속을 차단할 때 **Mol\* 3D**에서 3D 단백질 구조를 여는 방법입니다.
 
-## 1. 4자리 PDB 코드 조회가 실패하는 이유
+## 1. `Fetch` 버튼이 비활성화되었거나 실패하는 이유
 
-Mol\* 상단에 4자리 PDB 코드(`1CRN`, `4HHB`, `6LU7` 등)를 입력하고 **`Fetch`** 버튼을 누르면 HTTPS로 **RCSB PDB / PDBe**에서 공개 결정 구조를 내려받습니다.
-
-연구실·사내 방화벽이 외부 HTTPS 요청을 제한하는 경우 원격 다운로드가 시간 초과되거나 실패할 수 있습니다.
+1. **기본 오프라인 모드 (`Online Lookup: OFF`):** 기밀 보호를 위해 `func_SMILES2IMG`는 기본적으로 Mol\* 원격 다운로드를 차단합니다(상단 **Offline Mode** 배너 표시 + Chromium `403` 방화벽). 공개 PDB(`1CRN`, `4HHB`, `6LU7`)나 AlphaFold 구조를 받으려면 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 **`ON`**으로 켜고, **`About func_SMILES2IMG` ➔ `Network & Privacy`**에서 **`Mol* 3D Viewer remote PDB / AlphaFold structure downloads`**가 체크되어 있는지 확인하세요.
+2. **기업 정책 잠금 / 사내 방화벽:** **`SMILES2IMG_OFFLINE=1`** 또는 GPO **`OfflineOnly=1`**이 설정되어 있거나(리본에 `Online Lookup (Locked)` 표시), 사내 방화벽이 외부 HTTPS를 차단하는 환경에서는 아래 로컬 파일 열기 방법을 사용하세요.
 
 ## 2. 로컬 3D 구조 파일을 오프라인으로 열기
 

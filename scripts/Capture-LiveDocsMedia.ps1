@@ -592,7 +592,6 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $ptCopySvg      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Copy SVG'))
         $ptMolInfo      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Molecule Info'))
         $ptBatch        = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Batch Style'))
-        $ptSdf          = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Import SDF'))
         $ptDiag         = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Diagnostics'))
         $ptAbout        = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('About func_SMILES2IMG'))
 
@@ -1009,76 +1008,6 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $excel.ActiveWindow.ScrollColumn = 1
         $excel.ActiveWindow.ScrollRow = 1
         Select-ExcelCell $excel $wsConv 'D2' 420
-        $c.CaptureShot(@())
-        $c.Snap(8, -1, -1)
-        Complete-FeatureClip $c
-
-        # --- 1.11 excel-sdf-workflow ---
-        $sdfPath = (Resolve-Path (Join-Path $publicDir 'sample_compounds.sdf')).Path
-        $c = Start-FeatureClip -Id 'excel-sdf-workflow' -HostApp 'excel' -MainHwnd $xHwnd -OfficePid $xPid `
-            -TitleEn 'Recipe: Import .SDF Chemical Database Tables' `
-            -TitleKo '레시피: .SDF 화학 데이터베이스 11열 표 가져오기' `
-            -CaptionEn 'Click [SMILES] -> [Import SDF] to generate an 11-column live SAR sheet.' `
-            -CaptionKo '리본 [SMILES] -> [Import SDF]로 11개 물성 열이 갖춰진 엑셀 표를 즉시 생성합니다.'
-        $c.Snap(4, $ptSdf.X, $ptSdf.Y)
-        $c.ClickAt($ptSdf.X, $ptSdf.Y, 'Click [Import SDF] to load sample_compounds.sdf.', '[Import SDF]를 클릭해 sample_compounds.sdf 파일을 불러옵니다.')
-        $wsSdf = Invoke-ComRetry { $wb.Worksheets.Add() }
-        Invoke-ComRetry { $wsSdf.Name = 'SDFImport' }
-        Invoke-ComRetry { $wsSdf.Activate() }
-        $sdfRecords = [Smiles2Img.Rendering.SdfManager]::ReadSdfFile($sdfPath, 500)
-        $sdfCols = @(
-            @('Name',           $null,              12.5),
-            @('Structure',      'SMILES2IMG',       11.5),
-            @('SMILES',         $null,              17.0),
-            @('Formula',        'SMILES2FORMULA',    7.5),
-            @('MW (g/mol)',     'SMILES2MW',         9.0),
-            @('Exact Mass',     'SMILES2EXACTMASS',  8.5),
-            @('LogP',           'SMILES2LOGP',       5.0),
-            @('TPSA',           'SMILES2TPSA',       5.5),
-            @('Rings',          'SMILES2RINGS',      5.5),
-            @('Aromatic Rings', 'SMILES2AROMATIC',  11.5),
-            @('Fsp3',           'SMILES2FSP3',       5.5)
-        )
-        for ($ci = 0; $ci -lt $sdfCols.Count; $ci++) {
-            $colNum = $ci + 1
-            Invoke-ComRetry {
-                $hc = $wsSdf.Cells.Item(1, $colNum)
-                $hc.Value2 = $sdfCols[$ci][0]
-                $hc.Font.Bold = $true
-                $hc.Font.Size = 9.0
-                $hc.Interior.Color = 0xFFE7E0
-                $wsSdf.Columns.Item($colNum).ColumnWidth = $sdfCols[$ci][2]
-            }
-        }
-        Invoke-ComRetry { $wsSdf.Range('C2:C20').Font.Size = 8.0 }
-        $imported = 0
-        for ($i = 0; $i -lt $sdfRecords.Count; $i++) {
-            $rec = $sdfRecords[$i]
-            $row = $i + 2
-            $compName = if (-not [string]::IsNullOrWhiteSpace($rec.Name)) { $rec.Name } else { "Compound #$($i + 1)" }
-            $compSmiles = $rec.Smiles
-            Invoke-ComRetry {
-                $wsSdf.Rows.Item($row).RowHeight = 52
-                $wsSdf.Cells.Item($row, 1).Value2 = $compName
-                $wsSdf.Cells.Item($row, 3).Value2 = $compSmiles
-                for ($ci = 0; $ci -lt $sdfCols.Count; $ci++) {
-                    $fn = $sdfCols[$ci][1]
-                    if ($fn) {
-                        $wsSdf.Cells.Item($row, $ci + 1).Formula2 = "=$fn(C$row)"
-                    }
-                }
-            }
-            $imported++
-            if (($i % 2 -eq 1) -or ($i -eq $sdfRecords.Count - 1)) {
-                Start-Sleep -Milliseconds 350
-                $c.Snap(3, (Scale-RefX $xHwnd 520), (Scale-RefY $xHwnd (480 + [Math]::Min($i, 3) * 75)))
-            }
-        }
-        Start-Sleep -Seconds 2
-        $excel.ActiveWindow.ScrollColumn = 1
-        $excel.ActiveWindow.ScrollRow = 1
-        Select-ExcelCell $excel $wsSdf 'B2' 450
-        $c.AddCue(1.8, "Imported $imported compounds into an 11-column structure & complexity worksheet.", "$imported 개 화합물을 11열 구조·물성·3D 복잡도 시트로 불러왔습니다.")
         $c.CaptureShot(@())
         $c.Snap(8, -1, -1)
         Complete-FeatureClip $c
@@ -2445,7 +2374,7 @@ if ($Section -eq 'All' -or $Section -eq 'Finalize') {
         Write-Host "  [OK] Compiled $outMp4 ($([int]((Get-Item $outMp4).Length/1KB)) KB)" -ForegroundColor Green
     }
 
-    Join-ClipList @('excel-overview', 'excel-formula-table', 'excel-style-matrix', 'excel-reactions-ket', 'excel-cheminformatics', 'excel-sdf-workflow') (Join-Path $assetsVideosDir 'excel-guide-video.mp4')
+    Join-ClipList @('excel-overview', 'excel-formula-table', 'excel-style-matrix', 'excel-reactions-ket', 'excel-cheminformatics') (Join-Path $assetsVideosDir 'excel-guide-video.mp4')
     Join-ClipList @('word-overview', 'word-ch1-insert-ketcher', 'word-ch2-quick-insert', 'word-ch3-compound-table', 'word-ch4-reaction-scheme', 'word-ch5-edit-and-molstar', 'word-ch6-publication-finish') (Join-Path $assetsVideosDir 'word-guide-video.mp4')
     Join-ClipList @('powerpoint-overview', 'powerpoint-slide-candidate-grid', 'powerpoint-slide-dark-mode', 'powerpoint-slide-molstar-3d', 'powerpoint-slide-textbox-quick-insert', 'powerpoint-slide-batch-style') (Join-Path $assetsVideosDir 'powerpoint-guide-video.mp4')
 

@@ -20,38 +20,25 @@ public static partial class MoleculeRenderer
         if (IsKet(input))
         {
             var cleanKet = CleanKet(input);
-            try
+            if (TryBridgeKetToMolBlock(cleanKet, out var molBlock, out var isReaction, out var rxnSmiles, out _, out var fallbackSmiles))
             {
-                var session = GetSession();
-                IndigoObject? obj = null;
-                bool isReaction = false;
-                try { obj = session.Indigo.loadMolecule(cleanKet); }
-                catch
+                ket = cleanKet;
+                if (!string.IsNullOrWhiteSpace(embeddedSmiles))
                 {
-                    try { obj = session.Indigo.loadReaction(cleanKet); isReaction = true; } catch { }
+                    smiles = embeddedSmiles;
                 }
-
-                if (obj != null)
+                else if (isReaction)
                 {
-                    using (obj)
-                    {
-                        bool hasAtoms = isReaction ? CountReactionAtoms(obj) > 0 : obj.countAtoms() > 0;
-                        if (hasAtoms)
-                        {
-                            ket = cleanKet;
-                            if (!string.IsNullOrWhiteSpace(embeddedSmiles))
-                                smiles = embeddedSmiles;
-                            else
-                            {
-                                try { smiles = isReaction ? (obj.smiles() ?? "") : (obj.canonicalSmiles() ?? obj.smiles() ?? ""); }
-                                catch { try { smiles = obj.smiles() ?? ""; } catch { smiles = ""; } }
-                            }
-                            return true;
-                        }
-                    }
+                    smiles = rxnSmiles ?? "";
                 }
+                else
+                {
+                    smiles = (!string.IsNullOrWhiteSpace(molBlock) ? NativeRdkit.TryToSmiles(molBlock!, NativeRdkit.FormatMolBlock) : null)
+                        ?? fallbackSmiles
+                        ?? "";
+                }
+                return true;
             }
-            catch { }
             return false;
         }
 
@@ -72,17 +59,19 @@ public static partial class MoleculeRenderer
 
         try
         {
-            var session = GetSession();
             if (IsReactionSmiles(input))
             {
+                var session = GetSession();
                 using var rxn = ParseReaction(session.Indigo, input, out _);
                 smiles = input;
                 return true;
             }
 
-            using var mol = Parse(session, input);
-            smiles = input;
-            return true;
+            if (NativeRdkit.Validate(input, NativeRdkit.FormatSmiles))
+            {
+                smiles = input;
+                return true;
+            }
         }
         catch { }
 
@@ -97,80 +86,42 @@ public static partial class MoleculeRenderer
 
         if (IsKet(trimmed))
         {
-            var cleanKet = CleanKet(trimmed);
-            try
+            if (!TryBridgeKetToMolBlock(trimmed, out var molBlock, out var isReaction, out var rxnSmiles, out _, out var fallbackSmiles))
+                return null;
+            if (isReaction)
+                return !string.IsNullOrWhiteSpace(rxnSmiles) ? rxnSmiles : null;
+            if (!string.IsNullOrWhiteSpace(molBlock))
             {
-                var session = GetSession();
-                using var mol = session.Indigo.loadMolecule(cleanKet);
-                if (mol.countAtoms() <= 0) return null;
-                try { return mol.canonicalSmiles() ?? mol.smiles(); }
-                catch { return mol.smiles(); }
+                var rdkitSmi = NativeRdkit.TryToSmiles(molBlock!, NativeRdkit.FormatMolBlock);
+                if (!string.IsNullOrWhiteSpace(rdkitSmi))
+                    return rdkitSmi;
             }
-            catch
-            {
-                // KET may encode a reaction: return reaction SMILES if valid.
-                try
-                {
-                    var session = GetSession();
-                    using var rxn = session.Indigo.loadReaction(cleanKet);
-                    if (CountReactionAtoms(rxn) > 0)
-                        return rxn.smiles();
-                }
-                catch { }
-            }
-            return null;
+            return !string.IsNullOrWhiteSpace(fallbackSmiles) ? fallbackSmiles : null;
         }
 
         if (IsInchi(trimmed))
-        {
-            try
-            {
-                var session = GetSession();
-                using var mol = session.Inchi.loadMolecule(NormalizeInchi(trimmed));
-                if (mol.countAtoms() <= 0) return null;
-                return mol.canonicalSmiles() ?? mol.smiles();
-            }
-            catch { }
-            return null;
-        }
+            return NativeRdkit.TryToSmiles(NormalizeInchi(trimmed), NativeRdkit.FormatInchi);
 
         if (IsSingleLineSmilesCandidate(trimmed) && !HasValidSmilesBrackets(trimmed))
             return null;
 
-        try
-        {
-            var session = GetSession();
-            using var mol = session.Indigo.loadMolecule(trimmed);
-            if (mol.countAtoms() <= 0 || GetBadValenceError(mol) != null) return null;
-            return mol.canonicalSmiles() ?? mol.smiles();
-        }
-        catch { }
-
-        return null;
+        return NativeRdkit.TryToSmiles(trimmed, NativeRdkit.FormatSmiles);
     }
 
     /// <summary>
-    /// Computes Indigo's aromatized canonical SMILES matching ComputeMoleculeInfoCore() without
-    /// calculating full descriptors or InChI. Used to index OfflineCatalog reverse lookup keys.
+    /// Computes RDKit's canonical aromatized isomeric SMILES without calculating full descriptors or InChI.
+    /// Used to index OfflineCatalog reverse lookup keys.
     /// </summary>
     internal static string? TryGetAromatizedCanonicalSmiles(string? smiles)
     {
         if (string.IsNullOrWhiteSpace(smiles)) return null;
-        try
-        {
-            var session = GetSession();
-            using var mol = session.Indigo.loadMolecule(smiles!.Trim());
-            if (mol.countAtoms() <= 0) return null;
-            try { mol.dearomatize(); } catch { }
-            try { mol.aromatize(); } catch { }
-            return mol.canonicalSmiles() ?? mol.smiles();
-        }
-        catch
-        {
-            return null;
-        }
+        return NativeRdkit.TryToSmiles(smiles!.Trim(), NativeRdkit.FormatSmiles);
     }
 
+    /// <summary>
+    /// Converts SMILES, InChI, or reaction SMILES to Ketcher KET JSON via EPAM Indigo
+    /// (retained on Indigo because KET is EPAM Ketcher's native diagram serialization format).
+    /// </summary>
     public static string? TryConvertToKet(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
@@ -236,30 +187,34 @@ public static partial class MoleculeRenderer
         if (IsInchi(trimmed))
         {
             var normalized = NormalizeInchi(trimmed);
-            try
-            {
-                var session = GetSession();
-                using var mol = session.Inchi.loadMolecule(normalized);
-                return mol.countAtoms() > 0 ? normalized : null;
-            }
-            catch
-            {
+            return NativeRdkit.Validate(normalized, NativeRdkit.FormatInchi) ? normalized : null;
+        }
+
+        if (IsKet(trimmed))
+        {
+            if (!TryBridgeKetToMolBlock(trimmed, out var molBlock, out var isReaction, out _, out var hasQuery, out _))
                 return null;
-            }
+            if (isReaction || hasQuery || string.IsNullOrWhiteSpace(molBlock))
+                return null;
+
+            return NativeRdkit.TryToInchi(molBlock!, NativeRdkit.FormatMolBlock)
+                ?? (NativeRdkit.Validate(molBlock!, NativeRdkit.FormatMolBlock) ? TryComputeInchiViaIndigoFallback(trimmed) : null);
         }
 
         if (IsSingleLineSmilesCandidate(trimmed) && !HasValidSmilesBrackets(trimmed))
             return null;
 
-        try
+        var rdkitInchi = NativeRdkit.TryToInchi(trimmed, NativeRdkit.FormatSmiles);
+        if (!string.IsNullOrEmpty(rdkitInchi))
+            return rdkitInchi;
+
+        // Graceful fallback for valid non-query organometallic complexes (e.g. dative Pt bonds)
+        // where RDKit validates the structure cleanly but its InChI wrapper yields an empty string.
+        if (NativeRdkit.TryAnalyze(trimmed, NativeRdkit.FormatSmiles, out var analysis, out _, out _) &&
+            analysis.HasQueryOrDummyAtoms == 0)
         {
-            var session = GetSession();
-            using var mol = session.Indigo.loadMolecule(trimmed);
-            if (mol.countAtoms() <= 0 || (!IsKet(trimmed) && GetBadValenceError(mol) != null))
-                return null;
-            return session.Inchi.getInchi(mol);
+            return TryComputeInchiViaIndigoFallback(trimmed);
         }
-        catch { }
 
         return null;
     }
@@ -270,20 +225,34 @@ public static partial class MoleculeRenderer
         var trimmed = StripStructurePrefixes(input, out _);
         if (string.IsNullOrWhiteSpace(trimmed)) return null;
 
-        // Fast path: reuse cached offline MoleculeInfo if already computed.
-        if (TryGetCachedInfo(trimmed, out var cached) && cached != null && !string.IsNullOrEmpty(cached.InChIKey))
-            return cached.InChIKey;
+        if (IsInchi(trimmed))
+            return NativeRdkit.TryInchiToInchiKey(NormalizeInchi(trimmed));
+
+        if (IsKet(trimmed))
+        {
+            if (!TryBridgeKetToMolBlock(trimmed, out var molBlock, out var isReaction, out _, out var hasQuery, out _))
+                return null;
+            if (isReaction || hasQuery || string.IsNullOrWhiteSpace(molBlock))
+                return null;
+
+            var ketKey = NativeRdkit.TryToInchiKey(molBlock!, NativeRdkit.FormatMolBlock);
+            if (!string.IsNullOrEmpty(ketKey))
+                return ketKey;
+
+            var fallbackInchi = NativeRdkit.Validate(molBlock!, NativeRdkit.FormatMolBlock)
+                ? TryComputeInchiViaIndigoFallback(trimmed)
+                : null;
+            return !string.IsNullOrEmpty(fallbackInchi) ? NativeRdkit.TryInchiToInchiKey(fallbackInchi!) : null;
+        }
+
+        if (IsSingleLineSmilesCandidate(trimmed) && !HasValidSmilesBrackets(trimmed))
+            return null;
+
+        var directKey = NativeRdkit.TryToInchiKey(trimmed, NativeRdkit.FormatSmiles);
+        if (!string.IsNullOrEmpty(directKey))
+            return directKey;
 
         var inchiStr = TryConvertToInchi(trimmed);
-        if (string.IsNullOrEmpty(inchiStr)) return null;
-
-        try
-        {
-            var session = GetSession();
-            return session.Inchi.getInchiKey(inchiStr);
-        }
-        catch { }
-
-        return null;
+        return !string.IsNullOrEmpty(inchiStr) ? NativeRdkit.TryInchiToInchiKey(inchiStr!) : null;
     }
 }
