@@ -3,12 +3,15 @@ using System.IO;
 using ExcelDna.Integration;
 using ExcelDna.IntelliSense;
 using ExcelDna.Logging;
-using Smiles2Img.Editor;
-using Smiles2Img.Notifications;
-using Smiles2Img.Rendering;
-using Excel = Microsoft.Office.Interop.Excel;
+using Smiles2Img.Network;
+using Smiles2Img.Editors;
+using Smiles2Img.UI;
+using Smiles2Img.Excel.Images;
+using Smiles2Img.Excel.Editors;
+using Smiles2Img.Excel.Ribbon;
+using MSExcel = Microsoft.Office.Interop.Excel;
 
-namespace Smiles2Img;
+namespace Smiles2Img.Excel;
 
 public sealed class AddIn : IExcelAddIn
 {
@@ -53,7 +56,7 @@ public sealed class AddIn : IExcelAddIn
             {
                 try
                 {
-                    var app = (Excel.Application)ExcelDnaUtil.Application;
+                    var app = (MSExcel.Application)ExcelDnaUtil.Application;
                     int recalculated = KetcherEditor.RecalculateBlockedNameFormulas(app);
                     if (recalculated > 0)
                     {

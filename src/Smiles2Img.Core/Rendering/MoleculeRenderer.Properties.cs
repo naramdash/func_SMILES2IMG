@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using com.epam.indigo;
+using Smiles2Img.Network;
 
 namespace Smiles2Img.Rendering;
 

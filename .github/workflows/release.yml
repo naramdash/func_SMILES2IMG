@@ -30,12 +30,12 @@ jobs:
       - name: Run Unit Test Suite
         shell: pwsh
         run: |
-          ./tests/bin/Release/net48/Smiles2Img.Tests.exe
+          ./tests/Smiles2Img.Tests/bin/Release/net48/Smiles2Img.Tests.exe
 
       - name: Package Release Archives
         shell: pwsh
         run: |
-          powershell -ExecutionPolicy Bypass -File scripts/Package-Release.ps1
+          powershell -ExecutionPolicy Bypass -File scripts/build/Package-Release.ps1
 
       - name: Verify Installer Scripts (Encoding & Syntax)
         shell: pwsh

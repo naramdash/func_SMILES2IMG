@@ -33,4 +33,4 @@ jobs:
       - name: Run Unit Test Suite
         shell: pwsh
         run: |
-          ./tests/bin/Release/net48/Smiles2Img.Tests.exe
+          ./tests/Smiles2Img.Tests/bin/Release/net48/Smiles2Img.Tests.exe

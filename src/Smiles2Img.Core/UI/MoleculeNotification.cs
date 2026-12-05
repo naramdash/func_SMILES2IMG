@@ -1,0 +1,36 @@
+using System;
+
+namespace Smiles2Img.UI;
+
+/// <summary>
+/// Unified notification manager for molecular copy/extraction actions across Excel, Word, and PowerPoint.
+/// Displays a lightweight non-blocking in-app floating toast near the mouse cursor without stealing focus.
+/// </summary>
+public static class MoleculeNotification
+{
+    /// <summary>
+    /// Notify successful clipboard copy of a molecular property.
+    /// </summary>
+    /// <param name="label">Title of the property (e.g. "SMILES", "InChI", "Substance Name")</param>
+    /// <param name="value">The copied string value</param>
+    public static void NotifyCopied(string label, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+
+        // Display lightweight non-blocking in-app floating toast near cursor
+        CopiedToast.Show(label, value, isWarning: false);
+    }
+
+    /// <summary>
+    /// Notify user when a structure or property cannot be resolved, without blocking modal popups.
+    /// </summary>
+    /// <param name="label">Context or property title</param>
+    /// <param name="message">Warning / notice message</param>
+    public static void NotifyWarning(string label, string message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+
+        // Display lightweight in-app floating toast near cursor
+        CopiedToast.Show(label, message, isWarning: true);
+    }
+}

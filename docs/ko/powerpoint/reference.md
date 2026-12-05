@@ -23,7 +23,7 @@ Microsoft PowerPoint 상단 **`[SMILES]`** 리본 탭 전체 명령표와 5가�
 
 슬라이드의 **그림 개체(`ContextMenuPicture`)**, **도형(`ContextMenuShape`)**, **텍스트 상자 편집 상태(`ContextMenuText`)**, **표(`ContextMenuTable`)** 에서 우클릭하면 3단계 **`Chemical Structure`** 전체 메뉴가 나타나며, **빈 슬라이드 여백(`ContextMenuFrame`)** 에서는 빠른 삽입 3종 메뉴(`Insert / Edit`, `3D Structure (Mol*)`, `Paste Structure`)가 표시됩니다:
 
-![PowerPoint 3단계 Chemical Structure 우클릭 메뉴](/powerpoint-context-menu-guide.png)
+![PowerPoint 3단계 Chemical Structure 우클릭 메뉴](/images/powerpoint-context-menu-guide.png)
 
 ## 관련 가이드
 

@@ -1,5 +1,6 @@
 using System;
 using com.epam.indigo;
+using Smiles2Img.Office;
 
 namespace Smiles2Img.Rendering;
 

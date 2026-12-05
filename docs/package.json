@@ -1,0 +1,38 @@
+{
+  "name": "func_smiles2img-docs",
+  "version": "2.0.0-preview.3",
+  "description": "func_SMILES2IMG Documentation (Excel, Word, PowerPoint)",
+  "scripts": {
+    "sync:playbooks": "node ../scripts/docs/sync-playbooks.js",
+    "predev": "npm run sync:playbooks",
+    "dev": "vitepress dev .",
+    "prebuild": "npm run sync:playbooks",
+    "build": "vitepress build .",
+    "preview": "vitepress preview .",
+    "docs:dev": "npm run dev",
+    "docs:build": "npm run build",
+    "docs:preview": "npm run preview",
+    "audit": "npm run sync:playbooks && node ../scripts/docs/audit-docs-links.js && node ../scripts/docs/audit-docs-media.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naramdash/func_SMILES2IMG.git"
+  },
+  "keywords": [
+    "smiles",
+    "chemistry",
+    "cheminformatics",
+    "office",
+    "excel",
+    "word",
+    "powerpoint",
+    "ketcher",
+    "molstar"
+  ],
+  "author": "KimJuho",
+  "license": "MIT",
+  "devDependencies": {
+    "@iconify/vue": "^5.0.5",
+    "vitepress": "^1.6.4"
+  }
+}

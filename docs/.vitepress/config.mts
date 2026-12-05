@@ -54,6 +54,7 @@ export default defineConfig({
   base: '/func_SMILES2IMG/',
   cleanUrls: true,
   lastUpdated: true,
+  srcExclude: ['**/node_modules/**'],
 
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/func_SMILES2IMG/favicon.svg' }],

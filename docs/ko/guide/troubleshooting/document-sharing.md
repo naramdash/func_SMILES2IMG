@@ -8,7 +8,7 @@
 * **열람자는 설치 불필요:** Windows, **macOS**, 아이패드, 웹 오피스에서 추가 기능 없이도 그림 깨짐이나 레이아웃 틀어짐 없이 열람·발표·인쇄·PDF 저장이 가능합니다.
 * **왕복 재편집 유지:** 화학 메타데이터(`KET:` / `SMILES:` / `MOLSTAR:`)가 표준 Alt Text와 `CustomXMLParts`에 함께 저장되므로, 나중에 `func_SMILES2IMG`가 설치된 PC에서 다시 열면 더블클릭 편집도 그대로 작동합니다.
 
-![Microsoft Word 문서에 임베드된 2D 구조식 및 3D 단백질 그림](/word-showcase.png)
+![Microsoft Word 문서에 임베드된 2D 구조식 및 3D 단백질 그림](/images/word-showcase.png)
 
 ## 2. Microsoft Excel (`.xlsx`)
 

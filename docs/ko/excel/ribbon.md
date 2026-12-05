@@ -26,7 +26,7 @@ Microsoft Excel 상단 **`[SMILES]`** 리본 탭의 전체 명령, 4가지 대�
 
 **일반 셀(`ContextMenuCell`)**, **엑셀 표(`ListRange`)**, **그림(`ContextMenuPicture`)**, 또는 **도형/3D 개체(`ContextMenuShape`)** 어디서 우클릭하든 3단계 **`Chemical Structure`** 컨텍스트 메뉴로 그리기·복사·물성 조회를 바로 실행할 수 있습니다:
 
-![Excel 3단계 Chemical Structure 우클릭 메뉴](/excel-context-menu-guide.png)
+![Excel 3단계 Chemical Structure 우클릭 메뉴](/images/excel-context-menu-guide.png)
 
 ## 3. `Diagnostics` 창으로 `#VALUE!` 파서 오류 진단하기
 

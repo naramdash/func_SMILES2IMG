@@ -23,7 +23,7 @@ Complete command reference for the Microsoft PowerPoint **`[SMILES]`** ribbon ta
 
 Right-clicking a **picture** (`ContextMenuPicture`), a **shape** (`ContextMenuShape`), **inside an editing TextBox** (`ContextMenuText`), or **a table** (`ContextMenuTable`) exposes the full 3-tier **`Chemical Structure`** menu; right-clicking an empty **slide canvas / frame** (`ContextMenuFrame`) shows quick insert commands (`Insert / Edit`, `3D Structure (Mol*)`, `Paste Structure`):
 
-![PowerPoint 3-tier Chemical Structure context menu](/powerpoint-context-menu-guide.png)
+![PowerPoint 3-tier Chemical Structure context menu](/images/powerpoint-context-menu-guide.png)
 
 ## Related Guides
 

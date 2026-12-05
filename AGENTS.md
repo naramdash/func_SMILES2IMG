@@ -11,7 +11,7 @@
 - **적용 범위**:
   1. **제품 UI 및 코드 (`src/`)**: 리본 메뉴(`About func_SMILES2IMG`), `AboutDialog`, 메시지 박스 타이틀(`func_SMILES2IMG`), COM Add-in 레지스트리 `FriendlyName`(`func_SMILES2IMG`), UI 컨텍스트 라벨(`Word` / `PowerPoint` / `Excel`).
   2. **문서 사이트 (`docs/`, `README.md`, `THIRD_PARTY_NOTICES.md`)**: VitePress 사이트 타이틀, 히어로 타이틀, 본문, 이미지 대체 텍스트(`alt`), 메타데이터 전체에서 **`func_SMILES2IMG`**로 표기합니다.
-  3. **빌드 아티팩트 및 GitHub Release (`gh release`, `.github/workflows/release.yml`, `scripts/Package-Release.ps1`)**:
+  3. **빌드 아티팩트 및 GitHub Release (`gh release`, `.github/workflows/release.yml`, `scripts/build/Package-Release.ps1`)**:
      - 원클릭 설치/제거 스크립트: `install.ps1`, `uninstall.ps1`
      - 배포 패키지 아카이브: `func_SMILES2IMG-x64.zip`, `func_SMILES2IMG-x86.zip`
      - GitHub Release 제목 및 본문 헤더: `func_SMILES2IMG vX.Y.Z` (또는 프리뷰 태그 `vX.Y.Z-preview.N`)
@@ -46,14 +46,14 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 1. **절대로 `imageMso` 이름을 임의로 추측하지 마십시오.**
    - 사전에 실제 Office(Excel/Word/PowerPoint)에서 정상 렌더링이 확인된 `VerifiedValidOfficeImageMsos` 목록에 있는 ID만 사용하십시오.
 2. **리본/컨텍스트 메뉴 XML은 `RibbonXmlBuilder`를 통해 공통 관리하십시오.**
-   - `SmilesRibbon.cs`, `WordAddIn.cs`, `PowerPointAddIn.cs`에 중복 XML을 복붙하지 말고 [RibbonXmlBuilder.cs](src/Smiles2Img.Core/Editor/RibbonXmlBuilder.cs) 헬퍼를 사용하십시오.
-3. **모든 리본 변경 시 `dotnet run --project tests -c Release`를 반드시 실행하십시오.**
-   - [tests/Unit/UiAndRibbonUnitTests.cs](tests/Unit/UiAndRibbonUnitTests.cs)의 `ValidateRibbonXml` 메서드는 Excel, Word, PowerPoint의 리본 및 컨텍스트 메뉴 XML을 파싱하여:
+   - `SmilesRibbon.cs`, `WordAddIn.cs`, `PowerPointAddIn.cs`에 중복 XML을 복붙하지 말고 [RibbonXmlBuilder.cs](src/Smiles2Img.Core/UI/RibbonXmlBuilder.cs) 헬퍼를 사용하십시오.
+3. **모든 리본 변경 시 `dotnet run --project tests/Smiles2Img.Tests -c Release`를 반드시 실행하십시오.**
+   - [tests/Smiles2Img.Tests/Unit/UiAndRibbonUnitTests.cs](tests/Smiles2Img.Tests/Unit/UiAndRibbonUnitTests.cs)의 `ValidateRibbonXml` 메서드는 Excel, Word, PowerPoint의 리본 및 컨텍스트 메뉴 XML을 파싱하여:
      - `KnownInvalidImageMsos` (블랙리스트)에 포함된 아이콘이 있는지 검사합니다.
      - `VerifiedValidOfficeImageMsos` (화이트리스트)에 등록되지 않은 임의의 아이콘이 있는지 검사하여 즉시 테스트를 중단시킵니다.
 4. **새로운 `imageMso`를 추가할 때의 절차**:
    - 먼저 해당 ID가 Excel 2016~365의 표준 `<button>`에서 실제로 표시되는지 확인하십시오.
-   - [tests/Unit/UiAndRibbonUnitTests.cs](tests/Unit/UiAndRibbonUnitTests.cs)의 `VerifiedValidOfficeImageMsos`와 본 문서의 목록에 등록하십시오.
+   - [tests/Smiles2Img.Tests/Unit/UiAndRibbonUnitTests.cs](tests/Smiles2Img.Tests/Unit/UiAndRibbonUnitTests.cs)의 `VerifiedValidOfficeImageMsos`와 본 문서의 목록에 등록하십시오.
 
 ---
 
@@ -108,7 +108,7 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 
 ## 2. Molecule Info 창 그리드 행별 벡터 아이콘 규칙
 
-`MoleculeInfoDialog`의 `DataGridView`는 외부 이미지 파일에 의존하지 않고 `src/Smiles2Img.Core/Editor/UiIcons.cs`의 **GDI+ 벡터 렌더러**를 통해 20×20 비트맵을 인메모리로 생성하여 사용합니다.
+`MoleculeInfoDialog`의 `DataGridView`는 외부 이미지 파일에 의존하지 않고 `src/Smiles2Img.Core/UI/UiIcons.cs`의 **GDI+ 벡터 렌더러**를 통해 20×20 비트맵을 인메모리로 생성하여 사용합니다.
 
 - **DPI 인식**: 시스템 배율(100%, 125%, 150%, 200%)에 맞춰 선 두께와 패딩을 자동 계산합니다.
 - **아이콘 매핑**:
@@ -127,14 +127,14 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 ## 3. 공용 아키텍처 & 설치 스크립트 인코딩 규칙
 
 ### 아키텍처 공통화 원칙
-- **WebView2 폼**: `KetcherForm`과 `MolstarForm`의 DPI 창 크기 조정, WebView2 초기화/락 폴백, 뷰포트 PNG 캡처, JS 이스케이프는 `src/Smiles2Img.Core/Editor/EmbeddedAssetExtractor.cs`의 `WebView2HostHelper`를 사용합니다.
+- **WebView2 폼**: `KetcherForm`과 `MolstarForm`의 DPI 창 크기 조정, WebView2 초기화/락 폴백, 뷰포트 PNG 캡처, JS 이스케이프는 `src/Smiles2Img.Core/Editors/EmbeddedAssetExtractor.cs`의 `WebView2HostHelper`를 사용합니다.
 - **크로스 호스트 액션 / 세션**: Excel, Word, PowerPoint의 클립보드·SVG·물성 복사·Mol\* 메타데이터 영속화는 `MoleculeActionHelper` 및 `MolstarSessionManager.BuildAndPersistMetadata`를 공통 호출합니다.
 - **Word / PowerPoint 구조 관리자**: 2D 로직(`.cs`)과 3D Mol\* 로직(`.Molstar.cs`)을 `partial class`로 분리해 유지합니다.
 
 ### 설치/제거 스크립트 (`install.ps1`, `uninstall.ps1`) 인코딩 규칙
 - 원클릭 실행(`irm ... | iex`)은 Windows PowerShell 5.1 환경에서 UTF-8 BOM(`EF BB BF`)이나 UTF-8 비-ASCII 문자가 섞이면 파싱 오류를 일으킵니다.
 - `.editorconfig` 및 `.vscode/settings.json`으로 UTF-8 무-BOM·CRLF를 강제하고, `install.ps1` / `uninstall.ps1`의 한글 출력 및 설명 문자열은 순수 7-bit ASCII(`$([char]0xXXXX)`)로만 작성하십시오.
-- `scripts/Package-Release.ps1`은 패키징 전 BOM 헤더 3바이트를 자동 제거하며, `.github/workflows/release.yml`의 `Verify Installer Scripts (Encoding & Syntax)` 단계가 BOM 유무·비-ASCII 문자·PowerShell AST 구문을 CI에서 검증합니다.
+- `scripts/build/Package-Release.ps1`은 패키징 전 BOM 헤더 3바이트를 자동 제거하며, `.github/workflows/release.yml`의 `Verify Installer Scripts (Encoding & Syntax)` 단계가 BOM 유무·비-ASCII 문자·PowerShell AST 구문을 CI에서 검증합니다.
 
 ---
 
@@ -145,15 +145,15 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 ### 필수 동기화 대상
 1. **웹 문서 (영문·한국어 쌍)**: `docs/` 및 `docs/ko/` 하위 해당 가이드 페이지, `README.md`
 2. **자체 완결형(Self-Contained) Office Playbook 3종** *(웹 문서를 별도로 열지 않아도 파일 단독으로 핵심 기능과 실전 활용 사례를 학습·실습할 수 있어야 함)*:
-   - **Excel (10개 탭)**: `examples/func_SMILES2IMG_Excel_Playbook.xlsx` ← [Generate-Excel-Playbook.ps1](scripts/Generate-Excel-Playbook.ps1)
-   - **Word (6페이지 실습 원고)**: `examples/func_SMILES2IMG_Word_Playbook.docx` ← [Generate-Word-Playbook.ps1](scripts/Generate-Word-Playbook.ps1)
-   - **PowerPoint (8슬라이드 실습 덱)**: `examples/func_SMILES2IMG_PowerPoint_Playbook.pptx` ← [Generate-PowerPoint-Playbook.ps1](scripts/Generate-PowerPoint-Playbook.ps1)
-   - 위 3개 파일은 웹사이트 다운로드용 `docs/public/examples/`에도 항상 동일하게 복사·동기화합니다.
+   - **Excel (10개 탭)**: `examples/func_SMILES2IMG_Excel_Playbook.xlsx` ← [Generate-Excel-Playbook.ps1](scripts/playbooks/Generate-Excel-Playbook.ps1)
+   - **Word (6페이지 실습 원고)**: `examples/func_SMILES2IMG_Word_Playbook.docx` ← [Generate-Word-Playbook.ps1](scripts/playbooks/Generate-Word-Playbook.ps1)
+   - **PowerPoint (8슬라이드 실습 덱)**: `examples/func_SMILES2IMG_PowerPoint_Playbook.pptx` ← [Generate-PowerPoint-Playbook.ps1](scripts/playbooks/Generate-PowerPoint-Playbook.ps1)
+   - 위 3개 파일은 `examples/`만 Git에서 단일 원본(SSOT)으로 추적하며, `docs/public/examples/`에는 `scripts/docs/sync-playbooks.js`(또는 `npm --prefix docs run dev/build`)가 빌드 시 자동 동기화합니다.
 
 ### 재생성 및 검증 커맨드
 ```powershell
 # Excel · Word · PowerPoint 3종 공식 Playbook 일괄 재생성, 수식 0오류/메타데이터 검증 및 docs/public/examples/ 동기화
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-All-Playbooks.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/playbooks/Generate-All-Playbooks.ps1
 ```
 
 - **검증 기준**:
@@ -164,11 +164,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-All-Playboo
 
 ## 5. 라이브 문서 동영상·스크린샷·Playbook 프리뷰 녹화 배율 및 뷰포트 규격 (Mandatory 3:2 Media Capture Scale & Framing Rule)
 
-문서 사이트와 README용 모든 라이브 동영상·스크린샷·Playbook 프리뷰(`scripts/Capture-LiveDocsMedia.ps1`, `scripts/Capture-InteractiveMenus.ps1`, `scripts/Generate-Playbook-Previews.ps1`, `scripts/Capture-InstallWalkthrough.ps1`)는 **3:2 종횡비(`1230 × 820` DIPs)의 일관된 논리 뷰포트(Logical DIPs)**로 촬영하여, 상단 리본 UI가 과도하게 비대해지지 않으면서 하단 본문(엑셀 구조식 행, 워드 표·본문, 파워포인트 슬라이드 캔버스)이 충분히 노출되어야 합니다.
+문서 사이트와 README용 모든 라이브 동영상·스크린샷·Playbook 프리뷰(`scripts/media/Capture-LiveDocsMedia.ps1`, `scripts/media/Capture-InteractiveMenus.ps1`, `scripts/playbooks/Generate-Playbook-Previews.ps1`, `scripts/media/Capture-InstallWalkthrough.ps1`)는 **3:2 종횡비(`1230 × 820` DIPs)의 일관된 논리 뷰포트(Logical DIPs)**로 촬영하여, 상단 리본 UI가 과도하게 비대해지지 않으면서 하단 본문(엑셀 구조식 행, 워드 표·본문, 파워포인트 슬라이드 캔버스)이 충분히 노출되어야 합니다.
 
 ### ⚠️ UI만 거대해지거나 반대로 깨알같이 작아지는 원인 (Root Cause)
 1. **Per-Monitor-V2 DPI Awareness와 물리 픽셀 하드코딩 문제**:
-   - [LiveCaptureEngine.cs](scripts/LiveCaptureEngine.cs)의 `InitDpi()`와 [Capture-InteractiveMenus.ps1](scripts/Capture-InteractiveMenus.ps1)은 `SetProcessDpiAwarenessContext(-4)`를 활성화하므로 Win32 `SetWindowPos`에 **물리 픽셀(Physical px)**이 전달됩니다.
+   - [LiveCaptureEngine.cs](scripts/media/LiveCaptureEngine.cs)의 `InitDpi()`와 [Capture-InteractiveMenus.ps1](scripts/media/Capture-InteractiveMenus.ps1)은 `SetProcessDpiAwarenessContext(-4)`를 활성화하므로 Win32 `SetWindowPos`에 **물리 픽셀(Physical px)**이 전달됩니다.
    - `1920×1080` 물리 픽셀을 하드코딩한 채 **225% DPI(216 DPI)** 환경에서 캡처하면 논리 창이 `853×480 DIPs`로 쪼그라들어 리본 그룹(`Structure Tools`, `About`)이 접히고 본문이 잘립니다. 반대로 `2768×1556` 물리 픽셀을 **100% DPI(96 DPI)** 환경에서 캡처하면 논리 창이 2.25배 커져 깨알 그리드가 됩니다.
 2. **16:9 종횡비의 세로 본문 부족 문제**:
    - Office 앱의 상단 고정 UI(제목 표시줄 + 리본 + 수식 입력줄 + 하단 상태 표시줄)는 세로 높이가 약 `220~250 DIPs`로 고정되어 있습니다.
@@ -204,7 +204,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-All-Playboo
    - `DrawCursor(..., scale)`와 클릭 캔버스 fallback 좌표(`Scale-RefX`/`Scale-RefY`), `Show-LiveAboutOverHost` 중앙 정렬도 실제 창 가로 DPI 스케일(`$sz.Width / 2766.0`)에 비례해 스케일링합니다.
 5. **3:2 출력 인코딩 해상도 및 뷰포트 규격**:
    - 기능 클립(`clip.mp4`, `clip.webm`, `shot.webp`) 및 설치 가이드(`Capture-InstallWalkthrough.ps1`): **`1920 × 1280` (3:2)** (`scale=1920:1280:flags=lanczos`, `12~15fps`, 3.0초 이상, 정지컷은 `libwebp -quality 86`).
-   - 랜딩 Hero(`docs/public/hero-demo.webm`, `hero-demo-poster.webp`, `assets/hero-demo.webp`, `HeroDemoVideo.vue`): **`1280 × 854` (3:2)** (`aspect-ratio: 3 / 2`, `VP9 crf 34` / `WebP`).
+   - 랜딩 Hero(`docs/public/hero-demo.webm`, `docs/public/hero-demo-poster.webp`, `docs/public/hero-demo.webp`, `HeroDemoVideo.vue`): **`1280 × 854` (3:2)** (`aspect-ratio: 3 / 2`, `VP9 crf 34` / `WebP`).
    - Playbook 프리뷰(`docs/public/examples/previews/*.webp`, `PlaybookPreview.vue`): **`1380 × 920` (3:2)** (`aspect-ratio: 3 / 2`, `libwebp -quality 86`).
    - `Capture-LiveDocsMedia.ps1 -Section All` 실행 시 `Capture-InstallWalkthrough.ps1`이 관리하는 `common-install-walkthrough` 항목을 `manifest.json` / `mediaManifest.json`에서 삭제하지 말고 반드시 보존하십시오.
 
@@ -215,7 +215,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-All-Playboo
 - `docs/public/media/word-overview/shot.webp`: 원고 페이지 폭이 전체 창 폭의 **50% 이상**이며 3:2 세로 공간에 본문과 요약 표가 함께 노출되는지 여부
 - `docs/public/media/powerpoint-overview/shot.webp`: 3:2 창에서 리본과 슬라이드 비율 균형 여부
 - 우측 상단 제목 표시줄 마스킹: 계정 배지/`plan`/초록 아이콘 노출 0건 & 리본 탭 행 무침범 확인
-- 문서 무결성 검증: `node scripts/audit-docs-links.js`, `node scripts/audit-docs-media.js`, `npm.cmd run docs:build` 모두 오류 0건
+- 문서 무결성 검증: `node scripts/docs/sync-playbooks.js`, `node scripts/docs/audit-docs-links.js`, `node scripts/docs/audit-docs-media.js`, `npm.cmd --prefix docs run build` 모두 오류 0건
 
 ---
 
@@ -224,29 +224,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-All-Playboo
 버전을 올리거나 미리보기(preview) 릴리스를 발행할 때는 다음 파일들을 **동시에** 수정해야 합니다:
 
 1. `Directory.Build.props`: `<Version>X.Y.Z-preview.N</Version>`
-2. `package.json`: `"version": "X.Y.Z-preview.N"`
+2. `docs/package.json`: `"version": "X.Y.Z-preview.N"`
 3. `README.md`: 설치 가이드, Playbook 다운로드 링크 및 버전 번호
 4. `docs/.vitepress/config.mts`: 최신 버전 뱃지 및 릴리스 노트 링크
 5. `docs/index.md` & `docs/ko/index.md`
-6. (프리뷰 릴리스 시에만) `docs/guide/install.md` & `docs/ko/guide/install.md`에 프리뷰 안내 추가, 설치 영상 변경 시 `Capture-InstallWalkthrough.ps1` 재실행
+6. (프리뷰 릴리스 시에만) `docs/guide/install.md` & `docs/ko/guide/install.md`에 프리뷰 안내 추가, 설치 영상 변경 시 `scripts/media/Capture-InstallWalkthrough.ps1` 재실행
 7. `install.ps1` & `uninstall.ps1`: 기본 폴백 버전(`"vX.Y.Z-preview.N"`), COM 어셈블리 폴백(`Version=X.Y.Z.0`), `Get-InstalledFileVersion` 프리뷰 파싱
-8. (`Indigo.Net`, `Microsoft.Web.WebView2` 등 의존성 변경 시) `src/Smiles2Img.Core/Editor/AboutDialog.cs`, `THIRD_PARTY_NOTICES.md`, `README.md` 동기화
-9. **공식 Office Playbook 3종 및 3:2 프리뷰 재생성**: `scripts/Generate-All-Playbooks.ps1` 실행하여 새 버전 번호와 신규 기능을 `examples/`, `docs/public/examples/`, `docs/public/examples/previews/`(3:2 WebP)에 반영
-10. **라이브 미디어 재촬영 및 3:2 배율·프레이밍 검증** *(UI·기능·버전 표시 변경 시)*: `Capture-LiveDocsMedia.ps1 -Section All`, `Capture-InteractiveMenus.ps1`, `Capture-InstallWalkthrough.ps1` (`1230×820` DIPs 3:2 논리 창 기준) 실행 후 §5 시각 검증 게이트 확인
+8. (`Indigo.Net`, `Microsoft.Web.WebView2` 등 의존성 변경 시) `src/Smiles2Img.Core/UI/AboutDialog.cs`, `THIRD_PARTY_NOTICES.md`, `README.md` 동기화
+9. **공식 Office Playbook 3종 및 3:2 프리뷰 재생성**: `scripts/playbooks/Generate-All-Playbooks.ps1` 실행하여 새 버전 번호와 신규 기능을 `examples/`, `docs/public/examples/previews/`(3:2 WebP)에 반영
+10. **라이브 미디어 재촬영 및 3:2 배율·프레이밍 검증** *(UI·기능·버전 표시 변경 시)*: `scripts/media/Capture-LiveDocsMedia.ps1 -Section All`, `scripts/media/Capture-InteractiveMenus.ps1`, `scripts/media/Capture-InstallWalkthrough.ps1` (`1230×820` DIPs 3:2 논리 창 기준) 실행 후 §5 시각 검증 게이트 확인
 
 ### 검증 및 배포 커맨드:
 ```powershell
 # 1. Release 빌드·패키징 + 3종 Office Playbook 재생성 + Unit/WebView2 테스트 + 문서 링크/미디어 검증
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Package-Release.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Generate-All-Playbooks.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build/Package-Release.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/playbooks/Generate-All-Playbooks.ps1
 # (UI/기능/버전 화면 변경 시) 라이브 문서 미디어 재촬영 -> §5 시각 검증 게이트 확인 필수
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Capture-LiveDocsMedia.ps1 -Section All
-dotnet run --project tests -c Release
-node scripts/audit-docs-links.js
-node scripts/audit-docs-media.js
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/media/Capture-LiveDocsMedia.ps1 -Section All
+dotnet run --project tests/Smiles2Img.Tests -c Release
+node scripts/docs/sync-playbooks.js
+node scripts/docs/audit-docs-links.js
+node scripts/docs/audit-docs-media.js
 
-# (선택) 로컬 Office(Word/PowerPoint/Excel)까지 포함한 전체 25개 스위트 E2E 검증
-dotnet run --project tests -c Release -- --full
+# (선택) 로컬 Office(Word/PowerPoint/Excel)까지 포함한 전체 48개 스위트 E2E 검증
+dotnet run --project tests/Smiles2Img.Tests -c Release -- --full
 
 # 2. 커밋 및 태그 푸시 -> GitHub Actions 자동 빌드 및 릴리스 생성
 git add -A

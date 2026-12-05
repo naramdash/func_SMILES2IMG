@@ -8,8 +8,10 @@ dist/
 *.user
 *.suo
 *.log
-assets/ketcher_bundle/
 node_modules/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
+docs/public/examples/*.xlsx
+docs/public/examples/*.docx
+docs/public/examples/*.pptx
 scratch/

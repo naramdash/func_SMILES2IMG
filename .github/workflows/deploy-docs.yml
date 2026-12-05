@@ -30,18 +30,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: docs/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm --prefix docs ci
+
+      - name: Sync Playbooks into docs/public/examples
+        run: node scripts/docs/sync-playbooks.js
 
       - name: Audit documentation links and assets
-        run: node scripts/audit-docs-links.js
+        run: node scripts/docs/audit-docs-links.js
 
       - name: Audit documentation live media coverage
-        run: node scripts/audit-docs-media.js
+        run: node scripts/docs/audit-docs-media.js
 
       - name: Build with VitePress
-        run: npm run docs:build
+        run: npm --prefix docs run build
 
       - name: Upload artifact
         if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev'

@@ -23,7 +23,7 @@ Microsoft Word 상단 **`[SMILES]`** 리본 탭 전체 명령표와 5가지 영�
 
 Word의 **인라인 그림(`InlinePicture`)**, **부동 그림(`Picture`)**, **도형/3D 개체(`Shape`)**, **본문 텍스트(`Text`)**, **표 셀 내부(`Table`)** 어디서 우클릭하든 3단계 **`Chemical Structure`** 메뉴가 표시됩니다:
 
-![Microsoft Word 3단계 Chemical Structure 우클릭 메뉴](/word-context-menu-guide.png)
+![Microsoft Word 3단계 Chemical Structure 우클릭 메뉴](/images/word-context-menu-guide.png)
 
 ## 관련 가이드
 

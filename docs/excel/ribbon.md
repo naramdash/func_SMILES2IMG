@@ -26,7 +26,7 @@ Complete command reference for the Excel **`[SMILES]`** ribbon tab, the 3-level 
 
 Right-clicking a **worksheet cell** (`ContextMenuCell`), an **Excel Table (`ListRange`)**, a **floating or in-cell picture** (`ContextMenuPicture`), or a **drawing / 3D shape** (`ContextMenuShape`) exposes the **`Chemical Structure`** submenu:
 
-![Excel Chemical Structure context menu](/excel-context-menu-guide.png)
+![Excel Chemical Structure context menu](/images/excel-context-menu-guide.png)
 
 ## 3. Inspecting `#VALUE!` Syntax Errors with `Diagnostics`
 

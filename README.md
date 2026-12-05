@@ -14,7 +14,7 @@
 > Type a compound name or SMILES to render 2D chemical structures, molecular weights, LogP/TPSA, and 3D complexity metrics across Excel rows. Double-click any cell or picture to sketch in 2D with embedded EPAM Ketcher, or rotate 3D proteins with Mol\* — **free, open-source, and local-first (no admin rights required).**
 
 <p align="center">
-  <img src="assets/hero-demo.webp" alt="func_SMILES2IMG Demo — Auto-render in Excel and double-click to edit in Ketcher 2D" width="820" />
+  <img src="docs/public/hero-demo.webp" alt="func_SMILES2IMG Demo — Auto-render in Excel and double-click to edit in Ketcher 2D" width="820" />
 </p>
 
 ---
@@ -104,15 +104,15 @@ sequenceDiagram
 func_SMILES2IMG/
 ├── Smiles2Img.sln                      # Visual Studio / .NET unified solution file
 ├── Directory.Build.props               # Shared version, TFM (net48), and compiler configuration
-├── package.json                        # VitePress documentation dependencies and scripts
 ├── .editorconfig & .vscode/            # Enforces UTF-8 (no BOM) & CRLF across editors
 ├── .github/workflows/                  # GitHub Actions workflows
 │   ├── ci.yml                          # Release build + 47 Unit/Strict/WebView2 E2E test suites
 │   ├── release.yml                     # Release packaging, installer encoding check & GitHub Release
-│   └── deploy-docs.yml                 # Docs link & live-media audits + GitHub Pages deployment
-├── docs/                               # VitePress documentation source
-│   ├── .vitepress/                     # VitePress config, i18n routing & minimal Vue components (FeatureMedia, FormulaTable, QuickInstallBox, PlaybookPreview, ImageLightbox, SidebarToggle)
-│   ├── public/                         # Live Office media (/media/<id>/* WebP/WebM/MP4/VTT) & Playbook examples
+│   └── deploy-docs.yml                 # Playbook sync, docs link/media audits & GitHub Pages deployment
+├── docs/                               # VitePress documentation site (self-contained Node workspace)
+│   ├── package.json & package-lock.json # VitePress dependencies, Playbook sync hooks & scripts
+│   ├── .vitepress/                     # VitePress config, i18n routing & Vue components
+│   ├── public/                         # Unified static media SSOT (/hero-demo.*, /images/*, /media/*, /examples/previews/*)
 │   ├── guide/                          # English Guide (/guide/, /guide/faq)
 │   ├── excel/                          # English Excel (/excel/, structures, properties, sar, formulas)
 │   ├── word/ & powerpoint/ & editor/   # English Word, PowerPoint, and shared Editor (Ketcher, Mol*, publishing)
@@ -120,59 +120,42 @@ func_SMILES2IMG/
 ├── native/                             # LLVM clang-cl static C-ABI bridge for official RDKit 2026.09.3 + InChI 1.07.3
 │   └── rdkit-bridge/                   # smiles2img_rdkit.h / smiles2img_rdkit.cpp / CMakeLists.txt
 ├── src/
-│   ├── Smiles2Img.Core/                # Shared rendering, Ketcher 2D, Mol* 3D, NetworkPolicyManager, UI & COM core (net48)
-│   │   ├── native/                     # Statically linked (/MT, KERNEL32.dll only) win-x64 & win-x86 smiles2img_rdkit.dll
-│   │   ├── Rendering/                  # NativeRdkit (RDKit 2026.09.3 descriptors/SMARTS/InChI) & Indigo 1.49.0 (2D PNG/SVG & KET bridge)
-│   │   ├── Editor/                     # Ketcher v3.21.0 & Mol* v5.13.1 (WebView2 1.0.4370.26), RibbonXmlBuilder, WebView2HostHelper, MoleculeActionHelper
-│   │   ├── Notifications/              # Non-intrusive floating badges and notification service
-│   │   └── COM/                        # Shared Office COM interfaces (IDTExtensibility2, IRibbonExtensibility)
-│   ├── Smiles2Img.Excel/               # Excel-DNA standalone XLL add-in (net48)
-│   │   ├── Functions.cs                # 45 in-cell & scalar UDFs (=SMILES2IMG, =INCHI2*, =KET2*, =SMILES.MATCH, etc.)
-│   │   ├── FloatFunctions.cs           # 4 floating shape UDFs (.FLOAT for Excel 2016-2021)
-│   │   ├── CellImages.cs               # In-cell image cache manager
-│   │   ├── FloatingPictures.cs         # Cell-anchored floating shape manager
-│   │   ├── SmilesRibbon.cs             # [SMILES] ribbon tab & right-click context menu callbacks
-│   │   ├── KetcherEditor.cs            # Ketcher commands, quick paste, Batch Style, molecule info & double-click hooks
-│   │   ├── KetcherEditor.ShapesAndCells.cs # KET canvas shape & formula cell extraction/insertion helpers
-│   │   └── ExcelMolstarManager.cs      # Mol* 3D viewer integration, floating GLB/PNG insertion & session re-editing
-│   ├── Smiles2Img.Word/                # Word COM add-in DLL (net48)
+│   ├── Smiles2Img.Core/                # Shared core engine (net48; folder-aligned namespaces)
+│   │   ├── runtimes/                   # Statically linked (/MT, KERNEL32.dll only) win-x64 & win-x86 smiles2img_rdkit.dll
+│   │   ├── assets/                     # Embedded offline web bundles (ketcher.zip, molstar.zip)
+│   │   ├── Rendering/                  # NativeRdkit (RDKit 2026.09.3) & Indigo 1.49.0 (2D PNG/SVG & KET bridge)
+│   │   ├── Network/                    # NetworkPolicyManager (Offline-by-Default/GPO) & PubChemResolver
+│   │   ├── Editors/                    # Ketcher v3.21.0 & Mol* v5.13.1 WebView2 forms, asset & session managers
+│   │   ├── UI/                         # AboutDialog, MoleculeInfoDialog, RibbonXmlBuilder, DialogHelper, UiIcons, MoleculeNotification
+│   │   └── Office/                     # StructureMetadata, MoleculeActionHelper, BatchStylePresets, SafeClipboard, SvgClipboardHelper, Com/
+│   ├── Smiles2Img.Excel/               # Excel-DNA standalone XLL add-in (net48; Smiles2Img.Excel.*)
+│   │   ├── AddIn.cs                    # Excel-DNA lifecycle & auto-open/close hooks
+│   │   ├── Formulas/                   # Functions.cs (45 UDFs), FloatFunctions.cs (4 .FLOAT UDFs) & ExcelFormulaRewriter.cs
+│   │   ├── Images/                     # CellImages*, FloatingPictures* & NativeImageWorkbook.cs
+│   │   ├── Editors/                    # KetcherEditor(.ShapesAndCells).cs & ExcelMolstarManager.cs
+│   │   └── Ribbon/                     # SmilesRibbon.cs ([SMILES] tab & 3-tier context menu callbacks)
+│   ├── Smiles2Img.Word/                # Word COM add-in DLL (net48; Smiles2Img.Word)
 │   │   ├── WordAddIn.cs                # IDTExtensibility2 + IRibbonExtensibility + context menu callbacks
 │   │   ├── WordStructureManager.cs     # 2D inline/floating structure images, Batch Style, quick paste & double-click
 │   │   └── WordStructureManager.Molstar.cs # Partial class handling Word Mol* 3D models & CustomXMLParts persistence
-│   └── Smiles2Img.PowerPoint/          # PowerPoint COM add-in DLL (net48)
+│   └── Smiles2Img.PowerPoint/          # PowerPoint COM add-in DLL (net48; Smiles2Img.PowerPoint)
 │       ├── PowerPointAddIn.cs          # IDTExtensibility2 + IRibbonExtensibility + context menu + double-click hook
 │       ├── PowerPointStructureManager.cs # 2D slide structure shape insertion, Batch Style, quick paste & metadata
 │       └── PowerPointStructureManager.Molstar.cs # Partial class handling slide Mol* 3D models & persistence
 ├── dist/                               # Distribution output directory (generated by Release build / packaging)
 │   ├── x64/                            # 64-bit standalone XLL, Word/PowerPoint DLLs & func_SMILES2IMG-x64.zip
 │   └── x86/                            # 32-bit standalone XLL, Word/PowerPoint DLLs & func_SMILES2IMG-x86.zip
-├── examples/                           # Self-contained interactive Playbooks (Excel .xlsx, Word .docx, PowerPoint .pptx)
-├── assets/                             # Visual showcase assets & documentation screenshots
-├── tests/                              # Categorized Unit & E2E test suites
-│   ├── Unit/                           # RenderingUnitTests, CheminformaticsUnitTests, UiAndRibbonUnitTests
-│   ├── E2E/                            # WebView2EditorE2ETests (Ketcher/Mol*/Dialogs) & OfficeLiveE2ERunner
-│   ├── TestAssert.cs                   # Shared test assertions & suite logging
-│   ├── Program.cs                      # Test runner CLI entry point (supports --full)
-│   ├── Excel-Smoke.ps1                 # Standalone Excel COM automation smoke tests
-│   ├── Excel-365-FeatureTests.ps1      # Live Excel 365 feature & full-option tests
-│   ├── Excel-DeepStressTests.ps1       # Bulk rendering & edge-case stress test
-│   ├── packages.lock.json              # Reproducible NuGet restore lock file
-│   └── Smiles2Img.Tests.csproj
-├── scripts/
-│   ├── Test-OfficeE2E.ps1              # Unified Live Word, PowerPoint, and Excel COM/XLL + UI E2E suite
-│   ├── Package-Release.ps1             # Builds Release, strips UTF-8 BOM from installers & creates ZIP archives
-│   ├── Generate-All-Playbooks.ps1      # Regenerates & verifies Excel, Word & PowerPoint Playbooks and syncs docs/public/examples/
-│   ├── Generate-Excel-Playbook.ps1     # 10-tab self-contained Excel Playbook generator + formula error audit
-│   ├── Generate-Word-Playbook.ps1      # 6-page live Word COM Playbook generator with embedded SMILES/KET/Mol* metadata
-│   ├── Generate-PowerPoint-Playbook.ps1 # 8-slide live PowerPoint COM Playbook generator with Shape.Tags & speaker notes
-│   ├── Capture-LiveDocsMedia.ps1       # Records live Office screenshots (.png), videos (.webm/.mp4), and captions (.vtt)
-│   ├── Capture-InteractiveMenus.ps1    # Captures 3-level native Office right-click context menus via UIA + PrintWindow
-│   ├── Install-OfficeEnglishPack.ps1   # Configures Office UI to en-US (HKCU + optional admin ODT en-US pack installer)
-│   ├── LiveCaptureEngine.cs            # Per-Monitor DPI-aware multi-HWND compositor & UIA helper for live captures
-│   ├── audit-docs-links.js             # Audits internal Markdown/HTML links & base paths across docs/
-│   └── audit-docs-media.js             # Verifies live PNG/WebM/MP4/VTT coverage & AGENTS.md naming compliance
-├── install.ps1                         # Unified Office add-in installer (clean-install/upgrade summary)
-├── uninstall.ps1                       # Unified Office add-in uninstaller (removal summary report)
+├── examples/                           # Single source of truth for self-contained Playbooks (.xlsx, .docx, .pptx)
+├── tests/                              # Categorized Unit, WebView2 UI & Live Office E2E suites
+│   ├── Smiles2Img.Tests/               # C# test runner project (Unit/, Unit/Strict/, E2E/, Program.cs, TestAssert.cs)
+│   └── Scripts/                        # Live Office PowerShell suites (Test-OfficeE2E.ps1, Excel-Smoke/Feature/Stress)
+├── scripts/                            # Automation scripts organized by domain
+│   ├── build/                          # Package-Release.ps1, Build-RdkitNative.ps1
+│   ├── playbooks/                      # Generate-All/Excel/Word/PowerPoint-Playbook.ps1, Generate-Playbook-Previews.ps1
+│   ├── media/                          # Capture-LiveDocsMedia.ps1, Capture-InteractiveMenus.ps1, Capture-InstallWalkthrough.ps1, LiveCaptureEngine.cs, Install-OfficeEnglishPack.ps1
+│   └── docs/                           # sync-playbooks.js, audit-docs-links.js, audit-docs-media.js
+├── install.ps1                         # Unified Office add-in installer (root preserved for raw URL compatibility)
+├── uninstall.ps1                       # Unified Office add-in uninstaller (root preserved for raw URL compatibility)
 ├── THIRD_PARTY_NOTICES.md              # Open-source license acknowledgments
 └── README.md                           # Main developer documentation (this file)
 ```
@@ -194,7 +177,7 @@ Run from the repository root:
 dotnet build Smiles2Img.sln -c Release
 
 # Generate release ZIP archives
-powershell -ExecutionPolicy Bypass -File scripts\Package-Release.ps1
+powershell -ExecutionPolicy Bypass -File scripts\build\Package-Release.ps1
 ```
 
 The resulting packed XLLs in `dist/x64/` and `dist/x86/` contain all dependencies (ExcelDna, IntelliSense, Clang-built RDKit `2026.09.3`, Indigo `1.49.0` 2D renderer) within a single self-extracting archive.
@@ -203,14 +186,17 @@ The resulting packed XLLs in `dist/x64/` and `dist/x86/` contain all dependencie
 To develop or build the VitePress documentation locally:
 
 ```powershell
-# Start local development server with hot reload
-npm run docs:dev
+# Install documentation dependencies (first time)
+npm --prefix docs ci
+
+# Start local development server with hot reload (auto-syncs Playbooks from examples/)
+npm --prefix docs run dev
 
 # Build static documentation for production
-npm run docs:build
+npm --prefix docs run build
 
 # Preview production build locally
-npm run docs:preview
+npm --prefix docs run preview
 ```
 
 ---
@@ -221,36 +207,37 @@ npm run docs:preview
 Runs **47 test suites** (no Microsoft Office installation required; **4,394 strict unit cases**): verifies native Clang RDKit `2026.09.3` parity, stereo-aware *R/S* & *E/Z* SMARTS, 16-thread concurrency (`RdkitEngineUnitTests`), 2D PNG/SVG rendering, stereochemical rendering, transforms, molecule properties and complexity descriptors (`Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`), a 57-compound real-substance benchmark & SMILES↔InChI↔KET parity matrix (`RealSubstanceEdgeCaseTests`), `NetworkPolicyManager` offline-by-default / Env·GPO lock / 4 req/s PubChem throttling & `503`/`429` backoff / WebView2 `403` firewall (`NetworkPolicyUnitTests`), Excel/Word/PowerPoint Ribbon `<toggleButton>` & ContextMenu XML (`ValidateRibbonXml` + `VerifiedValidOfficeImageMsos`), `ExcelFormulaRewriter`, `ThreadMouseDoubleClickHook` filtering, WinForms dialogs (`MoleculeInfoDialog` Opt-In PubChem, `AboutDialog` 4 tabs incl. `Network & Privacy`, `CopiedToast`), and live WebView2 Ketcher v3.21.0 + Mol\* v5.13.1 (offline `403` firewall + online `1CRN`) round-trip UI capture:
 
 ```powershell
-dotnet run --project tests -c Release
+dotnet run --project tests/Smiles2Img.Tests -c Release
 ```
 
 ### 2. Full End-to-End Test Suite Including Live Office COM/XLL Automation (48 Suites)
 Executes all 47 Unit & WebView2 UI suites plus live Microsoft **Word (COM)**, **PowerPoint (COM)**, and **Excel (Live `.xll` UDFs, Reaction SMILES, Batch Style, `Online Lookup` `OFF → ON` `#N/A` auto-recalculation & Modal UI popups)** automation:
 
 ```powershell
-dotnet run --project tests -c Release -- --full
+dotnet run --project tests/Smiles2Img.Tests -c Release -- --full
 
 # Or run the live Office suite script directly after building:
-powershell -NoProfile -STA -ExecutionPolicy Bypass -File scripts/Test-OfficeE2E.ps1
+powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests/Scripts/Test-OfficeE2E.ps1
 ```
 
 ### 3. Additional Excel COM Automation Smoke & Stress Scripts
 ```powershell
 # Standalone Excel lifecycle & cache restoration smoke tests
-powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests/Excel-Smoke.ps1
+powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests/Scripts/Excel-Smoke.ps1
 
 # Live Excel 365 feature & full-option suite
-powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests/Excel-365-FeatureTests.ps1
+powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests/Scripts/Excel-365-FeatureTests.ps1
 
 # 20-molecule bulk rendering & stress suite
-powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests/Excel-DeepStressTests.ps1
+powershell -NoProfile -STA -ExecutionPolicy Bypass -File tests/Scripts/Excel-DeepStressTests.ps1
 ```
 
 ### 4. Documentation Audits & Static Site Build
 ```powershell
-node scripts/audit-docs-links.js
-node scripts/audit-docs-media.js
-npm run docs:build
+node scripts/docs/sync-playbooks.js
+node scripts/docs/audit-docs-links.js
+node scripts/docs/audit-docs-media.js
+npm --prefix docs run build
 ```
 
 ---

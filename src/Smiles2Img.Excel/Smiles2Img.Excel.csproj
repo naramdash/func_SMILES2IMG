@@ -2,7 +2,7 @@
   <PropertyGroup>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <AssemblyName>Smiles2Img</AssemblyName>
-    <RootNamespace>Smiles2Img</RootNamespace>
+    <RootNamespace>Smiles2Img.Excel</RootNamespace>
     <ExcelAddInName>func_SMILES2IMG</ExcelAddInName>
     <ExcelAddInUseVersionAsOutputVersion>true</ExcelAddInUseVersionAsOutputVersion>
     <Description>Chemical structure formulas, Ketcher 2D editor, Mol* 3D viewer, and molecular property tools for Excel.</Description>

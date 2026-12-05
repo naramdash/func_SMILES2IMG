@@ -1,6 +1,8 @@
 using System;
 using System.Windows.Forms;
-using Smiles2Img.Editor;
+using Smiles2Img.Editors;
+using Smiles2Img.UI;
+using Smiles2Img.Office;
 using MsoTriState = Microsoft.Office.Core.MsoTriState;
 using MSPowerPoint = Microsoft.Office.Interop.PowerPoint;
 

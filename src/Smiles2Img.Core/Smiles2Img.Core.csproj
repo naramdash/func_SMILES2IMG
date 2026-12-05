@@ -40,10 +40,10 @@
     <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x86/native/WebView2Loader.dll"
                       LogicalName="Smiles2Img.Native.x86.WebView2Loader.dll"
                       Condition="'$(NativeBitness)' == 'All' or '$(NativeBitness)' == 'x86'" />
-    <EmbeddedResource Include="native/win-x64/smiles2img_rdkit.dll"
+    <EmbeddedResource Include="runtimes/win-x64/native/smiles2img_rdkit.dll"
                       LogicalName="Smiles2Img.Native.x64.smiles2img_rdkit.dll"
                       Condition="'$(NativeBitness)' == 'All' or '$(NativeBitness)' == 'x64'" />
-    <EmbeddedResource Include="native/win-x86/smiles2img_rdkit.dll"
+    <EmbeddedResource Include="runtimes/win-x86/native/smiles2img_rdkit.dll"
                       LogicalName="Smiles2Img.Native.x86.smiles2img_rdkit.dll"
                       Condition="'$(NativeBitness)' == 'All' or '$(NativeBitness)' == 'x86'" />
   </ItemGroup>

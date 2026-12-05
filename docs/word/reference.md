@@ -23,7 +23,7 @@ Complete command reference for the Microsoft Word **`[SMILES]`** ribbon tab and 
 
 Right-clicking an **inline picture** (`InlinePicture`), a **floating picture** (`Picture`), a **drawing/3D shape** (`Shape`), **body text** (`Text`), or **inside a table cell** (`Table`) displays the 3-tier **`Chemical Structure`** flyout menu:
 
-![Microsoft Word 3-tier Chemical Structure context menu](/word-context-menu-guide.png)
+![Microsoft Word 3-tier Chemical Structure context menu](/images/word-context-menu-guide.png)
 
 ## Related Guides
 

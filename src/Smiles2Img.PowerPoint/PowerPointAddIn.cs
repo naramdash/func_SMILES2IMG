@@ -3,9 +3,12 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using Smiles2Img.COM;
-using Smiles2Img.Editor;
 using Smiles2Img.Rendering;
+using Smiles2Img.Network;
+using Smiles2Img.Editors;
+using Smiles2Img.UI;
+using Smiles2Img.Office;
+using Smiles2Img.Office.Com;
 using MSPowerPoint = Microsoft.Office.Interop.PowerPoint;
 
 namespace Smiles2Img.PowerPoint;
@@ -66,7 +69,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
             _uiMarshalControl = null;
             _ribbon = null;
             try { PooledWebView2DialogForm.DisposeAllPooled(); } catch { }
-            try { Smiles2Img.Rendering.PubChemResolver.FlushDirtyCaches(); } catch { }
+            try { Smiles2Img.Network.PubChemResolver.FlushDirtyCaches(); } catch { }
 
             mouseHook?.Dispose();
             mouseHook = null;
@@ -287,7 +290,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
             if (NetworkPolicyManager.IsPolicyLocked)
             {
                 try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
-                Smiles2Img.Notifications.MoleculeNotification.NotifyWarning("Online Lookup Locked", NetworkPolicyManager.PolicyLockReason);
+                Smiles2Img.UI.MoleculeNotification.NotifyWarning("Online Lookup Locked", NetworkPolicyManager.PolicyLockReason);
                 return;
             }
 
@@ -295,9 +298,9 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
             try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
 
             if (pressed)
-                Smiles2Img.Notifications.MoleculeNotification.NotifyCopied("Online Lookup ON", "PubChem & Mol* remote lookups enabled");
+                Smiles2Img.UI.MoleculeNotification.NotifyCopied("Online Lookup ON", "PubChem & Mol* remote lookups enabled");
             else
-                Smiles2Img.Notifications.MoleculeNotification.NotifyWarning("Online Lookup OFF", "Offline Mode active (external lookups blocked)");
+                Smiles2Img.UI.MoleculeNotification.NotifyWarning("Online Lookup OFF", "Offline Mode active (external lookups blocked)");
         }
         catch (Exception ex)
         {

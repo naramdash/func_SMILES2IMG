@@ -1,8 +1,9 @@
 using System;
 using System.Windows.Forms;
-using Smiles2Img.Editor;
-using Smiles2Img.Notifications;
 using Smiles2Img.Rendering;
+using Smiles2Img.Editors;
+using Smiles2Img.UI;
+using Smiles2Img.Office;
 using MSWord = Microsoft.Office.Interop.Word;
 
 namespace Smiles2Img.Word;

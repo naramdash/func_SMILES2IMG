@@ -14,11 +14,11 @@ Instead of copy-pasting static screenshots from external drawing tools, write si
 
 All three apps include the built-in offline **[Ketcher 2D](/editor/)** sketcher and **[Mol\* 3D](/editor/molstar)** macromolecular viewer—double-click any inserted structure or reaction scheme to re-edit it in place without disturbing your layout.
 
-![func_SMILES2IMG running in Microsoft Excel](/excel-showcase.png)
+![func_SMILES2IMG running in Microsoft Excel](/images/excel-showcase.png)
 
-![func_SMILES2IMG running in Microsoft Word](/word-showcase.png)
+![func_SMILES2IMG running in Microsoft Word](/images/word-showcase.png)
 
-![func_SMILES2IMG running in Microsoft PowerPoint](/powerpoint-showcase.png)
+![func_SMILES2IMG running in Microsoft PowerPoint](/images/powerpoint-showcase.png)
 
 ## Why `func_SMILES2IMG`?
 
