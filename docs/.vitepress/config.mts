@@ -83,11 +83,15 @@ export default defineConfig({
           { text: navApp('powerpoint', 'PowerPoint'), link: '/powerpoint/', activeMatch: '^/powerpoint/' },
           { text: 'Editor', link: '/editor/', activeMatch: '^/editor/' },
           {
-            text: 'v2.0.0',
+            text: 'v2.0.0-preview.4',
             items: [
               {
-                text: 'Release Notes (v2.0.0)',
-                link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v2.0.0'
+                text: 'Preview Release (v2.0.0-preview.4)',
+                link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v2.0.0-preview.4'
+              },
+              {
+                text: 'Stable Release (v1.9.1)',
+                link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v1.9.1'
               },
               {
                 text: 'All Releases',
@@ -333,11 +337,15 @@ export default defineConfig({
           { text: navApp('powerpoint', 'PowerPoint'), link: '/ko/powerpoint/', activeMatch: '^/ko/powerpoint/' },
           { text: '편집기', link: '/ko/editor/', activeMatch: '^/ko/editor/' },
           {
-            text: 'v2.0.0',
+            text: 'v2.0.0-preview.4',
             items: [
               {
-                text: '릴리스 노트 (v2.0.0)',
-                link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v2.0.0'
+                text: '프리뷰 릴리스 (v2.0.0-preview.4)',
+                link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v2.0.0-preview.4'
+              },
+              {
+                text: '안정 릴리스 (v1.9.1)',
+                link: 'https://github.com/naramdash/func_SMILES2IMG/releases/tag/v1.9.1'
               },
               {
                 text: '전체 버전 릴리스 목록',

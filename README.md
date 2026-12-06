@@ -34,8 +34,11 @@
 Open **PowerShell** and run this single command to automatically install, configure security, and register the add-in across Microsoft Office (Excel, Word, PowerPoint):
 
 ```powershell
-# Install or upgrade to the latest release (v2.0.0 — Native Clang RDKit 2026.09.3 engine + Offline-by-Default)
+# Latest stable release (v1.9.1)
 irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/install.ps1 | iex
+
+# Latest preview release (v2.0.0-preview.4 — Native Clang RDKit 2026.09.3 engine + Offline-by-Default)
+$v='v2.0.0-preview.4'; irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/dev/install.ps1 | iex
 ```
 
 > **What the installer automates:**  

@@ -353,7 +353,7 @@ foreach ($candidate in $installedCandidateFiles) {
     }
 }
 if (-not $installedVersion) {
-    $installedVersion = if ($tag -ne 'latest') { $tag } else { "v2.0.0" }
+    $installedVersion = if ($tag -ne 'latest') { $tag } else { "v2.0.0-preview.4" }
 }
 
 # -------------------------------------------------------------

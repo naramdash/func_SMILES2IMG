@@ -847,11 +847,11 @@ public sealed class AboutDialog : Form
                 return "v" + v;
             }
             var ver = asm.GetName().Version;
-            return ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.0";
+            return ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.0-preview.4";
         }
         catch
         {
-            return "v2.0.0";
+            return "v2.0.0-preview.4";
         }
     }
 
