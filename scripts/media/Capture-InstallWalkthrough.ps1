@@ -34,7 +34,7 @@ if (-not (Test-Path -LiteralPath $edgeExe)) {
     throw "Microsoft Edge executable not found at $edgeExe"
 }
 
-$addinVersion = '1.9.1'
+$addinVersion = '2.0.0'
 try {
     $propsXml = [xml]([System.IO.File]::ReadAllText((Join-Path $repoRoot 'Directory.Build.props'), [System.Text.UTF8Encoding]::new($false)))
     if ($propsXml.Project.PropertyGroup.Version) {

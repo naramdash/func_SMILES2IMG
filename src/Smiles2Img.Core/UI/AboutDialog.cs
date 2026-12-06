@@ -363,7 +363,7 @@ public sealed class AboutDialog : Form
             "• Microsoft Excel: In-cell (=SMILES2IMG, =INCHI2IMG, =KET2IMG, =NAME2IMG), floating (.FLOAT), and 41 property/complexity/conversion/search UDFs across SMILES, InChI & KET (=SMILES2MW, =INCHI2LOGP, =KET2TPSA, =SMILES2FSP3, =SMILES.MATCH).\r\n" +
             "• Microsoft Word: Inline and floating high-resolution structure images, lossless Vector SVG copy, Batch Style normalization, and live KET metadata round-trip editing.\r\n" +
             "• Microsoft PowerPoint: Slide shapes with KET metadata, 3D Mol* (.glb / 2D) models, Batch Style presets, and property export.\r\n" +
-            "• Built-in Offline Engines: EPAM Ketcher, EPAM Indigo C++ Toolkit, Mol* 3D Viewer, and IUPAC InChI Library running locally without external servers.");
+            "• Built-in Offline Engines: Native Clang RDKit 2026.09.3, EPAM Indigo C++ Toolkit, EPAM Ketcher, Mol* 3D Viewer, and IUPAC InChI Library running locally without external servers.");
 
         grpCapabilities.Controls.Add(scrollHost);
 
@@ -847,11 +847,11 @@ public sealed class AboutDialog : Form
                 return "v" + v;
             }
             var ver = asm.GetName().Version;
-            return ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.0-preview.1";
+            return ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v2.0.0";
         }
         catch
         {
-            return "v2.0.0-preview.1";
+            return "v2.0.0";
         }
     }
 

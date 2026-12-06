@@ -132,11 +132,21 @@ $registeredApps = [System.Collections.Generic.List[string]]::new()
 # -------------------------------------------------------------
 # 4. Deploy func_SMILES2IMG Files (%APPDATA%\Microsoft\AddIns\Smiles2Img)
 # -------------------------------------------------------------
+$localZipXll  = if ($PSScriptRoot) { Join-Path $PSScriptRoot $unpackedXllName } else { $null }
+$localZipCore = if ($PSScriptRoot) { Join-Path $PSScriptRoot "Smiles2Img.Core.dll" } else { $null }
 $localWordDir = if ($PSScriptRoot) { Join-Path $PSScriptRoot "dist\$bitness\Word" } else { $null }
 $localPptDir  = if ($PSScriptRoot) { Join-Path $PSScriptRoot "dist\$bitness\PowerPoint" } else { $null }
 $localBinDir  = if ($PSScriptRoot) { Join-Path $PSScriptRoot "src\Smiles2Img.Excel\bin\Release\net48" } else { $null }
 
-if ($localWordDir -and (Test-Path $localWordDir) -and $localPptDir -and (Test-Path $localPptDir) -and $localBinDir -and (Test-Path $localBinDir)) {
+if ($tag -eq 'latest' -and $localZipXll -and (Test-Path -LiteralPath $localZipXll) -and $localZipCore -and (Test-Path -LiteralPath $localZipCore)) {
+    Write-Host "[+] Installing func_SMILES2IMG files from local offline package..." -ForegroundColor Cyan
+    Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object { $_.Extension -in @('.dll', '.xll', '.dna', '.ps1') } | ForEach-Object {
+        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $suiteDir $_.Name) -Force
+    }
+    Get-ChildItem -LiteralPath $suiteDir -File | ForEach-Object {
+        try { Unblock-File -LiteralPath $_.FullName -ErrorAction SilentlyContinue } catch {}
+    }
+} elseif ($tag -eq 'latest' -and $localWordDir -and (Test-Path $localWordDir) -and $localPptDir -and (Test-Path $localPptDir) -and $localBinDir -and (Test-Path $localBinDir)) {
     Write-Host "[+] Installing func_SMILES2IMG files from local build..." -ForegroundColor Cyan
     Copy-Item -Path "$localWordDir\*.dll" -Destination $suiteDir -Force
     Copy-Item -Path "$localPptDir\*.dll" -Destination $suiteDir -Force
@@ -343,7 +353,7 @@ foreach ($candidate in $installedCandidateFiles) {
     }
 }
 if (-not $installedVersion) {
-    $installedVersion = if ($tag -ne 'latest') { $tag } else { "v2.0.0-preview.3" }
+    $installedVersion = if ($tag -ne 'latest') { $tag } else { "v2.0.0" }
 }
 
 # -------------------------------------------------------------

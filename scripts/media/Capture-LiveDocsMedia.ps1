@@ -58,7 +58,7 @@ if (-not (Test-Path $distXll)) {
     $distXll = Join-Path $env:APPDATA 'Microsoft\AddIns\Smiles2Img\Smiles2Img-AddIn64.xll'
 }
 
-$addinVersion = '1.9.1'
+$addinVersion = '2.0.0'
 try {
     $propsXml = [xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)
     if ($propsXml.Project.PropertyGroup.Version) {
@@ -493,25 +493,31 @@ function Get-Live1CrnTransparentPng([IntPtr]$OwnerHwnd, [string]$Context) {
 
 function Show-LiveMolstarOverHost {
     param([IntPtr]$OwnerHwnd, [string]$Context, [string]$PdbId, [int]$HoldMs = 2200, [bool]$AutoApply = $true)
-    $form = New-Object Smiles2Img.Editors.MolstarForm($Context, $PdbId, $null)
-    $form.AutoApplyAfterLoadForTest = $AutoApply
-    $owner = New-Object Smiles2Img.UI.Win32Window($OwnerHwnd)
-    $t = New-Object System.Windows.Forms.Timer
-    $t.Tag = $form
-    $t.Interval = $HoldMs + 12000
-    $t.Add_Tick({
-        param($sender, $e)
-        $sender.Stop()
-        try { $sender.Tag.Close() } catch {}
-    })
-    $t.Start()
-    [void]$form.ShowDialog($owner)
-    $t.Dispose()
-    $bytes = $form.ResultImageBytes
-    if (-not $bytes) { $bytes = $form.ResultUiViewportPngBytes }
-    $glb = $form.ResultGlbBytes
-    $form.Dispose()
-    return @{ ImageBytes = $bytes; GlbBytes = $glb }
+    $wasOnline = [Smiles2Img.Network.NetworkPolicyManager]::IsOnlineEnabled
+    if (-not $wasOnline) { [void][Smiles2Img.Network.NetworkPolicyManager]::SetOnlineLookupEnabled($true) }
+    try {
+        $form = New-Object Smiles2Img.Editors.MolstarForm($Context, $PdbId, $null)
+        $form.AutoApplyAfterLoadForTest = $AutoApply
+        $owner = New-Object Smiles2Img.UI.Win32Window($OwnerHwnd)
+        $t = New-Object System.Windows.Forms.Timer
+        $t.Tag = $form
+        $t.Interval = $HoldMs + 12000
+        $t.Add_Tick({
+            param($sender, $e)
+            $sender.Stop()
+            try { $sender.Tag.Close() } catch {}
+        })
+        $t.Start()
+        [void]$form.ShowDialog($owner)
+        $t.Dispose()
+        $bytes = $form.ResultImageBytes
+        if (-not $bytes) { $bytes = $form.ResultUiViewportPngBytes }
+        $glb = $form.ResultGlbBytes
+        $form.Dispose()
+        return @{ ImageBytes = $bytes; GlbBytes = $glb }
+    } finally {
+        if (-not $wasOnline) { [void][Smiles2Img.Network.NetworkPolicyManager]::SetOnlineLookupEnabled($false) }
+    }
 }
 
 function Show-LiveMoleculeInfoOverHost {

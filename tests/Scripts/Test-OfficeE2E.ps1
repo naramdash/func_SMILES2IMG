@@ -5,7 +5,7 @@
     - Launches visible Office windows and verifies HWND visibility
     - Drives Word & PowerPoint via their in-process COMAddIn.Object.ExecuteRibbonAction(...)
     - Verifies live modal UI dialogs (MoleculeInfoDialog & AboutDialog) pop up and render inside Word, PowerPoint, and Excel
-    - Drives Excel via RegisterXLL, live cell formula evaluation (v1.0 ~ v1.9.1), and $excel.Run(...)
+    - Drives Excel via RegisterXLL, live cell formula evaluation (v1.0 ~ v2.0.0), and $excel.Run(...)
 #>
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
@@ -116,6 +116,15 @@ foreach ($sub in @("Word", "PowerPoint")) {
     if (Test-Path $srcDir) {
         Get-ChildItem -Path $srcDir -File | ForEach-Object {
             try { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $suiteDir $_.Name) -Force -ErrorAction Stop } catch {}
+        }
+    }
+}
+$excelOutDir = Join-Path $repoRoot "src\Smiles2Img.Excel\bin\Release\net48"
+if (Test-Path $excelOutDir) {
+    foreach ($f in @("Smiles2Img.dll", "Smiles2Img-AddIn64.xll", "Smiles2Img-AddIn64.dna", "ExcelDna.IntelliSense.dll", "System.Drawing.Common.dll", "Indigo.Net.dll")) {
+        $srcFile = Join-Path $excelOutDir $f
+        if (Test-Path $srcFile) {
+            try { Copy-Item -LiteralPath $srcFile -Destination (Join-Path $suiteDir $f) -Force -ErrorAction Stop } catch {}
         }
     }
 }

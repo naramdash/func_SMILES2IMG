@@ -9,13 +9,6 @@
 
 <QuickInstallBox inline />
 
-::: tip 프리뷰 릴리스 (`v2.0.0-preview.3` — 네이티브 Clang RDKit 2026.09.3 엔진 & 기본 오프라인 보안)
-네이티브 Clang 빌드 **RDKit `2026.09.3`** 물성·SMARTS·InChI 계산 엔진과 기본 오프라인 보안(`Online Lookup: OFF`)이 적용된 최신 프리뷰를 바로 설치하려면 아래 명령어를 실행하세요:
-```powershell
-$v='v2.0.0-preview.3'; irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/dev/install.ps1 | iex
-```
-:::
-
 3. 작업표시줄의 **Windows 시작 버튼(`⊞`)을 마우스 우클릭**한 뒤, **`터미널(Terminal)`** *(Windows 11)* 또는 **`Windows PowerShell`** *(Windows 10 — 일반 모드, **관리자 권한 불필요**)*을 클릭합니다.
 4. 열린 PowerShell 창 **안쪽을 마우스로 우클릭**하면 복사한 명령어가 자동으로 붙여넣어집니다.
 5. <kbd>Enter</kbd>를 누르고 **`[SUCCESS]`** 메시지가 나오면 설치가 완료됩니다.

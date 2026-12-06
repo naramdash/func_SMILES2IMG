@@ -46,7 +46,7 @@ $coreDll = (Resolve-Path (Join-Path $repoRoot 'dist\x64\Word\Smiles2Img.Core.dll
 [System.Reflection.Assembly]::LoadFrom($coreDll) | Out-Null
 [Smiles2Img.Rendering.NativeIndigo]::Initialize((Split-Path $coreDll -Parent))
 
-$addinVersion = '1.9.1'
+$addinVersion = '2.0.0'
 try {
     $propsXml = [xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)
     if ($propsXml.Project.PropertyGroup.Version) { $addinVersion = [string]$propsXml.Project.PropertyGroup.Version }
@@ -253,7 +253,7 @@ try {
     Start-Sleep -Milliseconds 400
 
     $excel = New-Object -ComObject Excel.Application
-    $excel.Visible = $false
+    $excel.Visible = $true
     $excel.DisplayAlerts = $false
 
     Write-Host "Excel Version: $($excel.Version)" -ForegroundColor Gray
@@ -875,7 +875,7 @@ try {
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $maxWaitSec = 75
     do {
-        Start-Sleep -Seconds 2
+        Start-Sleep -Seconds 4
         $floatShapes = 0
         $pendingErrors = 0
         Invoke-Excel {
