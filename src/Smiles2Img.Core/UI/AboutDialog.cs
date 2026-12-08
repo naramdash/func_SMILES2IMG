@@ -571,10 +571,13 @@ public sealed class AboutDialog : Form
             Margin = new Padding(2, 2, 2, (int)(8 * dpiScale))
         };
 
+        var activeDocName = NetworkPolicyManager.ActiveDocumentName;
         var chkOnlineMaster = new CheckBox
         {
             Name = "chkOnlineLookupMaster",
-            Text = "Enable Online Lookup (synced with SMILES ribbon toggle across Excel, Word & PowerPoint)",
+            Text = string.IsNullOrWhiteSpace(activeDocName)
+                ? "Enable Online Lookup for this file (saved in document CustomXMLParts; defaults to OFF for new files)"
+                : $"Enable Online Lookup for \"{activeDocName}\" (saved in this file's CustomXMLParts)",
             AutoSize = true,
             UseMnemonic = false,
             Margin = new Padding(2, 0, 2, (int)(10 * dpiScale))
@@ -582,7 +585,7 @@ public sealed class AboutDialog : Form
 
         var grpServices = new GroupBox
         {
-            Text = "Allowed External Services (when Online Lookup is ON)",
+            Text = "Allowed External Services (per-user preferences when Online Lookup is ON)",
             Dock = DockStyle.Top,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
@@ -721,12 +724,18 @@ public sealed class AboutDialog : Form
                 else if (online)
                 {
                     lblStatusBanner.ForeColor = Color.FromArgb(22, 101, 52);
-                    lblStatusBanner.Text = "Online Lookup: ON — External requests permitted for enabled services below.";
+                    var docScope = string.IsNullOrWhiteSpace(NetworkPolicyManager.ActiveDocumentName)
+                        ? "This File"
+                        : NetworkPolicyManager.ActiveDocumentName;
+                    lblStatusBanner.Text = $"Online Lookup: ON ({docScope}) — External requests permitted for enabled services below.";
                 }
                 else
                 {
                     lblStatusBanner.ForeColor = Color.FromArgb(180, 83, 9);
-                    lblStatusBanner.Text = "Online Lookup: OFF (Offline Mode) — All external network requests are blocked.";
+                    var docScope = string.IsNullOrWhiteSpace(NetworkPolicyManager.ActiveDocumentName)
+                        ? "This File"
+                        : NetworkPolicyManager.ActiveDocumentName;
+                    lblStatusBanner.Text = $"Online Lookup: OFF ({docScope}, Offline Mode) — All external network requests are blocked.";
                 }
             }
             finally

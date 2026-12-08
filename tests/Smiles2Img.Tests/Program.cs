@@ -210,6 +210,7 @@ internal static class Program
         "Subscript",
         "Calculator",
         "FilePermission",
+        "GetExternalDataFromWeb",
         "FileDocumentInspect",
         "TableInsert",
         "Bullets",

@@ -17,7 +17,7 @@ namespace Smiles2Img.Excel.Images;
 // Column A holds the rich-value image, B holds the deterministic key, and C holds SMILES/KET.
 internal static class CellImages
 {
-    private const string SheetName = "__SMILES2IMG";
+    internal const string SheetName = "__SMILES2IMG";
     private const int BatchChunkSize = 80;
     internal const string UnsupportedMessage = "Needs Excel 2024/365: use SMILES2IMG.FLOAT";
 
@@ -336,7 +336,7 @@ internal static class CellImages
                 if (dirtyCount > 0)
                     application.Calculate();
 
-                MoleculeNotification.NotifyCopied("Image Cache",
+                MoleculeNotification.NotifyInfo("Image Cache",
                     dirtyCount > 0
                         ? $"Cleared unused cache and queued rebuild for {dirtyCount} structure formula(s)."
                         : "Cleared unused image cache.");

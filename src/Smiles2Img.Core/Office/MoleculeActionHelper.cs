@@ -276,8 +276,8 @@ public static class MoleculeActionHelper
         }
 
         var dr = DialogHelper.ConfirmYesNo(
-            $"\"{trimmed}\" is not in the built-in 104-compound offline catalog, and Online Lookup is currently OFF.\n\n" +
-            "Click [Yes] to enable Online Lookup and query PubChem now, or [No] to cancel.",
+            $"\"{trimmed}\" is not in the built-in offline catalog, and Online Lookup is currently OFF for this file.\n\n" +
+            "Click [Yes] to enable Online Lookup for this file and query PubChem now, or [No] to cancel.",
             DialogHelper.ToOwner(ownerHwnd));
 
         if (dr != DialogResult.Yes)
@@ -292,7 +292,7 @@ public static class MoleculeActionHelper
         }
 
         DialogHelper.ShowInfo(
-            $"Online Lookup is now enabled, but PubChem could not find a chemical structure for \"{trimmed}\".",
+            $"Online Lookup is now enabled for this file, but PubChem could not find a chemical structure for \"{trimmed}\".",
             ownerHwnd);
         return false;
     }

@@ -483,7 +483,7 @@ public static partial class KetcherEditor
                 try { app.ScreenUpdating = prevScreen; } catch { }
             }
 
-            MoleculeNotification.NotifyCopied("Quick Insert",
+            MoleculeNotification.NotifyInfo("Quick Insert",
                 blockedNonEmpty > 0
                     ? $"Created {converted} formula(s) in adjacent column (skipped {blockedNonEmpty} occupied cell(s))"
                     : $"Created {converted} structure formula(s) in adjacent column");
@@ -499,8 +499,8 @@ public static partial class KetcherEditor
 
     /// <summary>
     /// Marks all #N/A PubChem-dependent name lookup formula cells (NAME2IMG, NAME2IMG.FLOAT,
-    /// NAME2SMILES, SMILES2NAME, INCHI2NAME, KET2NAME) on the active worksheet as dirty and triggers
-    /// recalculation when Online Lookup transitions from OFF to ON.
+    /// NAME2SMILES, SMILES2NAME, INCHI2NAME, KET2NAME) in the active workbook as dirty and triggers
+    /// recalculation when Online Lookup transitions from OFF to ON for that workbook.
     /// </summary>
     public static int RecalculateBlockedNameFormulas(MSExcel.Application app)
     {
@@ -509,51 +509,79 @@ public static partial class KetcherEditor
 
         try
         {
-            if (app?.ActiveSheet is not MSExcel.Worksheet sheet)
+            var wb = app?.ActiveWorkbook;
+            if (wb == null)
                 return 0;
 
-            MSExcel.Range? errRange = null;
+            var sheets = new System.Collections.Generic.List<MSExcel.Worksheet>();
+            MSExcel.Worksheet? activeSheet = null;
+            try { activeSheet = app!.ActiveSheet as MSExcel.Worksheet; } catch { }
+            if (activeSheet != null)
+                sheets.Add(activeSheet);
+
             try
             {
-                errRange = sheet.UsedRange.SpecialCells(
-                    MSExcel.XlCellType.xlCellTypeFormulas,
-                    MSExcel.XlSpecialCellsValue.xlErrors);
+                foreach (object item in wb.Worksheets)
+                {
+                    if (item is MSExcel.Worksheet ws &&
+                        !string.Equals(ws.Name, CellImages.SheetName, StringComparison.OrdinalIgnoreCase) &&
+                        (activeSheet == null || !string.Equals(ws.Name, activeSheet.Name, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        sheets.Add(ws);
+                    }
+                }
             }
-            catch
-            {
-                // COMException 0x800A03EC ("No cells were found") when no error formula cells exist.
-                return 0;
-            }
-
-            if (errRange == null) return 0;
+            catch { }
 
             int scanned = 0;
-            foreach (MSExcel.Range area in errRange.Areas)
+            foreach (var sheet in sheets)
             {
-                foreach (MSExcel.Range cell in area.Cells)
+                if (scanned >= MaxCellsToScan) break;
+
+                MSExcel.Range? errRange = null;
+                try
                 {
-                    if (++scanned > MaxCellsToScan) break;
-                    try
+                    errRange = sheet.UsedRange.SpecialCells(
+                        MSExcel.XlCellType.xlCellTypeFormulas,
+                        MSExcel.XlSpecialCellsValue.xlErrors);
+                }
+                catch
+                {
+                    // COMException 0x800A03EC ("No cells were found") when no error formula cells exist.
+                    continue;
+                }
+
+                if (errRange == null) continue;
+
+                int sheetDirty = 0;
+                foreach (MSExcel.Range area in errRange.Areas)
+                {
+                    foreach (MSExcel.Range cell in area.Cells)
                     {
-                        var val = cell.Value2;
-                        if (val is int errCode && errCode == ExcelErrorNaComCode)
+                        if (++scanned > MaxCellsToScan) break;
+                        try
                         {
-                            var formula = Convert.ToString((object?)cell.Formula);
-                            if (ExcelFormulaRewriter.IsNameLookupFormula(formula))
+                            var val = cell.Value2;
+                            if (val is int errCode && errCode == ExcelErrorNaComCode)
                             {
-                                cell.Dirty();
-                                recalculated++;
+                                var formula = Convert.ToString((object?)cell.Formula);
+                                if (ExcelFormulaRewriter.IsNameLookupFormula(formula))
+                                {
+                                    cell.Dirty();
+                                    recalculated++;
+                                    sheetDirty++;
+                                }
                             }
                         }
+                        catch { }
                     }
-                    catch { }
+                    if (scanned > MaxCellsToScan) break;
                 }
-                if (scanned > MaxCellsToScan) break;
-            }
 
-            if (recalculated > 0)
-            {
-                try { sheet.Calculate(); } catch { }
+                if (sheetDirty > 0)
+                {
+                    try { sheet.Calculate(); } catch { }
+                }
             }
         }
         catch (Exception ex)
@@ -838,9 +866,9 @@ public static partial class KetcherEditor
             }
 
             if (updated > 0 && skippedComposite > 0)
-                MoleculeNotification.NotifyCopied(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel} (skipped {skippedComposite} composite formula(s))");
+                MoleculeNotification.NotifyInfo(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel} (skipped {skippedComposite} composite formula(s))");
             else if (updated > 0)
-                MoleculeNotification.NotifyCopied(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel}");
+                MoleculeNotification.NotifyInfo(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel}");
             else if (skippedComposite > 0)
                 MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, $"Skipped {skippedComposite} composite formula(s); apply style to standalone image formulas or shapes.");
             else

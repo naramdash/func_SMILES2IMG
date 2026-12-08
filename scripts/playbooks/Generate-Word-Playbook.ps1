@@ -383,7 +383,7 @@ try {
         @('Structure Tools',  'Copy SVG',                  'Ribbon / Right-Click',   'Copies lossless vector SVG graphics directly to clipboard for Adobe Illustrator or Inkscape.'),
         @('Structure Tools',  'Molecule Info',             'Ribbon / Right-Click',   'Instant local 12 descriptors + 2D preview; opt-in [Lookup Name on PubChem]; TSV/MD/JSON copy.'),
         @('Structure Tools',  'Batch Style',               'Ribbon -> Batch Style',  'Document-wide restyle: Standard Color, Publication B&W (ACS), White Background, or Dark Mode.'),
-        @('Network',          'Online Lookup (Default OFF)','Ribbon -> Toggle',      'Gates PubChem, Mol* remote PDB fetch & Update Check live across Office (Env/GPO lockable).'),
+        @('Network',          'Online Lookup (Default OFF)','Ribbon -> Toggle',      'Gates PubChem, Mol* remote PDB fetch & Update Check per document via CustomXMLParts (Env/GPO lockable).'),
         @('Right-Click Menu', 'Chemical Structure > ...',  'Right-Click Selection',  '3-level cascading menu exposing Insert/Edit, Mol* 3D, Paste Structure, Copy SVG, and Molecule Info.'),
         @('About',            'Online Docs · About',       'Ribbon -> [SMILES]',     'Online Docs opens /word/ guides; About includes Network & Privacy settings + Clear PubChem Cache.')
     )
@@ -547,21 +547,27 @@ try {
 
     # Save DOCX & sync to docs/public/examples/
     Write-Host "`nSaving Word Playbook to: $targetFile" -ForegroundColor Cyan
-    $doc.SaveAs2($targetFile, 16) # wdFormatXMLDocument (.docx)
+    $savePath = [string]$targetFile
+    $wdFmt = [int]16
+    $wdNoSave = [int]0
+    try { $doc.SaveAs2([ref]$savePath, [ref]$wdFmt) } catch { $doc.SaveAs2($targetFile, 16) }
     if ($PreviewPdfPath) {
         $pdfAbs = [System.IO.Path]::GetFullPath($PreviewPdfPath)
         New-Item -ItemType Directory -Path (Split-Path -Parent $pdfAbs) -Force | Out-Null
         $doc.ExportAsFixedFormat($pdfAbs, 17) # wdExportFormatPDF
         Write-Host "[OK] Exported PDF preview: $pdfAbs" -ForegroundColor Gray
     }
-    $doc.Close($false)
+    try { $doc.Close([ref]$wdNoSave) } catch { $doc.Close($false) }
+    $doc = $null
     Copy-Item -LiteralPath $targetFile -Destination $docsPublicFile -Force
     Write-Host "[OK] Synced copy to: $docsPublicFile" -ForegroundColor Green
 
 } finally {
-    if ($doc) { try { $doc.Close($false) } catch {} }
+    if ($doc) { $wdNoSaveF = [int]0; try { $doc.Close([ref]$wdNoSaveF) } catch { try { $doc.Close($false) } catch {} } }
     if ($word) {
-        try { $word.Quit(); [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null } catch {}
+        $wdQuitNoSave = [int]0
+        try { $word.Quit([ref]$wdQuitNoSave) } catch { try { $word.Quit() } catch {} }
+        try { [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null } catch {}
     }
     Get-Process WINWORD -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '' } | Stop-Process -Force -ErrorAction SilentlyContinue
 }

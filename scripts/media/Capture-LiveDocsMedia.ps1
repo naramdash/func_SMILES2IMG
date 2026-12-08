@@ -2272,10 +2272,10 @@ if ($Section -eq 'All' -or $Section -eq 'Common') {
 
         # --- 4.4 common-about-dialog ---
         $c = Start-FeatureClip -Id 'common-about-dialog' -HostApp 'common' -MainHwnd $wHwnd -OfficePid $wPid `
-            -TitleEn 'About func_SMILES2IMG & Update Check' `
-            -TitleKo 'About func_SMILES2IMG 정보 창 & 업데이트 확인' `
-            -CaptionEn "Standard 3-tab About dialog showing version v$addinVersion, third-party engines, and license notices." `
-            -CaptionKo "v$addinVersion 버전, 내장 엔진 버전, 오픈소스 라이선스와 업데이트 확인을 제공하는 표준 3-탭 정보 창입니다."
+            -TitleEn 'About func_SMILES2IMG & Network Privacy' `
+            -TitleKo 'About func_SMILES2IMG 정보 창 & 네트워크 보안 설정' `
+            -CaptionEn "Standard 4-tab About dialog showing version v$addinVersion, third-party engines, license notices, and Network & Privacy settings." `
+            -CaptionKo "v$addinVersion 버전, 내장 엔진 버전, 오픈소스 라이선스, Network & Privacy 설정과 업데이트 확인을 제공하는 4-탭 정보 창입니다."
         $c.Snap(8, $ptWAbout.X, $ptWAbout.Y)
         $c.ClickAt($ptWAbout.X, $ptWAbout.Y, 'Click [About func_SMILES2IMG] to view version info and check for updates.', '[About func_SMILES2IMG]를 눌러 버전 정보 및 업데이트 확인을 실행합니다.')
         $c.RunWithModal('About func_SMILES2IMG', 2200, {

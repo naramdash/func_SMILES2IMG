@@ -249,13 +249,23 @@ public class SmilesRibbon : ExcelRibbon
                 return;
             }
 
-            NetworkPolicyManager.SetOnlineLookupEnabled(pressed);
+            NetworkPolicyManager.SetOnlineLookupEnabled(pressed, out bool persistedToFile);
             try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
 
             if (pressed)
-                MoleculeNotification.NotifyCopied("Online Lookup ON", "PubChem & Mol* remote lookups enabled");
+            {
+                MoleculeNotification.NotifyInfo(
+                    "Online Lookup: ON",
+                    persistedToFile
+                        ? "Saved in this workbook — PubChem & Mol* lookups enabled"
+                        : "Enabled for this session — PubChem & Mol* lookups active");
+            }
             else
-                MoleculeNotification.NotifyWarning("Online Lookup OFF", "Offline Mode active (external lookups blocked)");
+            {
+                MoleculeNotification.NotifyWarning(
+                    "Online Lookup: OFF",
+                    "Offline Mode active for this workbook (external lookups blocked)");
+            }
         });
     }
 

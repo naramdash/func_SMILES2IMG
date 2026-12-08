@@ -15,7 +15,7 @@ Complete command reference for the Microsoft PowerPoint **`[SMILES]`** ribbon ta
 | | `Copy SVG` | Copies lossless vector SVG graphics + `<svg>` XML text to the clipboard for A0 posters, Illustrator, or Inkscape |
 | | `Molecule Info` | Copies individual properties, multi-line speaker-note/card lists, 12-column tables, or opens the instant local property window (with opt-in `[Lookup Name on PubChem]`) |
 | | `Batch Style` | Restyles selected shapes—or every ungrouped 2D structure across the **entire presentation deck** when nothing is selected |
-| **Network** | `Online Lookup` *(Toggle, default `OFF`)* | Enables or blocks external PubChem, Mol\* remote PDB/AlphaFold, and GitHub update requests live across PowerPoint, Excel, and Word *(locked `OFF` under `SMILES2IMG_OFFLINE=1` or GPO)* |
+| **Network** | `Online Lookup` *(Toggle, default `OFF`)* | Enables or blocks external PubChem, Mol\* remote PDB/AlphaFold, and GitHub update requests **per presentation** (saved inside `Presentation.CustomXMLParts`; opening an `ON` deck shows a `func_SMILES2IMG` toast notice; locked `OFF` under `SMILES2IMG_OFFLINE=1` or GPO — [setup](/guide/enterprise-policy)) |
 | **About** | `Online Docs` | Opens the official PowerPoint documentation portal (`/powerpoint/`) in your web browser |
 | | `About func_SMILES2IMG` | Displays installed version, embedded engine versions, open-source licenses, **`Network & Privacy`** granular settings + `[Clear Local PubChem Cache]`, and update check |
 

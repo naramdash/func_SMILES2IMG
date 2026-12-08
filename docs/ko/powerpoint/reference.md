@@ -15,7 +15,7 @@ Microsoft PowerPoint 상단 **`[SMILES]`** 리본 탭 전체 명령표와 5가�
 | | `Copy SVG` | 대형 A0 학회 포스터, Adobe Illustrator, Inkscape용 무손실 벡터 SVG 그래픽 + XML 텍스트 복사 |
 | | `Molecule Info` | 개별 물성, Q&A/카드용 줄바꿈 목록(`Multi-Line`), 12열 요약표 복사 및 즉시 열리는 로컬 상세 물성 창 (`[Lookup Name on PubChem]` Opt-In) |
 | | `Batch Style` | 선택한 도형(선택이 없으면 **프레젠테이션 전체 슬라이드**의 비그룹 2D 구조식)을 4종 프리셋으로 일괄 전환 |
-| **Network** | `Online Lookup` *(토글, 기본 `OFF`)* | PubChem 조회, Mol\* 원격 PDB/AlphaFold 다운로드, GitHub 업데이트 확인을 PowerPoint·Excel·Word 전체에서 실시간 온/오프 *(GPO/`SMILES2IMG_OFFLINE=1` 시 잠금)* |
+| **Network** | `Online Lookup` *(토글, 기본 `OFF`)* | PubChem 조회, Mol\* 원격 PDB/AlphaFold 다운로드, GitHub 업데이트 확인을 **프레젠테이션(파일) 단위**로 온/오프 (`Presentation.CustomXMLParts` 저장, `ON` 파일 열기 시 `func_SMILES2IMG` 토스트 알림; GPO/`SMILES2IMG_OFFLINE=1` 시 잠금 — [설정 방법](/ko/guide/enterprise-policy)) |
 | **About** | `Online Docs` | 웹 브라우저에서 PowerPoint 공식 문서 카테고리 인트로(`/powerpoint/`) 열기 |
 | | `About func_SMILES2IMG` | 설치 버전, 내장 엔진 버전, 서드파티 라이선스, **`Network & Privacy`** 세부 설정 + `[Clear Local PubChem Cache]` 및 업데이트 체크 |
 

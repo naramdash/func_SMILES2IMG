@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -44,8 +45,14 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
 
             wordEvents = (MSWord.ApplicationEvents4_Event)wordApp;
             wordEvents.WindowBeforeDoubleClick += WordStructureManager.OnWindowBeforeDoubleClick;
+            wordEvents.NewDocument += OnNewDocument;
+            wordEvents.DocumentOpen += OnDocumentOpen;
+            wordEvents.DocumentChange += OnDocumentChange;
+            wordEvents.WindowActivate += OnWindowActivate;
+            NetworkPolicyManager.RegisterActiveDocumentProvider(GetActiveDocumentContext);
             mouseHook = new ThreadMouseDoubleClickHook(() =>
                 wordApp != null ? WordStructureManager.TryPrepareFloatingDoubleClickAction(wordApp) : null, "_WwG");
+            SyncAllOpenDocuments(showOpenToastForSavedActive: true);
         }
         catch (Exception ex)
         {
@@ -57,6 +64,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
     {
         try
         {
+            NetworkPolicyManager.RegisterActiveDocumentProvider(null);
             if (_policySubscribed)
             {
                 _policySubscribed = false;
@@ -73,7 +81,11 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
 
             if (wordEvents != null)
             {
-                wordEvents.WindowBeforeDoubleClick -= WordStructureManager.OnWindowBeforeDoubleClick;
+                try { wordEvents.WindowBeforeDoubleClick -= WordStructureManager.OnWindowBeforeDoubleClick; } catch { }
+                try { wordEvents.NewDocument -= OnNewDocument; } catch { }
+                try { wordEvents.DocumentOpen -= OnDocumentOpen; } catch { }
+                try { wordEvents.DocumentChange -= OnDocumentChange; } catch { }
+                try { wordEvents.WindowActivate -= OnWindowActivate; } catch { }
                 wordEvents = null;
             }
             if (addInInst != null)
@@ -92,8 +104,196 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
     }
 
     public void OnAddInsUpdate(ref Array custom) { }
-    public void OnStartupComplete(ref Array custom) { }
+    public void OnStartupComplete(ref Array custom) => SyncAllOpenDocuments(showOpenToastForSavedActive: true);
     public void OnBeginShutdown(ref Array custom) { }
+
+    private static string GetDocumentKey(MSWord.Document doc)
+    {
+        try
+        {
+            var full = doc.FullName;
+            if (!string.IsNullOrWhiteSpace(full)) return full;
+        }
+        catch { }
+        try { return doc.Name ?? ""; }
+        catch { return ""; }
+    }
+
+    private static string GetDocumentDisplayName(MSWord.Document doc)
+    {
+        try
+        {
+            var name = doc.Name;
+            if (!string.IsNullOrWhiteSpace(name)) return name;
+        }
+        catch { }
+        return GetDocumentKey(doc);
+    }
+
+    private ActiveDocumentContext? GetActiveDocumentContext()
+    {
+        try
+        {
+            if (wordApp == null || wordApp.Documents.Count == 0) return null;
+            var doc = wordApp.ActiveDocument;
+            if (doc == null) return null;
+            var key = GetDocumentKey(doc);
+            if (string.IsNullOrWhiteSpace(key)) return null;
+            return new ActiveDocumentContext(key, GetDocumentDisplayName(doc), doc);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private List<string> CollectOpenDocumentKeys()
+    {
+        var keys = new List<string>();
+        try
+        {
+            if (wordApp == null) return keys;
+            foreach (MSWord.Document doc in wordApp.Documents)
+            {
+                var key = GetDocumentKey(doc);
+                if (!string.IsNullOrWhiteSpace(key))
+                    keys.Add(key);
+            }
+        }
+        catch { }
+        return keys;
+    }
+
+    private void SyncAllOpenDocuments(bool showOpenToastForSavedActive)
+    {
+        try
+        {
+            if (wordApp == null) return;
+            var openKeys = new List<string>();
+            MSWord.Document? activeDoc = null;
+            string? activeKey = null;
+            try
+            {
+                if (wordApp.Documents.Count > 0)
+                {
+                    activeDoc = wordApp.ActiveDocument;
+                    if (activeDoc != null) activeKey = GetDocumentKey(activeDoc);
+                }
+            }
+            catch { }
+
+            foreach (MSWord.Document doc in wordApp.Documents)
+            {
+                var key = GetDocumentKey(doc);
+                if (string.IsNullOrWhiteSpace(key)) continue;
+                openKeys.Add(key);
+
+                if (!string.Equals(key, activeKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    var saved = NetworkPolicyManager.LoadFromCustomXmlParts(doc);
+                    NetworkPolicyManager.RegisterDocumentState(key, saved ?? false);
+                }
+            }
+
+            NetworkPolicyManager.PruneClosedDocuments(openKeys);
+
+            if (activeDoc != null && !string.IsNullOrWhiteSpace(activeKey))
+            {
+                var saved = NetworkPolicyManager.LoadFromCustomXmlParts(activeDoc);
+                bool hasDiskPath = false;
+                try { hasDiskPath = !string.IsNullOrWhiteSpace(activeDoc.Path); } catch { }
+                NetworkPolicyManager.ActivateDocument(
+                    activeKey!,
+                    GetDocumentDisplayName(activeDoc),
+                    storedOnlineState: saved ?? false,
+                    forceReplaceState: false,
+                    showOpenToastIfOnline: showOpenToastForSavedActive && hasDiskPath && saved == true);
+            }
+            else
+            {
+                NetworkPolicyManager.SetNoActiveDocument();
+            }
+        }
+        catch { }
+    }
+
+    private void OnNewDocument(MSWord.Document doc)
+    {
+        try
+        {
+            if (doc == null) return;
+            NetworkPolicyManager.PruneClosedDocuments(CollectOpenDocumentKeys());
+            NetworkPolicyManager.ActivateDocument(
+                GetDocumentKey(doc),
+                GetDocumentDisplayName(doc),
+                storedOnlineState: false,
+                forceReplaceState: true,
+                showOpenToastIfOnline: false);
+        }
+        catch { }
+    }
+
+    private void OnDocumentOpen(MSWord.Document doc)
+    {
+        try
+        {
+            if (doc == null) return;
+            NetworkPolicyManager.PruneClosedDocuments(CollectOpenDocumentKeys());
+            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(doc);
+            NetworkPolicyManager.ActivateDocument(
+                GetDocumentKey(doc),
+                GetDocumentDisplayName(doc),
+                storedOnlineState: saved ?? false,
+                forceReplaceState: true,
+                showOpenToastIfOnline: saved == true);
+        }
+        catch { }
+    }
+
+    private void OnDocumentChange()
+    {
+        try
+        {
+            if (wordApp == null) return;
+            NetworkPolicyManager.PruneClosedDocuments(CollectOpenDocumentKeys());
+            if (wordApp.Documents.Count == 0)
+            {
+                NetworkPolicyManager.SetNoActiveDocument();
+                return;
+            }
+            var doc = wordApp.ActiveDocument;
+            if (doc == null)
+            {
+                NetworkPolicyManager.SetNoActiveDocument();
+                return;
+            }
+            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(doc);
+            NetworkPolicyManager.ActivateDocument(
+                GetDocumentKey(doc),
+                GetDocumentDisplayName(doc),
+                storedOnlineState: saved,
+                forceReplaceState: false,
+                showOpenToastIfOnline: false);
+        }
+        catch { }
+    }
+
+    private void OnWindowActivate(MSWord.Document doc, MSWord.Window wn)
+    {
+        try
+        {
+            if (doc == null) return;
+            NetworkPolicyManager.PruneClosedDocuments(CollectOpenDocumentKeys());
+            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(doc);
+            NetworkPolicyManager.ActivateDocument(
+                GetDocumentKey(doc),
+                GetDocumentDisplayName(doc),
+                storedOnlineState: saved,
+                forceReplaceState: false,
+                showOpenToastIfOnline: false);
+        }
+        catch { }
+    }
 
     public bool ExecuteRibbonAction(string actionName)
     {
@@ -224,6 +424,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
             _policySubscribed = true;
             NetworkPolicyManager.PolicyChanged += OnNetworkPolicyChanged;
         }
+        SyncAllOpenDocuments(showOpenToastForSavedActive: true);
     }
 
     private void OnNetworkPolicyChanged(bool isOnlineNow, bool transitionedToOnline)
@@ -263,13 +464,23 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
                 return;
             }
 
-            NetworkPolicyManager.SetOnlineLookupEnabled(pressed);
+            NetworkPolicyManager.SetOnlineLookupEnabled(pressed, out bool persistedToFile);
             try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
 
             if (pressed)
-                Smiles2Img.UI.MoleculeNotification.NotifyCopied("Online Lookup ON", "PubChem & Mol* remote lookups enabled");
+            {
+                Smiles2Img.UI.MoleculeNotification.NotifyInfo(
+                    "Online Lookup: ON",
+                    persistedToFile
+                        ? "Saved in this document — PubChem & Mol* lookups enabled"
+                        : "Enabled for this session — PubChem & Mol* lookups active");
+            }
             else
-                Smiles2Img.UI.MoleculeNotification.NotifyWarning("Online Lookup OFF", "Offline Mode active (external lookups blocked)");
+            {
+                Smiles2Img.UI.MoleculeNotification.NotifyWarning(
+                    "Online Lookup: OFF",
+                    "Offline Mode active for this document (external lookups blocked)");
+            }
         }
         catch (Exception ex)
         {

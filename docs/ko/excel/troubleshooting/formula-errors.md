@@ -25,7 +25,7 @@ Microsoft Excel에서 `func_SMILES2IMG` 수식이 반환하는 오류·상태 �
 ## 3. `#N/A` 상태, 일시 빈 셀 표시 및 가드레일
 
 * **비동기 렌더링 중 잠시 빈 셀 표시 (`...2IMG`):** 캐시되지 않은 구조식을 처음 렌더링하는 동안 `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `=KET2IMG`는 대기열 작업이 끝날 때까지 잠시 빈 셀(`""`)로 표시된 뒤 **최종 이미지로 자동 갱신**됩니다.
-* **미등록 이름에서 `Online Lookup: OFF` (기본값) 차단 (`#N/A`):** `func_SMILES2IMG`는 기본 오프라인 모드(`[SMILES]` ➔ `[Online Lookup: OFF]`)로 동작합니다. 내장 115종(`Aspirin`, `Caffeine`, `THF`, `50-78-2` 등)과 로컬 캐시 항목은 오프라인에서도 렌더링되지만, 미등록 화합물은 `#N/A`를 반환하며 비침해 토스트 1회와 `Diagnostics Log` 기록을 남깁니다. 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 **`ON`**으로 켜면 활성 시트의 `#N/A` 이름 조회 수식(`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`)이 **자동으로 재계산**됩니다! *(환경 변수 `SMILES2IMG_OFFLINE=1` 또는 GPO 잠금 시 `Online Lookup (Locked)`로 표시됩니다.)*
+* **미등록 이름에서 `Online Lookup: OFF` (기본값) 차단 (`#N/A`):** `func_SMILES2IMG`는 모든 새 파일·미설정 파일에서 기본 오프라인 모드(`[SMILES]` ➔ `[Online Lookup: OFF]`)로 동작합니다. 내장 115종(`Aspirin`, `Caffeine`, `THF`, `50-78-2` 등)과 로컬 캐시 항목은 오프라인에서도 렌더링되지만, 미등록 화합물은 `#N/A`를 반환하며 비침해 `func_SMILES2IMG` 토스트 1회와 `Diagnostics Log` 기록을 남깁니다. 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 **`ON`**으로 켜면 해당 통합 문서(`Workbook.CustomXMLParts`)의 `#N/A` 이름 조회 수식(`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`)이 **자동으로 재계산**되며, 동시에 열린 다른 `OFF` 통합 문서는 엄격히 격리됩니다! *(환경 변수 `SMILES2IMG_OFFLINE=1` 또는 GPO 잠금 시 `Online Lookup (Locked)`로 표시됩니다 — [기업 오프라인 잠금](/ko/guide/enterprise-policy) 참고.)*
 * **알 수 없는 이름 · 잘못된 CAS 체크 디지트 (`#N/A`):** `Online Lookup`이 `ON`이어도 PubChem에 없는 오타 이름이나 체크 디지트가 틀린 CAS 번호(예: `"50-78-3"`)는 `#N/A`를 반환합니다(체크 디지트가 틀린 CAS 번호는 네트워크 요청 없이 로컬에서 즉시 차단).
 * **단일 분자 스칼라 함수의 쿼리 · 반응식 가드 (`#N/A`):** R-기(`*`, `[R1]`)나 반응식(`>>`)을 `=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2FSP3` 같은 단일 분자 물성 함수에 전달하면 엉뚱한 숫자 대신 `#N/A`를 반환합니다.
 

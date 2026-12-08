@@ -28,6 +28,8 @@ internal static class NetworkPolicyUnitTests
     public static void RunAll()
     {
         RunPolicyDefaultsLockAndSyncTests();
+        RunPerFileCustomXmlAndIsolationTests();
+        RunToastBrandingTests();
         RunWebViewFirewallRulesTests();
         RunZeroNetworkOfflineAndPubChemRateLimitBackoffTests();
         RunExcelNameFormulaDetectionTests();
@@ -67,7 +69,7 @@ internal static class NetworkPolicyUnitTests
                 try
                 {
                     Check(NetworkPolicyManager.SetOnlineLookupEnabled(true), "SetOnlineLookupEnabled(true) succeeds when unlocked");
-                    Check(File.Exists(tempFile), "settings.json persisted to disk");
+                    Check(!File.Exists(tempFile), "Master Online Lookup toggle does NOT write global onlineLookupEnabled to settings.json");
                     Check(NetworkPolicyManager.IsOnlineEnabled, "Online Lookup is now ON");
                     Check(NetworkPolicyManager.CanUsePubChem && NetworkPolicyManager.CanUseMolstarRemoteFetch && NetworkPolicyManager.CanCheckUpdates,
                         "All 3 online services enabled when master ON");
@@ -75,8 +77,11 @@ internal static class NetworkPolicyUnitTests
                     Check(eventFired && eventOnline && eventTransitioned, "PolicyChanged(true, true) fired on OFF -> ON");
                     Check(NetworkPolicyManager.GetRibbonLabel() == "Online Lookup: ON", "Ribbon label updates to 'Online Lookup: ON'");
 
-                    // 3. Granular toggles when master ON
+                    // 3. Granular toggles persist per-user preferences in settings.json when master ON
                     NetworkPolicyManager.SetGranularPreferences(allowPubChem: false, allowMolstarRemoteFetch: true, allowUpdateCheck: false);
+                    Check(File.Exists(tempFile), "Granular preferences persisted to settings.json");
+                    Check(!File.ReadAllText(tempFile, Encoding.UTF8).Contains("onlineLookupEnabled"),
+                        "settings.json omits onlineLookupEnabled (per-file in CustomXMLParts only)");
                     Check(NetworkPolicyManager.IsOnlineEnabled, "Master stays ON after granular edit");
                     Check(!NetworkPolicyManager.CanUsePubChem, "Granular PubChem OFF respected");
                     Check(NetworkPolicyManager.CanUseMolstarRemoteFetch, "Granular Mol* ON respected");
@@ -89,15 +94,16 @@ internal static class NetworkPolicyUnitTests
                     Check(!NetworkPolicyManager.CanUseMolstarRemoteFetch, "Master OFF disables Mol* even if granular ON");
                     Check(eventFired && !eventOnline && !eventTransitioned, "PolicyChanged(false, false) fired on ON -> OFF");
 
-                    // 5. Multi-host sync: external process writes settings.json (including legacy offlineOnly key)
+                    // 5. Granular sync: external settings.json write syncs granular flags, while ignoring legacy onlineLookupEnabled/offlineOnly
                     eventFired = false;
-                    File.WriteAllText(tempFile, "{\"offlineOnly\":false,\"allowPubChemLookup\":true,\"allowMolstarRemoteFetch\":true,\"allowUpdateCheck\":true}", Encoding.UTF8);
+                    File.WriteAllText(tempFile, "{\"onlineLookupEnabled\":true,\"offlineOnly\":false,\"allowPubChemLookup\":true,\"allowMolstarRemoteFetch\":false,\"allowUpdateCheck\":true}", Encoding.UTF8);
                     File.SetLastWriteTimeUtc(tempFile, DateTime.UtcNow.AddSeconds(2));
                     NetworkPolicyManager.ReloadFromDiskAndNotify();
-                    Check(NetworkPolicyManager.IsOnlineEnabled && NetworkPolicyManager.CanUsePubChem,
-                        "External settings.json write with offlineOnly=false syncs to Online ON");
-                    Check(eventFired && eventOnline && eventTransitioned,
-                        "External reload OFF -> ON fires PolicyChanged(true, true)");
+                    Check(!NetworkPolicyManager.IsOnlineEnabled,
+                        "Legacy onlineLookupEnabled/offlineOnly in settings.json does NOT force Online Lookup ON");
+                    Check(NetworkPolicyManager.AllowPubChemLookup && !NetworkPolicyManager.AllowMolstarRemoteFetch && NetworkPolicyManager.AllowUpdateCheck,
+                        "External settings.json write syncs granular per-user service flags");
+                    Check(eventFired, "External granular reload fires PolicyChanged");
                 }
                 finally
                 {
@@ -105,11 +111,13 @@ internal static class NetworkPolicyUnitTests
                 }
             }
 
-            // 6. Environment variable lock overrides settings.json = ON
+            // 6. Environment variable lock overrides per-file ON state
             using (NetworkPolicyManager.UseIsolatedTestScope(tempFile, envOfflineOverride: true, gpoOfflineOverride: false))
             {
+                NetworkPolicyManager.ActivateDocument("LockedDoc.xlsx", "LockedDoc.xlsx", storedOnlineState: true, forceReplaceState: true);
                 Check(NetworkPolicyManager.IsPolicyLocked, "SMILES2IMG_OFFLINE=1 locks policy");
-                Check(!NetworkPolicyManager.IsOnlineEnabled, "Env lock forces Online Lookup OFF even if settings.json had ON");
+                Check(!NetworkPolicyManager.IsOnlineEnabled, "Env lock forces Online Lookup OFF even if file had CustomXMLParts=ON");
+                Check(!NetworkPolicyManager.IsOnlineEnabledForDocument("LockedDoc.xlsx"), "Env lock forces per-document query OFF");
                 Check(!NetworkPolicyManager.SetOnlineLookupEnabled(true), "SetOnlineLookupEnabled(true) rejected when env-locked");
                 Check(NetworkPolicyManager.GetRibbonLabel() == "Online Lookup (Locked)",
                     "Locked ribbon label shows 'Online Lookup (Locked)'");
@@ -127,9 +135,10 @@ internal static class NetworkPolicyUnitTests
                     "PowerPoint ribbon toggle disabled and unpressed under env lock");
             }
 
-            // 7. GPO registry lock overrides settings.json = ON
+            // 7. GPO registry lock overrides per-file ON state
             using (NetworkPolicyManager.UseIsolatedTestScope(tempFile, envOfflineOverride: false, gpoOfflineOverride: true))
             {
+                NetworkPolicyManager.ActivateDocument("LockedDoc2.docx", "LockedDoc2.docx", storedOnlineState: true, forceReplaceState: true);
                 Check(NetworkPolicyManager.IsPolicyLocked, "GPO OfflineOnly=1 locks policy");
                 Check(!NetworkPolicyManager.IsOnlineEnabled, "GPO lock forces Online Lookup OFF");
                 Check(NetworkPolicyManager.PolicyLockReason.Contains("GPO"), "GPO lock reason cites GPO");
@@ -140,7 +149,138 @@ internal static class NetworkPolicyUnitTests
             try { if (File.Exists(tempFile)) File.Delete(tempFile); } catch { }
         }
 
-        PassSuite("Unit: NetworkPolicyManager Defaults (OFF), Enterprise Env/GPO Lock & Multi-Host Sync");
+        PassSuite("Unit: NetworkPolicyManager Defaults (OFF), Enterprise Env/GPO Lock & Granular Settings Sync");
+    }
+
+    private static void RunPerFileCustomXmlAndIsolationTests()
+    {
+        var prevSend = PubChemResolver.HttpSendOverride;
+        var prevWindow = PubChemResolver.RateLimitWindowMs;
+        try
+        {
+            using (NetworkPolicyManager.UseIsolatedTestScope())
+            {
+                // 1. XML builder & parser round-trip
+                var xmlOn = NetworkPolicyManager.BuildPolicyXml(true);
+                var xmlOff = NetworkPolicyManager.BuildPolicyXml(false);
+                Check(xmlOn.Contains(NetworkPolicyManager.CustomXmlNamespace), "Policy XML contains custom namespace");
+                Check(NetworkPolicyManager.TryParsePolicyXml(xmlOn, out var pOn) && pOn, "TryParsePolicyXml parses ON");
+                Check(NetworkPolicyManager.TryParsePolicyXml(xmlOff, out var pOff) && !pOff, "TryParsePolicyXml parses OFF");
+                Check(!NetworkPolicyManager.TryParsePolicyXml("<OtherRoot onlineLookup=\"true\"/>", out _), "TryParsePolicyXml rejects wrong root");
+                Check(!NetworkPolicyManager.TryParsePolicyXml("not-xml", out _), "TryParsePolicyXml rejects malformed XML");
+
+                // 2. CustomXMLParts round-trip on mock Office document (Excel/Word/PowerPoint compatible)
+                var docPublic = new FakeOfficeDocument();
+                var docSecret = new FakeOfficeDocument();
+                Check(NetworkPolicyManager.LoadFromCustomXmlParts(docPublic) == null, "New document has no policy CustomXMLPart (null -> OFF)");
+                Check(NetworkPolicyManager.SaveToCustomXmlParts(docPublic, true) && docPublic.PolicyPartCount == 1,
+                    "SaveToCustomXmlParts(true) stores 1 XML part");
+                Check(NetworkPolicyManager.LoadFromCustomXmlParts(docPublic) == true,
+                    "LoadFromCustomXmlParts reads back ON");
+                Check(NetworkPolicyManager.SaveToCustomXmlParts(docPublic, false) && docPublic.PolicyPartCount == 0,
+                    "SaveToCustomXmlParts(false) removes XML part cleanly");
+                Check(NetworkPolicyManager.LoadFromCustomXmlParts(docPublic) == null,
+                    "Removed policy CustomXMLPart reads back null (default OFF)");
+
+                // 3. Per-document host provider + strict multi-document isolation
+                var activeCtx = new ActiveDocumentContext("Public.xlsx", "Public.xlsx", docPublic);
+                NetworkPolicyManager.RegisterActiveDocumentProvider(() => activeCtx);
+                NetworkPolicyManager.ActivateDocument("Public.xlsx", "Public.xlsx", storedOnlineState: false, forceReplaceState: true);
+                NetworkPolicyManager.RegisterDocumentState("Secret.xlsx", onlineEnabled: false);
+
+                Check(!NetworkPolicyManager.IsOnlineEnabled, "Public.xlsx starts OFF");
+                Check(NetworkPolicyManager.SetOnlineLookupEnabled(true, out var persisted) && persisted,
+                    "Toggling ON persists to active document's CustomXMLParts");
+                Check(docPublic.PolicyPartCount == 1 && docSecret.PolicyPartCount == 0,
+                    "Only Public.xlsx received CustomXMLParts (Secret.xlsx untouched)");
+                Check(NetworkPolicyManager.IsOnlineEnabled && NetworkPolicyManager.IsOnlineEnabledForDocument("Public.xlsx"),
+                    "Public.xlsx is ON");
+                Check(!NetworkPolicyManager.IsOnlineEnabledForDocument("Secret.xlsx"),
+                    "Secret.xlsx stays strictly OFF while Public.xlsx is ON");
+
+                // 4. PubChemResolver honors per-document key even while another document is active
+                int httpCalls = 0;
+                PubChemResolver.RateLimitWindowMs = 0;
+                PubChemResolver.HttpSendOverride = (_, _) =>
+                {
+                    Interlocked.Increment(ref httpCalls);
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent("{\"PropertyTable\":{\"Properties\":[{\"IsomericSMILES\":\"CCCC\"}]}}", Encoding.UTF8, "application/json")
+                    });
+                };
+                var probeA = "DocIsolationProbe_" + Guid.NewGuid().ToString("N");
+                var probeB = "DocIsolationProbe_" + Guid.NewGuid().ToString("N");
+
+                Check(PubChemResolver.ResolveNameToSmiles(probeA, documentKey: "Secret.xlsx") == null && httpCalls == 0,
+                    "OFF document issues 0 HTTP calls even while ON document is active");
+                Check(PubChemResolver.ResolveNameToSmiles(probeA, documentKey: "Public.xlsx") == "CCCC" && httpCalls == 1,
+                    "ON document resolves PubChem cleanly");
+
+                // Switch active document to Secret.xlsx (OFF) -> Public.xlsx background query still allowed; Secret.xlsx blocked
+                activeCtx = new ActiveDocumentContext("Secret.xlsx", "Secret.xlsx", docSecret);
+                NetworkPolicyManager.ActivateDocument("Secret.xlsx", "Secret.xlsx", storedOnlineState: null);
+                Check(!NetworkPolicyManager.IsOnlineEnabled && NetworkPolicyManager.ActiveDocumentName == "Secret.xlsx",
+                    "Switching to Secret.xlsx updates active policy to OFF");
+                Check(PubChemResolver.ResolveNameToSmiles(probeB, documentKey: "Secret.xlsx") == null && httpCalls == 1,
+                    "Active Secret.xlsx (OFF) blocks PubChem");
+                Check(PubChemResolver.ResolveNameToSmiles(probeB, documentKey: "Public.xlsx") == "CCCC" && httpCalls == 2,
+                    "Background Public.xlsx (ON) still resolves using its own workbook policy");
+
+                // Switching back to already-open Public.xlsx fires PolicyChanged(true, transitionedToOnline=false)
+                bool switchEventFired = false;
+                bool switchOnline = false;
+                bool switchTransitioned = true;
+                void SwitchHandler(bool on, bool trans) { switchEventFired = true; switchOnline = on; switchTransitioned = trans; }
+                NetworkPolicyManager.PolicyChanged += SwitchHandler;
+                try
+                {
+                    activeCtx = new ActiveDocumentContext("Public.xlsx", "Public.xlsx", docPublic);
+                    NetworkPolicyManager.ActivateDocument("Public.xlsx", "Public.xlsx", storedOnlineState: NetworkPolicyManager.LoadFromCustomXmlParts(docPublic));
+                    Check(switchEventFired && switchOnline && !switchTransitioned,
+                        "Switching focus back to already-ON file updates ribbon without re-triggering OFF->ON auto-recalc");
+                }
+                finally
+                {
+                    NetworkPolicyManager.PolicyChanged -= SwitchHandler;
+                }
+
+                // 5. Rename (Save As) & PruneClosedDocuments
+                NetworkPolicyManager.RenameDocumentState("Public.xlsx", "Renamed.xlsx", "Renamed.xlsx");
+                Check(NetworkPolicyManager.IsOnlineEnabledForDocument("Renamed.xlsx") &&
+                      !NetworkPolicyManager.IsOnlineEnabledForDocument("Public.xlsx") &&
+                      NetworkPolicyManager.ActiveDocumentKey == "Renamed.xlsx",
+                    "RenameDocumentState migrates policy cleanly on Save As");
+
+                NetworkPolicyManager.PruneClosedDocuments(["Secret.xlsx"]);
+                Check(!NetworkPolicyManager.IsOnlineEnabledForDocument("Renamed.xlsx") && !NetworkPolicyManager.HasActiveDocument,
+                    "PruneClosedDocuments cleans up closed document state");
+            }
+        }
+        finally
+        {
+            PubChemResolver.HttpSendOverride = prevSend;
+            PubChemResolver.RateLimitWindowMs = prevWindow;
+            PubChemResolver.ClearLocalDiskCache();
+        }
+
+        PassSuite("Unit: Per-File CustomXMLParts Persistence, Multi-Document Isolation & Lifecycle");
+    }
+
+    private static void RunToastBrandingTests()
+    {
+        var copied = CopiedToast.FormatToastText("SMILES", "CCO", ToastKind.Copied);
+        Check(copied == "func_SMILES2IMG | Copied SMILES: CCO", $"Copied toast branded cleanly: {copied}");
+
+        var info = CopiedToast.FormatToastText("Online Lookup: ON", "Saved in this workbook", ToastKind.Info);
+        Check(info == "func_SMILES2IMG | Online Lookup: ON — Saved in this workbook" && !info.Contains("Copied"),
+            $"Info toast branded cleanly without 'Copied': {info}");
+
+        var warn = CopiedToast.FormatToastText("Online Lookup: ON (This File)", "Enabled by \"Report.xlsx\". Turn OFF on SMILES ribbon.", ToastKind.Warning);
+        Check(warn.StartsWith("func_SMILES2IMG | Online Lookup: ON (This File) — Enabled by \"Report.xlsx\"", StringComparison.Ordinal),
+            $"Open-file warning toast branded clearly with func_SMILES2IMG: {warn}");
+
+        PassSuite("Unit: Branded func_SMILES2IMG Floating Toast Formatting (Copied / Info / Warning)");
     }
 
     private static void RunWebViewFirewallRulesTests()
@@ -472,4 +612,60 @@ internal static class NetworkPolicyUnitTests
         }
         return null;
     }
+}
+
+public sealed class FakeCustomXmlPart
+{
+    private readonly List<FakeCustomXmlPart> _owner;
+    public string NamespaceUri { get; }
+    public string XML { get; }
+
+    public FakeCustomXmlPart(List<FakeCustomXmlPart> owner, string namespaceUri, string xml)
+    {
+        _owner = owner;
+        NamespaceUri = namespaceUri;
+        XML = xml;
+    }
+
+    public void Delete() => _owner.Remove(this);
+}
+
+public sealed class FakeCustomXmlPartsCollection
+{
+    private readonly List<FakeCustomXmlPart> _items;
+    private readonly List<FakeCustomXmlPart> _backing;
+
+    public FakeCustomXmlPartsCollection(List<FakeCustomXmlPart> items, List<FakeCustomXmlPart> backing)
+    {
+        _items = items;
+        _backing = backing;
+    }
+
+    public int Count => _items.Count;
+    public object Item(int oneBasedIndex) => _items[oneBasedIndex - 1];
+
+    public FakeCustomXmlPartsCollection SelectByNamespace(string ns)
+    {
+        var matched = new List<FakeCustomXmlPart>();
+        foreach (var p in _backing)
+        {
+            if (string.Equals(p.NamespaceUri, ns, StringComparison.Ordinal))
+                matched.Add(p);
+        }
+        return new FakeCustomXmlPartsCollection(matched, _backing);
+    }
+
+    public void Add(string xml)
+    {
+        var xdoc = System.Xml.Linq.XDocument.Parse(xml);
+        var ns = xdoc.Root?.Name.NamespaceName ?? "";
+        _backing.Add(new FakeCustomXmlPart(_backing, ns, xml));
+    }
+}
+
+public sealed class FakeOfficeDocument
+{
+    private readonly List<FakeCustomXmlPart> _parts = new();
+    public FakeCustomXmlPartsCollection CustomXMLParts => new(_parts, _parts);
+    public int PolicyPartCount => CustomXMLParts.SelectByNamespace(NetworkPolicyManager.CustomXmlNamespace).Count;
 }

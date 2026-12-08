@@ -305,7 +305,7 @@ try {
         @('Structure Tools',   'Copy SVG',                   'Ribbon / Right-Click',       'Copy lossless Vector SVG straight into Adobe Illustrator / A0 posters'),
         @('Structure Tools',   'Molecule Info',              'Ribbon / Right-Click',       'Instant local 12 descriptors + opt-in PubChem lookup; TSV/List/Markdown/JSON'),
         @('Structure Tools',   'Batch Style',                'Ribbon -> Batch Style',      'Restyle selection or deck: Dark Mode (White Ink), Color, ACS B&W, or White BG'),
-        @('Network',           'Online Lookup (Default OFF)','Ribbon -> Toggle',           'Gates PubChem, Mol* remote fetch & updates live across Office (Env/GPO lockable)'),
+        @('Network',           'Online Lookup (Default OFF)','Ribbon -> Toggle',           'Gates PubChem, Mol* remote fetch & updates per presentation via CustomXMLParts (Env/GPO lockable)'),
         @('Right-Click/About', 'Context Menu · About',       'Right-Click / About Tab',    '3-level Chemical Structure menu; About -> Network & Privacy & Clear Cache')
     )
     for ($r = 1; $r -le 10; $r++) {

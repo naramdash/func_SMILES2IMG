@@ -4,8 +4,8 @@
 
 ## 1. `Fetch` 버튼이 비활성화되었거나 실패하는 이유
 
-1. **기본 오프라인 모드 (`Online Lookup: OFF`):** 기밀 보호를 위해 `func_SMILES2IMG`는 기본적으로 Mol\* 원격 다운로드를 차단합니다(상단 **Offline Mode** 배너 표시 + Chromium `403` 방화벽). 공개 PDB(`1CRN`, `4HHB`, `6LU7`)나 AlphaFold 구조를 받으려면 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 **`ON`**으로 켜고, **`About func_SMILES2IMG` ➔ `Network & Privacy`**에서 **`Mol* 3D Viewer remote PDB / AlphaFold structure downloads`**가 체크되어 있는지 확인하세요.
-2. **기업 정책 잠금 / 사내 방화벽:** **`SMILES2IMG_OFFLINE=1`** 또는 GPO **`OfflineOnly=1`**이 설정되어 있거나(리본에 `Online Lookup (Locked)` 표시), 사내 방화벽이 외부 HTTPS를 차단하는 환경에서는 아래 로컬 파일 열기 방법을 사용하세요.
+1. **기본 오프라인 모드 (`Online Lookup: OFF`):** 기밀 보호를 위해 `func_SMILES2IMG`는 모든 새 파일·미설정 파일에서 기본적으로 Mol\* 원격 다운로드를 차단합니다(상단 **Offline Mode** 배너 표시 + Chromium `403` 방화벽). 공개 PDB(`1CRN`, `4HHB`, `6LU7`)나 AlphaFold 구조를 받으려면 해당 파일에서 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 **`ON`**으로 켜고(`CustomXMLParts` 저장), **`About func_SMILES2IMG` ➔ `Network & Privacy`**에서 **`Mol* 3D Viewer remote PDB / AlphaFold structure downloads`**(사용자별 설정)가 체크되어 있는지 확인하세요.
+2. **기업 정책 잠금 / 사내 방화벽:** **`SMILES2IMG_OFFLINE=1`** 또는 GPO **`OfflineOnly=1`**이 설정되어 있거나(리본에 `Online Lookup (Locked)` 표시 — [기업 오프라인 잠금](/ko/guide/enterprise-policy) 참고), 사내 방화벽이 외부 HTTPS를 차단하는 환경에서는 아래 로컬 파일 열기 방법을 사용하세요.
 
 ## 2. 로컬 3D 구조 파일을 오프라인으로 열기
 

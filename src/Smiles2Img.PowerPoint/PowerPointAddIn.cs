@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -27,6 +28,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     private IRibbonUI? _ribbon;
     private Control? _uiMarshalControl;
     private bool _policySubscribed;
+    private string? _savingPresentationKey;
 
     public void OnConnection(object Application, ext_ConnectMode ConnectMode, object AddInInst, ref Array custom)
     {
@@ -45,10 +47,20 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
 
             pptEvents = (MSPowerPoint.EApplication_Event)pptApp;
             pptEvents.WindowBeforeDoubleClick += PowerPointStructureManager.OnWindowBeforeDoubleClick;
+            pptEvents.NewPresentation += OnNewPresentation;
+            pptEvents.AfterNewPresentation += OnNewPresentation;
+            pptEvents.PresentationOpen += OnPresentationOpen;
+            pptEvents.AfterPresentationOpen += OnPresentationOpen;
+            pptEvents.WindowActivate += OnWindowActivate;
+            pptEvents.PresentationBeforeSave += OnPresentationBeforeSave;
+            pptEvents.PresentationSave += OnPresentationSave;
+            pptEvents.PresentationCloseFinal += OnPresentationCloseFinal;
+            NetworkPolicyManager.RegisterActiveDocumentProvider(GetActivePresentationContext);
 
             // PowerPoint's native WindowBeforeDoubleClick event does not fire for shapes/pictures in Normal view.
             // Install an in-process thread-level mouse hook on the slide viewport that defers modal editor calls cleanly.
             mouseHook = new ThreadMouseDoubleClickHook(TryPrepareDoubleClickAction, "mdiClass", "paneClassDC");
+            SyncAllOpenPresentations(showOpenToastForSavedActive: true);
         }
         catch (Exception ex)
         {
@@ -60,6 +72,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     {
         try
         {
+            NetworkPolicyManager.RegisterActiveDocumentProvider(null);
             if (_policySubscribed)
             {
                 _policySubscribed = false;
@@ -76,9 +89,18 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
 
             if (pptEvents != null)
             {
-                pptEvents.WindowBeforeDoubleClick -= PowerPointStructureManager.OnWindowBeforeDoubleClick;
+                try { pptEvents.WindowBeforeDoubleClick -= PowerPointStructureManager.OnWindowBeforeDoubleClick; } catch { }
+                try { pptEvents.NewPresentation -= OnNewPresentation; } catch { }
+                try { pptEvents.AfterNewPresentation -= OnNewPresentation; } catch { }
+                try { pptEvents.PresentationOpen -= OnPresentationOpen; } catch { }
+                try { pptEvents.AfterPresentationOpen -= OnPresentationOpen; } catch { }
+                try { pptEvents.WindowActivate -= OnWindowActivate; } catch { }
+                try { pptEvents.PresentationBeforeSave -= OnPresentationBeforeSave; } catch { }
+                try { pptEvents.PresentationSave -= OnPresentationSave; } catch { }
+                try { pptEvents.PresentationCloseFinal -= OnPresentationCloseFinal; } catch { }
                 pptEvents = null;
             }
+            _savingPresentationKey = null;
             if (addInInst != null)
             {
                 try { ((dynamic)addInInst).Object = null; } catch { }
@@ -132,8 +154,248 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     }
 
     public void OnAddInsUpdate(ref Array custom) { }
-    public void OnStartupComplete(ref Array custom) { }
+    public void OnStartupComplete(ref Array custom) => SyncAllOpenPresentations(showOpenToastForSavedActive: true);
     public void OnBeginShutdown(ref Array custom) { }
+
+    private static string GetPresentationKey(MSPowerPoint.Presentation pres)
+    {
+        try
+        {
+            var full = pres.FullName;
+            if (!string.IsNullOrWhiteSpace(full)) return full;
+        }
+        catch { }
+        try { return pres.Name ?? ""; }
+        catch { return ""; }
+    }
+
+    private static string GetPresentationDisplayName(MSPowerPoint.Presentation pres)
+    {
+        try
+        {
+            var name = pres.Name;
+            if (!string.IsNullOrWhiteSpace(name)) return name;
+        }
+        catch { }
+        return GetPresentationKey(pres);
+    }
+
+    private ActiveDocumentContext? GetActivePresentationContext()
+    {
+        try
+        {
+            if (pptApp == null || pptApp.Presentations.Count == 0) return null;
+            var pres = pptApp.ActivePresentation;
+            if (pres == null) return null;
+            var key = GetPresentationKey(pres);
+            if (string.IsNullOrWhiteSpace(key)) return null;
+            return new ActiveDocumentContext(key, GetPresentationDisplayName(pres), pres);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private List<string> CollectOpenPresentationKeys(string? excludeKey = null)
+    {
+        var keys = new List<string>();
+        try
+        {
+            if (pptApp == null) return keys;
+            foreach (MSPowerPoint.Presentation pres in pptApp.Presentations)
+            {
+                var key = GetPresentationKey(pres);
+                if (!string.IsNullOrWhiteSpace(key) &&
+                    (excludeKey == null || !string.Equals(key, excludeKey, StringComparison.OrdinalIgnoreCase)))
+                {
+                    keys.Add(key);
+                }
+            }
+        }
+        catch { }
+        return keys;
+    }
+
+    private void SyncAllOpenPresentations(bool showOpenToastForSavedActive)
+    {
+        try
+        {
+            if (pptApp == null) return;
+            var openKeys = new List<string>();
+            MSPowerPoint.Presentation? activePres = null;
+            string? activeKey = null;
+            try
+            {
+                if (pptApp.Presentations.Count > 0)
+                {
+                    activePres = pptApp.ActivePresentation;
+                    if (activePres != null) activeKey = GetPresentationKey(activePres);
+                }
+            }
+            catch { }
+
+            foreach (MSPowerPoint.Presentation pres in pptApp.Presentations)
+            {
+                var key = GetPresentationKey(pres);
+                if (string.IsNullOrWhiteSpace(key)) continue;
+                openKeys.Add(key);
+
+                if (!string.Equals(key, activeKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    var saved = NetworkPolicyManager.LoadFromCustomXmlParts(pres);
+                    NetworkPolicyManager.RegisterDocumentState(key, saved ?? false);
+                }
+            }
+
+            NetworkPolicyManager.PruneClosedDocuments(openKeys);
+
+            if (activePres != null && !string.IsNullOrWhiteSpace(activeKey))
+            {
+                var saved = NetworkPolicyManager.LoadFromCustomXmlParts(activePres);
+                bool hasDiskPath = false;
+                try { hasDiskPath = !string.IsNullOrWhiteSpace(activePres.Path); } catch { }
+                NetworkPolicyManager.ActivateDocument(
+                    activeKey!,
+                    GetPresentationDisplayName(activePres),
+                    storedOnlineState: saved ?? false,
+                    forceReplaceState: false,
+                    showOpenToastIfOnline: showOpenToastForSavedActive && hasDiskPath && saved == true);
+            }
+            else
+            {
+                NetworkPolicyManager.SetNoActiveDocument();
+            }
+        }
+        catch { }
+    }
+
+    private void OnNewPresentation(MSPowerPoint.Presentation pres)
+    {
+        try
+        {
+            if (pres == null) return;
+            NetworkPolicyManager.PruneClosedDocuments(CollectOpenPresentationKeys());
+            NetworkPolicyManager.ActivateDocument(
+                GetPresentationKey(pres),
+                GetPresentationDisplayName(pres),
+                storedOnlineState: false,
+                forceReplaceState: true,
+                showOpenToastIfOnline: false);
+        }
+        catch { }
+    }
+
+    private void OnPresentationOpen(MSPowerPoint.Presentation pres)
+    {
+        try
+        {
+            if (pres == null) return;
+            NetworkPolicyManager.PruneClosedDocuments(CollectOpenPresentationKeys());
+            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(pres);
+            NetworkPolicyManager.ActivateDocument(
+                GetPresentationKey(pres),
+                GetPresentationDisplayName(pres),
+                storedOnlineState: saved ?? false,
+                forceReplaceState: true,
+                showOpenToastIfOnline: saved == true);
+        }
+        catch { }
+    }
+
+    private void OnWindowActivate(MSPowerPoint.Presentation pres, MSPowerPoint.DocumentWindow wn)
+    {
+        try
+        {
+            if (pres == null) return;
+            NetworkPolicyManager.PruneClosedDocuments(CollectOpenPresentationKeys());
+            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(pres);
+            NetworkPolicyManager.ActivateDocument(
+                GetPresentationKey(pres),
+                GetPresentationDisplayName(pres),
+                storedOnlineState: saved,
+                forceReplaceState: false,
+                showOpenToastIfOnline: false);
+        }
+        catch { }
+    }
+
+    private void OnPresentationBeforeSave(MSPowerPoint.Presentation pres, ref bool cancel)
+    {
+        try
+        {
+            if (pres != null)
+                _savingPresentationKey = GetPresentationKey(pres);
+        }
+        catch { }
+    }
+
+    private void OnPresentationSave(MSPowerPoint.Presentation pres)
+    {
+        try
+        {
+            if (pres == null) return;
+            var newKey = GetPresentationKey(pres);
+            var newName = GetPresentationDisplayName(pres);
+            if (!string.IsNullOrWhiteSpace(_savingPresentationKey) &&
+                !string.Equals(_savingPresentationKey, newKey, StringComparison.OrdinalIgnoreCase))
+            {
+                NetworkPolicyManager.RenameDocumentState(_savingPresentationKey, newKey, newName);
+            }
+            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(pres);
+            NetworkPolicyManager.ActivateDocument(
+                newKey,
+                newName,
+                storedOnlineState: saved,
+                forceReplaceState: false,
+                showOpenToastIfOnline: false);
+        }
+        catch { }
+        finally
+        {
+            _savingPresentationKey = null;
+        }
+    }
+
+    private void OnPresentationCloseFinal(MSPowerPoint.Presentation pres)
+    {
+        try
+        {
+            var closingKey = pres != null ? GetPresentationKey(pres) : null;
+            if (!string.IsNullOrWhiteSpace(closingKey))
+                NetworkPolicyManager.RemoveDocumentState(closingKey);
+
+            var remainingKeys = CollectOpenPresentationKeys(excludeKey: closingKey);
+            NetworkPolicyManager.PruneClosedDocuments(remainingKeys);
+            if (remainingKeys.Count == 0)
+            {
+                NetworkPolicyManager.SetNoActiveDocument();
+                return;
+            }
+
+            if (pptApp != null)
+            {
+                foreach (MSPowerPoint.Presentation candidate in pptApp.Presentations)
+                {
+                    var key = GetPresentationKey(candidate);
+                    if (string.IsNullOrWhiteSpace(key) ||
+                        string.Equals(key, closingKey, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    var saved = NetworkPolicyManager.LoadFromCustomXmlParts(candidate);
+                    NetworkPolicyManager.ActivateDocument(
+                        key,
+                        GetPresentationDisplayName(candidate),
+                        storedOnlineState: saved,
+                        forceReplaceState: false,
+                        showOpenToastIfOnline: false);
+                    break;
+                }
+            }
+        }
+        catch { }
+    }
 
     public bool ExecuteRibbonAction(string actionName)
     {
@@ -255,6 +517,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
             _policySubscribed = true;
             NetworkPolicyManager.PolicyChanged += OnNetworkPolicyChanged;
         }
+        SyncAllOpenPresentations(showOpenToastForSavedActive: true);
     }
 
     private void OnNetworkPolicyChanged(bool isOnlineNow, bool transitionedToOnline)
@@ -294,13 +557,23 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
                 return;
             }
 
-            NetworkPolicyManager.SetOnlineLookupEnabled(pressed);
+            NetworkPolicyManager.SetOnlineLookupEnabled(pressed, out bool persistedToFile);
             try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
 
             if (pressed)
-                Smiles2Img.UI.MoleculeNotification.NotifyCopied("Online Lookup ON", "PubChem & Mol* remote lookups enabled");
+            {
+                Smiles2Img.UI.MoleculeNotification.NotifyInfo(
+                    "Online Lookup: ON",
+                    persistedToFile
+                        ? "Saved in this presentation — PubChem & Mol* lookups enabled"
+                        : "Enabled for this session — PubChem & Mol* lookups active");
+            }
             else
-                Smiles2Img.UI.MoleculeNotification.NotifyWarning("Online Lookup OFF", "Offline Mode active (external lookups blocked)");
+            {
+                Smiles2Img.UI.MoleculeNotification.NotifyWarning(
+                    "Online Lookup: OFF",
+                    "Offline Mode active for this presentation (external lookups blocked)");
+            }
         }
         catch (Exception ex)
         {

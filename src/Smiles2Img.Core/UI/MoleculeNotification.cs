@@ -3,8 +3,9 @@ using System;
 namespace Smiles2Img.UI;
 
 /// <summary>
-/// Unified notification manager for molecular copy/extraction actions across Excel, Word, and PowerPoint.
-/// Displays a lightweight non-blocking in-app floating toast near the mouse cursor without stealing focus.
+/// Unified notification manager for func_SMILES2IMG actions across Excel, Word, and PowerPoint.
+/// Displays a lightweight non-blocking in-app floating toast prefixed with func_SMILES2IMG
+/// near the mouse cursor without stealing focus.
 /// </summary>
 public static class MoleculeNotification
 {
@@ -17,20 +18,32 @@ public static class MoleculeNotification
     {
         if (string.IsNullOrWhiteSpace(value)) return;
 
-        // Display lightweight non-blocking in-app floating toast near cursor
-        CopiedToast.Show(label, value, isWarning: false);
+        CopiedToast.Show(label, value, ToastKind.Copied);
     }
 
     /// <summary>
-    /// Notify user when a structure or property cannot be resolved, without blocking modal popups.
+    /// Notify an informational status change (e.g. Online Lookup enabled, Batch Style applied, cache rebuilt).
     /// </summary>
-    /// <param name="label">Context or property title</param>
-    /// <param name="message">Warning / notice message</param>
-    public static void NotifyWarning(string label, string message)
+    /// <param name="label">Action or status title</param>
+    /// <param name="message">Status details</param>
+    /// <param name="durationMs">Optional display duration in milliseconds</param>
+    public static void NotifyInfo(string label, string message, int? durationMs = null)
     {
         if (string.IsNullOrWhiteSpace(message)) return;
 
-        // Display lightweight in-app floating toast near cursor
-        CopiedToast.Show(label, message, isWarning: true);
+        CopiedToast.Show(label, message, ToastKind.Info, durationMs);
+    }
+
+    /// <summary>
+    /// Notify user of a warning or security notice without blocking modal popups.
+    /// </summary>
+    /// <param name="label">Context or warning title</param>
+    /// <param name="message">Warning / notice message</param>
+    /// <param name="durationMs">Optional display duration in milliseconds</param>
+    public static void NotifyWarning(string label, string message, int? durationMs = null)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+
+        CopiedToast.Show(label, message, ToastKind.Warning, durationMs);
     }
 }

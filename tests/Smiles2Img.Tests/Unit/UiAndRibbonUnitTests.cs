@@ -128,8 +128,8 @@ internal static class UiAndRibbonUnitTests
                                              (string?)e.Attribute("onAction") == "OnToggleOnlineLookup" &&
                                              (string?)e.Attribute("getPressed") == "GetOnlineLookupPressed" &&
                                              (string?)e.Attribute("getEnabled") == "GetOnlineLookupEnabled" &&
-                                             (string?)e.Attribute("imageMso") == "FilePermission"),
-                $"{hostName}: Online Lookup <toggleButton> with verified FilePermission imageMso is present");
+                                             (string?)e.Attribute("imageMso") == "GetExternalDataFromWeb"),
+                $"{hostName}: Online Lookup <toggleButton> with verified GetExternalDataFromWeb imageMso is present");
             Check(doc.Descendants().Any(e => e.Name.LocalName == "button" &&
                                              (string?)e.Attribute("onAction") == "OnOpenDocs" &&
                                              (string?)e.Attribute("label") == "Online Docs" &&

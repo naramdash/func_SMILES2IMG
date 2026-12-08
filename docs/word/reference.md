@@ -15,7 +15,7 @@ Complete command reference for the Microsoft Word **`[SMILES]`** ribbon tab and 
 | | `Copy SVG` | Copies lossless vector SVG graphics + `<svg>` XML text to the clipboard for TOC graphics, Illustrator, or Inkscape |
 | | `Molecule Info` | Copies individual properties, 12-column tables, multi-line SI lists, Markdown, or opens the instant local property dialog (with opt-in `[Lookup Name on PubChem]`) |
 | | `Batch Style` | Restyles structures inside the highlighted selection—or across the **entire Word document** when nothing is highlighted (`Mol*` figures skipped) |
-| **Network** | `Online Lookup` *(Toggle, default `OFF`)* | Enables or blocks external PubChem, Mol\* remote PDB/AlphaFold, and GitHub update requests live across Word, Excel, and PowerPoint *(locked `OFF` under `SMILES2IMG_OFFLINE=1` or GPO)* |
+| **Network** | `Online Lookup` *(Toggle, default `OFF`)* | Enables or blocks external PubChem, Mol\* remote PDB/AlphaFold, and GitHub update requests **per document** (saved inside `Document.CustomXMLParts`; opening an `ON` document shows a `func_SMILES2IMG` toast notice; locked `OFF` under `SMILES2IMG_OFFLINE=1` or GPO — [setup](/guide/enterprise-policy)) |
 | **About** | `Online Docs` | Opens the official Word documentation portal (`/word/`) in your web browser |
 | | `About func_SMILES2IMG` | Displays installed version, embedded engine versions, open-source licenses, **`Network & Privacy`** granular settings + `[Clear Local PubChem Cache]`, and update check |
 

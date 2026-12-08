@@ -7,6 +7,7 @@
 * **추가 기능 없이도 정상 표시:** 2D 구조식은 표준 고해상도 PNG 그림으로, 3D 단백질은 표준 `.glb` 3D 모델로 문서에 직접 저장됩니다.
 * **열람자는 설치 불필요:** Windows, **macOS**, 아이패드, 웹 오피스에서 추가 기능 없이도 그림 깨짐이나 레이아웃 틀어짐 없이 열람·발표·인쇄·PDF 저장이 가능합니다.
 * **왕복 재편집 유지:** 화학 메타데이터(`KET:` / `SMILES:` / `MOLSTAR:`)가 표준 Alt Text와 `CustomXMLParts`에 함께 저장되므로, 나중에 `func_SMILES2IMG`가 설치된 PC에서 다시 열면 더블클릭 편집도 그대로 작동합니다.
+* **파일 단위 `Online Lookup` 설정 이동 & 열기 알림:** `Online Lookup`(`ON`/`OFF`) 상태도 `.docx` · `.pptx` · `.xlsx` 3종 모두 표준 OOXML `CustomXMLParts`에 함께 저장됩니다(미설정 파일은 기본 `OFF`). `ON`으로 저장된 공유 파일을 다른 동료가 열면 비침해 **`func_SMILES2IMG`** 플로팅 토스트로 즉시 알려 주어 기밀 구조식을 실수로 입력하는 일을 방지합니다 *(기업 잠금 `SMILES2IMG_OFFLINE=1` / GPO 환경에서는 항상 `OFF` 유지 — [기업 오프라인 잠금](/ko/guide/enterprise-policy) 참고)*.
 
 ![Microsoft Word 문서에 임베드된 2D 구조식 및 3D 단백질 그림](/images/word-showcase.png)
 

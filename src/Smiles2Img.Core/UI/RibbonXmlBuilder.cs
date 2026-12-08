@@ -182,7 +182,7 @@ public static class RibbonXmlBuilder
             Elem("toggleButton",
                 new XAttribute("id", OnlineLookupToggleId),
                 new XAttribute("size", "large"),
-                new XAttribute("imageMso", "FilePermission"),
+                new XAttribute("imageMso", "GetExternalDataFromWeb"),
                 new XAttribute("getLabel", "GetOnlineLookupLabel"),
                 new XAttribute("getScreentip", "GetOnlineLookupScreentip"),
                 new XAttribute("getSupertip", "GetOnlineLookupSupertip"),

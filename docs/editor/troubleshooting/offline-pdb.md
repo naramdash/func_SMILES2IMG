@@ -4,8 +4,8 @@ How to load 3D macromolecular structures in **Mol\*** while **`Online Lookup: OF
 
 ## 1. Why the `Fetch` Button Is Disabled or Fails
 
-1. **Default Offline Mode (`Online Lookup: OFF`):** For IP protection, `func_SMILES2IMG` disables remote Mol\* downloads by default (showing an amber **Offline Mode** banner and blocking external Chromium requests with `403`). To fetch public PDB entries (`1CRN`, `4HHB`, `6LU7`) from RCSB/AlphaFold, click **`[SMILES]` ➔ `[Online Lookup]`** (`ON`) on the ribbon—and ensure **`Mol* 3D Viewer remote PDB / AlphaFold structure downloads`** is checked under **`About func_SMILES2IMG` ➔ `Network & Privacy`**.
-2. **Enterprise Policy Lock / Corporate Firewall:** If **`SMILES2IMG_OFFLINE=1`** or GPO **`OfflineOnly=1`** is configured (ribbon shows `Online Lookup (Locked)`), or if your lab network blocks external HTTPS endpoints, use local structure files below.
+1. **Default Offline Mode (`Online Lookup: OFF`):** For IP protection, `func_SMILES2IMG` disables remote Mol\* downloads by default for every new or untagged file (showing an amber **Offline Mode** banner and blocking external Chromium requests with `403`). To fetch public PDB entries (`1CRN`, `4HHB`, `6LU7`) from RCSB/AlphaFold, click **`[SMILES]` ➔ `[Online Lookup]`** (`ON`) on the ribbon for that file (`CustomXMLParts`)—and ensure **`Mol* 3D Viewer remote PDB / AlphaFold structure downloads`** is checked under **`About func_SMILES2IMG` ➔ `Network & Privacy`** (per-user setting).
+2. **Enterprise Policy Lock / Corporate Firewall:** If **`SMILES2IMG_OFFLINE=1`** or GPO **`OfflineOnly=1`** is configured (ribbon shows `Online Lookup (Locked)` — see [Enterprise Offline Lock](/guide/enterprise-policy)), or if your lab network blocks external HTTPS endpoints, use local structure files below.
 
 ## 2. Load Local 3D Structure Files Offline
 

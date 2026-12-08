@@ -139,18 +139,19 @@ public static class FloatFunctions
                     return ExcelError.ExcelErrorNA;
                 }
 
-                if (!NetworkPolicyManager.CanUsePubChem)
+                var wbKey = Functions.TryGetWorkbookKey(caller);
+                if (!NetworkPolicyManager.CanUsePubChemForDocument(wbKey))
                 {
-                    NetworkPolicyManager.NotifyFormulaLookupBlocked("NAME2IMG.FLOAT", q);
+                    NetworkPolicyManager.NotifyFormulaLookupBlocked("NAME2IMG.FLOAT", q, wbKey);
                     FloatingPictureUpdates.Remove(caller);
                     return ExcelError.ExcelErrorNA;
                 }
 
                 if (AddIn.IsOpen)
                 {
-                    var asyncSmiles = ExcelAsyncUtil.Run("NAME2IMG_FLOAT_LOOKUP", new object[] { q, NetworkPolicyManager.OnlineGeneration }, () =>
+                    var asyncSmiles = ExcelAsyncUtil.Run("NAME2IMG_FLOAT_LOOKUP", new object[] { q, wbKey ?? "", NetworkPolicyManager.OnlineGeneration }, () =>
                     {
-                        var remote = PubChemResolver.ResolveNameToSmiles(q);
+                        var remote = PubChemResolver.ResolveNameToSmiles(q, documentKey: wbKey);
                         return !string.IsNullOrWhiteSpace(remote) ? (object)remote! : ExcelError.ExcelErrorNA;
                     });
                     if (asyncSmiles is string resolved && !string.IsNullOrWhiteSpace(resolved))
@@ -163,7 +164,7 @@ public static class FloatFunctions
                 }
                 else
                 {
-                    smiles = PubChemResolver.ResolveNameToSmiles(q);
+                    smiles = PubChemResolver.ResolveNameToSmiles(q, documentKey: wbKey);
                 }
             }
             if (string.IsNullOrWhiteSpace(smiles))

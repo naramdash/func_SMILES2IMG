@@ -26,7 +26,14 @@
 ## 3. 보안 · 호환성 · 업데이트
 
 ### Q. 그린 구조식이 외부 서버로 전송되나요?
-**아니요. `func_SMILES2IMG`는 기본 오프라인 모드(`Online Lookup: OFF`)로 동작합니다.** 모든 RDKit `2026.09.3` 물성·SAR·InChI 계산, 2D Indigo 렌더링, Ketcher 편집, 내장 115종 화합물 사전, 30일 로컬 캐시, Mol\* 로컬 `.pdb`/`.cif` 파일은 외부 통신 0건(Chromium WebView2 `403` 방화벽 포함)으로 실행됩니다. PubChem·RCSB/AlphaFold·GitHub 업데이트 조회는 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 직접 **`ON`**으로 켤 때만 허용되며, 기업 IT는 `SMILES2IMG_OFFLINE=1` 또는 GPO(`OfflineOnly=1`)로 영구 잠글 수 있습니다. 자세한 내용은 [로컬 우선 기본 오프라인 보안](/ko/guide/#privacy)을 참고하세요.
+**아니요. `func_SMILES2IMG`는 기본 오프라인 모드(`Online Lookup: OFF`)로 동작합니다.** 모든 RDKit `2026.09.3` 물성·SAR·InChI 계산, 2D Indigo 렌더링, Ketcher 편집, 내장 115종 화합물 사전, 30일 로컬 캐시, Mol\* 로컬 `.pdb`/`.cif` 파일은 외부 통신 0건(Chromium WebView2 `403` 방화벽 포함)으로 실행됩니다. PubChem·RCSB/AlphaFold·GitHub 업데이트 조회는 현재 파일의 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 직접 **`ON`**으로 켤 때만 허용되며, 기업 IT는 `SMILES2IMG_OFFLINE=1` 또는 GPO(`OfflineOnly=1`)로 영구 잠글 수 있습니다([설정 방법](/ko/guide/enterprise-policy)). 자세한 내용은 [로컬 우선 기본 오프라인 보안](/ko/guide/#privacy)을 참고하세요.
+
+### Q. `Online Lookup` 설정은 파일 단위인가요, PC 전체 단위인가요?
+**파일 단위입니다.** Excel(`.xlsx`), Word(`.docx`), PowerPoint(`.pptx`) 3종 모두 각 문서 내부의 표준 OOXML **`CustomXMLParts`**에 저장됩니다:
+* 모든 새 파일 및 미설정 파일은 항상 **`OFF`**로 열리며, 다른 `ON` 파일이 동시에 열려 있어도 엄격히 격리됩니다(Excel 다중 통합 문서 격리 포함).
+* 특정 파일에서 **`[SMILES]` ➔ `[Online Lookup]`**을 `ON`으로 켜고 저장하면 다른 PC로 파일을 전달해도 설정이 유지되며, `OFF`로 끄면 해당 XML 파트가 깔끔하게 제거됩니다.
+* `Online Lookup: ON`이 저장된 파일을 열 때는 비침해 **`func_SMILES2IMG`** 플로팅 토스트로 즉시 알려 주어 기밀 구조식을 실수로 입력하는 일을 방지합니다 *(기업 잠금 `SMILES2IMG_OFFLINE=1` / GPO 설정 시 파일의 `ON`보다 항상 우선 차단됨)*.
+* **`About func_SMILES2IMG` ➔ `Network & Privacy`**의 세부 서비스 3종(PubChem · Mol\* 원격 · 업데이트 체크)은 사용자별 `%LOCALAPPDATA%\Smiles2Img\settings.json`에 저장됩니다.
 
 ### Q. `=SMILES2IMG`와 `=SMILES2IMG.FLOAT` 중 무엇을 써야 하나요?
 * **Microsoft 365 / Excel 2024 이상:** 셀 안 네이티브 이미지로 정렬·필터와 연동되는 `=SMILES2IMG(A2)`를 사용하세요.

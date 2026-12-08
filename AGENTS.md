@@ -70,7 +70,7 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 
 ---
 
-### 📋 프로젝트에서 100% 검증된 `imageMso` 카탈로그 (30종)
+### 📋 프로젝트에서 100% 검증된 `imageMso` 카탈로그 (31종)
 
 | 분류 | `imageMso` | 적용 위치 및 용도 |
 | :--- | :--- | :--- |
@@ -86,7 +86,8 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 | | `FontSize` | `btnRibbonExcelCopyName` (화합물 명칭 텍스트 복사) |
 | | `Subscript` | `btnRibbonExcelCopyFormula` (화학식 $X_2$ 아래첨자 복사) |
 | | `Calculator` | `btnRibbonExcelCopyMW` (분자량 계산값 복사) |
-| | `FilePermission` | `btnRibbonExcelSubCopyInchiKey` (InChIKey 보안 키 복사), `tglOnlineLookup` (Network 그룹 `Online Lookup` 리본 토글) |
+| | `FilePermission` | `btnRibbonExcelSubCopyInchiKey` (InChIKey 보안 키 복사) |
+| **네트워크** | `GetExternalDataFromWeb` | `tglOnlineLookup` (Network 그룹 `Online Lookup` 리본 토글 — 지구본 + 웹 데이터) |
 | | `FileDocumentInspect` | `btnRibbonExcelCopyAllSummary` (전체 요약 검사/복사) |
 | | `TableInsert` | `btnRibbonExcelCopyTsv` (TSV 엑셀 행 복사) |
 | | `Bullets` | `btnRibbonExcelCopyMultiLine` (글머리 기호 목록 복사) |

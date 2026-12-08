@@ -5,14 +5,22 @@ using System.Windows.Forms;
 
 namespace Smiles2Img.UI;
 
+public enum ToastKind
+{
+    Copied = 0,
+    Info = 1,
+    Warning = 2
+}
+
 /// <summary>
 /// Lightweight, non-blocking floating toast positioned near the cursor using standard Windows colors,
 /// clamped to the active monitor working area without stealing focus.
 /// Uses a single resident background STA UI thread and reusable hidden form so rapid consecutive
-/// copies update in place instead of spawning a new OS thread per notification.
+/// notifications update in place instead of spawning a new OS thread per notification.
 /// </summary>
 public sealed class CopiedToast : Form
 {
+    public const string BrandPrefix = "func_SMILES2IMG";
     private const int WS_EX_NOACTIVATE = 0x08000000;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_TOPMOST = 0x00000008;
@@ -65,14 +73,14 @@ public sealed class CopiedToast : Form
             ForeColor = SystemColors.InfoText,
             BackColor = SystemColors.Info,
             AutoSize = true,
-            MaximumSize = new Size((int)(360 * dpiScale), 0),
+            MaximumSize = new Size((int)(440 * dpiScale), 0),
             Dock = DockStyle.Fill
         };
 
         _innerPanel.Controls.Add(_label);
         Controls.Add(_innerPanel);
 
-        _hideTimer = new System.Windows.Forms.Timer { Interval = 1400 };
+        _hideTimer = new System.Windows.Forms.Timer { Interval = 1500 };
         _hideTimer.Tick += (_, _) =>
         {
             _hideTimer.Stop();
@@ -80,18 +88,39 @@ public sealed class CopiedToast : Form
         };
     }
 
-    private void Present(string title, string value, bool isWarning)
+    internal static string FormatToastText(string title, string value, ToastKind kind)
+    {
+        var cleanTitle = (title ?? "").Trim();
+        if (kind == ToastKind.Copied)
+        {
+            var header = string.IsNullOrEmpty(cleanTitle) ? "Copied" : $"Copied {cleanTitle}";
+            return $"{BrandPrefix} | {header}: {Truncate(value, 60)}";
+        }
+
+        var truncated = Truncate(value, 140);
+        if (string.IsNullOrEmpty(cleanTitle))
+            return $"{BrandPrefix} | {truncated}";
+        if (string.IsNullOrEmpty(truncated))
+            return $"{BrandPrefix} | {cleanTitle}";
+        return $"{BrandPrefix} | {cleanTitle} — {truncated}";
+    }
+
+    private void Present(string title, string value, ToastKind kind, int? durationMs)
     {
         float dpiScale = DialogHelper.GetDpiScale(this);
-        Color bgColor = isWarning ? Color.FromArgb(255, 244, 229) : SystemColors.Info;
+        Color bgColor = kind switch
+        {
+            ToastKind.Warning => Color.FromArgb(255, 244, 229),
+            ToastKind.Info => Color.FromArgb(239, 246, 255),
+            _ => SystemColors.Info
+        };
+        Color fgColor = kind == ToastKind.Info ? Color.FromArgb(15, 23, 42) : SystemColors.InfoText;
 
         _innerPanel.BackColor = bgColor;
         _label.BackColor = bgColor;
-        _label.ForeColor = SystemColors.InfoText;
-        _label.MaximumSize = new Size((int)(360 * dpiScale), 0);
-
-        string header = isWarning ? title : $"Copied {title}";
-        _label.Text = $"{header}: {Truncate(value, 60)}";
+        _label.ForeColor = fgColor;
+        _label.MaximumSize = new Size((int)(440 * dpiScale), 0);
+        _label.Text = FormatToastText(title, value, kind);
 
         PerformLayout();
         var preferred = GetPreferredSize(Size.Empty);
@@ -102,8 +131,14 @@ public sealed class CopiedToast : Form
         int y = Math.Max(area.Top + margin, Math.Min(mouse.Y + (int)(20 * dpiScale), area.Bottom - preferred.Height - margin));
         Location = new Point(x, y);
 
+        int defaultMs = kind switch
+        {
+            ToastKind.Warning => 2400,
+            ToastKind.Info => 2200,
+            _ => 1500
+        };
         _hideTimer.Stop();
-        _hideTimer.Interval = isWarning ? 2000 : 1400;
+        _hideTimer.Interval = durationMs.HasValue ? Math.Max(800, durationMs.Value) : defaultMs;
         if (!Visible)
             Show();
         else
@@ -167,6 +202,9 @@ public sealed class CopiedToast : Form
     }
 
     public static void Show(string title, string value, bool isWarning = false)
+        => Show(title, value, isWarning ? ToastKind.Warning : ToastKind.Copied, durationMs: null);
+
+    public static void Show(string title, string value, ToastKind kind, int? durationMs = null)
     {
         try
         {
@@ -179,7 +217,7 @@ public sealed class CopiedToast : Form
                 try
                 {
                     if (!toast.IsDisposed)
-                        toast.Present(title, value, isWarning);
+                        toast.Present(title, value, kind, durationMs);
                 }
                 catch { }
             }));

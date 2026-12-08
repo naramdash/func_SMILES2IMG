@@ -35,14 +35,14 @@
 ### 기본 오프라인 보호(`Online Lookup: OFF`) 및 실시간 토글 제어
 핵심 물성·3D·SAR·InChI 계산(**네이티브 Clang RDKit `2026.09.3`**), 2D 구조식 렌더링(**EPAM Indigo `1.49.0`**), 2D 스케처(**EPAM Ketcher**), 3D 뷰어 런타임(**Mol\***), 내장 115종 화합물 사전, Batch Style, SVG 복사는 **100% 내 PC에서 로컬로 실행**됩니다.
 
-비공개 신약 후보물질 및 지식재산(IP) 보호를 위해 Excel·Word·PowerPoint 전체에서 **`[Online Lookup]` 기본값이 `OFF`(오프라인 모드)**로 설정되어 있습니다:
-* **백그라운드 외부 전송 0건:** `Online Lookup`이 `OFF`인 동안에는 모든 외부 네트워크 요청이 차단되며, Mol\*·Ketcher 내부에도 실시간 Chromium WebView2 `403` 방화벽이 작동합니다.
-* **명시적 Opt-In (`Molecule Info`):** **`Molecule Info`** 창을 열 때는 SMILES를 외부로 자동 전송하지 않고 `< 100 ms` 내에 로컬 물성·내장 사전·30일 로컬 캐시 이름만 즉시 표시합니다. 미등록 물질의 이름 조회는 `Online Lookup`이 `ON`일 때 창 안의 **`[Lookup Name on PubChem]`** 버튼을 직접 눌렀을 때만 실행됩니다.
-* **필요할 때 원클릭 토글:** 상단 리본 **`[SMILES]` ➔ `[Online Lookup]`** 버튼을 누르거나(실행 중인 Excel·Word·PowerPoint 간 실시간 동기화), **`About func_SMILES2IMG` ➔ `Network & Privacy`** 탭에서 세부 서비스 3종 및 **`[Clear Local PubChem Cache]`**를 관리할 수 있습니다:
-  1. **PubChem 이름 / CAS & RCSB 메타데이터 조회:** 미등록 화합물명·CAS(`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`)를 초당 4회 스로틀링·`503`/`429` 재시도 백오프로 안전하게 조회하고 로컬 디스크에 30일간 캐시합니다. Excel에서 `Online Lookup`을 `OFF ➔ ON`으로 켜면 활성 시트의 **`#N/A` 이름 조회 수식이 자동으로 재계산**됩니다.
+비공개 신약 후보물질 및 지식재산(IP) 보호를 위해 Excel·Word·PowerPoint의 모든 새 파일 및 미설정 파일은 **`[Online Lookup]` 기본값이 `OFF`(오프라인 모드)**로 동작합니다:
+* **백그라운드 외부 전송 0건:** 활성 파일의 `Online Lookup`이 `OFF`인 동안에는 모든 외부 네트워크 요청이 차단되며, Mol\*·Ketcher 내부에도 실시간 Chromium WebView2 `403` 방화벽이 작동합니다.
+* **명시적 Opt-In (`Molecule Info`):** **`Molecule Info`** 창을 열 때는 SMILES를 외부로 자동 전송하지 않고 `< 100 ms` 내에 로컬 물성·내장 사전·30일 로컬 캐시 이름만 즉시 표시합니다. 미등록 물질의 이름 조회는 해당 파일의 `Online Lookup`이 `ON`일 때 창 안의 **`[Lookup Name on PubChem]`** 버튼을 직접 눌렀을 때만 실행됩니다.
+* **파일 단위 저장(`CustomXMLParts`) 및 파일 열기 알림:** 상단 리본 **`[SMILES]` ➔ `[Online Lookup]`** 토글은 **현재 파일 단위**로 동작하며, `.xlsx` · `.docx` · `.pptx` 3종 모두 표준 OOXML **`CustomXMLParts`** 내부에 저장되어 다른 PC로 파일을 전달해도 설정이 유지됩니다(다른 열린 문서나 새 문서는 계속 `OFF` 유지). `Online Lookup: ON`이 저장된 파일을 열 때는 비침해 **`func_SMILES2IMG`** 플로팅 토스트로 즉시 알려 주어 기밀 구조식을 실수로 입력하는 일을 방지합니다. **`About func_SMILES2IMG` ➔ `Network & Privacy`** 탭에서는 사용자별 세부 서비스 3종과 **`[Clear Local PubChem Cache]`**를 관리할 수 있습니다:
+  1. **PubChem 이름 / CAS & RCSB 메타데이터 조회:** 미등록 화합물명·CAS(`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`)를 초당 4회 스로틀링·`503`/`429` 재시도 백오프로 안전하게 조회하고 로컬 디스크에 30일간 캐시합니다. Excel에서 `Online Lookup`을 `OFF ➔ ON`으로 켜면 **해당 통합 문서의 `#N/A` 이름 조회 수식이 자동으로 재계산**되며, 동시에 열려 있는 다른 `OFF` 통합 문서는 엄격히 격리됩니다.
   2. **Mol\* 원격 3D 다운로드:** 4자리 PDB 코드(`1CRN`, `4HHB`, `6LU7` 등)로 RCSB PDB / PDBe / AlphaFold 구조를 가져옵니다 *(로컬 `.pdb`/`.cif`/`.sdf` 파일은 오프라인에서 항상 열 수 있음)*.
   3. **GitHub 업데이트 확인:** `About` 창의 **`[Check for Updates]`** 버튼으로 최신 릴리스를 확인합니다.
-* **기업 IT 영구 잠금:** 환경 변수 **`SMILES2IMG_OFFLINE=1`** 또는 Windows 그룹 정책(GPO) 레지스트리 **`HKLM\SOFTWARE\Policies\func_SMILES2IMG\OfflineOnly = 1`**(또는 `HKCU`)을 설정하면 3개 Office 앱의 리본 토글이 `OFF` 상태로 영구 잠금(`Online Lookup (Locked)`)됩니다.
+* **기업 IT 영구 잠금:** 환경 변수 **`SMILES2IMG_OFFLINE=1`** 또는 Windows 그룹 정책(GPO) 레지스트리 **`HKLM\SOFTWARE\Policies\func_SMILES2IMG\OfflineOnly = 1`**(또는 `HKCU`)을 설정하면 파일에 `ON`이 저장되어 있더라도 항상 최우선 차단되며 3개 Office 앱의 리본 토글이 `OFF` 상태로 영구 잠금(`Online Lookup (Locked)`)됩니다 — 자세한 배포 방법은 [기업 오프라인 잠금 가이드](/ko/guide/enterprise-policy)를 참고하세요. 환경 변수·레지스트리·GPO·Intune 설정 방법과 적용 확인·해제 절차는 [**기업 오프라인 잠금**](/ko/guide/enterprise-policy)을 참고하세요.
 
 ### 추가 기능이 없는 PC / Mac에서 문서 열기
 * **Word (`.docx`) & PowerPoint (`.pptx`):** 2D 구조식은 표준 고해상도 PNG 그림으로, 3D 단백질은 표준 `.glb` 3D 모델로 문서에 저장됩니다. 추가 기능이 설치되지 않은 Windows, **macOS**, 아이패드, 웹 오피스에서도 깨짐 없이 열람·인쇄·PDF 저장이 가능합니다.

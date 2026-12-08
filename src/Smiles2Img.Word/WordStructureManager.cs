@@ -622,7 +622,7 @@ public static partial class WordStructureManager
             }
 
             if (updated > 0)
-                MoleculeNotification.NotifyCopied(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel}");
+                MoleculeNotification.NotifyInfo(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel}");
             else
                 MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "No SMILES structures found in the active document.");
         }

@@ -26,7 +26,14 @@ Yes! Select any molecule cell or picture and click **`[SMILES]` ➔ `[Copy SVG]`
 ## 3. Privacy, Updates & Compatibility
 
 ### Q. Are my chemical structures sent to external servers?
-**No — `func_SMILES2IMG` ships Offline-by-Default (`Online Lookup: OFF`).** All RDKit `2026.09.3` descriptor/SMARTS/InChI calculations, 2D Indigo rendering, Ketcher sketching, the built-in 115-compound catalog, local 30-day cache, and local Mol\* `.pdb`/`.cif` files run 100% locally with zero network requests (enforced down to a Chromium WebView2 `403` firewall). External PubChem, RCSB/AlphaFold, and GitHub update checks only run when you explicitly turn **`[SMILES]` ➔ `[Online Lookup]`** `ON`—and enterprises can lock it `OFF` permanently via `SMILES2IMG_OFFLINE=1` or GPO (`OfflineOnly=1`). See [Local-First Privacy & Offline-by-Default](/guide/#privacy) for details.
+**No — `func_SMILES2IMG` ships Offline-by-Default (`Online Lookup: OFF`).** All RDKit `2026.09.3` descriptor/SMARTS/InChI calculations, 2D Indigo rendering, Ketcher sketching, the built-in 115-compound catalog, local 30-day cache, and local Mol\* `.pdb`/`.cif` files run 100% locally with zero network requests (enforced down to a Chromium WebView2 `403` firewall). External PubChem, RCSB/AlphaFold, and GitHub update checks only run when you explicitly turn **`[SMILES]` ➔ `[Online Lookup]`** `ON` for the active file—and enterprises can lock it `OFF` permanently via `SMILES2IMG_OFFLINE=1` or GPO (`OfflineOnly=1`) ([setup guide](/guide/enterprise-policy)). See [Local-First Privacy & Offline-by-Default](/guide/#privacy) for details.
+
+### Q. Is `Online Lookup` saved per file or globally across my PC?
+**Per file (stored inside each document's OOXML `CustomXMLParts`)** across Excel (`.xlsx`), Word (`.docx`), and PowerPoint (`.pptx`):
+* Every brand-new or untagged file defaults to **`OFF`**—even if another `ON` file is open at the same time (Excel workbooks are strictly isolated per workbook).
+* When you toggle **`[SMILES]` ➔ `[Online Lookup]`** `ON` and save, the preference travels with that file to any PC; toggling back `OFF` removes the XML part cleanly.
+* Whenever you open a file saved with `Online Lookup: ON`, a non-blocking **`func_SMILES2IMG`** floating toast immediately alerts you so you do not unknowingly enter proprietary structures. *(Enterprise locks `SMILES2IMG_OFFLINE=1` / GPO always override any file's `ON` state.)*
+* Granular per-service checkboxes (`PubChem`, `Mol* remote fetch`, `Update check`) in **`About func_SMILES2IMG` ➔ `Network & Privacy`** are saved per user in `%LOCALAPPDATA%\Smiles2Img\settings.json`.
 
 ### Q. Should I use `=SMILES2IMG` or `=SMILES2IMG.FLOAT`?
 * **Microsoft 365 / Excel 2024+:** Use `=SMILES2IMG(A2)` for true native in-cell pictures that sort and filter with table rows.

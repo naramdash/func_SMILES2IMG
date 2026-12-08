@@ -682,7 +682,7 @@ public static class PubChemResolver
     /// Always checks the built-in catalog and local disk cache first; external requests are gated
     /// by NetworkPolicyManager.CanUsePubChem (default OFF) and single-flight deduplicated.
     /// </summary>
-    public static (string CompoundName, string IupacName) ResolveCompound(string? smiles, int timeoutMs = 2500)
+    public static (string CompoundName, string IupacName) ResolveCompound(string? smiles, int timeoutMs = 2500, string? documentKey = null)
     {
         if (string.IsNullOrWhiteSpace(smiles)) return ("", "");
         var s = smiles!.Trim();
@@ -692,7 +692,7 @@ public static class PubChemResolver
             return offline;
 
         // Offline policy: never transmit SMILES externally and do not pollute negative cache.
-        if (!NetworkPolicyManager.CanUsePubChem)
+        if (!NetworkPolicyManager.CanUsePubChemForDocument(documentKey))
             return ("", "");
 
         if (IsNegativelyCached(FailedSmilesLookupUtcTicks, s))
@@ -783,7 +783,7 @@ public static class PubChemResolver
     /// Resolves macromolecule title and molecular weight in kDa from RCSB PDB given a PDB ID.
     /// External requests are gated by NetworkPolicyManager.CanUsePubChem (default OFF).
     /// </summary>
-    public static (string Title, double? WeightKDa) ResolvePdb(string? pdbId, int timeoutMs = 2500)
+    public static (string Title, double? WeightKDa) ResolvePdb(string? pdbId, int timeoutMs = 2500, string? documentKey = null)
     {
         if (string.IsNullOrWhiteSpace(pdbId)) return ("", null);
         var id = pdbId!.Trim().ToUpperInvariant();
@@ -792,7 +792,7 @@ public static class PubChemResolver
         if (!string.IsNullOrEmpty(cached.Title) || cached.WeightKDa.HasValue)
             return cached;
 
-        if (!NetworkPolicyManager.CanUsePubChem)
+        if (!NetworkPolicyManager.CanUsePubChemForDocument(documentKey))
             return ("", null);
 
         if (IsNegativelyCached(FailedPdbLookupUtcTicks, id))
@@ -920,7 +920,7 @@ public static class PubChemResolver
     /// Checks the built-in catalog first, then persistent local cache, then PubChem REST API
     /// (gated by NetworkPolicyManager.CanUsePubChem, rate-limited to 4 req/s, single-flight).
     /// </summary>
-    public static string? ResolveNameToSmiles(string? nameOrCas, int timeoutMs = 3000)
+    public static string? ResolveNameToSmiles(string? nameOrCas, int timeoutMs = 3000, string? documentKey = null)
     {
         if (string.IsNullOrWhiteSpace(nameOrCas)) return null;
         var q = nameOrCas!.Trim();
@@ -941,7 +941,7 @@ public static class PubChemResolver
         }
 
         // Offline policy: never issue external request and never record negative cache.
-        if (!NetworkPolicyManager.CanUsePubChem)
+        if (!NetworkPolicyManager.CanUsePubChemForDocument(documentKey))
             return null;
 
         if (IsNegativelyCached(FailedNameLookupUtcTicks, q))

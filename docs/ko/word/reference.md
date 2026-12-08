@@ -15,7 +15,7 @@ Microsoft Word 상단 **`[SMILES]`** 리본 탭 전체 명령표와 5가지 영�
 | | `Copy SVG` | TOC Graphic, Adobe Illustrator, Inkscape용 무손실 벡터 SVG 그래픽 + XML 텍스트 복사 |
 | | `Molecule Info` | 개별 물성, 12열 요약표, TSV 행, SI용 줄바꿈 목록, Markdown 복사 및 즉시 열리는 로컬 상세 물성 창 (`[Lookup Name on PubChem]` Opt-In) |
 | | `Batch Style` | 드래그 선택한 영역(선택이 없으면 **Word 문서 전체**)의 2D 구조식을 4종 프리셋으로 일괄 변환 (`Mol*` 제외) |
-| **Network** | `Online Lookup` *(토글, 기본 `OFF`)* | PubChem 조회, Mol\* 원격 PDB/AlphaFold 다운로드, GitHub 업데이트 확인을 Word·Excel·PowerPoint 전체에서 실시간 온/오프 *(GPO/`SMILES2IMG_OFFLINE=1` 시 잠금)* |
+| **Network** | `Online Lookup` *(토글, 기본 `OFF`)* | PubChem 조회, Mol\* 원격 PDB/AlphaFold 다운로드, GitHub 업데이트 확인을 **문서(파일) 단위**로 온/오프 (`Document.CustomXMLParts` 저장, `ON` 파일 열기 시 `func_SMILES2IMG` 토스트 알림; GPO/`SMILES2IMG_OFFLINE=1` 시 잠금 — [설정 방법](/ko/guide/enterprise-policy)) |
 | **About** | `Online Docs` | 웹 브라우저에서 Word 공식 문서 카테고리 인트로(`/word/`) 열기 |
 | | `About func_SMILES2IMG` | 설치 버전, 내장 엔진 버전, 서드파티 라이선스, **`Network & Privacy`** 세부 설정 + `[Clear Local PubChem Cache]` 및 업데이트 체크 |
 

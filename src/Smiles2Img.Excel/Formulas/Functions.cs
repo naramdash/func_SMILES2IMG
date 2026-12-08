@@ -29,6 +29,35 @@ public static class Functions
 
     private static bool IsWizard() => AddIn.IsOpen && ExcelDnaUtil.IsInFunctionWizard();
 
+    internal static string? TryGetCallerWorkbookKey()
+    {
+        if (!AddIn.IsOpen) return null;
+        try
+        {
+            if (XlCall.Excel(XlCall.xlfCaller) is ExcelReference caller)
+                return TryGetWorkbookKey(caller);
+        }
+        catch { }
+        return null;
+    }
+
+    internal static string? TryGetWorkbookKey(ExcelReference caller)
+    {
+        try
+        {
+            if (XlCall.Excel(XlCall.xlSheetNm, caller) is not string sheetRef || string.IsNullOrEmpty(sheetRef))
+                return null;
+            if (sheetRef.Length >= 2 && sheetRef[0] == '\'' && sheetRef[sheetRef.Length - 1] == '\'')
+                sheetRef = sheetRef.Substring(1, sheetRef.Length - 2).Replace("''", "'");
+            int openBracket = sheetRef.IndexOf('[');
+            int closeBracket = sheetRef.IndexOf(']');
+            if (openBracket >= 0 && closeBracket > openBracket + 1)
+                return sheetRef.Substring(openBracket + 1, closeBracket - openBracket - 1);
+        }
+        catch { }
+        return null;
+    }
+
     internal static object EvaluateImageUdf(
         string funcName,
         string? rawInput,
@@ -144,9 +173,10 @@ public static class Functions
             if (!string.IsNullOrWhiteSpace(resolvedOffline))
                 return resolvedOffline;
 
-            if (!NetworkPolicyManager.CanUsePubChem)
+            var wbKey = TryGetCallerWorkbookKey();
+            if (!NetworkPolicyManager.CanUsePubChemForDocument(wbKey))
             {
-                NetworkPolicyManager.NotifyFormulaLookupBlocked(wizardLabel, offlineInfo.Smiles);
+                NetworkPolicyManager.NotifyFormulaLookupBlocked(wizardLabel, offlineInfo.Smiles, wbKey);
                 return ExcelError.ExcelErrorNA;
             }
 
@@ -154,16 +184,16 @@ public static class Functions
             if (AddIn.IsOpen)
             {
                 var canSmiles = offlineInfo.Smiles;
-                var asyncResult = ExcelAsyncUtil.Run(wizardLabel, new object[] { canSmiles, NetworkPolicyManager.OnlineGeneration }, () =>
+                var asyncResult = ExcelAsyncUtil.Run(wizardLabel, new object[] { canSmiles, wbKey ?? "", NetworkPolicyManager.OnlineGeneration }, () =>
                 {
-                    var remote = PubChemResolver.ResolveCompound(canSmiles);
+                    var remote = PubChemResolver.ResolveCompound(canSmiles, documentKey: wbKey);
                     var name = !string.IsNullOrWhiteSpace(remote.CompoundName) ? remote.CompoundName : remote.IupacName;
                     return !string.IsNullOrWhiteSpace(name) ? (object)name : ExcelError.ExcelErrorNA;
                 });
                 return asyncResult;
             }
 
-            var syncRemote = PubChemResolver.ResolveCompound(offlineInfo.Smiles);
+            var syncRemote = PubChemResolver.ResolveCompound(offlineInfo.Smiles, documentKey: wbKey);
             var syncName = !string.IsNullOrWhiteSpace(syncRemote.CompoundName) ? syncRemote.CompoundName : syncRemote.IupacName;
             return !string.IsNullOrWhiteSpace(syncName) ? (object)syncName : ExcelError.ExcelErrorNA;
         }
@@ -537,22 +567,23 @@ public static class Functions
             if (!string.IsNullOrWhiteSpace(offline))
                 return offline!;
 
-            if (!NetworkPolicyManager.CanUsePubChem)
+            var wbKey = TryGetCallerWorkbookKey();
+            if (!NetworkPolicyManager.CanUsePubChemForDocument(wbKey))
             {
-                NetworkPolicyManager.NotifyFormulaLookupBlocked("NAME2SMILES", q);
+                NetworkPolicyManager.NotifyFormulaLookupBlocked("NAME2SMILES", q, wbKey);
                 return ExcelError.ExcelErrorNA;
             }
 
             if (AddIn.IsOpen)
             {
-                return ExcelAsyncUtil.Run("NAME2SMILES", new object[] { q, NetworkPolicyManager.OnlineGeneration }, () =>
+                return ExcelAsyncUtil.Run("NAME2SMILES", new object[] { q, wbKey ?? "", NetworkPolicyManager.OnlineGeneration }, () =>
                 {
-                    var remote = PubChemResolver.ResolveNameToSmiles(q);
+                    var remote = PubChemResolver.ResolveNameToSmiles(q, documentKey: wbKey);
                     return !string.IsNullOrWhiteSpace(remote) ? (object)remote! : ExcelError.ExcelErrorNA;
                 });
             }
 
-            var smiles = PubChemResolver.ResolveNameToSmiles(q);
+            var smiles = PubChemResolver.ResolveNameToSmiles(q, documentKey: wbKey);
             return !string.IsNullOrWhiteSpace(smiles) ? smiles! : ExcelError.ExcelErrorNA;
         }
         catch
@@ -585,17 +616,18 @@ public static class Functions
                 if (PubChemResolver.IsNumericTriplet(q) && !PubChemResolver.IsValidCasNumber(q))
                     return ExcelError.ExcelErrorNA;
 
-                if (!NetworkPolicyManager.CanUsePubChem)
+                var wbKey = TryGetWorkbookKey(caller);
+                if (!NetworkPolicyManager.CanUsePubChemForDocument(wbKey))
                 {
-                    NetworkPolicyManager.NotifyFormulaLookupBlocked("NAME2IMG", q);
+                    NetworkPolicyManager.NotifyFormulaLookupBlocked("NAME2IMG", q, wbKey);
                     return ExcelError.ExcelErrorNA;
                 }
 
                 if (AddIn.IsOpen)
                 {
-                    var asyncSmiles = ExcelAsyncUtil.Run("NAME2IMG_LOOKUP", new object[] { q, NetworkPolicyManager.OnlineGeneration }, () =>
+                    var asyncSmiles = ExcelAsyncUtil.Run("NAME2IMG_LOOKUP", new object[] { q, wbKey ?? "", NetworkPolicyManager.OnlineGeneration }, () =>
                     {
-                        var remote = PubChemResolver.ResolveNameToSmiles(q);
+                        var remote = PubChemResolver.ResolveNameToSmiles(q, documentKey: wbKey);
                         return !string.IsNullOrWhiteSpace(remote) ? (object)remote! : ExcelError.ExcelErrorNA;
                     });
                     if (asyncSmiles is string resolved && !string.IsNullOrWhiteSpace(resolved))
@@ -605,7 +637,7 @@ public static class Functions
                 }
                 else
                 {
-                    smiles = PubChemResolver.ResolveNameToSmiles(q);
+                    smiles = PubChemResolver.ResolveNameToSmiles(q, documentKey: wbKey);
                 }
             }
             if (string.IsNullOrWhiteSpace(smiles)) return ExcelError.ExcelErrorNA;

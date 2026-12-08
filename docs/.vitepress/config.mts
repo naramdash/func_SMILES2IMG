@@ -32,7 +32,8 @@ const enGuideItems = [
   { text: 'Introduction', link: '/guide/' },
   { text: 'Installation', link: '/guide/install' },
   { text: 'Getting Started', link: '/guide/getting-started' },
-  { text: 'Playbooks', link: '/guide/playbooks' }
+  { text: 'Playbooks', link: '/guide/playbooks' },
+  { text: 'Enterprise Offline Lock', link: '/guide/enterprise-policy' }
 ]
 
 const enGuideOpen = { text: 'Guide', collapsed: false, items: enGuideItems }
@@ -42,7 +43,8 @@ const koGuideItems = [
   { text: '소개', link: '/ko/guide/' },
   { text: '설치', link: '/ko/guide/install' },
   { text: '시작하기', link: '/ko/guide/getting-started' },
-  { text: '예제 파일', link: '/ko/guide/playbooks' }
+  { text: '예제 파일', link: '/ko/guide/playbooks' },
+  { text: '기업 오프라인 잠금', link: '/ko/guide/enterprise-policy' }
 ]
 
 const koGuideOpen = { text: '가이드', collapsed: false, items: koGuideItems }

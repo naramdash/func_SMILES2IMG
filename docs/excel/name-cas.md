@@ -18,10 +18,10 @@ Render 2D chemical structures directly from **English chemical names**, **common
 
 `=NAME2IMG(name_or_cas, [background], [style], [transform])` (and `=NAME2IMG.FLOAT` on Excel 2016–2021) checks the **built-in 115-compound offline catalog** and any **30-day local disk cache** (`%LOCALAPPDATA%\Smiles2Img`) first—so common drugs, solvents, amino acids, and CAS numbers render **100% offline** with zero network traffic.
 
-::: info Offline-by-Default (`Online Lookup: OFF`) & Automatic `#N/A` Recalculation
-To protect proprietary research, **`[SMILES]` ➔ `[Online Lookup]` defaults to `OFF`**:
-* Any compound outside the built-in catalog/cache returns **`#N/A`** without sending requests (accompanied by a single non-intrusive toast and a `Diagnostics Log` entry).
-* Click **`[SMILES]` ➔ `[Online Lookup]`** to turn it **`ON`**: `func_SMILES2IMG` clears negative caches and **automatically recalculates `#N/A` name-lookup cells** (`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`) on the active sheet—using built-in **4 req/s throttling** and **`503`/`429` retry backoff** so dragging dozens of rows resolves cleanly and caches on disk for **30 days**.
+::: info Offline-by-Default (`Online Lookup: OFF`), Per-Workbook Storage & Automatic `#N/A` Recalculation
+To protect proprietary research, **`[SMILES]` ➔ `[Online Lookup]` defaults to `OFF`** for every new or untagged workbook:
+* Any compound outside the built-in catalog/cache returns **`#N/A`** without sending requests (accompanied by a single non-intrusive `func_SMILES2IMG` toast and a `Diagnostics Log` entry).
+* Click **`[SMILES]` ➔ `[Online Lookup]`** to turn it **`ON`** for the active workbook (`Workbook.CustomXMLParts`): `func_SMILES2IMG` clears negative caches and **automatically recalculates `#N/A` name-lookup cells** (`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`) in that workbook—while keeping other open `OFF` workbooks strictly isolated—using built-in **4 req/s throttling** and **`503`/`429` retry backoff**, caching resolved names locally for **30 days**. Opening a workbook saved with `ON` shows a non-blocking `func_SMILES2IMG` toast notice.
 * Numeric CAS strings always validate check digits locally—invalid CAS numbers (such as `"50-78-3"`) return `#N/A` directly without a network request.
 :::
 

@@ -449,7 +449,7 @@ public static partial class PowerPointStructureManager
             }
 
             if (updated > 0)
-                MoleculeNotification.NotifyCopied(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel}");
+                MoleculeNotification.NotifyInfo(BatchStylePresets.NotificationTitle, $"Updated {updated} structure(s) to {presetLabel}");
             else if (hasShapeSelection)
                 MoleculeNotification.NotifyWarning(BatchStylePresets.NotificationTitle, "No 2D SMILES/KET structures found in the selected shape(s).");
             else

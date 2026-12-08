@@ -162,6 +162,7 @@ $word = $null
 try {
     $word = New-Object -ComObject Word.Application
     $word.Visible = $true
+    $word.DisplayAlerts = 0 # wdAlertsNone
 
     $wordAddIn = $null
     foreach ($ai in $word.COMAddIns) {
@@ -263,19 +264,55 @@ try {
     if (-not $wAspKet -or -not $wAspKet.Contains('"root"')) { throw "Word Copy KET on 'Aspirin' failed!" }
     Write-Host "  [PASS] Word Cross-Host Parity: LockAspectRatio=msoTrue & 'Aspirin' Copy SMILES/InChI/SVG/Formula/KET all resolved" -ForegroundColor Green
 
-    # Test 1H: Word Ribbon Online Lookup Toggle (Default OFF -> ON -> OFF)
-    [void]$wordObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
-    if ($wordObj.IsOnlineLookupEnabled() -ne $false) { throw "Word Online Lookup expected OFF!" }
+    # Test 1H: Word Per-File Online Lookup (CustomXMLParts Save/Close/Reopen & New-Doc Isolation)
+    $policyNs = [Smiles2Img.Network.NetworkPolicyManager]::CustomXmlNamespace
+    if ($wordObj.IsOnlineLookupEnabled() -ne $false) { throw "Word new document expected default Online Lookup OFF!" }
     [void]$wordObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $true)
     if ($wordObj.IsOnlineLookupEnabled() -ne $true) { throw "Word Online Lookup expected ON!" }
-    [void]$wordObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
-    if ($wordObj.IsOnlineLookupEnabled() -ne $false) { throw "Word Online Lookup failed to return to OFF!" }
-    Write-Host "  [PASS] Word Ribbon Online Lookup Toggle: OFF -> ON -> OFF verified (Label='$($wordObj.GetOnlineLookupRibbonLabel())')" -ForegroundColor Green
+    if ($doc.CustomXMLParts.SelectByNamespace($policyNs).Count -ne 1) { throw "Word Online Lookup ON did not save CustomXMLParts!" }
 
-    $doc.Close($false)
+    $tmpDir = Join-Path $repoRoot "output"
+    New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+    $tmpDocx = [string](Join-Path $tmpDir ("s2i_e2e_policy_" + [guid]::NewGuid().ToString("N") + ".docx"))
+    $wdFmtDocx = [int]16
+    $wdNoSave = [int]0
+    $doc2 = $null
+    $reopenedDoc = $null
+    try {
+        $doc.SaveAs2([ref]$tmpDocx, [ref]$wdFmtDocx)
+        $doc.Close([ref]$wdNoSave)
+        $doc = $null
+
+        $doc2 = $word.Documents.Add()
+        Start-Sleep -Milliseconds 300
+        if ($wordObj.IsOnlineLookupEnabled() -ne $false) { throw "Word brand-new Doc 2 should default to OFF!" }
+
+        $reopenedDoc = $word.Documents.Open([ref]$tmpDocx)
+        Start-Sleep -Milliseconds 400
+        if ($wordObj.IsOnlineLookupEnabled() -ne $true) { throw "Word reopened Doc 1 did not restore Online Lookup ON from CustomXMLParts!" }
+
+        $doc2.Activate()
+        Start-Sleep -Milliseconds 300
+        if ($wordObj.IsOnlineLookupEnabled() -ne $false) { throw "Word switching back to Doc 2 did not restore OFF!" }
+
+        $reopenedDoc.Activate()
+        Start-Sleep -Milliseconds 300
+        if ($wordObj.IsOnlineLookupEnabled() -ne $true) { throw "Word switching back to Doc 1 did not restore ON!" }
+
+        [void]$wordObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
+        if ($wordObj.IsOnlineLookupEnabled() -ne $false) { throw "Word Online Lookup failed to return to OFF!" }
+        if ($reopenedDoc.CustomXMLParts.SelectByNamespace($policyNs).Count -ne 0) { throw "Word Online Lookup OFF did not remove CustomXMLParts!" }
+        Write-Host "  [PASS] Word Per-File Online Lookup (CustomXMLParts Save/Reopen + Multi-Doc Isolation) verified (Label='$($wordObj.GetOnlineLookupRibbonLabel())')" -ForegroundColor Green
+    } finally {
+        if ($reopenedDoc) { try { $reopenedDoc.Close([ref]$wdNoSave) } catch { try { $reopenedDoc.Close($false) } catch {} } }
+        if ($doc2) { try { $doc2.Close([ref]$wdNoSave) } catch { try { $doc2.Close($false) } catch {} } }
+        if ($doc) { try { $doc.Close([ref]$wdNoSave) } catch { try { $doc.Close($false) } catch {} } }
+        if (Test-Path $tmpDocx) { Remove-Item -LiteralPath $tmpDocx -Force -ErrorAction SilentlyContinue }
+    }
 } finally {
     if ($word) {
-        try { $word.Quit() } catch {}
+        $wdQuitNoSave = [int]0
+        try { $word.Quit([ref]$wdQuitNoSave) } catch { try { $word.Quit() } catch {} }
         [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null
     }
 }
@@ -390,17 +427,41 @@ try {
     if ($quickInsertedPptShape.Tags.Item("SMILES") -ne "CCO") { throw "PowerPoint TextBox QuickInsert expected SMILES 'CCO', got '$($quickInsertedPptShape.Tags.Item("SMILES"))'" }
     Write-Host "  [PASS] PowerPoint Cross-Host Parity: LockAspectRatio=msoTrue, TextBox 'Aspirin' Copy* & TextBox 'CCO' QuickInsert verified" -ForegroundColor Green
 
-    # Test 2G: PowerPoint Ribbon Online Lookup Toggle (OFF -> ON -> OFF)
-    [void]$pptObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
-    if ($pptObj.IsOnlineLookupEnabled() -ne $false) { throw "PowerPoint Online Lookup expected OFF!" }
+    # Test 2G: PowerPoint Per-File Online Lookup (Presentation.CustomXMLParts Save/Close/Reopen & New-Deck Isolation)
+    $policyNs = [Smiles2Img.Network.NetworkPolicyManager]::CustomXmlNamespace
+    if ($pptObj.IsOnlineLookupEnabled() -ne $false) { throw "PowerPoint new presentation expected default Online Lookup OFF!" }
     [void]$pptObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $true)
     if ($pptObj.IsOnlineLookupEnabled() -ne $true) { throw "PowerPoint Online Lookup expected ON!" }
-    [void]$pptObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
-    if ($pptObj.IsOnlineLookupEnabled() -ne $false) { throw "PowerPoint Online Lookup failed to return to OFF!" }
-    Write-Host "  [PASS] PowerPoint Ribbon Online Lookup Toggle: OFF -> ON -> OFF verified (Label='$($pptObj.GetOnlineLookupRibbonLabel())')" -ForegroundColor Green
+    if ($pres.CustomXMLParts.SelectByNamespace($policyNs).Count -ne 1) { throw "PowerPoint Online Lookup ON did not save Presentation.CustomXMLParts!" }
 
-    $pres.Saved = [Microsoft.Office.Core.MsoTriState]::msoTrue
-    $pres.Close()
+    $tmpDir = Join-Path $repoRoot "output"
+    New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+    $tmpPptx = Join-Path $tmpDir ("s2i_e2e_policy_" + [guid]::NewGuid().ToString("N") + ".pptx")
+    $pres2 = $null
+    $reopenedPres = $null
+    try {
+        $pres.SaveAs($tmpPptx, 24) # 24 = ppSaveAsOpenXMLPresentation
+        $pres.Close()
+        $pres = $null
+
+        $pres2 = $ppt.Presentations.Add([Microsoft.Office.Core.MsoTriState]::msoTrue)
+        Start-Sleep -Milliseconds 300
+        if ($pptObj.IsOnlineLookupEnabled() -ne $false) { throw "PowerPoint brand-new Deck 2 should default to OFF!" }
+
+        $reopenedPres = $ppt.Presentations.Open($tmpPptx)
+        Start-Sleep -Milliseconds 400
+        if ($pptObj.IsOnlineLookupEnabled() -ne $true) { throw "PowerPoint reopened Deck 1 did not restore Online Lookup ON from CustomXMLParts!" }
+
+        [void]$pptObj.ExecuteRibbonToggleAction("OnToggleOnlineLookup", $false)
+        if ($pptObj.IsOnlineLookupEnabled() -ne $false) { throw "PowerPoint Online Lookup failed to return to OFF!" }
+        if ($reopenedPres.CustomXMLParts.SelectByNamespace($policyNs).Count -ne 0) { throw "PowerPoint Online Lookup OFF did not remove CustomXMLParts!" }
+        Write-Host "  [PASS] PowerPoint Per-File Online Lookup (CustomXMLParts Save/Reopen + Multi-Deck Isolation) verified (Label='$($pptObj.GetOnlineLookupRibbonLabel())')" -ForegroundColor Green
+    } finally {
+        if ($reopenedPres) { try { $reopenedPres.Saved = [Microsoft.Office.Core.MsoTriState]::msoTrue; $reopenedPres.Close() } catch {} }
+        if ($pres2) { try { $pres2.Saved = [Microsoft.Office.Core.MsoTriState]::msoTrue; $pres2.Close() } catch {} }
+        if ($pres) { try { $pres.Saved = [Microsoft.Office.Core.MsoTriState]::msoTrue; $pres.Close() } catch {} }
+        if (Test-Path $tmpPptx) { Remove-Item -LiteralPath $tmpPptx -Force -ErrorAction SilentlyContinue }
+    }
 } finally {
     if ($ppt) {
         try { $ppt.Quit() } catch {}
@@ -616,7 +677,8 @@ try {
     }
     Write-Host "  [PASS] Excel Cross-Host Parity: Copy KET on 'Aspirin' cell & QuickInsert on InChI cell verified ('$fA6')" -ForegroundColor Green
 
-    # Test 3H: Excel Offline Default (#N/A on unlisted name) -> Online Lookup ON -> Auto-Recalculate #N/A cell!
+    # Test 3H: Excel Per-File Online Lookup (CustomXMLParts Save/Reopen, Multi-Workbook Isolation & Auto-Recalc!)
+    $policyNs = [Smiles2Img.Network.NetworkPolicyManager]::CustomXmlNamespace
     [Smiles2Img.Network.PubChemResolver]::ClearLocalDiskCache()
     Invoke-ComRetry { [void]$excel.Run("ToggleOnlineLookupOffCommand") }
     Start-Sleep -Milliseconds 300
@@ -628,19 +690,65 @@ try {
     }
 
     Invoke-ComRetry { [void]$excel.Run("ToggleOnlineLookupOnCommand") }
+    if ($wb.CustomXMLParts.SelectByNamespace($policyNs).Count -ne 1) {
+        throw "Excel ToggleOnlineLookupOnCommand did not save Workbook.CustomXMLParts!"
+    }
     $onlineVal = ""
     for ($w = 0; $w -lt 20; $w++) {
         Start-Sleep -Milliseconds 500
         $onlineVal = ([string](Invoke-ComRetry { $ws.Range("E5").Text })).Trim()
         if ($onlineVal -and $onlineVal -ne "#N/A" -and -not $onlineVal.StartsWith("#")) { break }
     }
-    Invoke-ComRetry { [void]$excel.Run("ToggleOnlineLookupOffCommand") }
     if (-not $onlineVal -or $onlineVal -eq "#N/A" -or $onlineVal.StartsWith("#") -or -not $onlineVal.Contains("S(=O)(=O)")) {
         throw "Excel Online Lookup OFF->ON auto-recalc did not resolve =NAME2SMILES(""Sildenafil"")! Got: '$onlineVal'"
     }
-    Write-Host "  [PASS] Excel Online Lookup OFF (#N/A) -> ON Auto-Recalc verified: Sildenafil -> '$onlineVal'" -ForegroundColor Green
 
-    Invoke-ComRetry { $wb.Close($false) }
+    # Verify per-workbook isolation: brand-new Workbook 2 stays OFF (#N/A) while Workbook 1 is ON, AND Workbook 1 retains ON across Save/Close/Reopen!
+    $tmpDir = Join-Path $repoRoot "output"
+    New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
+    $tmpXlsx = Join-Path $tmpDir ("s2i_e2e_policy_" + [guid]::NewGuid().ToString("N") + ".xlsx")
+    $wb2 = $null
+    $reopenedWb = $null
+    try {
+        Invoke-ComRetry { $wb.SaveAs($tmpXlsx, 51) } # 51 = xlOpenXMLWorkbook
+        $wb2 = Invoke-ComRetry { $excel.Workbooks.Add() }
+        Start-Sleep -Milliseconds 400
+        $ws2 = $wb2.ActiveSheet
+        [Smiles2Img.Network.PubChemResolver]::ClearLocalDiskCache()
+        Invoke-ComRetry { $ws2.Range("A1").Formula = '=NAME2SMILES("Remdesivir")' }
+        Start-Sleep -Milliseconds 900
+        $wb2Val = ([string](Invoke-ComRetry { $ws2.Range("A1").Text })).Trim()
+        if ($wb2Val -ne "#N/A") {
+            throw "Excel new Workbook 2 should stay OFF (#N/A) while Workbook 1 is ON! Got: '$wb2Val'"
+        }
+
+        Invoke-ComRetry { $wb.Close($false) }
+        $wb = $null
+
+        $reopenedWb = Invoke-ComRetry { $excel.Workbooks.Open($tmpXlsx) }
+        Start-Sleep -Milliseconds 600
+        $reopenedWs = $reopenedWb.ActiveSheet
+        Invoke-ComRetry { $reopenedWs.Range("E6").Formula = '=NAME2SMILES("Remdesivir")' }
+        $reopenedVal = ""
+        for ($w = 0; $w -lt 20; $w++) {
+            Start-Sleep -Milliseconds 500
+            $reopenedVal = ([string](Invoke-ComRetry { $reopenedWs.Range("E6").Text })).Trim()
+            if ($reopenedVal -and $reopenedVal -ne "#N/A" -and -not $reopenedVal.StartsWith("#")) { break }
+        }
+        if (-not $reopenedVal -or $reopenedVal -eq "#N/A" -or $reopenedVal.StartsWith("#")) {
+            throw "Excel reopened Workbook 1 did not restore Online Lookup ON from CustomXMLParts! Got: '$reopenedVal'"
+        }
+        Invoke-ComRetry { [void]$excel.Run("ToggleOnlineLookupOffCommand") }
+        if ($reopenedWb.CustomXMLParts.SelectByNamespace($policyNs).Count -ne 0) {
+            throw "Excel ToggleOnlineLookupOffCommand did not remove Workbook.CustomXMLParts!"
+        }
+        Write-Host "  [PASS] Excel Per-File Online Lookup (OFF #N/A -> ON Auto-Recalc, Multi-Workbook Isolation & Save/Reopen) verified" -ForegroundColor Green
+    } finally {
+        if ($reopenedWb) { try { Invoke-ComRetry { $reopenedWb.Close($false) } } catch {} }
+        if ($wb2) { try { Invoke-ComRetry { $wb2.Close($false) } } catch {} }
+        if ($wb) { try { Invoke-ComRetry { $wb.Close($false) } } catch {} }
+        if (Test-Path $tmpXlsx) { Remove-Item -LiteralPath $tmpXlsx -Force -ErrorAction SilentlyContinue }
+    }
 } finally {
     if ($excel) {
         try { $excel.Quit() } catch {}
