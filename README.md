@@ -153,7 +153,7 @@ func_SMILES2IMG/
 ├── install.ps1                         # Unified Office add-in installer (root preserved for raw URL compatibility)
 ├── uninstall.ps1                       # Unified Office add-in uninstaller (root preserved for raw URL compatibility)
 ├── THIRD_PARTY_NOTICES.md              # Open-source license acknowledgments
-├── AGENTS.md                           # Developer & AI agent guidelines
+├── AGENTS.md & .agents/                # Developer & AI agent guidelines (core rules + modular references)
 ├── FAR-FUTURE.md                       # Long-term architectural ideas
 └── README.md                           # Main developer documentation (this file)
 ```
