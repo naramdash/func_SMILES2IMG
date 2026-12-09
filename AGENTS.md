@@ -10,7 +10,7 @@
 - **절대 혼용 금지 명칭**: `SMILES for Office`, `SMILES for Microsoft Office Suite`, `SMILES for Excel`, `SMILES for Word`, `SMILES for PowerPoint`, `About SMILES`.
 - **적용 범위**:
   1. **제품 UI 및 코드 (`office-addin/src/`)**: 리본 메뉴(`About func_SMILES2IMG`), `AboutDialog`, 메시지 박스 타이틀(`func_SMILES2IMG`), COM Add-in `FriendlyName`(`func_SMILES2IMG`).
-  2. **문서 사이트 (`website/`, `README.md`, `THIRD_PARTY_NOTICES.md`)**: 타이틀, 본문, 이미지 `alt`, 메타데이터 전체.
+  2. **문서 사이트 (`website/`, `README.md`, `office-addin/THIRD_PARTY_NOTICES.md`)**: 타이틀, 본문, 이미지 `alt`, 메타데이터 전체.
   3. **릴리스 및 아티팩트 (`.github/workflows/release.yml`, `scripts/build/Package-Release.ps1`)**: `install.ps1`, `uninstall.ps1`, `func_SMILES2IMG-x64.zip`, `func_SMILES2IMG-x86.zip`, 릴리스 헤더 `func_SMILES2IMG vX.Y.Z`.
 
 ---

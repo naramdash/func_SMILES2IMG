@@ -4,7 +4,7 @@
 Author: **KimJuho ([@naramdash](https://github.com/naramdash))**  
 Repository: [https://github.com/naramdash/func_SMILES2IMG](https://github.com/naramdash/func_SMILES2IMG)  
 Documentation: [https://naramdash.github.io/func_SMILES2IMG/](https://naramdash.github.io/func_SMILES2IMG/)  
-Primary License: [MIT License](LICENSE)
+Primary License: [MIT License](../LICENSE)
 
 ---
 

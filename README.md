@@ -105,6 +105,7 @@ func_SMILES2IMG/
 ├── office-addin/                       # Microsoft Office add-in workspace (.NET 4.8 + C++ RDKit bridge + Tests)
 │   ├── Smiles2Img.sln                  # Visual Studio / .NET unified solution file
 │   ├── Directory.Build.props           # Shared version, TFM (net48), compiler & dist/ staging config
+│   ├── THIRD_PARTY_NOTICES.md          # Open-source license acknowledgments for Office add-in dependencies
 │   ├── src/
 │   │   ├── Smiles2Img.Core/            # Shared core engine (net48; folder-aligned namespaces)
 │   │   │   ├── runtimes/               # Statically linked (/MT, KERNEL32.dll only) win-x64 & win-x86 smiles2img_rdkit.dll
@@ -152,7 +153,6 @@ func_SMILES2IMG/
 ├── .editorconfig & .vscode/            # Enforces UTF-8 (no BOM) & CRLF across editors
 ├── install.ps1                         # Unified Office add-in installer (root preserved for raw URL compatibility)
 ├── uninstall.ps1                       # Unified Office add-in uninstaller (root preserved for raw URL compatibility)
-├── THIRD_PARTY_NOTICES.md              # Open-source license acknowledgments
 ├── AGENTS.md & .agents/                # Developer & AI agent guidelines (core rules + modular references)
 ├── FAR-FUTURE.md                       # Long-term architectural ideas
 └── README.md                           # Main developer documentation (this file)
@@ -243,4 +243,4 @@ npm --prefix website run build
 ## 📄 License & Third-Party Notices
 
 * Licensed under the [MIT License](LICENSE).
-* See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for licenses and copyright notices of embedded third-party components (RDKit `2026.09.3` BSD-3-Clause, EPAM Indigo `1.49.0`, EPAM Ketcher `v3.21.0`, Mol\* `v5.13.1`, IUPAC InChI Toolkit `1.07.3`, Boost `1.87.0` headers, RingDecomposerLib `1.1.3`, Excel-DNA `1.9.0`, Microsoft Edge WebView2 `1.0.4370.26`).
+* See [office-addin/THIRD_PARTY_NOTICES.md](office-addin/THIRD_PARTY_NOTICES.md) for licenses and copyright notices of embedded third-party components (RDKit `2026.09.3` BSD-3-Clause, EPAM Indigo `1.49.0`, EPAM Ketcher `v3.21.0`, Mol\* `v5.13.1`, IUPAC InChI Toolkit `1.07.3`, Boost `1.87.0` headers, RingDecomposerLib `1.1.3`, Excel-DNA `1.9.0`, Microsoft Edge WebView2 `1.0.4370.26`).

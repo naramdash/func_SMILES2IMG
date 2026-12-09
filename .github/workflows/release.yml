@@ -77,7 +77,7 @@ jobs:
             'office-addin/dist/x86/Smiles2Img-AddIn-packed.xll',
             'install.ps1',
             'uninstall.ps1',
-            'THIRD_PARTY_NOTICES.md'
+            'office-addin/THIRD_PARTY_NOTICES.md'
           )
           foreach ($asset in $assets) {
             if (-not (Test-Path -LiteralPath $asset)) {
