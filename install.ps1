@@ -134,9 +134,9 @@ $registeredApps = [System.Collections.Generic.List[string]]::new()
 # -------------------------------------------------------------
 $localZipXll  = if ($PSScriptRoot) { Join-Path $PSScriptRoot $unpackedXllName } else { $null }
 $localZipCore = if ($PSScriptRoot) { Join-Path $PSScriptRoot "Smiles2Img.Core.dll" } else { $null }
-$localWordDir = if ($PSScriptRoot) { Join-Path $PSScriptRoot "dist\$bitness\Word" } else { $null }
-$localPptDir  = if ($PSScriptRoot) { Join-Path $PSScriptRoot "dist\$bitness\PowerPoint" } else { $null }
-$localBinDir  = if ($PSScriptRoot) { Join-Path $PSScriptRoot "src\Smiles2Img.Excel\bin\Release\net48" } else { $null }
+$localWordDir = if ($PSScriptRoot) { Join-Path $PSScriptRoot "office-addin\dist\$bitness\Word" } else { $null }
+$localPptDir  = if ($PSScriptRoot) { Join-Path $PSScriptRoot "office-addin\dist\$bitness\PowerPoint" } else { $null }
+$localBinDir  = if ($PSScriptRoot) { Join-Path $PSScriptRoot "office-addin\src\Smiles2Img.Excel\bin\Release\net48" } else { $null }
 
 if ($tag -eq 'latest' -and $localZipXll -and (Test-Path -LiteralPath $localZipXll) -and $localZipCore -and (Test-Path -LiteralPath $localZipCore)) {
     Write-Host "[+] Installing func_SMILES2IMG files from local offline package..." -ForegroundColor Cyan
@@ -181,7 +181,7 @@ $targetXllPath = Join-Path $suiteDir $unpackedXllName
 if (-not (Test-Path -LiteralPath $targetXllPath)) {
     # Fallback to packed XLL
     $targetXllPath = Join-Path $addInsDir $packedXllName
-    $localPacked = if ($PSScriptRoot -and $tag -eq 'latest') { Join-Path $PSScriptRoot "dist\$bitness\$packedXllName" } else { $null }
+    $localPacked = if ($PSScriptRoot -and $tag -eq 'latest') { Join-Path $PSScriptRoot "office-addin\dist\$bitness\$packedXllName" } else { $null }
     if ($localPacked -and (Test-Path -LiteralPath $localPacked)) {
         Copy-Item -LiteralPath $localPacked -Destination $targetXllPath -Force
     } else {

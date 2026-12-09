@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const docsDir = path.resolve(__dirname, '../../docs');
+const docsDir = path.resolve(__dirname, '..');
 const publicDir = path.resolve(docsDir, 'public');
 
 function getAllMdFiles(dir) {

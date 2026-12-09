@@ -19,7 +19,7 @@ internal static class WebView2EditorE2ETests
 {
     public static void RunAll()
     {
-        Directory.CreateDirectory("output/samples");
+        _ = SamplesOutputDir;
 
         RunKetcherWebView2UiE2E();
         RunMolstarWebView2UiE2E();
@@ -46,7 +46,7 @@ internal static class WebView2EditorE2ETests
             Check(form1.ResultPngBytes != null && form1.ResultPngBytes.Length > 500, "E2E KetcherForm #1 captured canvas PNG bytes");
             Check(form1.ResultUiViewportPngBytes != null && form1.ResultUiViewportPngBytes.Length > 5000, "E2E KetcherForm #1 captured full WebView2 UI viewport screenshot");
             VerifyUiScreenshotHasVisualDiversity(form1.ResultUiViewportPngBytes!, 800, 500, "KetcherForm WebView2 UI Viewport");
-            File.WriteAllBytes("output/samples/e2e_ui_ketcher_viewport.png", form1.ResultUiViewportPngBytes!);
+            File.WriteAllBytes(SamplePath("e2e_ui_ketcher_viewport.png"), form1.ResultUiViewportPngBytes!);
 
             using (var ms1 = new MemoryStream(form1.ResultPngBytes!))
             using (var bmp1 = new Bitmap(ms1))
@@ -54,7 +54,7 @@ internal static class WebView2EditorE2ETests
                 Check(bmp1.Width >= 100 && bmp1.Height >= 100, $"E2E KetcherForm #1 canvas PNG dimensions ({bmp1.Width}x{bmp1.Height}) are valid");
                 Check(bmp1.GetPixel(0, 0).A == 0, "E2E KetcherForm #1 corner pixel is transparent");
             }
-            File.WriteAllBytes("output/samples/e2e_ketcher_trans.png", form1.ResultPngBytes!);
+            File.WriteAllBytes(SamplePath("e2e_ketcher_trans.png"), form1.ResultPngBytes!);
             e2eKet = form1.ResultKet;
             PassSuite($"E2E UI + WebView2 Ketcher #1: Window & Viewport UI ({form1.ResultUiViewportPngBytes!.Length} B) + Transparent Canvas PNG ({form1.ResultPngBytes!.Length} B)");
         }
@@ -77,7 +77,7 @@ internal static class WebView2EditorE2ETests
                 var corner = bmp2.GetPixel(0, 0);
                 Check(corner.A == 255 && corner.R == 255 && corner.G == 255 && corner.B == 255, "E2E KetcherForm #2 corner pixel is opaque white");
             }
-            File.WriteAllBytes("output/samples/e2e_ketcher_white.png", form2.ResultPngBytes!);
+            File.WriteAllBytes(SamplePath("e2e_ketcher_white.png"), form2.ResultPngBytes!);
             PassSuite($"E2E UI + WebView2 Ketcher #2: KET Round-Trip + White BG Canvas PNG ({form2.ResultPngBytes!.Length} B)");
         }
 
@@ -95,7 +95,7 @@ internal static class WebView2EditorE2ETests
             Check(caffeineInfo != null && caffeineInfo.Formula == "C8H10N4O2", $"E2E KetcherForm #3 caffeine formula is C8H10N4O2, got: {caffeineInfo?.Formula}");
             Check(Math.Abs((caffeineInfo?.MolecularWeight ?? 0) - 194.19) < 0.2, $"E2E KetcherForm #3 caffeine MW ~ 194.19, got: {caffeineInfo?.MolecularWeight}");
             Check(form3.ResultPngBytes != null && form3.ResultPngBytes.Length > 500, "E2E KetcherForm #3 captured canvas PNG bytes");
-            File.WriteAllBytes("output/samples/e2e_ketcher_caffeine.png", form3.ResultPngBytes!);
+            File.WriteAllBytes(SamplePath("e2e_ketcher_caffeine.png"), form3.ResultPngBytes!);
             PassSuite($"E2E UI + WebView2 Ketcher #3: Caffeine KET + Formula {caffeineInfo?.Formula} + MW {caffeineInfo?.MolecularWeight:F2}");
         }
     }
@@ -117,7 +117,7 @@ internal static class WebView2EditorE2ETests
                 $"E2E MolstarForm #4A WebView2 firewall blocked external request (blocked={molOffline.BlockedExternalRequestCount})");
             Check(molOffline.ResultUiViewportPngBytes != null && molOffline.ResultUiViewportPngBytes.Length > 5000,
                 "E2E MolstarForm #4A captured offline banner + WebView2 viewport screenshot");
-            File.WriteAllBytes("output/samples/e2e_ui_molstar_offline.png", molOffline.ResultUiViewportPngBytes!);
+            File.WriteAllBytes(SamplePath("e2e_ui_molstar_offline.png"), molOffline.ResultUiViewportPngBytes!);
 
             // E2E 4B: Live WebView2 + Mol* 3D Viewer with Online Lookup ON (1CRN WebGL Render -> Viewport + 3D PNG + Snapshot)
             NetworkPolicyManager.SetOnlineLookupEnabled(true);
@@ -133,7 +133,7 @@ internal static class WebView2EditorE2ETests
             Check(molForm.ResultImageBytes != null && molForm.ResultImageBytes.Length > 500, "E2E MolstarForm #4 captured 3D WebGL screenshot PNG bytes");
             Check(molForm.ResultUiViewportPngBytes != null && molForm.ResultUiViewportPngBytes.Length > 5000, "E2E MolstarForm #4 captured full WebView2 UI viewport screenshot");
             VerifyUiScreenshotHasVisualDiversity(molForm.ResultUiViewportPngBytes!, 800, 500, "MolstarForm WebView2 UI Viewport");
-            File.WriteAllBytes("output/samples/e2e_ui_molstar_viewport.png", molForm.ResultUiViewportPngBytes!);
+            File.WriteAllBytes(SamplePath("e2e_ui_molstar_viewport.png"), molForm.ResultUiViewportPngBytes!);
 
             Check(!string.IsNullOrWhiteSpace(molForm.ResultSnapshotJson) && molForm.ResultSnapshotJson!.StartsWith("{"), "E2E MolstarForm #4 captured valid Mol* state snapshot JSON");
             using (var ms4 = new MemoryStream(molForm.ResultImageBytes!))
@@ -141,7 +141,7 @@ internal static class WebView2EditorE2ETests
             {
                 Check(bmp4.Width >= 100 && bmp4.Height >= 100, $"E2E MolstarForm #4 screenshot dimensions ({bmp4.Width}x{bmp4.Height}) are valid");
             }
-            File.WriteAllBytes("output/samples/e2e_molstar_1crn.png", molForm.ResultImageBytes!);
+            File.WriteAllBytes(SamplePath("e2e_molstar_1crn.png"), molForm.ResultImageBytes!);
             PassSuite($"E2E UI + WebView2 Mol* 3D #4: Offline Firewall ({molOffline.BlockedExternalRequestCount} blocked) + Online 1CRN WebGL PNG ({molForm.ResultImageBytes!.Length} B)");
         }
     }
@@ -177,7 +177,7 @@ internal static class WebView2EditorE2ETests
                 bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
                 var bytes = ms.ToArray();
                 VerifyUiScreenshotHasVisualDiversity(bytes, 550, 450, "MoleculeInfoDialog (Aspirin)");
-                File.WriteAllBytes("output/samples/e2e_ui_molecule_info_aspirin.png", bytes);
+                File.WriteAllBytes(SamplePath("e2e_ui_molecule_info_aspirin.png"), bytes);
             }
 
             // Simulate user clicking the Copy All split button in MoleculeInfoDialog
@@ -209,7 +209,7 @@ internal static class WebView2EditorE2ETests
             using (var bmp = new Bitmap(macroDlg.Width, macroDlg.Height))
             {
                 macroDlg.DrawToBitmap(bmp, new Rectangle(0, 0, macroDlg.Width, macroDlg.Height));
-                bmp.Save("output/samples/e2e_ui_molecule_info_1crn.png", System.Drawing.Imaging.ImageFormat.Png);
+                bmp.Save(SamplePath("e2e_ui_molecule_info_1crn.png"), System.Drawing.Imaging.ImageFormat.Png);
             }
             macroDlg.Close();
         }
@@ -237,7 +237,7 @@ internal static class WebView2EditorE2ETests
                 bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
                 var bytes = ms.ToArray();
                 VerifyUiScreenshotHasVisualDiversity(bytes, 500, 400, "AboutDialog Tab 1");
-                File.WriteAllBytes("output/samples/e2e_ui_about_dialog.png", bytes);
+                File.WriteAllBytes(SamplePath("e2e_ui_about_dialog.png"), bytes);
             }
 
             var tabs = FindControl<TabControl>(aboutDlg)!;
@@ -249,7 +249,7 @@ internal static class WebView2EditorE2ETests
             using (var bmp2 = new Bitmap(aboutDlg.Width, aboutDlg.Height))
             {
                 aboutDlg.DrawToBitmap(bmp2, new Rectangle(0, 0, aboutDlg.Width, aboutDlg.Height));
-                bmp2.Save("output/samples/e2e_ui_about_tab2.png", System.Drawing.Imaging.ImageFormat.Png);
+                bmp2.Save(SamplePath("e2e_ui_about_tab2.png"), System.Drawing.Imaging.ImageFormat.Png);
             }
 
             tabs.SelectedIndex = 2;
@@ -262,7 +262,7 @@ internal static class WebView2EditorE2ETests
             using (var bmp3 = new Bitmap(aboutDlg.Width, aboutDlg.Height))
             {
                 aboutDlg.DrawToBitmap(bmp3, new Rectangle(0, 0, aboutDlg.Width, aboutDlg.Height));
-                bmp3.Save("output/samples/e2e_ui_about_tab3.png", System.Drawing.Imaging.ImageFormat.Png);
+                bmp3.Save(SamplePath("e2e_ui_about_tab3.png"), System.Drawing.Imaging.ImageFormat.Png);
             }
 
             tabs.SelectedIndex = 3;
@@ -272,7 +272,7 @@ internal static class WebView2EditorE2ETests
             using (var bmp4 = new Bitmap(aboutDlg.Width, aboutDlg.Height))
             {
                 aboutDlg.DrawToBitmap(bmp4, new Rectangle(0, 0, aboutDlg.Width, aboutDlg.Height));
-                bmp4.Save("output/samples/e2e_ui_about_tab4_network.png", System.Drawing.Imaging.ImageFormat.Png);
+                bmp4.Save(SamplePath("e2e_ui_about_tab4_network.png"), System.Drawing.Imaging.ImageFormat.Png);
             }
 
             aboutDlg.Close();

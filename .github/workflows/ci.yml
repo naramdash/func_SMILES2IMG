@@ -28,9 +28,9 @@ jobs:
       - name: Build Solution (Release)
         shell: pwsh
         run: |
-          dotnet build Smiles2Img.sln -c Release -v minimal
+          dotnet build office-addin/Smiles2Img.sln -c Release -v minimal
 
       - name: Run Unit Test Suite
         shell: pwsh
         run: |
-          ./tests/Smiles2Img.Tests/bin/Release/net48/Smiles2Img.Tests.exe
+          ./office-addin/tests/Smiles2Img.Tests/bin/Release/net48/Smiles2Img.Tests.exe

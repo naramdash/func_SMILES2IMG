@@ -6,7 +6,7 @@
     Complete 33-Function & Ribbon Reference).
 #>
 param(
-    [string]$AddInPath = (Join-Path $PSScriptRoot '..\..\dist\x64\Smiles2Img-AddIn64-packed.xll'),
+    [string]$AddInPath = (Join-Path $PSScriptRoot '..\..\office-addin\dist\x64\Smiles2Img-AddIn64-packed.xll'),
     [string]$OutputPath = (Join-Path $PSScriptRoot '..\..\examples\func_SMILES2IMG_Excel_Playbook.xlsx')
 )
 
@@ -36,19 +36,19 @@ if (-not (Test-Path -LiteralPath $AddInPath)) {
 }
 $resolvedAddIn = (Resolve-Path -LiteralPath $AddInPath).Path
 $targetFile = [System.IO.Path]::GetFullPath($OutputPath)
-$docsPublicFile = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'docs\public\examples\func_SMILES2IMG_Excel_Playbook.xlsx'))
+$docsPublicFile = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'website\public\examples\func_SMILES2IMG_Excel_Playbook.xlsx'))
 
 New-Item -ItemType Directory -Path (Split-Path -Parent $targetFile) -Force | Out-Null
 New-Item -ItemType Directory -Path (Split-Path -Parent $docsPublicFile) -Force | Out-Null
 
 # Load Smiles2Img.Core to verify canonical InChI strings for Tab 6 parity demos
-$coreDll = (Resolve-Path (Join-Path $repoRoot 'dist\x64\Word\Smiles2Img.Core.dll')).Path
+$coreDll = (Resolve-Path (Join-Path $repoRoot 'office-addin\dist\x64\Word\Smiles2Img.Core.dll')).Path
 [System.Reflection.Assembly]::LoadFrom($coreDll) | Out-Null
 [Smiles2Img.Rendering.NativeIndigo]::Initialize((Split-Path $coreDll -Parent))
 
 $addinVersion = '2.0.0'
 try {
-    $propsXml = [xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)
+    $propsXml = [xml](Get-Content (Join-Path $repoRoot 'office-addin\Directory.Build.props') -Raw)
     if ($propsXml.Project.PropertyGroup.Version) { $addinVersion = [string]$propsXml.Project.PropertyGroup.Version }
 } catch {}
 

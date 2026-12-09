@@ -14,18 +14,18 @@ Add-Type -AssemblyName System.Drawing, System.Windows.Forms, System.IO.Compressi
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $targetFile = [System.IO.Path]::GetFullPath($OutputPath)
-$docsPublicFile = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'docs\public\examples\func_SMILES2IMG_PowerPoint_Playbook.pptx'))
+$docsPublicFile = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'website\public\examples\func_SMILES2IMG_PowerPoint_Playbook.pptx'))
 New-Item -ItemType Directory -Path (Split-Path -Parent $targetFile) -Force | Out-Null
 New-Item -ItemType Directory -Path (Split-Path -Parent $docsPublicFile) -Force | Out-Null
 
 # Load Smiles2Img.Core + NativeIndigo
-$coreDll = (Resolve-Path (Join-Path $repoRoot 'dist\x64\PowerPoint\Smiles2Img.Core.dll')).Path
+$coreDll = (Resolve-Path (Join-Path $repoRoot 'office-addin\dist\x64\PowerPoint\Smiles2Img.Core.dll')).Path
 [System.Reflection.Assembly]::LoadFrom($coreDll) | Out-Null
 [Smiles2Img.Rendering.NativeIndigo]::Initialize((Split-Path $coreDll -Parent))
 
 $addinVersion = '2.0.0'
 try {
-    $propsXml = [xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)
+    $propsXml = [xml](Get-Content (Join-Path $repoRoot 'office-addin\Directory.Build.props') -Raw)
     if ($propsXml.Project.PropertyGroup.Version) { $addinVersion = [string]$propsXml.Project.PropertyGroup.Version }
 } catch {}
 
@@ -63,7 +63,7 @@ function Get-1CrnPngBytes([IntPtr]$ownerHwnd) {
         $b = [System.IO.File]::ReadAllBytes($diskCache)
         if ($b.Length -gt 8000) { return ,$b }
     }
-    $samplePng = Join-Path $repoRoot 'output\samples\e2e_molstar_1crn.png'
+    $samplePng = Join-Path $repoRoot 'office-addin\output\samples\e2e_molstar_1crn.png'
     if (Test-Path -LiteralPath $samplePng) {
         $b = [System.IO.File]::ReadAllBytes($samplePng)
         if ($b.Length -gt 8000) { return ,$b }

@@ -3,7 +3,7 @@ const path = require('path');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const sourceDir = path.join(repoRoot, 'examples');
-const targetDir = path.join(repoRoot, 'docs', 'public', 'examples');
+const targetDir = path.join(repoRoot, 'website', 'public', 'examples');
 
 const playbooks = [
   'func_SMILES2IMG_Excel_Playbook.xlsx',
@@ -37,4 +37,4 @@ for (const file of playbooks) {
   }
 }
 
-console.log(`Synced Playbooks from examples/ -> docs/public/examples/ (${copied} updated, ${playbooks.length} total).`);
+console.log(`Synced Playbooks from examples/ -> website/public/examples/ (${copied} updated, ${playbooks.length} total).`);

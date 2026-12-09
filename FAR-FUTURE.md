@@ -43,7 +43,7 @@
 ### 2.1 전이금속·유기금속 착물 LogP / TPSA `#N/A` 가드 및 Cisplatin 교정
 - **배경 문제**: 시스플라틴(Cisplatin) 같은 전이금속 착물은 동일한 화학종이라도 SMILES 전하 표기법에 따라 Wildman-Crippen LogP와 Ertl TPSA가 비물리적으로 크게 변동합니다(예: `[NH3][Pt]([NH3])(Cl)Cl` vs `[NH3+][Pt-2]([NH3+])(Cl)Cl`, 실험값 LogP ≈ `-2.19`).
 - **적용 결과**:
-  - [native/rdkit-bridge/smiles2img_rdkit.cpp](native/rdkit-bridge/smiles2img_rdkit.cpp)에서 전이금속(`Z = 21..30, 39..48, 72..80, 104..112`), 란탄족(`57..71`), 악티늄족(`89..103`) 원자 포함 시 `has_transition_metal = 1`로 판별해 **Formula·MW·ExactMass·HeavyAtoms·InChIKey 및 Indigo 2D 렌더링은 정상 유지**하면서 `HasLogP = false`, `HasTpsa = false` → Excel UDF `#N/A`를 반환하도록 구현 완료. *(의약화학 약물에 정상 등장하는 `B`, `Si`, `Se` 등 준금속은 차단 제외.)*
+  - [office-addin/native/rdkit-bridge/smiles2img_rdkit.cpp](office-addin/native/rdkit-bridge/smiles2img_rdkit.cpp)에서 전이금속(`Z = 21..30, 39..48, 72..80, 104..112`), 란탄족(`57..71`), 악티늄족(`89..103`) 원자 포함 시 `has_transition_metal = 1`로 판별해 **Formula·MW·ExactMass·HeavyAtoms·InChIKey 및 Indigo 2D 렌더링은 정상 유지**하면서 `HasLogP = false`, `HasTpsa = false` → Excel UDF `#N/A`를 반환하도록 구현 완료. *(의약화학 약물에 정상 등장하는 `B`, `Si`, `Se` 등 준금속은 차단 제외.)*
   - [tests/Unit/RealSubstanceEdgeCaseTests.cs](tests/Unit/RealSubstanceEdgeCaseTests.cs)의 Cisplatin 테스트 SMILES를 실제 시스플라틴(`[NH3+][Pt-2]([NH3+])(Cl)Cl`, `H6Cl2N2Pt`, MW `300.05`)으로 교정 및 회귀 검증 완료.
 
 ### 2.2 방향족성 모델 고리/디스크립터 집계 괴리 해소
@@ -138,7 +138,7 @@
 두 엔진을 함께 운용하므로 아래 두 경계 지점은 의식적으로 일관성을 관리해야 합니다:
 1. **SMARTS 파서 경계 (계산 = RDKit vs 2D 하이라이트/정렬 = Indigo)**:
    - `SMILES.MATCH`, `INCHI.MATCH`, `KET.MATCH`는 **RDKit Daylight SMARTS**(`Z`/`z` 이종원자 결합 수, 정밀 입체 SMARTS 등 지원)를 사용합니다.
-   - 반면 `*2IMG` / `.FLOAT`의 `hl:<SMARTS>` 강조 및 `align:<SMARTS>` 정렬은 현재 [MoleculeRenderer.Properties.cs](src/Smiles2Img.Core/Rendering/MoleculeRenderer.Properties.cs)의 **Indigo `loadSmarts`**를 사용합니다.
+   - 반면 `*2IMG` / `.FLOAT`의 `hl:<SMARTS>` 강조 및 `align:<SMARTS>` 정렬은 현재 [MoleculeRenderer.Properties.cs](office-addin/src/Smiles2Img.Core/Rendering/MoleculeRenderer.Properties.cs)의 **Indigo `loadSmarts`**를 사용합니다.
    - 향후 고도화 아이디어: RDKit `SubstructMatch`로 구한 매칭 원자·결합 인덱스를 Indigo 2D 렌더러의 `highlight()` API로 직접 전달하면, **Daylight SMARTS 매칭 일관성(RDKit) + 출판 품질 2D 강조 렌더링(Indigo)**을 100% 일치시킬 수 있습니다.
 2. **배위 결합(`->`, `<-`) 및 유기금속 표기 호환성**:
    - RDKit은 확장 SMILES의 배위 화살표(`->`, `<-`)를 지원하지만, **2D 렌더링을 담당하는 Indigo 및 외부 표준 SMILES 호환성**까지 함께 만족하려면 `[Fe]([C-]#[O+])5`, `[NH3+][Pt-2]([NH3+])(Cl)Cl` 같은 전하 분리 SMILES 표기가 양쪽 엔진 모두에서 가장 안전하게 일치합니다.

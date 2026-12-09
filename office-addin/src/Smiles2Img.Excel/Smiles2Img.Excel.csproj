@@ -34,7 +34,7 @@
 
   <Target Name="CreateDistribution" AfterTargets="ExcelDnaPack">
     <ItemGroup>
-      <Notice Include="$(MSBuildThisFileDirectory)../../THIRD_PARTY_NOTICES.md" />
+      <Notice Include="$(MSBuildThisFileDirectory)../../../THIRD_PARTY_NOTICES.md" />
     </ItemGroup>
     <MakeDir Directories="$(DistributionRoot)/x86" Condition="'$(NativeBitness)' != 'x64'" />
     <MakeDir Directories="$(DistributionRoot)/x64" Condition="'$(NativeBitness)' != 'x86'" />

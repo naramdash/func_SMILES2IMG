@@ -1,0 +1,9 @@
+# Node & VitePress
+node_modules/
+.vitepress/dist/
+.vitepress/cache/
+
+# Synced Playbook copies (SSOT lives in /examples/)
+public/examples/*.xlsx
+public/examples/*.docx
+public/examples/*.pptx

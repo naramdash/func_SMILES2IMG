@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     Regenerates and verifies all three official self-contained func_SMILES2IMG Office Playbooks
-    (Excel .xlsx, Word .docx, PowerPoint .pptx) and syncs examples/ + docs/public/examples/.
+    (Excel .xlsx, Word .docx, PowerPoint .pptx) and syncs examples/ + website/public/examples/.
 #>
 param(
     [ValidateSet('All', 'Excel', 'Word', 'PowerPoint')]
@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $examplesDir = Join-Path $repoRoot 'examples'
-$publicExamplesDir = Join-Path $repoRoot 'docs\public\examples'
+$publicExamplesDir = Join-Path $repoRoot 'website\public\examples'
 New-Item -ItemType Directory -Path $examplesDir, $publicExamplesDir -Force | Out-Null
 
 if ($Target -eq 'All' -or $Target -eq 'Excel') {

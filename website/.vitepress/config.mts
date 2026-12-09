@@ -308,7 +308,7 @@ export default defineConfig({
           ]
         },
         editLink: {
-          pattern: 'https://github.com/naramdash/func_SMILES2IMG/edit/dev/docs/:path',
+          pattern: 'https://github.com/naramdash/func_SMILES2IMG/edit/dev/website/:path',
           text: 'Edit this page on GitHub'
         },
         footer: {
@@ -562,7 +562,7 @@ export default defineConfig({
           ]
         },
         editLink: {
-          pattern: 'https://github.com/naramdash/func_SMILES2IMG/edit/dev/docs/:path',
+          pattern: 'https://github.com/naramdash/func_SMILES2IMG/edit/dev/website/:path',
           text: 'GitHub에서 이 문서 편집'
         },
         footer: {

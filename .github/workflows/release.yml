@@ -25,12 +25,12 @@ jobs:
       - name: Build Solution
         shell: pwsh
         run: |
-          dotnet build Smiles2Img.sln -c Release -v minimal
+          dotnet build office-addin/Smiles2Img.sln -c Release -v minimal
 
       - name: Run Unit Test Suite
         shell: pwsh
         run: |
-          ./tests/Smiles2Img.Tests/bin/Release/net48/Smiles2Img.Tests.exe
+          ./office-addin/tests/Smiles2Img.Tests/bin/Release/net48/Smiles2Img.Tests.exe
 
       - name: Package Release Archives
         shell: pwsh
@@ -71,10 +71,10 @@ jobs:
           $isPrerelease = ($tag -match '-(preview|rc|beta|alpha)')
 
           $assets = @(
-            'dist/x64/func_SMILES2IMG-x64.zip',
-            'dist/x86/func_SMILES2IMG-x86.zip',
-            'dist/x64/Smiles2Img-AddIn64-packed.xll',
-            'dist/x86/Smiles2Img-AddIn-packed.xll',
+            'office-addin/dist/x64/func_SMILES2IMG-x64.zip',
+            'office-addin/dist/x86/func_SMILES2IMG-x86.zip',
+            'office-addin/dist/x64/Smiles2Img-AddIn64-packed.xll',
+            'office-addin/dist/x86/Smiles2Img-AddIn-packed.xll',
             'install.ps1',
             'uninstall.ps1',
             'THIRD_PARTY_NOTICES.md'

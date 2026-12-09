@@ -16,7 +16,7 @@ $CaptureLogicalHeight = 820
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes, WindowsBase
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$docsDir = Join-Path $repoRoot 'docs'
+$docsDir = Join-Path $repoRoot 'website'
 $publicDir = Join-Path $docsDir 'public'
 $imagesDir = Join-Path $publicDir 'images'
 $mediaRoot = Join-Path $publicDir 'media'
@@ -49,18 +49,18 @@ $ffmpeg = (Get-Command ffmpeg -ErrorAction Stop).Source
 $ffprobe = (Get-Command ffprobe -ErrorAction Stop).Source
 
 # Load Smiles2Img.Core + initialize NativeIndigo
-$coreDll = (Resolve-Path (Join-Path $repoRoot 'dist\x64\Word\Smiles2Img.Core.dll')).Path
+$coreDll = (Resolve-Path (Join-Path $repoRoot 'office-addin\dist\x64\Word\Smiles2Img.Core.dll')).Path
 [System.Reflection.Assembly]::LoadFrom($coreDll) | Out-Null
 [Smiles2Img.Rendering.NativeIndigo]::Initialize((Split-Path $coreDll -Parent))
 
-$distXll = Join-Path $repoRoot 'dist\x64\Smiles2Img-AddIn64-packed.xll'
+$distXll = Join-Path $repoRoot 'office-addin\dist\x64\Smiles2Img-AddIn64-packed.xll'
 if (-not (Test-Path $distXll)) {
     $distXll = Join-Path $env:APPDATA 'Microsoft\AddIns\Smiles2Img\Smiles2Img-AddIn64.xll'
 }
 
 $addinVersion = '2.0.0'
 try {
-    $propsXml = [xml](Get-Content (Join-Path $repoRoot 'Directory.Build.props') -Raw)
+    $propsXml = [xml](Get-Content (Join-Path $repoRoot 'office-addin\Directory.Build.props') -Raw)
     if ($propsXml.Project.PropertyGroup.Version) {
         $addinVersion = [string]$propsXml.Project.PropertyGroup.Version
     }
@@ -2353,8 +2353,8 @@ if ($Section -eq 'All' -or $Section -eq 'Finalize') {
     }
 
     # Generate live hero demo media from real Excel + Ketcher MP4 clips:
-    # - VitePress docs: docs/public/hero-demo.webm (VP9 crf 34) + docs/public/hero-demo-poster.webp
-    # - GitHub README:  docs/public/hero-demo.webp (Animated WebP)
+    # - VitePress docs: website/public/hero-demo.webm (VP9 crf 34) + website/public/hero-demo-poster.webp
+    # - GitHub README:  website/public/hero-demo.webp (Animated WebP)
     $heroSrc1 = Join-Path $mediaRoot 'excel-overview\clip.mp4'
     $heroSrc2 = Join-Path $mediaRoot 'excel-reactions-ket\clip.mp4'
     $heroPosterSrc = Join-Path $mediaRoot 'excel-overview\shot.webp'

@@ -3,7 +3,7 @@
   "version": "2.0.0-preview.4",
   "description": "func_SMILES2IMG Documentation (Excel, Word, PowerPoint)",
   "scripts": {
-    "sync:playbooks": "node ../scripts/docs/sync-playbooks.js",
+    "sync:playbooks": "node scripts/sync-playbooks.js",
     "predev": "npm run sync:playbooks",
     "dev": "vitepress dev .",
     "prebuild": "npm run sync:playbooks",
@@ -12,7 +12,7 @@
     "docs:dev": "npm run dev",
     "docs:build": "npm run build",
     "docs:preview": "npm run preview",
-    "audit": "npm run sync:playbooks && node ../scripts/docs/audit-docs-links.js && node ../scripts/docs/audit-docs-media.js"
+    "audit": "npm run sync:playbooks && node scripts/audit-docs-links.js && node scripts/audit-docs-media.js"
   },
   "repository": {
     "type": "git",

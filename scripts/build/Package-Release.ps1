@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$slnPath = Join-Path $repoRoot "Smiles2Img.sln"
+$slnPath = Join-Path $repoRoot "office-addin\Smiles2Img.sln"
 
 foreach ($helper in @('install.ps1', 'uninstall.ps1')) {
     $helperPath = Join-Path $repoRoot $helper
@@ -25,7 +25,7 @@ foreach ($arch in @('x86', 'x64')) {
     dotnet build $slnPath -c Release "-p:NativeBitness=$arch" --no-incremental --nologo -v quiet
     if ($LASTEXITCODE -ne 0) { throw "dotnet build ($arch) failed with exit code $LASTEXITCODE" }
 
-    $distArch = Join-Path $repoRoot "dist\$arch"
+    $distArch = Join-Path $repoRoot "office-addin\dist\$arch"
     if (-not (Test-Path $distArch)) { continue }
 
     # Remove unused WebView2 WPF assembly if left over from older builds
@@ -40,7 +40,7 @@ foreach ($arch in @('x86', 'x64')) {
 
     $wordDir = Join-Path $distArch "Word"
     $pptDir  = Join-Path $distArch "PowerPoint"
-    $excelDir = Join-Path $repoRoot "src\Smiles2Img.Excel\bin\Release\net48"
+    $excelDir = Join-Path $repoRoot "office-addin\src\Smiles2Img.Excel\bin\Release\net48"
     $xllName = if ($arch -eq 'x64') { "Smiles2Img-AddIn64.xll" } else { "Smiles2Img-AddIn.xll" }
     $dnaName = if ($arch -eq 'x64') { "Smiles2Img-AddIn64.dna" } else { "Smiles2Img-AddIn.dna" }
     $packedXllName = if ($arch -eq 'x64') { "Smiles2Img-AddIn64-packed.xll" } else { "Smiles2Img-AddIn-packed.xll" }

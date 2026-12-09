@@ -353,25 +353,24 @@ internal static class RenderingUnitTests
         Check(MoleculeRenderer.Render("SMILES:CCO").Length > 100, "MoleculeRenderer.Render accepts SMILES: prefix");
         Check(MoleculeRenderer.Render("*c1ccccc1").Length > 100, "MoleculeRenderer.Render renders R-group structure *c1ccccc1");
 
-        Directory.CreateDirectory("output/samples");
-        File.WriteAllBytes("output/samples/1_nicotine_default.png", MoleculeRenderer.Render("CN1CCC[C@H]1c2cccnc2"));
-        File.WriteAllBytes("output/samples/1_nicotine_rot90.png", nicRotPng);
-        File.WriteAllBytes("output/samples/2_oenanthotoxin.png", MoleculeRenderer.Render("CCC[C@@H](O)CC/C=C\\C=C/C#CC#C/C=C/CO"));
-        File.WriteAllBytes("output/samples/3_pyrethrin.png", MoleculeRenderer.Render("CC1=C(C(=O)C[C@@H]1OC(=O)[C@@H]2[C@H](C2(C)C)/C=C(\\C)/C(=O)OC)C/C=C\\C=C"));
-        File.WriteAllBytes("output/samples/4_aflatoxin.png", aflatoxinPng);
-        File.WriteAllBytes("output/samples/5_glucose.png", MoleculeRenderer.Render("OC[C@@H](O1)[C@@H](O)[C@H](O)[C@@H](O)[C@H](O)1"));
-        File.WriteAllBytes("output/samples/6_bergenin.png", MoleculeRenderer.Render("OC[C@@H](O1)[C@@H](O)[C@H](O)[C@@H]2[C@H]1c3c(O)c(OC)c(O)cc3C(=O)O2"));
-        File.WriteAllBytes("output/samples/7_pheromone.png", MoleculeRenderer.Render("CC(=O)OCCC(/C)=C\\C[C@H](C(=C)C)CCC=C"));
-        File.WriteAllBytes("output/samples/8_chalcogran.png", MoleculeRenderer.Render("CC[C@H](O1)CC[C@@]12CCCO2"));
-        File.WriteAllBytes("output/samples/9_thujone.png", MoleculeRenderer.Render("CC(C)[C@@]12C[C@@H]1[C@@H](C)C(=O)C2"));
-        File.WriteAllBytes("output/samples/10_thiamine_default.png", MoleculeRenderer.Render("OCCSc1c(C)[n+](cs1)Cc2cnc(C)nc2N"));
-        File.WriteAllBytes("output/samples/10_thiamine_rot180.png", MoleculeRenderer.Render("OCCSc1c(C)[n+](cs1)Cc2cnc(C)nc2N", color: true, transform: "rot180"));
-        File.WriteAllBytes("output/samples/mic.png", micPng);
-        File.WriteAllBytes("output/samples/methanol.png", MoleculeRenderer.Render("CO"));
-        File.WriteAllBytes("output/samples/sample_bw_num.png", comboPng);
-        File.WriteAllBytes("output/samples/sample_stereo.png", stereoPng);
-        File.WriteAllBytes("output/samples/sample_unfold_h.png", hPng);
-        File.WriteAllBytes("output/samples/sample_dark_mode.png", darkPng);
+        File.WriteAllBytes(SamplePath("1_nicotine_default.png"), MoleculeRenderer.Render("CN1CCC[C@H]1c2cccnc2"));
+        File.WriteAllBytes(SamplePath("1_nicotine_rot90.png"), nicRotPng);
+        File.WriteAllBytes(SamplePath("2_oenanthotoxin.png"), MoleculeRenderer.Render("CCC[C@@H](O)CC/C=C\\C=C/C#CC#C/C=C/CO"));
+        File.WriteAllBytes(SamplePath("3_pyrethrin.png"), MoleculeRenderer.Render("CC1=C(C(=O)C[C@@H]1OC(=O)[C@@H]2[C@H](C2(C)C)/C=C(\\C)/C(=O)OC)C/C=C\\C=C"));
+        File.WriteAllBytes(SamplePath("4_aflatoxin.png"), aflatoxinPng);
+        File.WriteAllBytes(SamplePath("5_glucose.png"), MoleculeRenderer.Render("OC[C@@H](O1)[C@@H](O)[C@H](O)[C@@H](O)[C@H](O)1"));
+        File.WriteAllBytes(SamplePath("6_bergenin.png"), MoleculeRenderer.Render("OC[C@@H](O1)[C@@H](O)[C@H](O)[C@@H]2[C@H]1c3c(O)c(OC)c(O)cc3C(=O)O2"));
+        File.WriteAllBytes(SamplePath("7_pheromone.png"), MoleculeRenderer.Render("CC(=O)OCCC(/C)=C\\C[C@H](C(=C)C)CCC=C"));
+        File.WriteAllBytes(SamplePath("8_chalcogran.png"), MoleculeRenderer.Render("CC[C@H](O1)CC[C@@]12CCCO2"));
+        File.WriteAllBytes(SamplePath("9_thujone.png"), MoleculeRenderer.Render("CC(C)[C@@]12C[C@@H]1[C@@H](C)C(=O)C2"));
+        File.WriteAllBytes(SamplePath("10_thiamine_default.png"), MoleculeRenderer.Render("OCCSc1c(C)[n+](cs1)Cc2cnc(C)nc2N"));
+        File.WriteAllBytes(SamplePath("10_thiamine_rot180.png"), MoleculeRenderer.Render("OCCSc1c(C)[n+](cs1)Cc2cnc(C)nc2N", color: true, transform: "rot180"));
+        File.WriteAllBytes(SamplePath("mic.png"), micPng);
+        File.WriteAllBytes(SamplePath("methanol.png"), MoleculeRenderer.Render("CO"));
+        File.WriteAllBytes(SamplePath("sample_bw_num.png"), comboPng);
+        File.WriteAllBytes(SamplePath("sample_stereo.png"), stereoPng);
+        File.WriteAllBytes(SamplePath("sample_unfold_h.png"), hPng);
+        File.WriteAllBytes(SamplePath("sample_dark_mode.png"), darkPng);
 
         PassSuite("Unit: ParseOptions, Domain Styles (B/W, Dark, Atom#, Stereo, Unfold-H, Substructure Highlight) & Sample Gallery");
     }

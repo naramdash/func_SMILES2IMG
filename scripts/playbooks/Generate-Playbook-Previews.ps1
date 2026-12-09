@@ -2,7 +2,7 @@
 .SYNOPSIS
     Generates lightweight 3:2 (1380x920 WebP) carousel preview images directly from the
     3 official self-contained Playbook files (Excel .xlsx, Word .docx, PowerPoint .pptx)
-    into docs/public/examples/previews/ for the Homepage Playbook Preview Carousel.
+    into website/public/examples/previews/ for the Homepage Playbook Preview Carousel.
 #>
 param(
     [ValidateSet('All', 'Excel', 'Word', 'PowerPoint')]
@@ -16,7 +16,7 @@ Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient,
 
 $repoRoot    = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $examplesDir = Join-Path $repoRoot 'examples'
-$outDir      = Join-Path $repoRoot 'docs\public\examples\previews'
+$outDir      = Join-Path $repoRoot 'website\public\examples\previews'
 $tmpDir      = Join-Path ([System.IO.Path]::GetTempPath()) ("s2i_pb_prev_" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $outDir, $tmpDir -Force | Out-Null
 
@@ -48,7 +48,7 @@ try {
     if ($App -eq 'All' -or $App -eq 'Excel') {
         Write-Host "`n[1/3] Capturing Excel Playbook Tab Previews (3:2)..." -ForegroundColor Cyan
         $xlsxPath = (Resolve-Path (Join-Path $examplesDir 'func_SMILES2IMG_Excel_Playbook.xlsx')).Path
-        $xllPath  = Join-Path $repoRoot 'dist\x64\Smiles2Img-AddIn64-packed.xll'
+        $xllPath  = Join-Path $repoRoot 'office-addin\dist\x64\Smiles2Img-AddIn64-packed.xll'
         if (-not (Test-Path $xllPath)) { $xllPath = Join-Path $env:APPDATA 'Microsoft\AddIns\Smiles2Img\Smiles2Img-AddIn64.xll' }
 
         Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '' } | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -231,7 +231,7 @@ try {
         }
     }
 
-    Write-Host "`n[PASS] Generated Playbook preview WebP images in docs/public/examples/previews/" -ForegroundColor Green
+    Write-Host "`n[PASS] Generated Playbook preview WebP images in website/public/examples/previews/" -ForegroundColor Green
 } finally {
     Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
 }

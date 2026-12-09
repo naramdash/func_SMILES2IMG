@@ -21,7 +21,7 @@ $repoRoot = if ([string]::IsNullOrWhiteSpace($WorkspaceRoot)) {
     (Resolve-Path $WorkspaceRoot).Path
 }
 
-$bridgeSource = Join-Path $repoRoot "native\rdkit-bridge"
+$bridgeSource = Join-Path $repoRoot "office-addin\native\rdkit-bridge"
 if (-not (Test-Path (Join-Path $bridgeSource "CMakeLists.txt"))) {
     throw "Bridge CMakeLists.txt not found at: $bridgeSource"
 }
@@ -206,7 +206,7 @@ if errorlevel 1 exit /b 1
         throw "Expected output DLL not found: $builtDll"
     }
 
-    $destDir = Join-Path $repoRoot "src\Smiles2Img.Core\runtimes\win-$targetArch\native"
+    $destDir = Join-Path $repoRoot "office-addin\src\Smiles2Img.Core\runtimes\win-$targetArch\native"
     New-Item -ItemType Directory -Force -Path $destDir | Out-Null
     $destDll = Join-Path $destDir "smiles2img_rdkit.dll"
     Copy-Item -Path $builtDll -Destination $destDll -Force

@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$docsDir = Join-Path $repoRoot 'docs'
+$docsDir = Join-Path $repoRoot 'website'
 $distDocsDir = Join-Path $docsDir '.vitepress\dist'
 $publicDir = Join-Path $docsDir 'public'
 $mediaRoot = Join-Path $publicDir 'media'
@@ -20,7 +20,7 @@ $manifestPublicPath = Join-Path $mediaRoot 'manifest.json'
 $manifestThemePath = Join-Path $docsDir '.vitepress\theme\mediaManifest.json'
 
 if (-not (Test-Path (Join-Path $distDocsDir 'guide\install.html'))) {
-    throw "Built install page not found at $distDocsDir\guide\install.html. Run 'npm.cmd --prefix docs run build' first."
+    throw "Built install page not found at $distDocsDir\guide\install.html. Run 'npm.cmd --prefix website run build' first."
 }
 
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
@@ -36,14 +36,14 @@ if (-not (Test-Path -LiteralPath $edgeExe)) {
 
 $addinVersion = '2.0.0'
 try {
-    $propsXml = [xml]([System.IO.File]::ReadAllText((Join-Path $repoRoot 'Directory.Build.props'), [System.Text.UTF8Encoding]::new($false)))
+    $propsXml = [xml]([System.IO.File]::ReadAllText((Join-Path $repoRoot 'office-addin\Directory.Build.props'), [System.Text.UTF8Encoding]::new($false)))
     if ($propsXml.Project.PropertyGroup.Version) {
         $addinVersion = [string]$propsXml.Project.PropertyGroup.Version
     }
 } catch {}
 
 # -----------------------------------------------------------------------------
-# 1. Serve docs/.vitepress/dist locally and capture real /guide/install page
+# 1. Serve website/.vitepress/dist locally and capture real /guide/install page
 # -----------------------------------------------------------------------------
 $workTemp = Join-Path ([System.IO.Path]::GetTempPath()) ("s2i_install_vid_" + [Guid]::NewGuid().ToString('N'))
 $framesDir = Join-Path $workTemp 'frames'

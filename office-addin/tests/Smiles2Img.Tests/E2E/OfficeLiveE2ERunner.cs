@@ -10,11 +10,11 @@ internal static class OfficeLiveE2ERunner
     public static void RunLiveOfficeSuite()
     {
         var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-        var repoRoot = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", ".."));
-        var scriptPath = Path.Combine(repoRoot, "tests", "Scripts", "Test-OfficeE2E.ps1");
+        var addinRoot = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", ".."));
+        var scriptPath = Path.Combine(addinRoot, "tests", "Scripts", "Test-OfficeE2E.ps1");
         if (!File.Exists(scriptPath))
         {
-            scriptPath = Path.GetFullPath(Path.Combine("tests", "Scripts", "Test-OfficeE2E.ps1"));
+            scriptPath = Path.GetFullPath(Path.Combine("office-addin", "tests", "Scripts", "Test-OfficeE2E.ps1"));
         }
         Check(File.Exists(scriptPath), $"Live Office E2E script not found at {scriptPath}");
 

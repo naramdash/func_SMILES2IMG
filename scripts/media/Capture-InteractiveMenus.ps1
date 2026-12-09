@@ -252,10 +252,10 @@ public static class LiveMenuCapture
 [LiveMenuCapture]::InitDpi()
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$publicDir = Join-Path $repoRoot 'docs\public'
+$publicDir = Join-Path $repoRoot 'website\public'
 $imagesDir = Join-Path $publicDir 'images'
 New-Item -ItemType Directory -Path $imagesDir -Force | Out-Null
-$distXll = Join-Path $repoRoot 'dist\x64\Smiles2Img-AddIn64-packed.xll'
+$distXll = Join-Path $repoRoot 'office-addin\dist\x64\Smiles2Img-AddIn64-packed.xll'
 if (-not (Test-Path $distXll)) {
     $distXll = Join-Path $env:APPDATA 'Microsoft\AddIns\Smiles2Img\Smiles2Img-AddIn64.xll'
 }

@@ -96,8 +96,9 @@ function Invoke-ComRetry([scriptblock]$Operation, [int]$TimeoutSec = 20) {
     }
 }
 
-$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$distX64 = Join-Path $repoRoot "dist\x64"
+$addinRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$repoRoot = Split-Path -Parent $addinRoot
+$distX64 = Join-Path $addinRoot "dist\x64"
 $coreDll = Join-Path $distX64 "Word\Smiles2Img.Core.dll"
 $xllPath = Join-Path $distX64 "Smiles2Img-AddIn64-packed.xll"
 if (-not (Test-Path $xllPath)) {
@@ -119,7 +120,7 @@ foreach ($sub in @("Word", "PowerPoint")) {
         }
     }
 }
-$excelOutDir = Join-Path $repoRoot "src\Smiles2Img.Excel\bin\Release\net48"
+$excelOutDir = Join-Path $addinRoot "src\Smiles2Img.Excel\bin\Release\net48"
 if (Test-Path $excelOutDir) {
     foreach ($f in @("Smiles2Img.dll", "Smiles2Img-AddIn64.xll", "Smiles2Img-AddIn64.dna", "ExcelDna.IntelliSense.dll", "System.Drawing.Common.dll", "Indigo.Net.dll")) {
         $srcFile = Join-Path $excelOutDir $f
@@ -147,7 +148,7 @@ foreach ($entry in @(
 }
 
 [System.Reflection.Assembly]::LoadFrom($coreDll) | Out-Null
-$excelDll = Join-Path $repoRoot "src\Smiles2Img.Excel\bin\Release\net48\Smiles2Img.dll"
+$excelDll = Join-Path $addinRoot "src\Smiles2Img.Excel\bin\Release\net48\Smiles2Img.dll"
 if (-not (Test-Path $excelDll)) { throw "Excel assembly not found at $excelDll" }
 [System.Reflection.Assembly]::LoadFrom($excelDll) | Out-Null
 [Smiles2Img.Rendering.NativeIndigo]::Initialize((Split-Path -Parent $coreDll))
@@ -281,7 +282,7 @@ try {
     if ($wordObj.IsOnlineLookupEnabled() -ne $true) { throw "Word Online Lookup expected ON!" }
     if ($doc.CustomXMLParts.SelectByNamespace($policyNs).Count -ne 1) { throw "Word Online Lookup ON did not save CustomXMLParts!" }
 
-    $tmpDir = Join-Path $repoRoot "output"
+    $tmpDir = Join-Path $addinRoot "output"
     New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
     $tmpDocx = [string](Join-Path $tmpDir ("s2i_e2e_policy_" + [guid]::NewGuid().ToString("N") + ".docx"))
     $wdFmtDocx = [int]16
@@ -455,7 +456,7 @@ try {
     if ($pptObj.IsOnlineLookupEnabled() -ne $true) { throw "PowerPoint Online Lookup expected ON!" }
     if ($pres.CustomXMLParts.SelectByNamespace($policyNs).Count -ne 1) { throw "PowerPoint Online Lookup ON did not save Presentation.CustomXMLParts!" }
 
-    $tmpDir = Join-Path $repoRoot "output"
+    $tmpDir = Join-Path $addinRoot "output"
     New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
     $tmpPptx = Join-Path $tmpDir ("s2i_e2e_policy_" + [guid]::NewGuid().ToString("N") + ".pptx")
     $pres2 = $null
@@ -745,7 +746,7 @@ try {
     }
 
     # Verify per-workbook isolation: brand-new Workbook 2 stays OFF (#N/A) while Workbook 1 is ON, AND Workbook 1 retains ON across Save/Close/Reopen!
-    $tmpDir = Join-Path $repoRoot "output"
+    $tmpDir = Join-Path $addinRoot "output"
     New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null
     $tmpXlsx = Join-Path $tmpDir ("s2i_e2e_policy_" + [guid]::NewGuid().ToString("N") + ".xlsx")
     $wb2 = $null

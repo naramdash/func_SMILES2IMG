@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const repoRoot = path.resolve(__dirname, '../..');
-const docsDir = path.join(repoRoot, 'docs');
+const docsDir = path.join(repoRoot, 'website');
 const publicDir = path.join(docsDir, 'public');
 const scriptsDir = path.join(repoRoot, 'scripts');
 
@@ -49,10 +49,10 @@ for (const fullPath of allScripts) {
   }
 }
 
-// 2. Validate docs/public/media/manifest.json and all feature media assets
+// 2. Validate website/public/media/manifest.json and all feature media assets
 const manifestPath = path.join(publicDir, 'media', 'manifest.json');
 if (!fs.existsSync(manifestPath)) {
-  issues.push('Missing live media manifest: docs/public/media/manifest.json');
+  issues.push('Missing live media manifest: website/public/media/manifest.json');
 } else {
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const ids = Object.keys(manifest);
@@ -70,12 +70,12 @@ if (!fs.existsSync(manifestPath)) {
       const cleanRel = relUrl.startsWith('/') ? relUrl.substring(1) : relUrl;
       const diskPath = path.join(publicDir, cleanRel);
       if (!fs.existsSync(diskPath)) {
-        issues.push(`[${id}] Missing ${label} file on disk: docs/public/${cleanRel}`);
+        issues.push(`[${id}] Missing ${label} file on disk: website/public/${cleanRel}`);
         return;
       }
       const sz = fs.statSync(diskPath).size;
       if (sz < minBytes) {
-        issues.push(`[${id}] ${label} file too small (${sz} B < ${minBytes} B): docs/public/${cleanRel}`);
+        issues.push(`[${id}] ${label} file too small (${sz} B < ${minBytes} B): website/public/${cleanRel}`);
       }
     };
 

@@ -1,0 +1,12 @@
+# .NET / Visual Studio
+bin/
+obj/
+.vs/
+TestResults/
+.nuget/
+*.user
+*.suo
+
+# Local build & test artifacts
+dist/
+output/
