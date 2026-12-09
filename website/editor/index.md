@@ -59,4 +59,4 @@ Ketcher adapts automatically to the Office host so spreadsheets stay lightweight
 ## 🚀 Continue Exploring
 
 - [**Mol\* 3D Protein & Crystal Viewer**](/editor/molstar) — Load PDB structures (e.g., 1CRN, 6LU7) and capture 3D protein ribbons & binding pockets
-- [**Publishing, SVG, Property Tables**](/editor/publishing) — Convert drawn molecules to ACS B&W or copy lossless SVG vectors for Illustrator
+- [**Publishing, SVG, Property Tables**](/editor/publishing) — Convert drawn molecules to ACS B&W or copy lossless SVG, CDXML, or KET via `[Copy SVG ∨]`

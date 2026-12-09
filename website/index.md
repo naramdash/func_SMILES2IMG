@@ -52,7 +52,7 @@ features:
       width: '28'
       height: '28'
     title: "Microsoft Word"
-    details: "Insert inline structures into prose and compound tables, apply ACS B&W batch styles, and copy lossless SVG."
+    details: "Insert inline structures into prose and compound tables, apply ACS B&W batch styles, and copy lossless SVG, CDXML, and KET."
     link: /word/
   - icon:
       src: /icons/powerpoint.svg

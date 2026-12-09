@@ -9,7 +9,7 @@ This page explains where and how to configure the lock. There is intentionally *
 | Blocked (external network) | Still available (100% local) |
 | :--- | :--- |
 | PubChem name / CAS lookups (`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`, `Molecule Info` ➔ `[Lookup Name on PubChem]`) | RDKit descriptors, SMARTS, InChI calculations |
-| Mol\* remote fetch from RCSB PDB / PDBe / AlphaFold | Indigo 2D rendering, Ketcher 2D editing, Batch Style, SVG copy |
+| Mol\* remote fetch from RCSB PDB / PDBe / AlphaFold | Indigo 2D rendering, Ketcher 2D editing, Batch Style, SVG/CDXML/KET copy |
 | GitHub update check (`About` ➔ `[Check for Updates]`) | Built-in 115-compound catalog & local 30-day cache |
 | | Local Mol\* `.pdb` / `.cif` / `.sdf` files |
 
@@ -105,7 +105,7 @@ Office reads environment variables only when the process starts, and ribbon cont
 After restarting Office, the lock is active when:
 * The ribbon **`[SMILES]` ➔ `Network`** group shows **`Online Lookup (Locked)`**, the toggle is greyed out, and its tooltip reads `Online Lookup Disabled (Administrator Policy)`.
 * **`About func_SMILES2IMG` ➔ `Network & Privacy`** shows the banner **`Locked Offline by …`** and all service checkboxes are disabled.
-* Unlisted compound names in Excel return `#N/A` with an **`Offline Policy Active`** toast (`Blocked by …`), and the `Diagnostics Log` records the reason.
+* Unlisted compound names in Excel return `#N/A` with a **`func_SMILES2IMG | Offline Policy Active`** toast (`Blocked by …`), and the `Diagnostics Log` records the reason.
 
 <FeatureMedia id="common-about-dialog" />
 

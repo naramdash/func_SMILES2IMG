@@ -16,8 +16,8 @@ const content = computed(() => {
         ctaClass: 'is-word',
         cards: [
           {
-            title: '🔒 로컬 우선 실행',
-            desc: '2D 렌더링(EPAM Indigo), Ketcher 2D, 반응식 KET 저장, SVG 복사, 12종 물성 계산이 모두 내 PC 로컬에서 실행되어 미공개 연구 구조식이 외부 서버로 나가지 않습니다.'
+            title: '🔒 로컬 우선 · 기본 오프라인',
+            desc: 'RDKit 12종 물성 계산, EPAM Indigo 2D 렌더링, Ketcher 2D, 반응식 KET 저장, SVG·CDXML·KET 복사가 모두 로컬에서 실행되며 <code>Online Lookup</code> 기본 <code>OFF</code>로 미공개 연구 구조식을 보호합니다.'
           },
           {
             title: '🍎 Mac · 공동저자 환경 호환',
@@ -41,8 +41,8 @@ const content = computed(() => {
       ctaClass: 'is-word',
       cards: [
         {
-          title: '🔒 Local-First Execution',
-          desc: '2D rendering (EPAM Indigo), Ketcher 2D, reaction KET storage, SVG export, and all 12 property calculations run offline on your PC—unpublished structures never leave your machine.'
+          title: '🔒 Local-First & Offline-by-Default',
+          desc: 'RDKit 12-property calculations, EPAM Indigo 2D rendering, Ketcher 2D, reaction KET storage, and SVG/CDXML/KET export all run offline on your PC—with per-document <code>Online Lookup: OFF</code> by default.'
         },
         {
           title: '🍎 Compatible Anywhere You Share',
@@ -68,8 +68,8 @@ const content = computed(() => {
       ctaClass: 'is-ppt',
       cards: [
         {
-          title: '🔒 로컬 우선 실행',
-          desc: 'Ketcher 2D 스케치, Indigo 렌더링, SVG 복사, 12종 물성 조회가 모두 내 PC 로컬에서 실행되어 미공개 후보 물질 슬라이드가 외부로 나가지 않습니다.'
+          title: '🔒 로컬 우선 · 기본 오프라인',
+          desc: 'RDKit 12종 물성 조회, Ketcher 2D 스케치, EPAM Indigo 렌더링, SVG·CDXML·KET 복사가 모두 로컬에서 실행되며 <code>Online Lookup</code> 기본 <code>OFF</code>로 비공개 발표 슬라이드를 보호합니다.'
         },
         {
           title: '🎤 발표장 PC · Mac 호환',
@@ -94,8 +94,8 @@ const content = computed(() => {
     ctaClass: 'is-ppt',
     cards: [
       {
-        title: '🔒 Local-First Execution',
-        desc: '2D sketching (Ketcher), rendering (Indigo), SVG copy, and all 12 property lookups run locally on your machine—confidential SAR slides stay private.'
+        title: '🔒 Local-First & Offline-by-Default',
+        desc: 'RDKit 12-property lookups, Ketcher 2D sketching, EPAM Indigo rendering, and SVG/CDXML/KET copy run locally on your machine—with per-presentation <code>Online Lookup: OFF</code> by default.'
       },
       {
         title: '🎤 Safe on Any Podium PC & Mac',

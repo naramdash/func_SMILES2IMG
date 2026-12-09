@@ -62,7 +62,7 @@ Embed publication-quality binding-pocket views from RCSB PDB IDs or local propri
 
 <FeatureMedia id="word-ch5-edit-and-molstar" />
 
-1. **Preload From Highlighted Text:** Highlight a 4-letter PDB code (`1CRN`, `6LU7`) in your draft and click **`[SMILES]` ➔ `[3D Structure (Mol*)]`**, or click **`Open File...`** inside Mol\* to load local `.pdb`/`.cif`/`.sdf` files offline.
+1. **Open Offline or Preload PDB Code:** Click **`[SMILES]` ➔ `[3D Structure (Mol*)]`** and use **`Open File...`** to load local `.pdb`/`.cif`/`.sdf` files completely offline—or toggle **`[Online Lookup]`** **`ON`** to highlight a 4-letter PDB code (`1CRN`, `6LU7`) in your draft and fetch it directly.
 2. **Choose Output Format:** Insert **`2D Picture`** (`BG: White` or `Transparent`) for journal PDFs, or **`3D Model (GLB)`** for interactive in-page rotation in internal `.docx` reviews (Word 2019+/365).
 3. **Refine Camera Angles Later:** **Double-click** any placed Mol\* figure to reload the saved camera coordinates, colors, and representation from `CustomXMLParts`.
 

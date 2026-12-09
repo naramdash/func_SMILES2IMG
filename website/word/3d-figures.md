@@ -8,7 +8,7 @@ Embed 3D protein, nucleic acid, and ligand-pocket figures directly inside your M
 
 1. Place your cursor where the figure belongs in your Word manuscript.
    ::: tip Power Tip: Preload a PDB Code Straight From Your Draft
-   If your manuscript text already mentions a PDB ID like `1CRN` or `6LU7` (or a local `.pdb`/`.cif` file path), highlight that text **before** clicking **`[3D Structure (Mol*)]`**—Mol\* automatically fetches and loads that exact entry on open.
+   If your manuscript text already mentions a local `.pdb`/`.cif` file path—or a 4-character PDB ID like `1CRN` or `6LU7` (when **`[SMILES]` ➔ `[Online Lookup]`** is **`ON`**)—highlight that text **before** clicking **`[3D Structure (Mol*)]`** so Mol\* loads that exact entry on open.
    :::
 2. Click **`[SMILES]` ➔ `[3D Structure (Mol*)]`** on the Word ribbon (or right-click ➔ **`Chemical Structure` ➔ `3D Structure (Mol*)...`**).
 3. Load a structure in either of two ways:

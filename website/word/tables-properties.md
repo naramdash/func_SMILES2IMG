@@ -18,7 +18,7 @@ If you already drafted a Word table with a `SMILES` or `Compound` column (`Aspir
 
 ## 2. Experimental & Table Data via `Molecule Info`
 
-Select any inserted structure picture—**or simply highlight a SMILES string or compound name in your manuscript prose**—and click **`[SMILES]` ➔ `[Molecule Info]`** (or right-click ➔ **`Chemical Structure` ➔ `Copy Molecule Info`**). All 12 property columns are computed locally on your PC:
+Select any inserted structure picture—**or simply highlight a SMILES string or compound name in your manuscript prose**—and click **`[SMILES]` ➔ `[Molecule Info]`** (or right-click ➔ **`Chemical Structure` ➔ `Copy Molecule Info`**). All 12 property columns are computed locally on your PC via native RDKit `2026.09.3` without uploading your SMILES (unlisted names can be queried explicitly via **`[Lookup Name on PubChem]`** inside the dialog when `Online Lookup` is `ON`):
 
 <FeatureMedia id="common-molecule-info" />
 
@@ -29,8 +29,8 @@ Select any inserted structure picture—**or simply highlight a SMILES string or
 | **Experimental Section & HRMS (`m/z`)** | **`Copy Chemical Formula`**, **`Copy Molecular Weight (MW)`**, or **`Detailed Molecule Info Window...`** | Exact Hill formula (`C9H8O4`), MW (`180.16`), and 4-decimal Monoisotopic Exact Mass (`180.0423 Da`) for `[M+H]+` checks |
 | **Supporting Information (SI) Compound Block** | **`Copy as Multi-Line List`** | Clean line-by-line list including Name, IUPAC Name, descriptors, SMILES, InChI, and InChIKey |
 
-::: tip Power Tip: Extract Properties or SVG Directly From Plain Text
-You do not even need to insert a structure picture first. Highlight any SMILES string or known compound name (e.g., `Ibuprofen`) in Word text, then run **`[Molecule Info]`** or **`[Copy SVG]`**—`func_SMILES2IMG` resolves the structure and copies the exact properties or vector SVG straight to your clipboard.
+::: tip Power Tip: Extract Properties or Vector SVG / CDXML Directly From Plain Text
+You do not even need to insert a structure picture first. Highlight any SMILES string or known compound name (e.g., `Ibuprofen`) in Word text, then run **`[Molecule Info]`** or **`[Copy SVG ∨]`** (`SVG`, `CDXML`, or `KET`)—`func_SMILES2IMG` resolves the structure and copies the exact properties or vector data straight to your clipboard.
 :::
 
 ## 3. Importing SAR Data Straight From Excel

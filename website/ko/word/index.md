@@ -11,13 +11,13 @@ Microsoft Word 안에서 2D 화학 구조식, 다단계 합성 반응식, 3D 단
 
 <FeatureMedia id="word-ch3-compound-table" />
 
-### 2. 문서 전체 ACS 흑백 일괄 통일 & 벡터 `SVG` 복사
-컬러 초안으로 작성한 본문·표 구조식을 투고 전 **`[Batch Style]`** 로 흑백 선화로 일괄 변환할 수 있습니다. TOC Graphic이나 멀티패널 Figure용으로는 Illustrator에 붙여넣을 수 있는 벡터 `SVG` 복사를 지원합니다.
+### 2. 문서 전체 ACS 흑백 일괄 통일 & 벡터 `SVG` · `CDXML` · `KET` 복사
+컬러 초안으로 작성한 본문·표 구조식을 투고 전 **`[Batch Style]`** 로 흑백 선화로 일괄 변환할 수 있습니다. **`[Copy SVG ∨]`** 분할 버튼으로 Illustrator TOC Graphic용 벡터 `SVG`, ChemDraw `CDXML`, 또는 무손실 `KET` 복사까지 지원합니다.
 
 <FeatureMedia id="word-ch6-publication-finish" />
 
 ### 3. 계산된 화학식·HRMS 정밀질량 복사 & 3D 단백질 Figure (`Mol*`)
-구조식 그림이나 선택한 텍스트에서 화학식·분자량·HRMS 정밀질량(`Da`)·LogP·TPSA를 복사해 Experimental Section에 바로 붙여넣을 수 있으며, 4자리 PDB 코드(`1CRN`, `6LU7`)로 3D 단백질 Figure도 삽입할 수 있습니다.
+구조식 그림이나 선택한 텍스트에서 화학식·분자량·HRMS 정밀질량(`Da`)·LogP·TPSA를 복사해 Experimental Section에 바로 붙여넣을 수 있으며, 로컬 `.pdb`/`.cif` 파일(오프라인)이나 `Online Lookup: ON` 상태의 4자리 PDB 코드(`1CRN`, `6LU7`)로 3D 단백질 Figure도 삽입할 수 있습니다.
 
 <FeatureMedia id="word-ch5-edit-and-molstar" />
 
@@ -29,7 +29,7 @@ Microsoft Word 안에서 2D 화학 구조식, 다단계 합성 반응식, 3D 단
 | **컬러 초안 일괄 흑백 변환** | 파일 수십 개를 하나씩 흑백으로 다시 저장해 교체 | **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** |
 | **Experimental 화학식 · HRMS 기재** | 별도 계산·검색 후 직접 타이핑 | **`[Molecule Info]`로 12종 물성·정밀질량 복사** |
 | **Mac 공동저자 · 심사위원 `.docx` 공유** | 전용 OLE 개체 깨짐 또는 Mac에서 편집 오류 | **표준 고해상도 PNG + `.glb` 저장 — Mac·웹·PDF 호환** |
-| **결합 포켓 3D 단백질 Figure 제작** | PyMOL/ChimeraX 실행 → 캡처·여백 크롭 → 재캡처 반복 | **`[3D Structure (Mol*)]`로 삽입 & 더블클릭 시 카메라 각도 유지** |
+| **결합 포켓 3D 단백질 Figure 제작** | PyMOL/ChimeraX 실행 → 캡처·여백 크롭 → 재캡처 반복 | **`[3D Structure (Mol*)]`로 로컬/PDB 로드 & 더블클릭 시 카메라 각도 유지** |
 
 ## 로컬 실행 및 호환성
 

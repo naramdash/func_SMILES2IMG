@@ -8,7 +8,7 @@
 
 1. 구조식을 넣을 슬라이드로 이동합니다.
    ::: tip 숨은 꿀팁: 슬라이드 텍스트 상자의 PDB 코드 바로 불러오기
-   슬라이드 텍스트 상자에 `1CRN`이나 `6LU7` 같은 4자리 PDB 코드(또는 로컬 `.pdb`/`.cif` 경로)가 적혀 있다면 **텍스트 상자를 선택한 상태에서 `[3D Structure (Mol*)]`를 클릭**하세요. Mol\*이 해당 단백질을 자동으로 즉시 로드합니다.
+   슬라이드 텍스트 상자에 로컬 `.pdb`/`.cif` 경로가 적혀 있거나, **`[SMILES]` ➔ `[Online Lookup]`**이 **`ON`**인 상태에서 `1CRN`·`6LU7` 같은 4자리 PDB 코드가 적혀 있다면 **텍스트 상자를 선택한 채 `[3D Structure (Mol*)]`를 클릭**하세요. Mol\*이 해당 단백질을 자동으로 즉시 로드합니다.
    :::
 2. 상단 리본 **`[SMILES]` ➔ `[3D Structure (Mol*)]`** (또는 우클릭 ➔ **`Chemical Structure` ➔ `3D Structure (Mol*)...`**)를 클릭합니다.
 3. 기본 오프라인(`Online Lookup: OFF`)에서는 **`Open File...`** 로 내 PC의 `.pdb`, `.cif`, `.bcif`, `.ent`, `.mol`, `.sdf`, `.molj`, `.molx` 파일을 오프라인으로 열고, 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 **`ON`**으로 켜면 4자리 PDB 코드(`1CRN`, `4HHB`, `6LU7`, `1BNA`) 입력 후 **`Fetch`** 를 눌러 바로 가져올 수 있습니다.

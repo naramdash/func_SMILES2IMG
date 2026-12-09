@@ -9,7 +9,7 @@
 | Office 앱 | 주요 활용 | 가이드 |
 | :--- | :--- | :--- |
 | <AppBadge app="excel" /> | 화합물명·CAS·SMILES·InChI를 셀 안 2D 구조식(`=SMILES2IMG`, `=NAME2IMG`)으로 자동 렌더링하고, 33개 물성·3D·변환·SAR 함수 계산을 한 번에 처리합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/excel/)</span> |
-| <AppBadge app="word" /> | 논문 본문과 화합물 SAR 표에 인라인 구조식을 배치하고, `Molecule Info`로 물성을 정확히 복사하며, ACS 학술지 흑백 일괄 변환과 벡터 SVG 복사를 지원합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/word/)</span> |
+| <AppBadge app="word" /> | 논문 본문과 화합물 SAR 표에 인라인 구조식을 배치하고, `Molecule Info`로 물성을 정확히 복사하며, ACS 학술지 흑백 일괄 변환과 벡터 SVG · CDXML · KET 복사를 지원합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/word/)</span> |
 | <AppBadge app="powerpoint" /> | 슬라이드 텍스트 상자를 투명 다크 모드 구조식으로 변환하고, 발표 중 360° 회전하는 3D 단백질(`.glb`) 삽입과 덱 전체 `Batch Style` 전환을 지원합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/powerpoint/)</span> |
 
 세 앱 모두 오프라인 **[Ketcher 2D](/ko/editor/)** 편집기와 **[Mol\* 3D](/ko/editor/molstar)** 단백질 뷰어가 내장되어 있어, 삽입된 구조식이나 반응식을 더블클릭하면 레이아웃을 깨뜨리지 않고 즉시 수정할 수 있습니다.
@@ -42,7 +42,7 @@
   1. **PubChem 이름 / CAS & RCSB 메타데이터 조회:** 미등록 화합물명·CAS(`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`)를 초당 4회 스로틀링·`503`/`429` 재시도 백오프로 안전하게 조회하고 로컬 디스크에 30일간 캐시합니다. Excel에서 `Online Lookup`을 `OFF ➔ ON`으로 켜면 **해당 통합 문서의 `#N/A` 이름 조회 수식이 자동으로 재계산**되며, 동시에 열려 있는 다른 `OFF` 통합 문서는 엄격히 격리됩니다.
   2. **Mol\* 원격 3D 다운로드:** 4자리 PDB 코드(`1CRN`, `4HHB`, `6LU7` 등)로 RCSB PDB / PDBe / AlphaFold 구조를 가져옵니다 *(로컬 `.pdb`/`.cif`/`.sdf` 파일은 오프라인에서 항상 열 수 있음)*.
   3. **GitHub 업데이트 확인:** `About` 창의 **`[Check for Updates]`** 버튼으로 최신 릴리스를 확인합니다.
-* **기업 IT 영구 잠금:** 환경 변수 **`SMILES2IMG_OFFLINE=1`** 또는 Windows 그룹 정책(GPO) 레지스트리 **`HKLM\SOFTWARE\Policies\func_SMILES2IMG\OfflineOnly = 1`**(또는 `HKCU`)을 설정하면 파일에 `ON`이 저장되어 있더라도 항상 최우선 차단되며 3개 Office 앱의 리본 토글이 `OFF` 상태로 영구 잠금(`Online Lookup (Locked)`)됩니다 — 자세한 배포 방법은 [기업 오프라인 잠금 가이드](/ko/guide/enterprise-policy)를 참고하세요. 환경 변수·레지스트리·GPO·Intune 설정 방법과 적용 확인·해제 절차는 [**기업 오프라인 잠금**](/ko/guide/enterprise-policy)을 참고하세요.
+* **기업 IT 영구 잠금:** 환경 변수 **`SMILES2IMG_OFFLINE=1`** 또는 Windows 그룹 정책(GPO) 레지스트리 **`HKLM\SOFTWARE\Policies\func_SMILES2IMG\OfflineOnly = 1`**(또는 `HKCU`)을 설정하면 파일에 `ON`이 저장되어 있더라도 항상 최우선 차단되며 3개 Office 앱의 리본 토글이 `OFF` 상태로 영구 잠금(`Online Lookup (Locked)`)됩니다 — 환경 변수·레지스트리·GPO·Intune 설정 방법과 적용 확인·해제 절차는 [**기업 오프라인 잠금**](/ko/guide/enterprise-policy)을 참고하세요.
 
 ### 추가 기능이 없는 PC / Mac에서 문서 열기
 * **Word (`.docx`) & PowerPoint (`.pptx`):** 2D 구조식은 표준 고해상도 PNG 그림으로, 3D 단백질은 표준 `.glb` 3D 모델로 문서에 저장됩니다. 추가 기능이 설치되지 않은 Windows, **macOS**, 아이패드, 웹 오피스에서도 깨짐 없이 열람·인쇄·PDF 저장이 가능합니다.

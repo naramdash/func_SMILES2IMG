@@ -10,7 +10,7 @@ Install **`func_SMILES2IMG`** across Microsoft Excel, Word, and PowerPoint—**n
 <QuickInstallBox inline />
 
 ::: tip Preview Release (`v2.0.0-preview.4` — Native Clang RDKit 2026.09.3 Engine & Per-File Offline-by-Default)
-Want to try the latest preview featuring the native Clang-compiled **RDKit `2026.09.3`** descriptor/SMARTS/InChI engine, per-file Offline-by-Default (`CustomXMLParts`) privacy controls with `func_SMILES2IMG` open-file toast notices, and offline ZIP installer support? Run:
+Want to try the latest preview featuring the native Clang-compiled **RDKit `2026.09.3`** descriptor/SMARTS/InChI engine (33 strict Excel UDFs), **`Copy SVG ∨`** (`SVG` / `CDXML` / `KET`) split-button & CDXML paste, per-file Offline-by-Default (`CustomXMLParts`) privacy controls with `func_SMILES2IMG` open-file toast notices, and offline ZIP installer support? Run:
 ```powershell
 $v='v2.0.0-preview.4'; irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/dev/install.ps1 | iex
 ```
@@ -56,7 +56,7 @@ Right-click the `.xll` file ➔ **Properties** ➔ check **Unblock** ➔ click *
 
 ## 5. Updating & Uninstalling
 
-* **Upgrade to the Latest Release:** Click **`[SMILES]` ➔ `[About func_SMILES2IMG]` ➔ `[Check for Updates]`** on the ribbon, or re-run the 1-line PowerShell install command above.
+* **Upgrade to the Latest Release:** Turn **`[SMILES]` ➔ `[Online Lookup]`** `ON` and click **`[About func_SMILES2IMG]` ➔ `[Check for Updates]`** on the ribbon, or re-run the 1-line PowerShell install command above.
 * **Uninstall Cleanly (removes all files & registry entries):**
   ```powershell
   irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/uninstall.ps1 | iex

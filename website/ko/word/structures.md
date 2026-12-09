@@ -29,7 +29,7 @@
 
 <FeatureMedia id="word-ch2-quick-insert" />
 
-* **SMILES · InChI · CDXML · KET · 물질명/CAS 모두 지원:** 자주 쓰는 의약품·용매·CAS 번호(`Aspirin`, `Caffeine`, `Paracetamol`, `THF`, `50-78-2`)는 내장 사전으로 **오프라인 변환**되며, 사전에 없는 영문 물질명과 유효한 CAS 번호는 PubChem에서 1회 조회 후 **30일간 로컬 디스크(`%LOCALAPPDATA%\Smiles2Img`)**에 캐시됩니다. 체크 디지트가 틀린 CAS 번호는 네트워크 조회 없이 거부되며, 일반 물질명·모호한 짧은 문자열은 **`Paste Structure`** 실행 시 변환 전 확인 창이 표시됩니다.
+* **SMILES · InChI · CDXML · KET · 물질명/CAS 모두 지원:** 자주 쓰는 의약품·용매·CAS 번호(`Aspirin`, `Caffeine`, `Paracetamol`, `THF`, `50-78-2`)는 내장 115종 사전과 30일 로컬 디스크 캐시(`%LOCALAPPDATA%\Smiles2Img`)로 **오프라인 변환**됩니다. 문서별 **`[Online Lookup]` 기본값은 `OFF`**이므로 미등록 물질명을 붙여넣으면 원클릭 전환 안내 후 `Online Lookup`을 켜고 PubChem에서 1회 조회해 **30일간 로컬 캐시**합니다. 체크 디지트가 틀린 CAS 번호는 네트워크 조회 없이 거부되며, 일반 물질명·모호한 짧은 문자열은 **`Paste Structure`** 실행 시 변환 전 확인 창이 표시됩니다.
 * **선택 영역 즉시 치환:** 본문 문장이나 표 셀 안의 텍스트를 드래그해 누르면 원래 글자를 지우고 그 자리에 깔끔하게 구조식을 끼워 넣습니다.
 
 ### 인라인 그림(`InlineShape`) vs. 부동 그림(`Shape`)

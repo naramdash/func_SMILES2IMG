@@ -39,7 +39,7 @@
 
 ## 2. Hit-to-Lead SAR 선별 {#sar-triage}
 
-수백 행의 유도체 시트를 고정 쿼리 셀(`$B$2`) 하나에 연결하면, 찾을 SMARTS 패턴을 바꿨을 때 부분구조 통과 여부, 골격 컬러 강조, LogP 기준 선별 등급이 동시에 갱신됩니다.
+수백 행의 유도체 시트를 고정 쿼리 셀(`$B$2`) 하나에 연결하면, 찾을 SMARTS 패턴을 바꿨을 때 부분구조 통과 여부, 골격 컬러 강조, MW·LogP 기준 선별 등급이 동시에 갱신됩니다.
 
 <FeatureMedia id="excel-sar-screening" />
 
@@ -51,8 +51,8 @@
   title="동적 쿼리 SAR 선별 시트"
   :columns='["대상 SMILES", "쿼리 ($B$2)", "포함 여부", "하이라이트 2D", "선별 등급"]'
   :rows='[
-    { cells: ["CC(=O)Oc1ccccc1C(=O)O", "c1ccncc1", "=SMILES.MATCH(A2, $B$2)", "=SMILES2IMG(A2, \"\", \"hl:\"&$B$2)", "=IF(AND(SMILES2LOGP(A2)<=4.0, SMILES.MATCH(A2, $B$2)), \"Priority\", \"Monitor\")"], desc: "아스피린 vs. 피리딘 쿼리", out: "Monitor" },
-    { cells: ["CN1CCCC1c2cccnc2", "", "=SMILES.MATCH(A3, $B$2)", "=SMILES2IMG(A3, \"\", \"hl:\"&$B$2)", "=IF(AND(SMILES2LOGP(A3)<=4.0, SMILES.MATCH(A3, $B$2)), \"Priority\", \"Monitor\")"], desc: "니코틴 — $B$2 피리딘 포함", out: "Priority" }
+    { cells: ["CC(=O)Oc1ccccc1C(=O)O", "c1ccncc1", "=SMILES.MATCH(A2, $B$2)", "=SMILES2IMG(A2, \"\", \"hl:\"&$B$2)", "=IF(AND(SMILES2MW(A2)<=500, SMILES2LOGP(A2)<=4, SMILES.MATCH(A2, $B$2)), \"Priority\", \"Monitor\")"], desc: "아스피린 vs. 피리딘 쿼리", out: "Monitor" },
+    { cells: ["CN1CCCC1c2cccnc2", "", "=SMILES.MATCH(A3, $B$2)", "=SMILES2IMG(A3, \"\", \"hl:\"&$B$2)", "=IF(AND(SMILES2MW(A3)<=500, SMILES2LOGP(A3)<=4, SMILES.MATCH(A3, $B$2)), \"Priority\", \"Monitor\")"], desc: "니코틴 — $B$2 피리딘 포함", out: "Priority" }
   ]'
 />
 

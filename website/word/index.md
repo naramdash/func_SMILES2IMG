@@ -11,13 +11,13 @@ Fix a methyl group or swap a catalyst inside a multi-row table by **double-click
 
 <FeatureMedia id="word-ch3-compound-table" />
 
-### 2. ACS Monochrome Batch Styling & Illustrator Vector `SVG`
-Switch colored draft figures across an entire `.docx` (or a highlighted table) to black-and-white line art via **`[Batch Style]`**, or copy vector `SVG` into Adobe Illustrator for TOC graphics.
+### 2. ACS Monochrome Batch Styling & Vector `SVG` / `CDXML` / `KET`
+Switch colored draft figures across an entire `.docx` (or a highlighted table) to black-and-white line art via **`[Batch Style]`**, or use **`[Copy SVG ∨]`** to copy vector `SVG` for Adobe Illustrator TOC graphics, ChemDraw `CDXML`, or lossless `KET`.
 
 <FeatureMedia id="word-ch6-publication-finish" />
 
 ### 3. Calculated HRMS / Formula Copy & 3D Protein Figures (`Mol*`)
-Copy Chemical Formula, Molecular Weight, Monoisotopic Exact Mass (`Da`), LogP, and TPSA straight from any structure into your Experimental section, or enter a 4-character PDB ID (`1CRN`, `6LU7`) to insert a 3D protein figure.
+Copy Chemical Formula, Molecular Weight, Monoisotopic Exact Mass (`Da`), LogP, and TPSA straight from any structure into your Experimental section, or open local `.pdb`/`.cif` files offline (or fetch 4-character PDB IDs like `1CRN` / `6LU7` with `Online Lookup: ON`) to insert a 3D protein figure.
 
 <FeatureMedia id="word-ch5-edit-and-molstar" />
 
@@ -29,7 +29,7 @@ Copy Chemical Formula, Molecular Weight, Monoisotopic Exact Mass (`Da`), LogP, a
 | **Switching color figures to ACS B&W** | Re-export and replace every file one by one | **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** |
 | **Entering Formula, MW & HRMS Exact Mass** | Look up or calculate manually in another window | **`[Molecule Info]` copies 12 descriptors & Exact Mass** |
 | **Sharing `.docx` with Mac co-authors & reviewers** | Proprietary OLE objects can break or fail to edit on macOS | **Standard high-DPI PNG + `.glb` embedded—readable on Mac, Web & PDF** |
-| **Adding a 3D protein binding-site figure** | Launch PyMOL / ChimeraX, render PNG, crop and re-import manually | **`[3D Structure (Mol*)]` fetches PDB by ID & preserves camera angle on re-edit** |
+| **Adding a 3D protein binding-site figure** | Launch PyMOL / ChimeraX, render PNG, crop and re-import manually | **`[3D Structure (Mol*)]` opens local PDBs offline or fetches PDB IDs & preserves camera angle on re-edit** |
 
 ## Architecture & Compatibility
 

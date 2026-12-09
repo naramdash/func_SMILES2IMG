@@ -31,7 +31,7 @@ Microsoft Excel에서 **`func_SMILES2IMG`** 를 사용하면 셀 수식으로 2D
 | :--- | :--- | :--- |
 | **셀 수식 입력** | `=SMILES2IMG(B2)`, `=NAME2IMG(A2)`, `=SMILES2MW(B2)` | 대량 행 일괄 렌더링 및 정렬·필터 자동 연동 |
 | **상단 `[SMILES]` 리본** | **`[Insert / Edit]`**, **`[Paste Structure]`**, **`[3D Structure (Mol*)]`** | 분자·반응식 직접 그리기, 클립보드 구조 변환, 3D 단백질 삽입 |
-| **마우스 조작** | 구조식 셀 **더블클릭** (제자리 편집) / **우클릭** ➔ `Chemical Structure` | 구조 수정, 벡터 SVG 복사, `Molecule Info` 물성 확인 |
+| **마우스 조작** | 구조식 셀 **더블클릭** (제자리 편집) / **우클릭** ➔ `Chemical Structure` | 구조 수정, 벡터 SVG·CDXML·KET 복사, `Molecule Info` 물성 확인 |
 
 ::: info Microsoft 365 / Excel 2024+ vs. Excel 2016~2021 (`.FLOAT`)
 * **Microsoft 365 / Excel 2024 이상:** `=SMILES2IMG(B2)`, `=NAME2IMG(A2)`, `=INCHI2IMG(C2)`로 정렬·필터와 연동되는 네이티브 **인셀 이미지**를 생성합니다.

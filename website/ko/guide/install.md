@@ -10,7 +10,7 @@
 <QuickInstallBox inline />
 
 ::: tip 프리뷰 릴리스 (`v2.0.0-preview.4` — 네이티브 Clang RDKit 2026.09.3 엔진 & 파일 단위 기본 오프라인 보안)
-네이티브 Clang 빌드 **RDKit `2026.09.3`** 물성·SMARTS·InChI 계산 엔진, 파일 단위 기본 오프라인 보안(`Online Lookup: OFF`, `CustomXMLParts` 저장 + `func_SMILES2IMG` 열기 토스트 알림), 오프라인 ZIP 설치 개선이 반영된 최신 프리뷰를 바로 설치하려면 아래 명령어를 실행하세요:
+네이티브 Clang 빌드 **RDKit `2026.09.3`** 물성·SMARTS·InChI 계산 엔진(엄격한 33종 Excel 함수), **`Copy SVG ∨`**(`SVG` · `CDXML` · `KET`) 분할 버튼 및 CDXML 붙여넣기, 파일 단위 기본 오프라인 보안(`Online Lookup: OFF`, `CustomXMLParts` 저장 + `func_SMILES2IMG` 열기 토스트 알림), 오프라인 ZIP 설치 개선이 반영된 최신 프리뷰를 바로 설치하려면 아래 명령어를 실행하세요:
 ```powershell
 $v='v2.0.0-preview.4'; irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/dev/install.ps1 | iex
 ```
@@ -56,7 +56,7 @@ Windows 11의 **스마트 앱 컨트롤**이 강제 켜짐 상태면 서명되�
 
 ## 5. 업데이트 및 깔끔한 제거
 
-* **최신 버전으로 업데이트:** 리본 **`[SMILES]` ➔ `[About func_SMILES2IMG]` ➔ `[Check for Updates]`** 버튼을 누르거나, 상단 설치 명령어를 다시 실행하세요.
+* **최신 버전으로 업데이트:** 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 `ON`으로 켠 뒤 **`[About func_SMILES2IMG]` ➔ `[Check for Updates]`** 버튼을 누르거나, 상단 설치 명령어를 다시 실행하세요.
 * **완전 제거 (파일 및 레지스트리 항목 모두 정리):**
   ```powershell
   irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/uninstall.ps1 | iex

@@ -8,7 +8,7 @@ Turn any PowerPoint slide into an interactive 3D structural biology showcase: fe
 
 1. Place yourself on the target slide.
    ::: tip Power Tip: Preload a PDB Code From a Selected TextBox
-   If a slide TextBox already displays a 4-character PDB ID like `1CRN` or `6LU7` (or a local `.pdb`/`.cif` path), select it **before** clicking **`[3D Structure (Mol*)]`**—Mol\* loads that entry automatically on startup.
+   If a slide TextBox already displays a local `.pdb`/`.cif` path—or a 4-character PDB ID like `1CRN` or `6LU7` (when **`[SMILES]` ➔ `[Online Lookup]`** is **`ON`**)—select it **before** clicking **`[3D Structure (Mol*)]`** so Mol\* loads that entry automatically on startup.
    :::
 2. Click **`[SMILES]` ➔ `[3D Structure (Mol*)]`** on the PowerPoint ribbon (or right-click ➔ **`Chemical Structure` ➔ `3D Structure (Mol*)...`**).
 3. Click **`Open File...`** to load local `.pdb`, `.cif`, `.bcif`, `.ent`, `.mol`, `.sdf`, `.molj`, or `.molx` structures offline *(default `Online Lookup: OFF`)*—or toggle **`[SMILES]` ➔ `[Online Lookup]`** **`ON`** to enter a 4-character PDB ID (`1CRN`, `4HHB`, `6LU7`, `1BNA`) and click **`Fetch`**.

@@ -313,7 +313,7 @@ export default defineConfig({
         },
         footer: {
           message: 'Released under the MIT License.',
-          copyright: 'Copyright © 2026 KimJuho. Powered by EPAM Indigo, Ketcher & Mol*.'
+          copyright: 'Copyright © 2026 KimJuho. Powered by RDKit, EPAM Indigo, Ketcher & Mol*.'
         }
       }
     },
@@ -567,7 +567,7 @@ export default defineConfig({
         },
         footer: {
           message: 'MIT 라이선스에 따라 제공됩니다.',
-          copyright: 'Copyright © 2026 KimJuho. Powered by EPAM Indigo, Ketcher & Mol*.'
+          copyright: 'Copyright © 2026 KimJuho. Powered by RDKit, EPAM Indigo, Ketcher & Mol*.'
         }
       }
     }

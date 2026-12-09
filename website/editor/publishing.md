@@ -9,7 +9,7 @@ next:
 
 # ACS Journal B&W Batch Style, Vector SVG & Property Table Export
 
-Convert chemical structures in an Excel sheet, Word manuscript, or PowerPoint deck into **ACS Black & White** or **Dark Mode** with Batch Style, and copy lossless **SVG vectors** directly into Adobe Illustrator.
+Convert chemical structures in an Excel sheet, Word manuscript, or PowerPoint deck into **ACS Black & White** or **Dark Mode** with Batch Style, copy lossless **SVG vectors, ChemDraw CDXML, or Ketcher KET**, and export 12-column property tables.
 
 ## 1. 🎨 Restyle Your Entire Document (`Batch Style`)
 
@@ -23,7 +23,7 @@ When submitting a paper to a print journal or switching a presentation to a dark
 | **⬛ `Dark Mode (White Ink)`** | Transparent BG + crisp white ink | Dark-themed conference slide decks | `=SMILES2IMG(A2, "trans", "white")` |
 
 ### How Scope Works in Each App
-* **📗 Excel:** Converts all chemical formulas in your highlighted cell range—or across the **entire active worksheet** if only a single cell is selected (losslessly preserving `hl:`, `num`, `stereo`, rotations, and dynamic cell expressions).
+* **📗 Excel:** Converts all chemical formulas in your highlighted cell range—or across the **entire active worksheet** if only a single cell is selected (losslessly preserving `hl:`, `align:`, `thin`/`bold`/`hd`/`compact`, `num`, `stereo`, rotations, and dynamic cell expressions).
 * **📘 Word:** Converts structures within your highlighted text/table selection—or across the **entire Word document** if nothing is highlighted.
 * **📙 PowerPoint:** Converts your selected slide shapes—or every chemical structure across the **entire presentation** if no shape is selected.
 
@@ -59,7 +59,7 @@ Click the top face of **`[SMILES] ➔ [Copy SVG ∨]`** (or right-click ➔ **`C
 7. **Standard Identifiers:** Canonical SMILES, IUPAC InChI, and 27-character InChIKey
 
 ::: tip Reliable Guardrails for Queries & Unavailable Descriptors
-For query / R-group (`*`, `[R1]`) structures, multi-component reaction schemes, or molecules whose LogP/TPSA cannot be parameterized, `Molecule Info` displays `—` (and leaves the corresponding column empty in 12-column TSV exports) rather than printing misleading `0.00` values.
+For query / R-group (`*`, `[R1]`) structures, multi-component reaction schemes, or transition-metal / organometallic complexes whose Crippen LogP or Ertl TPSA cannot be parameterized, `Molecule Info` displays `—` (and leaves the corresponding column empty in 12-column TSV exports) rather than printing misleading `0.00` values.
 :::
 
 ### 📋 5 Copy Formats Tailored to Where You're Pasting

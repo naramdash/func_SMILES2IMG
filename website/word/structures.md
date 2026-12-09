@@ -29,7 +29,7 @@ You do not have to insert first and double-click later. Whenever a chemical name
 
 <FeatureMedia id="word-ch2-quick-insert" />
 
-* **Supports SMILES, InChI, CDXML, KET, Names & CAS:** Common drugs, solvents, and bioactives (`Aspirin`, `Caffeine`, `Paracetamol`, `THF`, `50-78-2`) resolve offline from the built-in dictionary; unknown names and valid CAS numbers resolve via PubChem and cache locally on disk for **30 days** (`%LOCALAPPDATA%\Smiles2Img`). Invalid CAS check digits are rejected locally, and compound names or ambiguous short English words show a confirmation dialog on **`[Paste Structure]`**.
+* **Supports SMILES, InChI, CDXML, KET, Names & CAS:** Common drugs, solvents, and bioactives (`Aspirin`, `Caffeine`, `Paracetamol`, `THF`, `50-78-2`) resolve offline from the built-in 115-compound catalog and 30-day local cache (`%LOCALAPPDATA%\Smiles2Img`). Because **`[Online Lookup]` defaults to `OFF`** per document, pasting an unlisted compound name offers a 1-click prompt to enable `Online Lookup` before querying PubChem (then caches locally for **30 days**). Invalid CAS check digits are rejected locally, and compound names or ambiguous short English words show a confirmation dialog on **`[Paste Structure]`**.
 * **Replaces Highlighted Text In-Place:** Highlighting `Aspirin` or a SMILES string in prose or a table cell and clicking **`[Paste Structure]`** swaps the text directly for the rendered structure.
 
 ### Inline vs. Floating Pictures in Word

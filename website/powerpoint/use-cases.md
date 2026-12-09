@@ -19,7 +19,7 @@ Replace flat PyMOL screenshots and codec-risky MP4 videos with transparent dark-
 <FeatureMedia id="powerpoint-slide-molstar-3d" />
 
 1. **Apply Dark Mode Across the Deck:** Insert 2D molecules or schemes, click empty slide canvas, and run **`[SMILES]` ➔ `[Batch Style]` ➔ `[Dark Mode (White Ink)]`**.
-2. **Embed a Native 3D `.glb` Protein:** Click **`[SMILES]` ➔ `[3D Structure (Mol*)]`**, fetch a PDB ID (`1CRN`, `6LU7`) or open a local `.pdb`/`.cif` file, style the binding pocket, and insert as **`3D Model (GLB)`**.
+2. **Embed a Native 3D `.glb` Protein:** Click **`[SMILES]` ➔ `[3D Structure (Mol*)]`**, open a local `.pdb`/`.cif` file offline—or toggle **`[Online Lookup]`** **`ON`** to fetch a public PDB ID (`1CRN`, `6LU7`)—style the binding pocket, and insert as **`3D Model (GLB)`**.
 3. **Animate Motion Natively in PowerPoint:**
    - **Continuous Spin (`Animations`):** Select the `.glb` protein and apply **`Turntable`** (smooth 360° spin), **`Swing`** (gentle front rock preserving pocket view), or **`Arrive`**.
    - **Pocket Fly-In (`Transitions ➔ Morph`):** Duplicate the slide, rotate and zoom the `.glb` model on Slide B tightly onto the binding pocket, and enable **Morph** to animate the camera smoothly between slides.
@@ -50,7 +50,7 @@ Avoid jagged bitmaps when printing **90 × 120 cm A0 conference posters** at 300
 
 <FeatureMedia id="powerpoint-slide-batch-style" />
 
-1. **Paste Scalable Vector `SVG`:** Select any 2D molecule or reaction scheme (or highlight SMILES/name text inside a TextBox), click **`[SMILES]` ➔ `[Copy SVG]`**, and press <kbd>Ctrl</kbd> + <kbd>V</kbd> onto your PowerPoint A0 poster (Office 2019+/365) or into **Adobe Illustrator / Inkscape**.
+1. **Paste Scalable Vector `SVG`:** Select any 2D molecule or reaction scheme (or highlight SMILES/name text inside a TextBox), click the top of **`[SMILES]` ➔ `[Copy SVG ∨]`**, and press <kbd>Ctrl</kbd> + <kbd>V</kbd> onto your PowerPoint A0 poster (Office 2019+/365) or into **Adobe Illustrator / Inkscape**.
 2. **Export Monochrome Handouts:** Save a copy of your dark deck, click empty canvas so nothing is selected, and run **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W (ACS Monochrome)]`** before exporting to PDF.
 
 * **Next:** [**4. A0 Posters (SVG), Q&A, Podium Sharing**](/powerpoint/publishing-qa) · [**2. Dark Mode, Cards, Deck Restyle**](/powerpoint/dark-mode) · Playbook **Slides 7 & 8**
@@ -82,7 +82,7 @@ Reveal multi-step reaction mechanisms stage by stage on click or recolor key rea
 <FeatureMedia id="powerpoint-slide-svg-animation" />
 
 1. **Finalize Chemistry First:** Finish all bonds, arrows, and labels in **Ketcher 2D**, then select the slide shape (or highlight a SMILES string).
-2. **Paste as SVG Graphic:** Click **`[SMILES]` ➔ `[Copy SVG]`** and press <kbd>Ctrl</kbd> + <kbd>V</kbd> onto the slide.
+2. **Paste as SVG Graphic:** Click the top of **`[SMILES]` ➔ `[Copy SVG ∨]`** and press <kbd>Ctrl</kbd> + <kbd>V</kbd> onto the slide.
 3. **Convert SVG Into Native Shapes:** Right-click the pasted SVG ➔ **Group ➔ Ungroup** (or **Graphics Format ➔ Convert to Shape**) to split every bond line, arrow, and atom letter into individual vector objects.
 4. **Recolor & Animate Stages:** Color key bonds or leaving groups using **Shape Outline / Fill**, re-group (<kbd>Ctrl</kbd> + <kbd>G</kbd>) Reactants, Arrow/Reagents, and Product separately, and apply **Appear** or **Wipe (From Left)** animations in sequence.
 

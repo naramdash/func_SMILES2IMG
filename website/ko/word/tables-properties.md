@@ -18,7 +18,7 @@ Word 기본 표 설정에서는 구조식을 넣을 때 열이 찌그러지거�
 
 ## 2. `Molecule Info`로 표 · Experimental Section 오타 없이 채우기
 
-Word의 구조식 그림을 선택하거나—**본문에 적힌 SMILES/화합물명 텍스트만 드래그한 상태에서**—상단 **`[SMILES]` ➔ `[Molecule Info]`** (또는 우클릭 ➔ **`Chemical Structure` ➔ `Copy Molecule Info`**)를 클릭하면 로컬에서 즉시 계산된 12종 물성 지표를 원하는 서식으로 복사할 수 있습니다:
+Word의 구조식 그림을 선택하거나—**본문에 적힌 SMILES/화합물명 텍스트만 드래그한 상태에서**—상단 **`[SMILES]` ➔ `[Molecule Info]`** (또는 우클릭 ➔ **`Chemical Structure` ➔ `Copy Molecule Info`**)를 클릭하면 네이티브 RDKit `2026.09.3` 엔진이 SMILES 외부 전송 없이 로컬에서 즉시 계산한 12종 물성 지표를 원하는 서식으로 복사할 수 있습니다(미등록 물질명은 `Online Lookup: ON`일 때 창 내부 **`[Lookup Name on PubChem]`** 버튼으로 명시 조회 가능):
 
 <FeatureMedia id="common-molecule-info" />
 
@@ -29,8 +29,8 @@ Word의 구조식 그림을 선택하거나—**본문에 적힌 SMILES/화합�
 | **Experimental Section · HRMS 기재** | **`Copy Chemical Formula`** / **`Copy Molecular Weight (MW)`** / **`Detailed Molecule Info Window...`** | Hill 화학식(`C9H8O4`), 평균 분자량(`180.16`), HRMS 대조용 단일동위원소 정밀질량(`180.0423 Da`) 개별 복사 |
 | **Supporting Information (SI) 요약 목록** | **`Copy as Multi-Line List`** | 물질명, IUPAC명, 물성·3D 지표, SMILES, InChI, InChIKey가 정리된 줄바꿈 목록 복사 |
 
-::: tip 숨은 꿀팁: 그림을 넣지 않고 텍스트에서도 바로 물성·SVG 추출
-구조식 그림을 아직 삽입하지 않았더라도 본문의 SMILES 문자열이나 물질명(`Ibuprofen`)을 드래그한 상태에서 **`[Molecule Info]`** 또는 **`[Copy SVG]`** 를 실행하면 즉시 계산·복사됩니다.
+::: tip 숨은 꿀팁: 그림을 넣지 않고 텍스트에서도 바로 물성 · SVG · CDXML 추출
+구조식 그림을 아직 삽입하지 않았더라도 본문의 SMILES 문자열이나 물질명(`Ibuprofen`)을 드래그한 상태에서 **`[Molecule Info]`** 또는 **`[Copy SVG ∨]`**(`SVG` · `CDXML` · `KET`)를 실행하면 즉시 계산·복사됩니다.
 :::
 
 ## 3. Excel SAR 시트와 연동해 표 만들기

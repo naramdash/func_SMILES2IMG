@@ -130,8 +130,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/word-06.webp',
-        captionEn: 'Page 6 of 6 · Ch. 5 ACS B&W Batch Style, Vector SVG & Troubleshooting',
-        captionKo: '6 / 6쪽 · 5장 학술지 흑백 일괄 변환(Batch Style), 벡터 SVG 및 문제 해결'
+        captionEn: 'Page 6 of 6 · Ch. 5 ACS B&W Batch Style, Vector SVG / CDXML & Troubleshooting',
+        captionKo: '6 / 6쪽 · 5장 학술지 흑백 일괄 변환(Batch Style), 벡터 SVG·CDXML 및 문제 해결'
       }
     ]
   },
@@ -183,8 +183,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/ppt-08.webp',
-        captionEn: 'Slide 8 · Sharing Decks, A0 Poster Vector SVG & Troubleshooting',
-        captionKo: '슬라이드 8 · macOS/발표장 공유, A0 포스터 벡터 SVG 및 문제 해결'
+        captionEn: 'Slide 8 · Sharing Decks, A0 Poster Vector SVG / CDXML & Troubleshooting',
+        captionKo: '슬라이드 8 · macOS/발표장 공유, A0 포스터 벡터 SVG·CDXML 및 문제 해결'
       }
     ]
   }

@@ -59,4 +59,4 @@ next:
 ## 🚀 다음 단계로 이어서 보기
 
 - [**Mol\* 3D 단백질 · 결정 뷰어**](/ko/editor/molstar) — PDB 코드(예: 1CRN, 6LU7)로 3D 단백질 리본 및 리간드 결합 포켓 캡처하기
-- [**출판 스타일 · SVG · 물성 복사**](/ko/editor/publishing) — 그린 분자나 반응식을 논문용 흑백으로 바꾸거나 Illustrator용 SVG 벡터로 복사하기
+- [**출판 스타일 · SVG · 물성 복사**](/ko/editor/publishing) — 그린 분자나 반응식을 논문용 흑백으로 바꾸거나 `[Copy SVG ∨]`로 SVG · CDXML · KET 복사하기

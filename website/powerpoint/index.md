@@ -12,7 +12,7 @@ Move dark conference slides into a bright lab-meeting template or prepare monoch
 <FeatureMedia id="powerpoint-slide-batch-style" />
 
 ### 2. Interactive 360° Protein Rotation & Morph Zoom-In (`Mol*`)
-Insert a 4-character PDB ID (`1CRN`, `6LU7`) or local `.pdb`/`.cif` file onto a slide as a native **3D `.glb` model**—rotate binding pockets with the mouse during talks, or animate smooth camera zoom-ins using PowerPoint **Morph** without external video exports.
+Insert a local `.pdb`/`.cif` file offline (or fetch a 4-character PDB ID like `1CRN` / `6LU7` with `Online Lookup: ON`) onto a slide as a native **3D `.glb` model**—rotate binding pockets with the mouse during talks, or animate smooth camera zoom-ins using PowerPoint **Morph** without external video exports.
 
 <FeatureMedia id="powerpoint-slide-molstar-3d" />
 
@@ -29,7 +29,7 @@ Select a TextBox containing a SMILES string or chemical name (`Aspirin`, `Parace
 | **Changing slide template theme** | Re-export and realign PNGs slide by slide | **Clear selection and run `[Batch Style]` across the deck** |
 | **Showing a 3D protein binding pocket** | Multiple static PyMOL angles or pre-recorded MP4s | **Native `3D Model (GLB)` rotatable in Slide Show + Morph zoom-in** |
 | **Presenting on a podium PC or macOS** | Proprietary OLE objects or missing fonts | **Standard PNG + `.glb` embedded—works without installing the add-in** |
-| **Printing large A0 conference posters** | Bitmaps pixelate when scaled up | **`[Copy SVG]` copies scalable vector paths** |
+| **Printing large A0 conference posters** | Bitmaps pixelate when scaled up | **`[Copy SVG ∨]` copies scalable vector paths (plus CDXML / KET)** |
 
 ## Podium & Lab Compatibility
 

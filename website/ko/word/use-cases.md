@@ -62,7 +62,7 @@
 
 <FeatureMedia id="word-ch5-edit-and-molstar" />
 
-1. **본문 PDB 코드 바로 열기:** 원고의 `1CRN`·`6LU7` 글자를 드래그 선택하고 **`[SMILES]` ➔ `[3D Structure (Mol*)]`** 를 클릭하거나 **`Open File...`** 로 사내 `.pdb`/`.cif`/`.sdf` 파일을 오프라인으로 엽니다.
+1. **오프라인 로컬 파일 또는 PDB 코드 바로 열기:** **`[SMILES]` ➔ `[3D Structure (Mol*)]`**에서 **`Open File...`**로 사내 `.pdb`/`.cif`/`.sdf` 파일을 완전 오프라인으로 열거나, **`[Online Lookup]`**을 **`ON`**으로 켠 뒤 원고의 `1CRN`·`6LU7` 코드를 드래그해 바로 불러옵니다.
 2. **목적별 포맷 선택:** 투고·PDF 제출본은 **`2D Picture`** (`BG: White` / `Transparent`), 사내 전자 보고서(Word 2019+/365)는 문서 안에서 360° 돌려볼 수 있는 **`3D Model (GLB)`** 를 선택합니다.
 3. **카메라 각도 유지 재편집:** 삽입된 그림을 **더블클릭**하면 `CustomXMLParts`에 저장된 카메라 각도와 배색 그대로 Mol\*이 다시 열립니다.
 

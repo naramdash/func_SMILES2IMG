@@ -19,7 +19,7 @@
 <FeatureMedia id="powerpoint-slide-molstar-3d" />
 
 1. **덱 전체 다크 모드 통일:** 구조식을 넣은 뒤 빈 슬라이드 배경을 클릭하고 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Dark Mode (White Ink)]`** 를 실행합니다.
-2. **네이티브 3D `.glb` 단백질 삽입:** **`[SMILES]` ➔ `[3D Structure (Mol*)]`** 에서 PDB ID(`1CRN`, `6LU7`) 또는 로컬 `.pdb`/`.cif` 파일을 불러와 **`3D Model (GLB)`** 로 삽입합니다.
+2. **네이티브 3D `.glb` 단백질 삽입:** **`[SMILES]` ➔ `[3D Structure (Mol*)]`** 에서 로컬 `.pdb`/`.cif` 파일을 오프라인으로 열거나, **`[Online Lookup]`**을 **`ON`**으로 켠 뒤 공개 PDB ID(`1CRN`, `6LU7`)를 불러와 **`3D Model (GLB)`** 로 삽입합니다.
 3. **PowerPoint 자체 3D 애니메이션 적용:**
    - **한 슬라이드 내 3D 모션 (`애니메이션`):** `.glb` 모델을 선택해 **`회전판(Turntable)`** (360° 자전), **`스윙(Swing)`** (결합 포켓 중심 좌우 흔들기), **`도착(Arrive)`** 효과를 줍니다.
    - **슬라이드 전환 줌인 (`전환 ➔ 모핑`):** 슬라이드를 복제해 두 번째 장의 `.glb` 모델을 활성 부위 포켓에 바짝 줌인하고 **모핑(Morph)** 을 켜면 카메라가 부드럽게 날아 들어갑니다.
@@ -50,7 +50,7 @@
 
 <FeatureMedia id="powerpoint-slide-batch-style" />
 
-1. **A0 캔버스에 벡터 `SVG` 복사:** 2D 구조식이나 반응식(또는 텍스트 상자의 SMILES·화합물명 문자열)을 선택하고 **`[SMILES]` ➔ `[Copy SVG]`** 를 누른 뒤, 대형 PowerPoint 포스터(Office 2019+/365) 또는 **Adobe Illustrator / Inkscape**에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣습니다.
+1. **A0 캔버스에 벡터 `SVG` 복사:** 2D 구조식이나 반응식(또는 텍스트 상자의 SMILES·화합물명 문자열)을 선택하고 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭한 뒤, 대형 PowerPoint 포스터(Office 2019+/365) 또는 **Adobe Illustrator / Inkscape**에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣습니다.
 2. **흑백 PDF 유인물 변환:** 다크 모드 발표 파일 사본을 열어 아무 도형도 선택하지 않은 채 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W (ACS Monochrome)]`** 를 실행한 뒤 PDF로 내보냅니다.
 
 * **관련 가이드:** [**4. A0 포스터(SVG) · Q&A · 발표장 공유**](/ko/powerpoint/publishing-qa) · [**2. 다크 모드 · 후보 카드 · 덱 테마 전환**](/ko/powerpoint/dark-mode) · Playbook **Slide 7 & 8**
@@ -82,7 +82,7 @@ Word 논문이나 Excel 시트에 이미 만들어 둔 `KET` 반응식을 다시
 <FeatureMedia id="powerpoint-slide-svg-animation" />
 
 1. **먼저 화학 구조 완성:** **Ketcher 2D**에서 반응식과 촉매 주석을 최종 수정한 뒤 도형(또는 SMILES 텍스트)을 선택합니다.
-2. **네이티브 SVG 붙여넣기:** **`[SMILES]` ➔ `[Copy SVG]`** 클릭 후 슬라이드에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣습니다.
+2. **네이티브 SVG 붙여넣기:** **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단 클릭 후 슬라이드에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣습니다.
 3. **개별 PowerPoint 도형 분해:** 붙여넣은 SVG 그래픽을 **우클릭 ➔ 그룹 ➔ 그룹 해제** (또는 **그래픽 서식 ➔ 도형으로 변환**)하면 모든 결합선·화살표·원자 문자가 독립된 벡터 도형으로 분리됩니다.
 4. **강조 채색 & 순차 애니메이션:** 반응 부위 결합선 색을 바꾸고 1·2·3단계 요소를 각각 다시 그룹(<kbd>Ctrl</kbd> + <kbd>G</kbd>)으로 묶은 뒤 **나타내기** / **닦아내기(왼쪽에서)** 애니메이션을 순서대로 지정하세요.
 
