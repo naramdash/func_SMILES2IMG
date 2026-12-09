@@ -6,7 +6,7 @@
 
 ## 1. 아키텍처 공통화 원칙
 
-- **WebView2 폼**: `KetcherForm`과 `MolstarForm`의 DPI 창 크기 조정, WebView2 초기화/락 폴백, 뷰포트 PNG 캡처, JS 이스케이프는 [EmbeddedAssetExtractor.cs](../office-addin/src/Smiles2Img.Core/Editors/EmbeddedAssetExtractor.cs)의 `WebView2HostHelper`를 사용합니다.
+- **WebView2 폼**: `KetcherForm`과 `MolstarForm`의 DPI 창 크기 조정, WebView2 초기화/락 폴백, 뷰포트 PNG 캡처, JS 이스케이프는 [EmbeddedAssetExtractor.cs](../office-addin/Smiles2Img.Core/Editors/EmbeddedAssetExtractor.cs)의 `WebView2HostHelper`를 사용합니다.
 - **크로스 호스트 액션 / 세션**: Excel, Word, PowerPoint의 클립보드·SVG·CDXML·물성 복사·Mol\* 메타데이터 영속화는 `MoleculeActionHelper` 및 `MolstarSessionManager.BuildAndPersistMetadata`를 공통 호출합니다.
 - **Word / PowerPoint 구조 관리자**: 2D 로직(`.cs`)과 3D Mol\* 로직(`.Molstar.cs`)을 `partial class`로 분리해 유지합니다.
 

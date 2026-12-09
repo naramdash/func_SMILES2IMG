@@ -30,7 +30,7 @@ jobs:
       - name: Run Unit Test Suite
         shell: pwsh
         run: |
-          ./office-addin/tests/Smiles2Img.Tests/bin/Release/net48/Smiles2Img.Tests.exe
+          ./office-addin/Smiles2Img.Tests/bin/Release/net48/Smiles2Img.Tests.exe
 
       - name: Package Release Archives
         shell: pwsh

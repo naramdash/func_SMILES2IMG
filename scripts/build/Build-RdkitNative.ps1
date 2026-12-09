@@ -206,7 +206,7 @@ if errorlevel 1 exit /b 1
         throw "Expected output DLL not found: $builtDll"
     }
 
-    $destDir = Join-Path $repoRoot "office-addin\src\Smiles2Img.Core\runtimes\win-$targetArch\native"
+    $destDir = Join-Path $repoRoot "office-addin\Smiles2Img.Core\runtimes\win-$targetArch\native"
     New-Item -ItemType Directory -Force -Path $destDir | Out-Null
     $destDll = Join-Path $destDir "smiles2img_rdkit.dll"
     Copy-Item -Path $builtDll -Destination $destDll -Force

@@ -40,7 +40,7 @@ foreach ($arch in @('x86', 'x64')) {
 
     $wordDir = Join-Path $distArch "Word"
     $pptDir  = Join-Path $distArch "PowerPoint"
-    $excelDir = Join-Path $repoRoot "office-addin\src\Smiles2Img.Excel\bin\Release\net48"
+    $excelDir = Join-Path $repoRoot "office-addin\Smiles2Img.Excel\bin\Release\net48"
     $xllName = if ($arch -eq 'x64') { "Smiles2Img-AddIn64.xll" } else { "Smiles2Img-AddIn.xll" }
     $dnaName = if ($arch -eq 'x64') { "Smiles2Img-AddIn64.dna" } else { "Smiles2Img-AddIn.dna" }
     $packedXllName = if ($arch -eq 'x64') { "Smiles2Img-AddIn64-packed.xll" } else { "Smiles2Img-AddIn-packed.xll" }

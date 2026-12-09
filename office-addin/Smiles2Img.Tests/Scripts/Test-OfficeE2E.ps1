@@ -120,7 +120,7 @@ foreach ($sub in @("Word", "PowerPoint")) {
         }
     }
 }
-$excelOutDir = Join-Path $addinRoot "src\Smiles2Img.Excel\bin\Release\net48"
+$excelOutDir = Join-Path $addinRoot "Smiles2Img.Excel\bin\Release\net48"
 if (Test-Path $excelOutDir) {
     foreach ($f in @("Smiles2Img.dll", "Smiles2Img-AddIn64.xll", "Smiles2Img-AddIn64.dna", "ExcelDna.IntelliSense.dll", "System.Drawing.Common.dll", "Indigo.Net.dll")) {
         $srcFile = Join-Path $excelOutDir $f
@@ -148,7 +148,7 @@ foreach ($entry in @(
 }
 
 [System.Reflection.Assembly]::LoadFrom($coreDll) | Out-Null
-$excelDll = Join-Path $addinRoot "src\Smiles2Img.Excel\bin\Release\net48\Smiles2Img.dll"
+$excelDll = Join-Path $addinRoot "Smiles2Img.Excel\bin\Release\net48\Smiles2Img.dll"
 if (-not (Test-Path $excelDll)) { throw "Excel assembly not found at $excelDll" }
 [System.Reflection.Assembly]::LoadFrom($excelDll) | Out-Null
 [Smiles2Img.Rendering.NativeIndigo]::Initialize((Split-Path -Parent $coreDll))

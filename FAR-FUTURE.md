@@ -138,7 +138,7 @@
 두 엔진을 함께 운용하므로 아래 두 경계 지점은 의식적으로 일관성을 관리해야 합니다:
 1. **SMARTS 파서 경계 (계산 = RDKit vs 2D 하이라이트/정렬 = Indigo)**:
    - `SMILES.MATCH`, `INCHI.MATCH`, `KET.MATCH`는 **RDKit Daylight SMARTS**(`Z`/`z` 이종원자 결합 수, 정밀 입체 SMARTS 등 지원)를 사용합니다.
-   - 반면 `*2IMG` / `.FLOAT`의 `hl:<SMARTS>` 강조 및 `align:<SMARTS>` 정렬은 현재 [MoleculeRenderer.Properties.cs](office-addin/src/Smiles2Img.Core/Rendering/MoleculeRenderer.Properties.cs)의 **Indigo `loadSmarts`**를 사용합니다.
+   - 반면 `*2IMG` / `.FLOAT`의 `hl:<SMARTS>` 강조 및 `align:<SMARTS>` 정렬은 현재 [MoleculeRenderer.Properties.cs](office-addin/Smiles2Img.Core/Rendering/MoleculeRenderer.Properties.cs)의 **Indigo `loadSmarts`**를 사용합니다.
    - 향후 고도화 아이디어: RDKit `SubstructMatch`로 구한 매칭 원자·결합 인덱스를 Indigo 2D 렌더러의 `highlight()` API로 직접 전달하면, **Daylight SMARTS 매칭 일관성(RDKit) + 출판 품질 2D 강조 렌더링(Indigo)**을 100% 일치시킬 수 있습니다.
 2. **배위 결합(`->`, `<-`) 및 유기금속 표기 호환성**:
    - RDKit은 확장 SMILES의 배위 화살표(`->`, `<-`)를 지원하지만, **2D 렌더링을 담당하는 Indigo 및 외부 표준 SMILES 호환성**까지 함께 만족하려면 `[Fe]([C-]#[O+])5`, `[NH3+][Pt-2]([NH3+])(Cl)Cl` 같은 전하 분리 SMILES 표기가 양쪽 엔진 모두에서 가장 안전하게 일치합니다.

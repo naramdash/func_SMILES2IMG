@@ -13,8 +13,8 @@ internal static class TestAssert
         get
         {
             var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            var addinRoot = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", "..", ".."));
-            var dir = Directory.Exists(Path.Combine(addinRoot, "tests"))
+            var addinRoot = Path.GetFullPath(Path.Combine(baseDir, "..", "..", "..", ".."));
+            var dir = Directory.Exists(Path.Combine(addinRoot, "Smiles2Img.Tests"))
                 ? Path.Combine(addinRoot, "output", "samples")
                 : Path.GetFullPath(Path.Combine("office-addin", "output", "samples"));
             Directory.CreateDirectory(dir);

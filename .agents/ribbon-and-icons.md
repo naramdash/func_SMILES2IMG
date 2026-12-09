@@ -32,14 +32,14 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 1. **절대로 `imageMso` 이름을 임의로 추측하지 마십시오.**
    - 사전에 실제 Office(Excel/Word/PowerPoint)에서 정상 렌더링이 확인된 `VerifiedValidOfficeImageMsos` 목록에 있는 ID만 사용하십시오.
 2. **리본/컨텍스트 메뉴 XML은 `RibbonXmlBuilder`를 통해 공통 관리하십시오.**
-   - `SmilesRibbon.cs`, `WordAddIn.cs`, `PowerPointAddIn.cs`에 중복 XML을 복붙하지 말고 [RibbonXmlBuilder.cs](../office-addin/src/Smiles2Img.Core/UI/RibbonXmlBuilder.cs) 헬퍼를 사용하십시오.
-3. **모든 리본 변경 시 `dotnet run --project office-addin/tests/Smiles2Img.Tests -c Release`를 반드시 실행하십시오.**
-   - [UiAndRibbonUnitTests.cs](../office-addin/tests/Smiles2Img.Tests/Unit/UiAndRibbonUnitTests.cs)의 `ValidateRibbonXml` 메서드는 Excel, Word, PowerPoint의 리본 및 컨텍스트 메뉴 XML을 파싱하여:
+   - `SmilesRibbon.cs`, `WordAddIn.cs`, `PowerPointAddIn.cs`에 중복 XML을 복붙하지 말고 [RibbonXmlBuilder.cs](../office-addin/Smiles2Img.Core/UI/RibbonXmlBuilder.cs) 헬퍼를 사용하십시오.
+3. **모든 리본 변경 시 `dotnet run --project office-addin/Smiles2Img.Tests -c Release`를 반드시 실행하십시오.**
+   - [UiAndRibbonUnitTests.cs](../office-addin/Smiles2Img.Tests/Unit/UiAndRibbonUnitTests.cs)의 `ValidateRibbonXml` 메서드는 Excel, Word, PowerPoint의 리본 및 컨텍스트 메뉴 XML을 파싱하여:
      - `KnownInvalidImageMsos` (블랙리스트)에 포함된 아이콘이 있는지 검사합니다.
      - `VerifiedValidOfficeImageMsos` (화이트리스트)에 등록되지 않은 임의의 아이콘이 있는지 검사하여 즉시 테스트를 중단시킵니다.
 4. **새로운 `imageMso`를 추가할 때의 절차**:
    - 먼저 해당 ID가 Excel 2016~365의 표준 `<button>`에서 실제로 표시되는지 확인하십시오.
-   - [UiAndRibbonUnitTests.cs](../office-addin/tests/Smiles2Img.Tests/Unit/UiAndRibbonUnitTests.cs)의 `VerifiedValidOfficeImageMsos`와 본 문서의 목록에 등록하십시오.
+   - [UiAndRibbonUnitTests.cs](../office-addin/Smiles2Img.Tests/Unit/UiAndRibbonUnitTests.cs)의 `VerifiedValidOfficeImageMsos`와 본 문서의 목록에 등록하십시오.
 
 ---
 
@@ -95,7 +95,7 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 
 ## 2. Molecule Info 창 그리드 행별 벡터 아이콘 규칙
 
-`MoleculeInfoDialog`의 `DataGridView`는 외부 이미지 파일에 의존하지 않고 [UiIcons.cs](../office-addin/src/Smiles2Img.Core/UI/UiIcons.cs)의 **GDI+ 벡터 렌더러**를 통해 20×20 비트맵을 인메모리로 생성하여 사용합니다.
+`MoleculeInfoDialog`의 `DataGridView`는 외부 이미지 파일에 의존하지 않고 [UiIcons.cs](../office-addin/Smiles2Img.Core/UI/UiIcons.cs)의 **GDI+ 벡터 렌더러**를 통해 20×20 비트맵을 인메모리로 생성하여 사용합니다.
 
 - **DPI 인식**: 시스템 배율(100%, 125%, 150%, 200%)에 맞춰 선 두께와 패딩을 자동 계산합니다.
 - **아이콘 매핑**:

@@ -9,7 +9,7 @@
 - Excel, Word, PowerPoint 전 제품을 통틀어 공식 명칭은 **`func_SMILES2IMG`** 하나로 통일합니다.
 - **절대 혼용 금지 명칭**: `SMILES for Office`, `SMILES for Microsoft Office Suite`, `SMILES for Excel`, `SMILES for Word`, `SMILES for PowerPoint`, `About SMILES`.
 - **적용 범위**:
-  1. **제품 UI 및 코드 (`office-addin/src/`)**: 리본 메뉴(`About func_SMILES2IMG`), `AboutDialog`, 메시지 박스 타이틀(`func_SMILES2IMG`), COM Add-in `FriendlyName`(`func_SMILES2IMG`).
+  1. **제품 UI 및 코드 (`office-addin/`)**: 리본 메뉴(`About func_SMILES2IMG`), `AboutDialog`, 메시지 박스 타이틀(`func_SMILES2IMG`), COM Add-in `FriendlyName`(`func_SMILES2IMG`).
   2. **문서 사이트 (`website/`, `README.md`, `office-addin/THIRD_PARTY_NOTICES.md`)**: 타이틀, 본문, 이미지 `alt`, 메타데이터 전체.
   3. **릴리스 및 아티팩트 (`.github/workflows/release.yml`, `scripts/build/Package-Release.ps1`)**: `install.ps1`, `uninstall.ps1`, `func_SMILES2IMG-x64.zip`, `func_SMILES2IMG-x86.zip`, 릴리스 헤더 `func_SMILES2IMG vX.Y.Z`.
 
@@ -26,7 +26,7 @@
 
 ## 2. 저장소 구조 & 필수 검증 커맨드
 
-- `office-addin/` — `.sln`, `Directory.Build.props`, `src/` (`Core`, `Excel`, `Word`, `PowerPoint`), `tests/`, `native/rdkit-bridge/`, `dist/`(빌드 산출물), `output/`(테스트 산출물)
+- `office-addin/` — `.sln`, `Directory.Build.props`, `Smiles2Img.*` (`Core`, `Excel`, `Word`, `PowerPoint`, `Tests`), `native/rdkit-bridge/`, `dist/`(빌드 산출물), `output/`(테스트 산출물)
 - `website/` — VitePress 문서 사이트, `scripts/` (`sync-playbooks.js`, `audit-docs-links.js`, `audit-docs-media.js`), `public/`
 - `examples/` — 3종 공식 Playbook 단일 원본(SSOT); `scripts/` — `build/`, `playbooks/`, `media/` 자동화
 
@@ -35,8 +35,8 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build/Package-Release.ps1
 
 # 테스트 실행 (49개 단위·엄격·WebView2 스위트 / --full은 실 Office COM/XLL 포함 50개)
-dotnet run --project office-addin/tests/Smiles2Img.Tests -c Release
-dotnet run --project office-addin/tests/Smiles2Img.Tests -c Release -- --full
+dotnet run --project office-addin/Smiles2Img.Tests -c Release
+dotnet run --project office-addin/Smiles2Img.Tests -c Release -- --full
 
 # 문서 동기화 · 링크/미디어 감사 · VitePress 빌드
 node website/scripts/sync-playbooks.js
