@@ -19,8 +19,8 @@
 
 | 입력 데이터 | Microsoft 365 / Excel 2024+ | Excel 2016~2021용 | 특징 |
 | :--- | :--- | :--- | :--- |
-| **SMILES / 반응식 (`>>`)** | `=SMILES2IMG(B2, [배경색], [스타일], [변형])` | `=SMILES2IMG.FLOAT(...)` | 단일 분자·반응식 SMILES(`>>`, `>시약>`) 직접 렌더링 및 InChI·KET JSON 자동 판별 |
-| **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [배경색], [스타일], [변형])` | `=INCHI2IMG.FLOAT(...)` | PubChem·ChEMBL·NIST 표준 InChI 직접 렌더링 |
+| **SMILES / 반응식 (`>>`)** | `=SMILES2IMG(B2, [배경색], [스타일], [변형])` | `=SMILES2IMG.FLOAT(...)` | 단일 분자 및 단일 화살표 반응식 SMILES(`>>`, `>시약>`) 전용 (InChI·KET·CDXML 입력 시 `#VALUE!`) |
+| **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [배경색], [스타일], [변형])` | `=INCHI2IMG.FLOAT(...)` | PubChem·ChEMBL·NIST 표준 InChI 전용 직접 렌더링 |
 
 ## 2. 수백 행 구조식 표 만들기
 
@@ -33,13 +33,13 @@
 
 | 작업 | 조작 방법 | 동작 결과 |
 | :--- | :--- | :--- |
-| **새 분자 그리기** | 셀 선택 ➔ **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`** (또는 `InChI`) ➔ Ketcher 작성 후 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 활성 셀에 `=SMILES2IMG("...")` (또는 `=INCHI2IMG(...)`) 자동 입력 |
-| **텍스트/클립보드 변환** | SMILES/InChI/KET/이름/CAS 복사 또는 텍스트 셀 선택 ➔ **`[SMILES]` ➔ `[Paste Structure]`** 클릭 | `=SMILES2IMG(...)` 또는 `=KET2IMG(...)` 수식으로 변환 (일반 물질명·모호한 짧은 영단어는 확인 후 삽입) |
+| **새 분자 그리기** | 셀 선택 ➔ **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`** (또는 `InChI`) ➔ Ketcher 작성 후 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 활성 셀에 `=SMILES2IMG("...")` (또는 `=INCHI2IMG(...)`) 자동 입력 (SMILES 변환 불가 요소는 경고 후 Ketcher 유지) |
+| **텍스트/클립보드 변환** | SMILES/InChI/CDXML/Molfile/이름/CAS 복사 또는 텍스트 셀 선택 ➔ **`[SMILES]` ➔ `[Paste Structure]`** 클릭 | `=SMILES2IMG(...)`, `=INCHI2IMG(...)`, `=NAME2IMG(...)` 수식으로 변환 (비-SMILES 캔버스는 경고 차단, 모호한 영단어는 확인 후 삽입) |
 | **더블클릭 재편집** | 렌더링된 구조식 셀 또는 `.FLOAT` 그림 **더블클릭** | 기존 분자가 로드된 채 **Ketcher 2D** 실행 (모호한 일반 단어 셀에서는 빈 캔버스로 열림) |
 
 ## 관련 가이드
 
 - [**시약명 · 용매 · CAS**](/ko/excel/name-cas) — `=NAME2IMG` 로 영문 이름, `THF`/`DMSO`, `"50-78-2"` 그리기 (내장 오프라인 사전 + PubChem 30일 로컬 캐시)
-- [**합성 반응식 (KET)**](/ko/excel/reactions) — `=KET2IMG` 로 화살표·촉매 포함 반응식 무손실 저장
+- [**반응식 SMILES**](/ko/excel/reactions) — `=SMILES2IMG` 로 `>>` · `>시약>` 단일 화살표 유기 반응식 렌더링
 - [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — `[배경색]`, `[스타일]` (`"bw"`, `"hl:..."`, `"num stereo"`), `[변형]` 옵션 활용
 - [**구버전 Excel (.FLOAT)**](/ko/excel/legacy-float) — Excel 2016~2021용 셀 고정 도형 수식 안내

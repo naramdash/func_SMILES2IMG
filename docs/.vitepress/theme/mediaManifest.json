@@ -92,13 +92,13 @@
     "excel-reactions-ket":  {
                                 "id":  "excel-reactions-ket",
                                 "host":  "excel",
-                                "titleEn":  "Recipe: Multi-Step Reaction Schemes (=KET2IMG \u0026 Ketcher)",
-                                "titleKo":  "레시피: 화살표·촉매가 포함된 화학 반응식 (=KET2IMG \u0026 Ketcher)",
+                                "titleEn":  "Recipe: Reaction SMILES Schemes (=SMILES2IMG \u0026 Ketcher)",
+                                "titleKo":  "레시피: 반응 SMILES 도식 (=SMILES2IMG \u0026 Ketcher)",
                                 "shot":  "/media/excel-reactions-ket/shot.webp",
                                 "webm":  "/media/excel-reactions-ket/clip.webm",
                                 "mp4":  "/media/excel-reactions-ket/clip.mp4",
-                                "captionEn":  "Launch Ketcher from Excel to draw reaction arrows and persist lossless KET JSON.",
-                                "captionKo":  "엑셀에서 Ketcher를 열어 반응 화살표를 그리고 =KET2IMG로 무손실 저장합니다.",
+                                "captionEn":  "Render \u003e\u003e and \u003ereagent\u003e reaction SMILES directly in Excel cells and edit in Ketcher.",
+                                "captionKo":  "엑셀 셀에서 \u003e\u003e 및 \u003e촉매\u003e 반응 SMILES를 =SMILES2IMG로 바로 렌더링하고 Ketcher로 편집합니다.",
                                 "vttEn":  "/media/excel-reactions-ket/captions.en.vtt",
                                 "vttKo":  "/media/excel-reactions-ket/captions.ko.vtt",
                                 "version":  "2.0.0-preview.4",
@@ -339,7 +339,7 @@
                                     "capturedAt":  "2026-12-09",
                                     "width":  1920,
                                     "height":  1280,
-                                    "durationSec":  3.2
+                                    "durationSec":  3.5
                                 },
     "word-overview":  {
                           "id":  "word-overview",
@@ -375,7 +375,7 @@
                                      "capturedAt":  "2026-12-09",
                                      "width":  1920,
                                      "height":  1280,
-                                     "durationSec":  3.5
+                                     "durationSec":  3.2
                                  },
     "word-ch5-edit-and-molstar":  {
                                       "id":  "word-ch5-edit-and-molstar",
@@ -645,7 +645,7 @@
                                  "capturedAt":  "2026-12-09",
                                  "width":  1920,
                                  "height":  1280,
-                                 "durationSec":  4
+                                 "durationSec":  4.2
                              },
     "common-about-dialog":  {
                                 "id":  "common-about-dialog",

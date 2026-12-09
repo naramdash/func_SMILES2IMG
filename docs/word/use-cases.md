@@ -4,9 +4,9 @@ Explore 5 real-world ways **`func_SMILES2IMG`** streamlines Microsoft Word workf
 
 | Use Case | What You Can Do | Key Tool |
 | :--- | :--- | :--- |
-| [**1. Journal Manuscript & ACS B&W**](#journal-manuscript) | Convert a color draft to monochrome line art and export vector TOC graphics | `[Batch Style]`, `[Copy SVG]` |
+| [**1. Journal Manuscript & ACS B&W**](#journal-manuscript) | Convert a color draft to monochrome line art and export vector TOC graphics | `[Batch Style]`, `[Copy SVG ∨]` |
 | [**2. Patent & SAR Compound Tables**](#patent-sar) | Keep table widths locked during structure conversion and calculated property fill | `[Paste Structure]`, `[Molecule Info]` |
-| [**3. Synthesis Reports & SI Blocks**](#lab-report-si) | Embed lossless editable `KET` schemes and paste characterization lists | `[Insert / Edit (KET)]`, `Multi-Line List` |
+| [**3. Synthesis Reports & SI Blocks**](#lab-report-si) | Embed lossless editable `KET` schemes and paste characterization lists | `[Insert / Edit Structure]`, `Multi-Line List` |
 | [**4. 3D Protein & Pocket Reports**](#structural-reports) | Insert PDB/local `.pdb` figures (`PNG` or 3D `.glb`) and re-edit camera angles anytime | `[3D Structure (Mol*)]` |
 | [**5. Long Thesis & Dual Print/PDF**](#thesis-dissertation) | Re-edit or batch-restyle 100+ page documents without breaking Word Captions or TOF links | Double-Click + `[Batch Style]` |
 
@@ -20,7 +20,7 @@ Draft with colored structures while revising with macOS co-authors, then switch 
 
 1. **Draft in Default Color:** Insert inline molecules and `KET` reaction schemes using standard IUPAC element colors while iterating with co-authors.
 2. **Monochrome Batch Finish:** Place your cursor in prose (nothing selected) and click **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W (ACS Monochrome)]`**. Every 2D figure switches to black line art without disturbing table widths (`Mol*` 3D objects stay colored).
-3. **Illustrator Vector TOC Graphic:** Select your key reaction scheme, click **`[SMILES]` ➔ `[Copy SVG]`**, and press <kbd>Ctrl</kbd> + <kbd>V</kbd> in Adobe Illustrator or Inkscape for editable vector paths.
+3. **Illustrator Vector TOC Graphic:** Select your key reaction scheme, click **`[SMILES]` ➔ `[Copy SVG ∨]`** (or **`Copy CDXML`** from the `∨` menu for ChemDraw), and press <kbd>Ctrl</kbd> + <kbd>V</kbd> in Adobe Illustrator or Inkscape for editable vector paths.
 4. **Share Without Broken Links:** Send `.docx` directly to macOS co-authors or editorial portals—embedded high-DPI PNGs render identically everywhere while preserving `Alt Text` tags for future Windows edits.
 
 * **Next:** [**4. Journal Finish, SVG, Sharing**](/word/publishing) · Playbook **Page 6**
@@ -67,7 +67,7 @@ Embed publication-quality binding-pocket views from RCSB PDB IDs or local propri
 3. **Refine Camera Angles Later:** **Double-click** any placed Mol\* figure to reload the saved camera coordinates, colors, and representation from `CustomXMLParts`.
 
 ::: tip Cross-App Suite Handoff
-Screen candidates in [**Excel Use Cases**](/excel/use-cases) ➔ finalize tables and `KET` schemes in Word ➔ copy with **`[Copy KET]`** / **`[Copy SMILES]`** onto dark slides in [**PowerPoint Use Cases**](/powerpoint/use-cases).
+Screen candidates in [**Excel Use Cases**](/excel/use-cases) ➔ finalize tables and `KET` schemes in Word ➔ copy with **`[Copy SVG ∨]` ➔ `[Copy KET]`** or **`[Copy SMILES]`** onto dark slides in [**PowerPoint Use Cases**](/powerpoint/use-cases).
 :::
 
 * **Next:** [**3. 3D Protein Figures (`Mol*`)**](/word/3d-figures) · Playbook **Page 5**

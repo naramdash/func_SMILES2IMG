@@ -11,7 +11,7 @@ Run this pre-conference checklist to prepare scalable **A0 / A1 poster graphics*
 Standard PNG or JPG captures look fine on a laptop screen, then turn jagged and blurry when printed at **A0 / A1 poster dimensions (90 × 120 cm)** at 300 DPI.
 
 1. Click any 2D molecule or `KET` reaction pathway on a slide (or highlight a SMILES/name text string inside a TextBox).
-2. Click **`[SMILES]` ➔ `[Copy SVG]`** (or right-click ➔ **`Chemical Structure` ➔ `Copy Vector SVG`**).
+2. Click **`[SMILES]` ➔ `[Copy SVG ∨]`** (primary click copies vector SVG; click **`∨`** for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`**; also available via right-click ➔ **`Chemical Structure`**).
 3. Paste (<kbd>Ctrl</kbd> + <kbd>V</kbd>) onto your PowerPoint A0 poster canvas (Office 365 / 2019+) or into **Adobe Illustrator / Inkscape**—every bond path, wedge, and atom letter pastes as editable vector paths ready to scale cleanly.
 
 <FeatureMedia id="powerpoint-slide-svg-animation" />

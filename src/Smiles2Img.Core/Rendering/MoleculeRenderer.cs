@@ -135,6 +135,45 @@ public static partial class MoleculeRenderer
         return trimmed;
     }
 
+    public static bool IsCdxml(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var trimmed = text!.Trim();
+        if (trimmed.StartsWith("CDXML:", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed.Substring(6).Trim();
+        return trimmed.IndexOf("<CDXML", StringComparison.OrdinalIgnoreCase) >= 0 &&
+               trimmed.IndexOf("</CDXML>", StringComparison.OrdinalIgnoreCase) >= 0;
+    }
+
+    public static string CleanCdxml(string? cdxml)
+    {
+        if (string.IsNullOrWhiteSpace(cdxml)) return "";
+        var trimmed = cdxml!.Trim();
+        if (trimmed.StartsWith("CDXML:", StringComparison.OrdinalIgnoreCase))
+            return trimmed.Substring(6).Trim();
+        return trimmed;
+    }
+
+    /// <summary>
+    /// Returns true only when <paramref name="rawInput"/> is a single-line SMILES or reaction SMILES
+    /// candidate — explicitly rejecting InChI, Ketcher KET JSON, ChemDraw CDXML, and multi-line Molfiles.
+    /// Used by strict Excel SMILES2* / SMILES.MATCH formulas.
+    /// </summary>
+    public static bool IsStrictSmilesFormulaInput(string? rawInput)
+    {
+        if (string.IsNullOrWhiteSpace(rawInput)) return false;
+        var trimmed = rawInput!.Trim();
+        if (trimmed.StartsWith("SMILES:", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed.Substring(7).Trim();
+        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > MaxStructureInputLength)
+            return false;
+        if (IsInchi(trimmed) || IsKet(trimmed) || IsCdxml(trimmed))
+            return false;
+        if (trimmed.IndexOf('\r') >= 0 || trimmed.IndexOf('\n') >= 0)
+            return false;
+        return true;
+    }
+
     public static string Normalize(string smiles)
     {
         var input = smiles?.Trim();
@@ -161,7 +200,9 @@ public static partial class MoleculeRenderer
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
         var trimmed = text!.Trim();
+        if (IsInchi(trimmed) || IsKet(trimmed) || IsCdxml(trimmed)) return false;
         if (trimmed.Length < 1 || trimmed.Length > 2000) return false;
+        if (trimmed.IndexOf('\r') >= 0 || trimmed.IndexOf('\n') >= 0) return false;
         if (double.TryParse(trimmed, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _))
             return false;
         if (!SmilesElementHintRegex.IsMatch(trimmed)) return false;
@@ -184,7 +225,7 @@ public static partial class MoleculeRenderer
     }
 
     private static bool IsSingleLineSmilesCandidate(string input)
-        => !IsInchi(input) && !IsKet(input) && input.IndexOf('\n') < 0 && input.IndexOf('\r') < 0;
+        => !IsInchi(input) && !IsKet(input) && !IsCdxml(input) && input.IndexOf('\n') < 0 && input.IndexOf('\r') < 0;
 
     private static bool IsSmilesBondChar(char ch)
         => ch is '=' or '#' or '$' or '-' or ':' or '/' or '\\';
@@ -281,7 +322,7 @@ public static partial class MoleculeRenderer
     }
 
     private static bool IsReactionSmiles(string input)
-        => !IsInchi(input) && !IsKet(input) && input.IndexOf('>') >= 0;
+        => !IsInchi(input) && !IsKet(input) && !IsCdxml(input) && input.IndexOf('>') >= 0;
 
     private static IndigoObject ParseReaction(Indigo indigo, string input, out int totalAtoms)
     {

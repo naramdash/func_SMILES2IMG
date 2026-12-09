@@ -22,7 +22,7 @@ ACS, RSC, Wiley, Elsevier, Nature 등 학술지나 특허청 제출 전, Microso
 **Graphical Abstract(TOC)** 나 `Figure 1A–C` 같은 복합 Figure를 **Adobe Illustrator**나 **Inkscape**에서 정밀 편집해야 할 때:
 
 1. Word 문서의 2D 구조식 또는 KET 반응식 그림을 클릭합니다(또는 본문의 SMILES 텍스트를 드래그 선택).
-2. 상단 **`[SMILES]` ➔ `[Copy SVG]`** (또는 우클릭 ➔ **`Chemical Structure` ➔ `Copy Vector SVG`**)를 클릭합니다.
+2. 상단 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭합니다(**`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** · **`Copy KET (Ketcher)`** 도 선택 가능, 우클릭 ➔ **`Chemical Structure`** 동일 지원).
 3. Illustrator, Inkscape, 또는 최신 Microsoft 365 문서에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣으면 비트맵이 아닌 편집 가능한 벡터 패스(Path)로 들어갑니다.
 
 ### Step 3. Supporting Information(SI) 식별자 · 물성 오타 없이 추출
@@ -36,7 +36,7 @@ ACS, RSC, Wiley, Elsevier, Nature 등 학술지나 특허청 제출 전, Microso
 * **교정본 회신 후에도 재편집 유지:** 화학 메타데이터가 그림 **대체 텍스트(Alt Text)** 와 `CustomXMLParts`에 함께 저장되므로, Mac을 쓰는 공동저자가 본문을 수정해 돌려보내더라도 Windows에서 다시 열면 더블클릭 편집 기능이 그대로 동작합니다.
 
 ::: tip 논문 반응식을 PowerPoint 다크모드 발표 자료로 옮기기
-논문 발표 슬라이드를 준비 중이라면 Word의 KET 반응식을 선택해 **`[SMILES]` ➔ `[Copy KET]`** 를 누른 뒤, PowerPoint로 이동해 **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`** 를 실행하세요. 화살표와 촉매 주석까지 투명 흰색 선화로 즉시 전환됩니다.
+논문 발표 슬라이드를 준비 중이라면 Word의 KET 반응식을 선택해 **`[SMILES]` ➔ `[Copy SVG ∨]` ➔ `[Copy KET (Ketcher)]`** 를 누른 뒤, PowerPoint로 이동해 **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`** 를 실행하세요. 화살표와 촉매 주석까지 투명 흰색 선화로 즉시 전환됩니다.
 :::
 
 ## 관련 가이드

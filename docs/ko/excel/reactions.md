@@ -1,52 +1,53 @@
-# 합성 반응식 (`>>` SMILES · KET)
+# 반응식 (`>>` · `>촉매>` Reaction SMILES)
 
-반응식 SMILES(`>>`, `>reagent>`)를 **`=SMILES2IMG`** 로 바로 렌더링하거나, 반응 화살표(`➔`), `+` 기호, 촉매·용매·온도 조건 및 원자 배치 좌표까지 포함된 **다단계 유기 합성 반응식**을 **`=KET2IMG`** 수식으로 엑셀 셀에 저장해 언제든 **Ketcher 2D** 로 무손실 재편집할 수 있습니다.
+표준 Daylight 반응식 SMILES(`반응물>>생성물` 또는 `반응물>시약>생성물`)를 **`=SMILES2IMG`** (Excel 2016~2021은 **`=SMILES2IMG.FLOAT`**)로 엑셀 셀 안에 바로 렌더링하고, 오프라인 **Ketcher 2D**로 편집하거나 학술지 흑백·하이라이트 스타일을 적용할 수 있습니다.
 
 <FormulaTable
-  title="합성 반응식 (SMILES · KET) 시트"
-  :columns='["반응식 SMILES / KET", "수식"]'
+  title="반응식 SMILES 시트"
+  :columns='["반응식 SMILES", "수식"]'
   :rows='[
-    { input: "CC(=O)O.OCC>>CC(=O)OCC.O", formula: "=SMILES2IMG(A2)", desc: "반응식 SMILES(>>) 표준 컬러 렌더링", out: "컬러 반응식" },
+    { input: "O=C(O)c1ccccc1O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O", formula: "=SMILES2IMG(A2)", desc: "아스피린 아세틸화 반응식(>>) 표준 컬러 렌더링", out: "컬러 반응식" },
     { input: "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", formula: "=SMILES2IMG(A3, \"\", \"bw\")", desc: "화살표 위 촉매 포함 ACS 흑백 반응식 렌더링", out: "흑백 반응식" }
   ]'
 />
 
 <FeatureMedia id="excel-reactions-ket" />
 
-## 1. 반응식 SMILES(`>>`) 직접 렌더링 vs. 무손실 KET 캔버스
+## 1. Excel에서 반응식 SMILES 그리기 및 편집하기
 
-* **반응식 SMILES 직접 렌더링 (`=SMILES2IMG` / `=SMILES2IMG.FLOAT`):** 표준 반응식 SMILES(`반응물>>생성물` 또는 `반응물>시약>생성물`, 예: `CC(=O)O.OCC>[H+]>CC(=O)OCC.O`)를 `=SMILES2IMG(A2)`에 바로 넣으면 `[배경색]`, `[스타일]`(`"bw"`, `"white"`, `"hl:..."`)과 함께 오프라인 Indigo 엔진으로 즉시 렌더링됩니다. 빈 반응식(`>>`)이나 원자가 오류가 있는 반응식은 `#VALUE!`로 차단됩니다.
-* **무손실 Ketcher 2D 반응식 (`=KET2IMG` / `=KET2IMG.FLOAT`):** 다단계 합성, 자유 화살표 각도, 온도/용매 주석, 정확한 2D 좌표 보존이 필요할 때 사용합니다:
-  1. 빈 셀을 선택하고 상단 리본에서 **`[SMILES]` ➔ `[Insert / Edit (KET)]`** 를 클릭합니다. *(참고: **`[Insert / Edit (SMILES)]`** 에서 화살표나 다중 분자를 그려도 자동으로 `=KET2IMG(...)` 수식으로 저장됩니다.)*
-  2. 오프라인 **Ketcher 2D 편집기**에서 반응물, `+`, 반응 화살표(`➔`), 화살표 위·아래의 시약/촉매/온도 텍스트, 생성물을 그립니다.
-  3. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 를 누르면 `=KET2IMG("...")` (Excel 2016~2021은 `=KET2IMG.FLOAT("...")`) 수식으로 삽입됩니다.
-  4. 추후 해당 셀을 **더블클릭**하면 Ketcher 2D 가 다시 열리며 화살표 위치·각도·시약 주석이 그대로 복원됩니다.
+1. 대상 셀을 선택하고 상단 리본에서 **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`** 를 클릭합니다(또는 `A2` 셀에 `CC(=O)O.OCC>[H+]>CC(=O)OCC.O`를 적고 `B2`에 `=SMILES2IMG(A2)` 입력).
+2. 오프라인 **Ketcher 2D 편집기**에서 반응물, `+`, 단일 반응 화살표(`➔`), 생성물을 그립니다.
+3. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 를 누르면 깔끔한 반응식 SMILES가 `=SMILES2IMG("...")` (Excel 2016~2021은 `=SMILES2IMG.FLOAT("...")`) 수식으로 삽입됩니다.
+4. 추후 해당 셀을 **더블클릭**하면 Ketcher 2D가 다시 열려 반응물·생성물을 바로 수정할 수 있습니다.
 
-::: tip `=SMILES2IMG` 의 자동 형식 감지
-한 열에 단일 SMILES 문자열, 반응식 SMILES(`>>`), IUPAC InChI, Ketcher KET JSON이 섞여 있더라도 `=SMILES2IMG(A2)` 가 각 형식을 자동 판별해 알맞은 렌더러로 처리합니다.
+::: warning Excel 엄격 SMILES 전용 가드
+Excel 셀 수식은 **SMILES로 변환 가능한 구조**(단일 분자 및 단순 단일 화살표 `>>` 반응식)만 허용합니다. Excel의 Ketcher 편집기에서 **텍스트 상자·화살표 조건 주석, 도형/선, 다단계 화살표, 역합성/평형 화살표, 고분자 괄호**처럼 SMILES로 표현할 수 없는 요소를 그리면 경고창이 표시되고 창이 닫히지 않아 작업 내용을 잃지 않고 바로 수정할 수 있습니다.
+
+**촉매/온도 텍스트 주석이나 다단계 반응 도식·자유 2D 레이아웃**이 필요할 때는 내부 메타데이터(`CustomXMLParts` / `Shape.Tags`)에 KET 캔버스를 무손실 저장하는 [**Word**](/ko/word/structures) 또는 [**PowerPoint**](/ko/powerpoint/slides-structures)에서 작성하세요.
 :::
 
 ## 2. 반응식에도 공용 스타일(`[bg]`, `[style]`) 바로 적용
 
-`=KET2IMG` 와 `=KET2IMG.FLOAT` 역시 `=SMILES2IMG` 와 완전히 동일한 스타일 파서를 공유하므로, 다시 그리지 않고도 투고용 흑백이나 다크 모드 반응식으로 즉시 전환됩니다:
+`=SMILES2IMG` 와 `=SMILES2IMG.FLOAT` 의 모든 스타일 옵션은 반응물·화살표·시약·생성물 전체에 일괄 적용됩니다:
 
 | 활용 상황 | 엑셀 수식 | 결과 |
 | :--- | :--- | :--- |
-| **표준 컬러 (투명 배경)** | `=KET2IMG(A2)` | 원소별 색상 (`O` 빨강, `N` 파랑) + 투명 배경 기본 렌더링 |
-| **논문 투고용 ACS 흑백** | `=KET2IMG(A2, "", "bw")` *(단축형 `=KET2IMG(A2, "bw")`)* | 학술지 투고 및 특허 명세서용 순수 흑백 반응식 |
-| **다크 슬라이드 / 대시보드용 흰색** | `=KET2IMG(A2, "#0F172A", "white")` | 어두운 배경 위 선명한 흰색 화살표·결합선·텍스트 |
-| **구버전 Excel (2016~2021)** | `=KET2IMG.FLOAT(A2, "", "bw")` | 셀 크기 연동 부동 반응식 그림 (`xlMoveAndSize`) |
+| **표준 컬러 (투명 배경)** | `=SMILES2IMG(A2)` | 원소별 색상 (`O` 빨강, `N` 파랑) + 투명 배경 기본 렌더링 |
+| **논문 투고용 ACS 흑백** | `=SMILES2IMG(A2, "", "bw")` *(단축형 `=SMILES2IMG(A2, "bw")`)* | 학술지 투고 및 특허 명세서용 순수 흑백 반응식 |
+| **부분구조 하이라이트** | `=SMILES2IMG(A2, "", "hl:c1ccccc1")` | 반응물과 생성물 양쪽의 일치 골격을 동시 강조 |
+| **다크 슬라이드 / 대시보드용 흰색** | `=SMILES2IMG(A2, "#0F172A", "white")` | 어두운 배경 위 선명한 흰색 화살표·결합선 |
+| **구버전 Excel (2016~2021)** | `=SMILES2IMG.FLOAT(A2, "", "bw")` | 셀 크기 연동 부동 반응식 그림 (`xlMoveAndSize`) |
 
-## 3. 단일 분자 KET 셀에서 분자량 · 물성 직접 계산하기
+## 3. SVG · ChemDraw (CDXML) · Ketcher (KET) 내보내기
 
-Ketcher에서 특정 입체 배치나 좌표를 직접 그려 단일 분자 KET JSON 으로 저장한 셀도 일반 SMILES 셀처럼 물성·식별자 수식에 바로 연결할 수 있습니다:
+렌더링된 반응식 셀을 선택하고 **`[SMILES]` ➔ `[Copy SVG ∨]`** 버튼을 사용하세요:
 
-* **화학식 · 분자량 · 정밀질량:** `=KET2FORMULA(A2)`, `=KET2MW(A2)`, `=KET2EXACTMASS(A2)`
-* **SMILES · 이름 · InChI · InChIKey:** `=KET2SMILES(A2)`, `=KET2NAME(A2)`, `=KET2INCHI(A2)`, `=KET2INCHIKEY(A2)`
-* **LogP · TPSA · 3D 지표:** `=KET2LOGP(A2)`, `=KET2TPSA(A2)`, `=KET2HEAVY(A2)`, `=KET2RINGS(A2)`, `=KET2AROMATIC(A2)`, `=KET2FSP3(A2)`, `=KET.MATCH(A2, "smarts")` *(`SMILES2*` / `SMILES.MATCH` 와 1:1 동등 지원)*
+* **`[Copy SVG]` 상단 클릭**: Adobe Illustrator, Inkscape, PowerPoint용 무손실 벡터 SVG 복사
+* **`∨` ➔ `Copy CDXML (ChemDraw)`**: ChemDraw에서 편집하거나 **`Paste Structure`**로 다시 붙여넣을 수 있는 `<CDXML>` 복사
+* **`∨` ➔ `Copy KET (Ketcher)`**: Word·PowerPoint 또는 웹 Ketcher로 옮길 수 있는 KET JSON 복사
 
 ## 관련 가이드
 
-- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — 8개 이미지 함수 공용 `[bg]`, `[style]`, `[transform]` 키워드 전체 정리
-- [**SMILES · InChI**](/ko/excel/structures) — 대량 SMILES/InChI 구조식 표 및 더블클릭 편집
+- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — 6개 이미지 함수 공용 `[bg]`, `[style]`, `[transform]` 키워드 전체 정리
+- [**SMILES · InChI**](/ko/excel/structures) — 대량 SMILES/InChI 구조식 표 및 엄격 표기법 분리 안내
 - [**Ketcher 2D 편집기 상세 매뉴얼**](/ko/editor/) — 반응 화살표, 원자 매핑, 입체 중심 그리기 단축키 안내

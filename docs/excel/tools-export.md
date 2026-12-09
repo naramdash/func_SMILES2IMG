@@ -8,7 +8,7 @@ Click **`[SMILES]` ➔ `[Batch Style]`** on the Excel ribbon to standardize the 
 
 <FeatureMedia id="excel-ribbon-tools" />
 
-* **Lossless Formula Rewriting:** Rewrites standalone `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `=KET2IMG` (and `.FLOAT`) formulas by keeping the first argument (including nested calls or quoted KET strings), updating `[bg]` and color/ink tokens in `[style]`, and **preserving structural tokens (`hl:`, `num`, `stereo`, `h`, `all-c`) and 4th-arg rotations (`rot90`, `rot180`, `rot270`)**.
+* **Lossless Formula Rewriting:** Rewrites standalone `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG` (and `.FLOAT`) formulas by keeping the first argument (including nested calls), updating `[bg]` and color/ink tokens in `[style]`, and **preserving structural tokens (`hl:`, `num`, `stereo`, `h`, `all-c`) and 4th-arg rotations (`rot90`, `rot180`, `rot270`)**.
 * **Dynamic Highlight Compatibility & Composite Protection:** Even formulas with dynamic expressions like `=SMILES2IMG(C5, , "hl:" & $B$3)` keep `$B$3` live after Batch Style, while composite wrapper formulas (such as `=IF(..., SMILES2IMG(...))`) are safely skipped without corruption.
 * **Scope:** Select a multi-cell range to restyle only that selection, select a single cell to scan all formula cells on the **entire active worksheet**, or click an inserted 2D shape to restyle only that shape.
 
@@ -21,13 +21,13 @@ Click **`[SMILES]` ➔ `[Batch Style]`** on the Excel ribbon to standardize the 
 
 ## 2. 12-Column TSV Row Expansion & Formula Identifier Extraction
 
-Select any formula structure cell (`=NAME2IMG`, `=SMILES2IMG`, `=INCHI2IMG`, `=KET2IMG`) or inserted picture shape and use **`[SMILES]`** (or right-click ➔ **`Chemical Structure`**) to pull underlying data back into Excel columns or graphics tools:
+Select any formula structure cell (`=NAME2IMG`, `=SMILES2IMG`, `=INCHI2IMG`) or inserted picture shape and use **`[SMILES]`** (or right-click ➔ **`Chemical Structure`**) to pull underlying data back into Excel columns or graphics tools:
 
 <FeatureMedia id="common-molecule-info" />
 
 * **`Copy as Excel Row (TSV Columns)` (`Molecule Info`):** Pastes all **12 calculated descriptors** (`Name`, `Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`, `Canonical SMILES`, `InChIKey`) across adjacent columns in a single <kbd>Ctrl</kbd> + <kbd>V</kbd>—ideal when you want static values without writing 12 separate UDF columns ([full 5-format specification →](/editor/publishing)).
-* **`Copy SMILES` / `Copy InChI` / `Copy KET`:** Extracts resolved canonical identifiers even from `=NAME2IMG("Aspirin")`, CAS lookup cells, or legacy `.FLOAT` shapes.
-* **`Copy SVG`:** Copies vector graphics (`image/svg+xml` and raw `<svg>` XML text) so a highlighted hit from your screening table can be pasted directly into Adobe Illustrator or Inkscape without pixelation.
+* **`Copy SMILES` / `Copy InChI`:** Extracts resolved canonical identifiers even from `=NAME2IMG("Aspirin")`, CAS lookup cells, or legacy `.FLOAT` shapes.
+* **`Copy SVG ∨` (`Copy SVG`, `Copy CDXML`, `Copy KET`):** Primary click copies vector graphics (`image/svg+xml` and raw `<svg>` XML text) for Adobe Illustrator or Inkscape without pixelation; click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`** to exchange structures with ChemDraw or Word/PowerPoint canvases.
 
 ## 3. Cell-Driven 3D Proteins via `Mol*`
 

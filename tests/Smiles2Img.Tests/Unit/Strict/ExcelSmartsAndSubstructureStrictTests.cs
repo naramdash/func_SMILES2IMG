@@ -236,7 +236,7 @@ internal static class ExcelSmartsAndSubstructureStrictTests
             var ket = MoleculeRenderer.TryConvertToKet(sm)!;
             Check(Equals(Functions.SmilesMatch(sm, smarts), exp), $"Parity SMILES.MATCH {name} vs {smarts}");
             Check(Equals(Functions.InchiMatch(inchi, smarts), exp), $"Parity INCHI.MATCH {name} vs {smarts}");
-            Check(Equals(Functions.KetMatch(ket, smarts), exp), $"Parity KET.MATCH {name} vs {smarts}");
+            Check(MoleculeRenderer.IsSubstructureMatch(ket, smarts) == exp, $"Parity Core KET SMARTS {name} vs {smarts}");
             cases += 2;
         }
 
@@ -282,8 +282,12 @@ internal static class ExcelSmartsAndSubstructureStrictTests
         foreach (var wrong in new[] { "CCO", "Aspirin", "", "CC(=O)O.OCC>>CC(=O)OCC.O" })
         {
             Check(Equals(Functions.InchiMatch(wrong, "C"), ExcelError.ExcelErrorValue), $"INCHI.MATCH('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetMatch(wrong, "C"), ExcelError.ExcelErrorValue), $"KET.MATCH('{wrong}') -> #VALUE!");
-            cases += 2;
+            cases++;
+        }
+        foreach (var nonSmiles in new[] { MoleculeRenderer.TryConvertToInchi("CCO")!, MoleculeRenderer.TryConvertToKet("CCO")!, MoleculeRenderer.TryConvertToCdxml("CCO")! })
+        {
+            Check(Equals(Functions.SmilesMatch(nonSmiles, "C"), ExcelError.ExcelErrorValue), "SMILES.MATCH rejects non-SMILES -> #VALUE!");
+            cases++;
         }
 
         PassStrictUnitSuite("Strict Unit 4: SMARTS Substructure Search & Highlighting", cases, 300);

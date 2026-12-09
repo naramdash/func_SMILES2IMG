@@ -11,8 +11,8 @@ Answers to common workflow questions about styling, vector SVG copy, property ta
   - Dark Mode (White Ink + Transparent BG): `=SMILES2IMG(A2, "trans", "white")`
   - Custom bond/atom ink color: `=SMILES2IMG(A2, "", "ink=#1e40af")`
 
-### Q. Can I copy lossless vector graphics (`.svg`) for Adobe Illustrator or Inkscape?
-Yes! Select any molecule cell or picture and click **`[SMILES]` ➔ `[Copy SVG]`** on the ribbon (or right-click ➔ **`Chemical Structure` ➔ `Copy Vector SVG`**). Paste directly into Adobe Illustrator, Inkscape, or vector editors without pixelation.
+### Q. Can I copy lossless vector graphics (`.svg`) or ChemDraw CDXML?
+Yes! Select any molecule cell or picture and click **`[SMILES]` ➔ `[Copy SVG ∨]`** on the ribbon (primary click copies lossless vector SVG for Adobe Illustrator or Inkscape without pixelation; click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`**; also available under right-click ➔ **`Chemical Structure`**).
 
 ## 2. Molecular Property Export
 
@@ -47,4 +47,4 @@ Enable **`[SMILES]` ➔ `[Online Lookup]`** (if currently `OFF`), open **`[SMILE
 ## Related Guides
 
 - [**Installation & Setup**](/guide/install) — One-line PowerShell installer, offline manual ZIP setup, and update/uninstall commands.
-- [**All 49 Excel Functions**](/excel/formulas) — Full parameter catalog, return data types, and shared styling tokens.
+- [**All 33 Excel Functions**](/excel/formulas) — Full parameter catalog, return data types, and shared styling tokens.

@@ -493,7 +493,6 @@ internal static class NetworkPolicyUnitTests
             "=NAME2SMILES(B5)",
             "=SMILES2NAME(C5)",
             "=INCHI2NAME(D5)",
-            "=KET2NAME(E5)",
             "=IFERROR(NAME2SMILES(A2), \"Pending\")",
             "=IF(A2<>\"\", SMILES2NAME(A2), \"\")"
         ];
@@ -507,7 +506,7 @@ internal static class NetworkPolicyUnitTests
             "=SMILES2IMG(A2)",
             "=SMILES2MW(A2)",
             "=INCHI2IMG(A2)",
-            "=KET2IMG(A2)",
+            "=KET2NAME(E5)",
             "=SUM(A1:A10)",
             "=IF(A1=\"NAME2SMILES(\", 1, 2)",
             "='NAME2IMG(1)'!A1"

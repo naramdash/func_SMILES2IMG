@@ -21,7 +21,7 @@ namespace Smiles2Img.Excel.Editors;
 public static partial class KetcherEditor
 {
     private static readonly Regex FormulaRefPattern = new(
-        @"(?<func>SMILES[A-Z0-9_.]*|KET[A-Z0-9_.]*|INCHI[A-Z0-9_.]*|NAME2(?:IMG(?:\.FLOAT)?|SMILES))\s*\(\s*(?:(?<literal>""(?:""""|[^""])*""(?:\s*&\s*""(?:""""|[^""])*"")*)|(?<ref>(?:'[^']+'!)?[^,)\s]+))",
+        @"(?<func>SMILES[A-Z0-9_.]*|INCHI[A-Z0-9_.]*|NAME2(?:IMG(?:\.FLOAT)?|SMILES))\s*\(\s*(?:(?<literal>""(?:""""|[^""])*""(?:\s*&\s*""(?:""""|[^""])*"")*)|(?<ref>(?:'[^']+'!)?[^,)\s]+))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex FormulaStringChunkPattern = new(
@@ -99,64 +99,6 @@ public static partial class KetcherEditor
         {
             DialogHelper.ShowWarning("An error occurred while editing structure:\n" + ex.Message, ExcelDnaUtil.WindowHandle);
         }
-    }
-
-    public static void InsertCanvasMolecule(MSExcel.Application app)
-    {
-        try
-        {
-            if (app.ActiveSheet is not MSExcel.Worksheet sheet) return;
-
-            using var form = KetcherForm.Rent("Canvas", "");
-            var result = DialogHelper.ShowModalDialog(form, ExcelDnaUtil.WindowHandle);
-
-            if (result == DialogResult.OK && (!string.IsNullOrWhiteSpace(form.ResultKet) || !string.IsNullOrWhiteSpace(form.ResultSmiles)))
-            {
-                var newKet = form.ResultKet;
-                var newSmiles = form.ResultSmiles?.Trim() ?? "";
-                var newPngBytes = StructureMetadata.ResolvePngBytes(form, newKet, newSmiles);
-                if (newPngBytes == null) return;
-
-                InsertCanvasShapeOnSheet(app, sheet, newKet, newSmiles, newPngBytes);
-            }
-        }
-        catch (Exception ex)
-        {
-            DialogHelper.ShowWarning("An error occurred while inserting canvas structure:\n" + ex.Message, ExcelDnaUtil.WindowHandle);
-        }
-    }
-
-    private static void InsertCanvasShapeOnSheet(
-        MSExcel.Application app, MSExcel.Worksheet sheet, string? ket, string? smiles, byte[] pngBytes, MSExcel.Range? anchorCell = null)
-    {
-        StructureMetadata.WithTempFile(pngBytes, "structure", "png", tempFile =>
-        {
-            float left = 100f;
-            float top = 100f;
-            var targetCell = anchorCell ?? (app.ActiveCell as MSExcel.Range);
-            if (targetCell != null)
-            {
-                left = (float)Convert.ToDouble(targetCell.Left);
-                top = (float)Convert.ToDouble(targetCell.Top);
-            }
-
-            var (width, height) = StructureMetadata.GetScaledDimensions(pngBytes, 300f, 200f, minWidth: 200f, maxWidth: 400f);
-
-            var shape = sheet.Shapes.AddPicture(
-                Filename: tempFile,
-                LinkToFile: MsoTriState.msoFalse,
-                SaveWithDocument: MsoTriState.msoTrue,
-                Left: left,
-                Top: top,
-                Width: width,
-                Height: height);
-
-            shape.AlternativeText = StructureMetadata.FormatAlternativeText(ket, smiles);
-            shape.Title = StructureMetadata.FormatTitle(smiles, "Molecule Canvas");
-            shape.Placement = MSExcel.XlPlacement.xlMoveAndSize;
-            shape.LockAspectRatio = MsoTriState.msoTrue;
-            shape.Select();
-        });
     }
 
     public static void ReplaceShape(MSExcel.Shape oldShape, string? newKet, string? newSmiles, byte[] pngBytes, bool selectNew = true)
@@ -290,6 +232,12 @@ public static partial class KetcherEditor
                 if (MoleculeRenderer.IsInchi(val))
                     return MoleculeRenderer.NormalizeInchi(val);
 
+                if (MoleculeRenderer.IsCdxml(val))
+                {
+                    var smiles = MoleculeRenderer.TryConvertToSmiles(val);
+                    if (!string.IsNullOrEmpty(smiles)) return smiles;
+                }
+
                 if (MoleculeRenderer.IsKet(val))
                 {
                     var smiles = MoleculeRenderer.TryConvertToSmiles(val);
@@ -409,8 +357,6 @@ public static partial class KetcherEditor
             var isFormulaLiteral = false;
             bool isInchiFunction = preference == StructureFormatPreference.InChI ||
                 (preference == StructureFormatPreference.Auto && formula.IndexOf("INCHI2IMG", StringComparison.OrdinalIgnoreCase) >= 0);
-            bool isKetFunction = preference == StructureFormatPreference.Ket ||
-                (preference == StructureFormatPreference.Auto && formula.IndexOf("KET2IMG", StringComparison.OrdinalIgnoreCase) >= 0);
 
             if (TryResolveFormulaArgument(cell, formula, out var resolvedTargetCell, out var extractedArg, out isFormulaLiteral))
             {
@@ -423,6 +369,10 @@ public static partial class KetcherEditor
             }
 
             using var form = KetcherForm.Rent(targetCellToWrite.Address, initialSmiles);
+            form.BeforeAcceptValidator = (smilesCandidate, ketCandidate) =>
+                MoleculeRenderer.TryValidateExcelFormulaStructure(smilesCandidate, ketCandidate, requireInchi: isInchiFunction, out _, out var warning)
+                    ? null
+                    : warning;
             var result = DialogHelper.ShowModalDialog(form, ExcelDnaUtil.WindowHandle);
 
             if (result == DialogResult.OK && (!string.IsNullOrWhiteSpace(form.ResultSmiles) || !string.IsNullOrWhiteSpace(form.ResultKet)))
@@ -434,35 +384,20 @@ public static partial class KetcherEditor
                     newKet = StructureMetadata.CompactKet(newKet);
                 }
 
-                // If user selected SMILES mode but Ketcher couldn't generate SMILES (e.g. multi-component reaction canvas), fallback to KET
-                if (!isKetFunction && !isInchiFunction && string.IsNullOrEmpty(newSmiles) && !string.IsNullOrEmpty(newKet))
+                if (!MoleculeRenderer.TryValidateExcelFormulaStructure(newSmiles, newKet, requireInchi: isInchiFunction, out var dataToWrite, out var validationWarning) ||
+                    string.IsNullOrEmpty(dataToWrite))
                 {
-                    isKetFunction = true;
+                    DialogHelper.ShowWarning(
+                        validationWarning ?? "Only structures convertible to SMILES can be inserted into Excel cells.",
+                        ExcelDnaUtil.WindowHandle);
+                    return;
                 }
-
-                string? dataToWrite;
-                if (isInchiFunction)
-                {
-                    dataToWrite = MoleculeRenderer.TryConvertToInchi(newSmiles) ?? newSmiles;
-                }
-                else if (isKetFunction)
-                {
-                    dataToWrite = !string.IsNullOrEmpty(newKet) ? newKet : newSmiles;
-                }
-                else
-                {
-                    dataToWrite = newSmiles;
-                }
-
-                if (string.IsNullOrEmpty(dataToWrite)) return;
 
                 bool preserveFloat = formula.IndexOf(".FLOAT", StringComparison.OrdinalIgnoreCase) >= 0;
                 bool useFloat = preserveFloat || CellImages.NativeImagesUnsupported;
                 var funcName = isInchiFunction
                     ? (useFloat ? "INCHI2IMG.FLOAT" : "INCHI2IMG")
-                    : (isKetFunction
-                        ? (useFloat ? "KET2IMG.FLOAT" : "KET2IMG")
-                        : (useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG"));
+                    : (useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG");
 
                 if (targetCellToWrite != cell)
                 {
@@ -517,7 +452,6 @@ public static partial class KetcherEditor
 
         if (string.IsNullOrEmpty(formula) ||
             (formula.IndexOf("SMILES", StringComparison.OrdinalIgnoreCase) < 0 &&
-             formula.IndexOf("KET", StringComparison.OrdinalIgnoreCase) < 0 &&
              formula.IndexOf("INCHI", StringComparison.OrdinalIgnoreCase) < 0 &&
              formula.IndexOf("NAME2", StringComparison.OrdinalIgnoreCase) < 0))
         {
@@ -609,7 +543,6 @@ public static partial class KetcherEditor
 
     private static bool IsImageFormulaName(string formula) =>
         formula.IndexOf("SMILES2IMG", StringComparison.OrdinalIgnoreCase) >= 0 ||
-        formula.IndexOf("KET2IMG", StringComparison.OrdinalIgnoreCase) >= 0 ||
         formula.IndexOf("INCHI2IMG", StringComparison.OrdinalIgnoreCase) >= 0 ||
         formula.IndexOf("NAME2IMG", StringComparison.OrdinalIgnoreCase) >= 0;
 

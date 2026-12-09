@@ -83,6 +83,10 @@ internal static class UiAndRibbonUnitTests
 
         AssertContextMenuSubmenuBeforeCut(excelDoc, "Excel", "ContextMenuPicture", "menuContextExcelPicture");
         AssertContextMenuSubmenuBeforeCut(excelDoc, "Excel", "ContextMenuShape", "menuContextExcelShape");
+        Check(!excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "btnInsertKetMolecule" ||
+                                               (string?)e.Attribute("onAction") == "OnInsertKetMolecule" ||
+                                               ((string?)e.Attribute("label") ?? "").Contains("KET2IMG")),
+            "Excel ribbon and context menus no longer expose Insert / Edit (KET) or KET2IMG");
         Check(!excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "btnImportSdf" ||
                                                (string?)e.Attribute("onAction") == "OnImportSdf" ||
                                                (string?)e.Attribute("id") == "btnExportSdf" ||
@@ -123,6 +127,18 @@ internal static class UiAndRibbonUnitTests
 
         foreach (var (hostName, doc) in new[] { ("Excel", excelDoc), ("Word", wordDoc), ("PowerPoint", pptDoc) })
         {
+            Check(doc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
+                                             (string?)e.Attribute("size") == "large" &&
+                                             e.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                                   (string?)b.Attribute("label") == "Copy SVG" &&
+                                                                   (string?)b.Attribute("onAction") == "OnCopySvg" &&
+                                                                   (string?)b.Attribute("imageMso") == "CopyPicture") &&
+                                             e.Elements().Any(m => m.Name.LocalName == "menu" &&
+                                                                   m.Elements().Any(c => (string?)c.Attribute("onAction") == "OnCopyCdxml" && (string?)c.Attribute("imageMso") == "Copy") &&
+                                                                   m.Elements().Any(k => (string?)k.Attribute("onAction") == "OnCopyKet" && (string?)k.Attribute("imageMso") == "SmartArtInsert"))),
+                $"{hostName}: Structure Tools exposes Copy SVG <splitButton> with Copy CDXML and Copy KET dropdown items");
+            Check(!doc.Descendants().Any(e => e.Name.LocalName == "button" && (string?)e.Attribute("id") == "btnCopyKet"),
+                $"{hostName}: standalone top-level Copy KET button removed in favor of Copy SVG dropdown");
             Check(doc.Descendants().Any(e => e.Name.LocalName == "toggleButton" &&
                                              (string?)e.Attribute("id") == RibbonXmlBuilder.OnlineLookupToggleId &&
                                              (string?)e.Attribute("onAction") == "OnToggleOnlineLookup" &&
@@ -185,9 +201,11 @@ internal static class UiAndRibbonUnitTests
               r5 == "=SMILES2IMG(TRIM(A2), \"trans\", \"color h\")",
             "Preserves nested call in arg 1 and h flag: " + r5);
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=KET2IMG(\"{\"\"root\"\":{\"\"nodes\"\":[]}}\")", "white", "color", out var r6) == FormulaRewriteStatus.Updated &&
-              r6 == "=KET2IMG(\"{\"\"root\"\":{\"\"nodes\"\":[]}}\", \"white\", \"color\")",
-            "Preserves escaped KET JSON literal in arg 1: " + r6);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=INCHI2IMG(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\")", "white", "color", out var r6) == FormulaRewriteStatus.Updated &&
+              r6 == "=INCHI2IMG(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\", \"white\", \"color\")",
+            "Preserves InChI literal in arg 1: " + r6);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=KET2IMG(A2)", "white", "color", out _) == FormulaRewriteStatus.NotApplicable,
+            "Legacy removed KET2IMG is not rewritten by ExcelFormulaRewriter");
 
         Check(ExcelFormulaRewriter.TryRewriteImageStyle("=@_xll.INCHI2IMG.FLOAT('Sheet 1'!A2, , \"num\")", "trans", "bw", out var r7) == FormulaRewriteStatus.Updated &&
               r7 == "=@_xll.INCHI2IMG.FLOAT('Sheet 1'!A2, \"trans\", \"bw num\")",

@@ -147,7 +147,7 @@ export default defineConfig({
                 { text: 'Overview', link: '/excel/' },
                 { text: 'Playbook (.xlsx)', link: '/excel/playbook' },
                 { text: 'Use Cases', link: '/excel/use-cases' },
-                { text: 'All 49 Functions', link: '/excel/formulas' }
+                { text: 'All 33 Functions', link: '/excel/formulas' }
               ]
             },
             {
@@ -156,7 +156,7 @@ export default defineConfig({
               items: [
                 { text: 'SMILES, InChI', link: '/excel/structures' },
                 { text: 'Names, Solvents, CAS', link: '/excel/name-cas' },
-                { text: 'Reaction Schemes (KET)', link: '/excel/reactions' },
+                { text: 'Reaction SMILES', link: '/excel/reactions' },
                 { text: 'Styles & Highlights', link: '/excel/styles-reactions' },
                 { text: 'Legacy Excel (.FLOAT)', link: '/excel/legacy-float' }
               ]
@@ -401,7 +401,7 @@ export default defineConfig({
                 { text: '개요', link: '/ko/excel/' },
                 { text: '예제 파일 (.xlsx)', link: '/ko/excel/playbook' },
                 { text: '활용 사례', link: '/ko/excel/use-cases' },
-                { text: '49개 함수 전체 개요', link: '/ko/excel/formulas' }
+                { text: '33개 함수 전체 개요', link: '/ko/excel/formulas' }
               ]
             },
             {
@@ -410,7 +410,7 @@ export default defineConfig({
               items: [
                 { text: 'SMILES · InChI', link: '/ko/excel/structures' },
                 { text: '시약명 · 용매 · CAS', link: '/ko/excel/name-cas' },
-                { text: '합성 반응식 (KET)', link: '/ko/excel/reactions' },
+                { text: '반응식 (Reaction SMILES)', link: '/ko/excel/reactions' },
                 { text: '스타일 · 하이라이트', link: '/ko/excel/styles-reactions' },
                 { text: '구버전 Excel (.FLOAT)', link: '/ko/excel/legacy-float' }
               ]

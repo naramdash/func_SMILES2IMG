@@ -10,9 +10,9 @@ Microsoft PowerPoint 상단 **`[SMILES]`** 리본 탭 전체 명령표와 5가�
 | :--- | :--- | :--- |
 | **Insert Structure** | `Insert / Edit Structure` | Ketcher 2D를 열어 슬라이드에 새 2D 구조식을 삽입하거나(텍스트 상자 선택 시 자동 로드) 선택한 구조식 도형을 재편집 |
 | | `3D Structure (Mol*)` | Mol\* 3D를 열어 360° 회전 `3D Model (GLB)` 또는 투명 `2D Picture` 삽입(기본 오프라인 로컬 파일; `Online Lookup: ON`이면 선택한 PDB 코드 자동 로드) 및 재편집 |
-| | `Paste Structure` | 선택한 텍스트 상자(SMILES·InChI·KET·화합물명/CAS)를 그 위치에서 구조식으로 치환 (클립보드 변환 지원; 오프라인 미등록 시약명은 원클릭 `Online Lookup` 안내 제공) |
-| **Structure Tools** | `Copy SMILES` / `Copy InChI` / `Copy KET` | 선택한 슬라이드 구조식(또는 텍스트)에서 표준 SMILES, IUPAC InChI, 무손실 KET JSON(`Shape.Tags["KET"]`) 복사 |
-| | `Copy SVG` | 대형 A0 학회 포스터, Adobe Illustrator, Inkscape용 무손실 벡터 SVG 그래픽 + XML 텍스트 복사 |
+| | `Paste Structure` | 선택한 텍스트 상자(SMILES·InChI·CDXML·KET·화합물명/CAS)를 그 위치에서 구조식으로 치환 (클립보드 변환 지원; 오프라인 미등록 시약명은 원클릭 `Online Lookup` 안내 제공) |
+| **Structure Tools** | `Copy SMILES` / `Copy InChI` | 선택한 슬라이드 구조식(또는 텍스트)에서 표준 SMILES 또는 IUPAC InChI 복사 |
+| | `Copy SVG ∨` *(분할 버튼)* | 상단 클릭 시 대형 A0 학회 포스터, Adobe Illustrator, Inkscape용 무손실 벡터 SVG + XML 복사; **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 및 **`Copy KET (Ketcher)`** 선택 |
 | | `Molecule Info` | 개별 물성, Q&A/카드용 줄바꿈 목록(`Multi-Line`), 12열 요약표 복사 및 즉시 열리는 로컬 상세 물성 창 (`[Lookup Name on PubChem]` Opt-In) |
 | | `Batch Style` | 선택한 도형(선택이 없으면 **프레젠테이션 전체 슬라이드**의 비그룹 2D 구조식)을 4종 프리셋으로 일괄 전환 |
 | **Network** | `Online Lookup` *(토글, 기본 `OFF`)* | PubChem 조회, Mol\* 원격 PDB/AlphaFold 다운로드, GitHub 업데이트 확인을 **프레젠테이션(파일) 단위**로 온/오프 (`Presentation.CustomXMLParts` 저장, `ON` 파일 열기 시 `func_SMILES2IMG` 토스트 알림; GPO/`SMILES2IMG_OFFLINE=1` 시 잠금 — [설정 방법](/ko/guide/enterprise-policy)) |

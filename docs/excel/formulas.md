@@ -1,10 +1,10 @@
-# All 49 Excel Functions
+# All 33 Excel Functions
 
-Every **`func_SMILES2IMG`** formula follows a unified **`=<INPUT>2<OUTPUT>`** design: pick a function prefix matching your **input** (`SMILES`, `NAME`, `INCHI`, or `KET`) and a suffix matching the **cell output** you need—with **full parity across `SMILES`, `INCHI`, and `KET` inputs**.
+Every **`func_SMILES2IMG`** formula follows a unified **`=<INPUT>2<OUTPUT>`** design with **strict notation isolation**: pick the prefix matching your **input** (`SMILES`, `INCHI`, or `NAME`) and the suffix matching the **cell output** you need—with **full parity across `SMILES` and `INCHI` inputs**.
 
-::: tip Two Shared Pipelines Across All 49 Functions
-* **Structure Image Output (`8` functions):** `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, and `=KET2IMG` (plus their `.FLOAT` equivalents) share the identical 4-argument signature `(input, [bg], [style], [transform])` and the same pure EPAM Indigo renderer.
-* **Scalar Output (`41` functions):** Property, 3D complexity, stereochemistry-aware SMARTS match, and identifier conversion functions execute on native Clang-compiled **RDKit `2026.09.3`** + **IUPAC InChI `1.07.3`** and return native Excel numbers, booleans (`TRUE`/`FALSE`), or strings—ready for `IF`, `FILTER`, `SORT`, `XLOOKUP`, and stoichiometry math (`MW × mmol`). `INCHI2*` and `KET2*` strictly validate their respective format inputs (`#VALUE!` on mismatch).
+::: tip Two Shared Pipelines Across All 33 Functions
+* **Structure Image Output (`6` functions):** `=SMILES2IMG`, `=INCHI2IMG`, and `=NAME2IMG` (plus their 3 `.FLOAT` equivalents) share the identical 4-argument signature `(input, [bg], [style], [transform])` and the same pure EPAM Indigo renderer. `SMILES2*` strictly accepts SMILES (including `>>` reactions on `SMILES2IMG*`) and `INCHI2*` strictly accepts IUPAC `InChI=1S/...` strings—returning `#VALUE!` on format mismatch.
+* **Scalar Output (`27` functions):** Property, 3D complexity, stereochemistry-aware SMARTS match, and identifier conversion functions execute on native Clang-compiled **RDKit `2026.09.3`** + **IUPAC InChI `1.07.3`** and return native Excel numbers, booleans (`TRUE`/`FALSE`), or strings—ready for `IF`, `FILTER`, `SORT`, `XLOOKUP`, and stoichiometry math (`MW × mmol`).
 :::
 
 ## ⭐ Top 5 Ready-to-Copy Formulas
@@ -25,78 +25,77 @@ Click **Copy All** and paste into cell **`A1`** to populate inputs (`A2:A5`) alo
 
 ## 🗺️ Guide Map by Category
 
-| Sidebar Category | Included Functions (`49` Total) | Pages |
+| Sidebar Category | Included Functions (`33` Total) | Pages |
 | :--- | :--- | :--- |
-| **Structure Images (`8`)** | `SMILES2IMG`, `NAME2IMG`, `INCHI2IMG`, `KET2IMG` (+ 4 `.FLOAT`) | [SMILES, InChI](/excel/structures) · [Names, Solvents, CAS](/excel/name-cas) · [Reaction Schemes (KET)](/excel/reactions) · [Styles & Highlights](/excel/styles-reactions) |
-| **Core & Name (`12`)** | `SMILES2*`, `INCHI2*`, `KET2*` × (`NAME`, `FORMULA`, `MW`, `EXACTMASS`) | [Formula, MW, Exact Mass](/excel/properties) |
-| **LogP, TPSA & 3D (`18`)** | `SMILES2*`, `INCHI2*`, `KET2*` × (`LOGP`, `TPSA`, `HEAVY`, `RINGS`, `AROMATIC`, `FSP3`) | [LogP, TPSA & 3D](/excel/lipinski-adme) |
-| **SAR Search (`3`)** | `SMILES.MATCH`, `INCHI.MATCH`, `KET.MATCH` | [Substructure Search](/excel/sar) |
-| **Identifier Conversions (`8`)** | `NAME2SMILES`, `KET2SMILES`, `INCHI2SMILES`, `*2INCHI` (×2), `*2INCHIKEY` (×3) | [Identifier Conversion](/excel/data-sdf) |
+| **Structure Images (`6`)** | `SMILES2IMG`, `INCHI2IMG`, `NAME2IMG` (+ 3 `.FLOAT`) | [SMILES, InChI](/excel/structures) · [Names, Solvents, CAS](/excel/name-cas) · [Reaction SMILES](/excel/reactions) · [Styles & Highlights](/excel/styles-reactions) |
+| **Core & Name (`8`)** | `SMILES2*`, `INCHI2*` × (`NAME`, `FORMULA`, `MW`, `EXACTMASS`) | [Formula, MW, Exact Mass](/excel/properties) |
+| **LogP, TPSA & 3D (`12`)** | `SMILES2*`, `INCHI2*` × (`LOGP`, `TPSA`, `HEAVY`, `RINGS`, `AROMATIC`, `FSP3`) | [LogP, TPSA & 3D](/excel/lipinski-adme) |
+| **SAR Search (`2`)** | `SMILES.MATCH`, `INCHI.MATCH` | [Substructure Search](/excel/sar) |
+| **Identifier Conversions (`5`)** | `NAME2SMILES`, `INCHI2SMILES`, `SMILES2INCHI`, `SMILES2INCHIKEY`, `INCHI2INCHIKEY` | [Identifier Conversion](/excel/data-sdf) |
 
-## 1. Structure Image Functions (`8`)
+## 1. Structure Image Functions (`6`)
 
-All 4 input formats share `(input, [bg], [style], [transform])` ([SMILES, InChI](/excel/structures) · [Names, Solvents, CAS](/excel/name-cas) · [Reaction Schemes (KET)](/excel/reactions)):
+All 3 input formats share `(input, [bg], [style], [transform])` ([SMILES, InChI](/excel/structures) · [Names, Solvents, CAS](/excel/name-cas) · [Reaction SMILES](/excel/reactions)):
 
 | Input Notation (`Arg 1`) | Microsoft 365 / Excel 2024+ | Excel 2016–2021 | Example |
 | :--- | :--- | :--- | :--- |
-| **SMILES / Reaction (`>>`)** *(auto-detects InChI & KET)* | `=SMILES2IMG(cell, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(...)` | `=SMILES2IMG(A2)` |
+| **Strict SMILES / Reaction (`>>`)** | `=SMILES2IMG(cell, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(...)` | `=SMILES2IMG(A2)` |
+| **Strict IUPAC InChI** | `=INCHI2IMG(cell, [bg], [style], [transform])` | `=INCHI2IMG.FLOAT(...)` | `=INCHI2IMG(A2)` |
 | **Name or CAS #** | `=NAME2IMG(name_or_cas, [bg], [style], [transform])` | `=NAME2IMG.FLOAT(...)` | `=NAME2IMG("Aspirin")` |
-| **IUPAC InChI** | `=INCHI2IMG(cell, [bg], [style], [transform])` | `=INCHI2IMG.FLOAT(...)` | `=INCHI2IMG(A2)` |
-| **Reaction / Canvas (KET)** | `=KET2IMG(cell, [bg], [style], [transform])` | `=KET2IMG.FLOAT(...)` | `=KET2IMG(A2)` |
 
 ::: tip Shorthand Tips
 * **Minimal Call:** Only the 1st argument is required: `=SMILES2IMG(A2)`.
 * **2-Arg B&W Shortcut:** Pass `"bw"` (or `FALSE`) in the 2nd argument to render transparent black-and-white art immediately: `=SMILES2IMG(A2, "bw")`.
 * **Delimiters:** Separate multiple `[style]` tokens with spaces, commas, pipes (`|`), semicolons (`;`), or `+`.
+* **Rich Multi-Step Reaction Diagrams:** Excel formulas strictly validate SMILES/InChI inputs; for multi-step diagrams with text annotations, custom arrow styles, or free 2D canvas layouts, use **Word** or **PowerPoint** (which store lossless Ketcher KET invisibly in document metadata).
 :::
 
-## 2. Formula, MW, Exact Mass, Name (`12`)
+## 2. Formula, MW, Exact Mass, Name (`8`)
 
-All mass/formula calculations run **100% locally offline** via native RDKit `2026.09.3`. `*2NAME` (`=SMILES2NAME`, `=INCHI2NAME`, `=KET2NAME`) resolves the built-in 115-compound catalog and 30-day local cache offline, and queries PubChem only when **`[SMILES]` ➔ `[Online Lookup]`** is **`ON`** ([Formula, MW, Exact Mass](/excel/properties)):
+All mass/formula calculations run **100% locally offline** via native RDKit `2026.09.3`. `*2NAME` (`=SMILES2NAME`, `=INCHI2NAME`) resolves the built-in 115-compound catalog and 30-day local cache offline, and queries PubChem only when **`[SMILES]` ➔ `[Online Lookup]`** is **`ON`** ([Formula, MW, Exact Mass](/excel/properties)):
 
-| Output | SMILES Input | InChI Input | KET Input | Type | Aspirin (`A2`) |
-| :--- | :--- | :--- | :--- | :---: | :--- |
-| **Substance Name** | `=SMILES2NAME(A2)` | `=INCHI2NAME(A2)` | `=KET2NAME(A2)` | `String` | `"Aspirin"` |
-| **Chemical Formula (Hill)** | `=SMILES2FORMULA(A2)` | `=INCHI2FORMULA(A2)` | `=KET2FORMULA(A2)` | `String` | `"C9H8O4"` |
-| **Molecular Weight (MW)** | `=SMILES2MW(A2)` | `=INCHI2MW(A2)` | `=KET2MW(A2)` | `Double` | `180.16` |
-| **Monoisotopic Exact Mass** | `=SMILES2EXACTMASS(A2)` | `=INCHI2EXACTMASS(A2)` | `=KET2EXACTMASS(A2)` | `Double` | `180.0423` |
+| Output | SMILES Input | InChI Input | Type | Aspirin (`A2`) |
+| :--- | :--- | :--- | :---: | :--- |
+| **Substance Name** | `=SMILES2NAME(A2)` | `=INCHI2NAME(A2)` | `String` | `"Aspirin"` |
+| **Chemical Formula (Hill)** | `=SMILES2FORMULA(A2)` | `=INCHI2FORMULA(A2)` | `String` | `"C9H8O4"` |
+| **Molecular Weight (MW)** | `=SMILES2MW(A2)` | `=INCHI2MW(A2)` | `Double` | `180.16` |
+| **Monoisotopic Exact Mass** | `=SMILES2EXACTMASS(A2)` | `=INCHI2EXACTMASS(A2)` | `Double` | `180.0423` |
 
-## 3. LogP, TPSA & 3D Structural Complexity (`18`)
+## 3. LogP, TPSA & 3D Structural Complexity (`12`)
 
-Full parity across SMILES, InChI, and KET inputs ([LogP, TPSA & 3D](/excel/lipinski-adme)):
+Full parity across strict SMILES and InChI inputs ([LogP, TPSA & 3D](/excel/lipinski-adme)):
 
-| Descriptor | SMILES Formula | InChI Formula | KET Formula | Type | Aspirin |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| **LogP (Crippen)** | `=SMILES2LOGP(A2)` | `=INCHI2LOGP(A2)` | `=KET2LOGP(A2)` | `Double` | `1.31` |
-| **TPSA (Å²)** | `=SMILES2TPSA(A2, [include_sp])` | `=INCHI2TPSA(A2, [include_sp])` | `=KET2TPSA(A2, [include_sp])` | `Double` | `63.60` |
-| **Heavy Atoms** | `=SMILES2HEAVY(A2)` | `=INCHI2HEAVY(A2)` | `=KET2HEAVY(A2)` | `Integer` | `13` |
-| **Total Rings (SymmSSSR)** | `=SMILES2RINGS(A2)` | `=INCHI2RINGS(A2)` | `=KET2RINGS(A2)` | `Integer` | `1` |
-| **Aromatic Rings** | `=SMILES2AROMATIC(A2)` | `=INCHI2AROMATIC(A2)` | `=KET2AROMATIC(A2)` | `Integer` | `1` |
-| **Fraction Csp³ (Fsp³)** | `=SMILES2FSP3(A2)` | `=INCHI2FSP3(A2)` | `=KET2FSP3(A2)` | `Double` | `0.11` |
-
-## 4. Substructure Search (`3`)
-
-All three notations support SMILES and SMARTS substructure queries directly ([Substructure Search](/excel/sar)):
-
-| Output | SMILES Formula | InChI / KET Parity | Type | Result |
+| Descriptor | SMILES Formula | InChI Formula | Type | Aspirin |
 | :--- | :--- | :--- | :---: | :---: |
-| **Substructure Match** | `=SMILES.MATCH(target, "query")` | `=INCHI.MATCH(inchi, "query")` · `=KET.MATCH(ket, "query")` | `Boolean` | `TRUE` / `FALSE` |
+| **LogP (Crippen)** | `=SMILES2LOGP(A2)` | `=INCHI2LOGP(A2)` | `Double` | `1.31` |
+| **TPSA (Å²)** | `=SMILES2TPSA(A2, [include_sp])` | `=INCHI2TPSA(A2, [include_sp])` | `Double` | `63.60` |
+| **Heavy Atoms** | `=SMILES2HEAVY(A2)` | `=INCHI2HEAVY(A2)` | `Integer` | `13` |
+| **Total Rings (SymmSSSR)** | `=SMILES2RINGS(A2)` | `=INCHI2RINGS(A2)` | `Integer` | `1` |
+| **Aromatic Rings** | `=SMILES2AROMATIC(A2)` | `=INCHI2AROMATIC(A2)` | `Integer` | `1` |
+| **Fraction Csp³ (Fsp³)** | `=SMILES2FSP3(A2)` | `=INCHI2FSP3(A2)` | `Double` | `0.11` |
 
-## 5. Identifier Conversions (`8`)
+## 4. Substructure Search (`2`)
 
-Standardize Chemical Name, CAS #, Canonical SMILES, KET JSON, IUPAC InChI, and 27-character InChIKey ([Identifier Conversion](/excel/data-sdf)):
+Both SMILES and InChI support stereochemistry-aware SMILES and SMARTS substructure queries directly ([Substructure Search](/excel/sar)):
+
+| Output | SMILES Formula | InChI Formula | Type | Result |
+| :--- | :--- | :--- | :---: | :---: |
+| **Substructure Match** | `=SMILES.MATCH(target, "query")` | `=INCHI.MATCH(inchi, "query")` | `Boolean` | `TRUE` / `FALSE` |
+
+## 5. Identifier Conversions (`5`)
+
+Standardize Chemical Name, CAS #, Canonical SMILES, IUPAC InChI, and 27-character InChIKey ([Identifier Conversion](/excel/data-sdf)):
 
 | Conversion | Formula | Type | Example Output |
 | :--- | :--- | :---: | :--- |
 | **Name or CAS # ➔ SMILES** | `=NAME2SMILES("50-78-2")` / `=NAME2SMILES("Aspirin")` | `String` | `"CC(=O)Oc1ccccc1C(=O)O"` |
 | **InChI ➔ Canonical SMILES** | `=INCHI2SMILES(A2)` | `String` | `"CC(=O)Oc1ccccc1C(=O)O"` |
-| **KET ➔ Canonical SMILES** | `=KET2SMILES(A2)` | `String` | `"CC(=O)Oc1ccccc1C(=O)O"` |
-| **SMILES / KET ➔ InChI** | `=SMILES2INCHI(A2)` · `=KET2INCHI(A2)` | `String` | `"InChI=1S/C9H8O4/..."` |
-| **SMILES / InChI / KET ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` · `=INCHI2INCHIKEY(A2)` · `=KET2INCHIKEY(A2)` | `String` | `"BSYNRYMUTXBXSQ-UHFFFAOYSA-N"` |
+| **SMILES ➔ Standard InChI** | `=SMILES2INCHI(A2)` | `String` | `"InChI=1S/C9H8O4/..."` |
+| **SMILES / InChI ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` · `=INCHI2INCHIKEY(A2)` | `String` | `"BSYNRYMUTXBXSQ-UHFFFAOYSA-N"` |
 
 ## 6. Shared Background (`[bg]`) & Style (`[style]`) Tokens
 
-All 8 `...2IMG` and `...2IMG.FLOAT` functions share these exact styling parameters ([Styles & Highlights](/excel/styles-reactions)):
+All 6 `...2IMG` and `...2IMG.FLOAT` functions share these exact styling parameters ([Styles & Highlights](/excel/styles-reactions)):
 
 <FeatureMedia id="excel-style-matrix" />
 
@@ -116,4 +115,4 @@ All 8 `...2IMG` and `...2IMG.FLOAT` functions share these exact styling paramete
 | Code | Meaning | Resolution |
 | :---: | :--- | :--- |
 | **`#N/A`** | `Online Lookup` is `OFF` (default) for an unlisted compound name, compound not found on PubChem (`*2NAME`, `NAME2*`), transition-metal/organometallic `LogP`/`TPSA` guardrail, or uncomputable property/conversion. | For unlisted names, click **`[SMILES]` ➔ `[Online Lookup]`** (`ON`) to auto-recalculate `#N/A` name cells; otherwise check spelling or input type (e.g., reaction, R-group `*`, or transition-metal complex on Crippen `LogP`/Ertl `TPSA`). *(`...2IMG` formulas stay briefly blank while queued rendering completes.)* |
-| **`#VALUE!`** | Syntax error, non-InChI passed to `INCHI2*`, non-KET passed to `KET2*`, or invalid formula syntax. | Open **`[SMILES]` ➔ `[Diagnostics]` ➔ `Show Diagnostics Log`** to inspect the exact EPAM Indigo parser message. |
+| **`#VALUE!`** | Syntax error, non-SMILES (e.g., InChI/KET/CDXML) passed to `SMILES2*`/`SMILES.MATCH`, non-InChI passed to `INCHI2*`/`INCHI.MATCH`, or empty cell. | Match the formula prefix to your input (`=SMILES2*` for SMILES, `=INCHI2*` for InChI), or open **`[SMILES]` ➔ `[Diagnostics]` ➔ `Show Diagnostics Log`** to inspect the parser message. |

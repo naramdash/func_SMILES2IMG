@@ -197,6 +197,17 @@ public static partial class MoleculeRenderer
         if (string.IsNullOrWhiteSpace(input)) return null;
         options ??= RenderOptions.Default;
 
+        if (IsCdxml(input))
+        {
+            if (TryConvertCdxmlToKetAndSmiles(input, out var cdxmlKet, out var cdxmlSmiles))
+            {
+                var target = !string.IsNullOrWhiteSpace(cdxmlKet) ? cdxmlKet : cdxmlSmiles;
+                if (!string.IsNullOrWhiteSpace(target))
+                    return RenderSvg(target, options);
+            }
+            return null;
+        }
+
         if (IsKet(input))
         {
             try
@@ -238,6 +249,44 @@ public static partial class MoleculeRenderer
         if (string.IsNullOrWhiteSpace(input)) return false;
 
         options ??= RenderOptions.Default;
+
+        // 0. Check if input is ChemDraw XML (CDXML)
+        if (IsCdxml(input))
+        {
+            if (TryConvertCdxmlToKetAndSmiles(input, out var cdxmlKet, out var cdxmlSmiles))
+            {
+                if (!string.IsNullOrWhiteSpace(cdxmlKet))
+                {
+                    try
+                    {
+                        pngBytes = RenderKet(cdxmlKet!, options);
+                        if (pngBytes != null && pngBytes.Length > 0)
+                        {
+                            ket = cdxmlKet;
+                            smiles = !string.IsNullOrWhiteSpace(embeddedSmiles) ? embeddedSmiles : (cdxmlSmiles ?? "");
+                            return true;
+                        }
+                    }
+                    catch { }
+                }
+
+                if (!string.IsNullOrWhiteSpace(cdxmlSmiles))
+                {
+                    try
+                    {
+                        pngBytes = Render(cdxmlSmiles!, options);
+                        if (pngBytes != null && pngBytes.Length > 0)
+                        {
+                            ket = cdxmlKet;
+                            smiles = cdxmlSmiles;
+                            return true;
+                        }
+                    }
+                    catch { }
+                }
+            }
+            return false;
+        }
 
         // 1. Check if input is KET JSON
         if (IsKet(input))

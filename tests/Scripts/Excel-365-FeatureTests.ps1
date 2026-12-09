@@ -160,17 +160,20 @@ try {
     if ($shape.Placement -ne 1) { throw "Expected Placement = xlMoveAndSize (1)" }
     Write-Host "  -> PASS: Shape is correctly configured with xlMoveAndSize (Placement: 1)" -ForegroundColor Green
 
-    # Test Case 6: KET2IMG In-cell and KET2IMG.FLOAT
-    Write-Host "`n[Test 6] KET2IMG: In-cell and Floating Ketcher Canvas Rendering" -ForegroundColor Yellow
-    Invoke-Excel { $sheet.Range('A7').Value2 = '{"root":{"nodes":[{"$ref":"mol0"}]},"mol0":{"type":"molecule","atoms":[{"label":"C","location":[0,0,0]},{"label":"O","location":[1,0,0]}],"bonds":[{"type":1,"atoms":[0,1]}]}}' }
-    Invoke-Excel { $sheet.Range('B7').Formula = '=KET2IMG(A7)' }
-    Invoke-Excel { $sheet.Range('C7').Formula = '=KET2IMG.FLOAT(A7)' }
+    # Test Case 6: INCHI2IMG In-cell/FLOAT and strict SMILES2IMG rejection of KET JSON
+    Write-Host "`n[Test 6] INCHI2IMG: In-cell/Floating Rendering & Strict SMILES2IMG Guard" -ForegroundColor Yellow
+    Invoke-Excel { $sheet.Range('A7').Value2 = 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3' }
+    Invoke-Excel { $sheet.Range('B7').Formula = '=INCHI2IMG(A7)' }
+    Invoke-Excel { $sheet.Range('C7').Formula = '=INCHI2IMG.FLOAT(A7)' }
+    Invoke-Excel { $sheet.Range('D7').Formula = '=SMILES2IMG(A7)' }
     Invoke-Excel { $excel.Calculate() }
-    Wait-ForResult { (Get-CellRichImage 'B7') -ne $null } "In-cell image for B7 (=KET2IMG)"
-    $imgKet = Get-CellRichImage 'B7'
-    Write-Host "  -> PASS: Generated in-cell image for KET2IMG (${($imgKet.Width)}x${($imgKet.Height)}, $($imgKet.Length) bytes)" -ForegroundColor Green
-    Wait-ForResult { $sheet.Shapes.Count -ge 2 } "Floating shape for C7 (=KET2IMG.FLOAT)"
-    Write-Host "  -> PASS: Floating shape created for KET2IMG.FLOAT" -ForegroundColor Green
+    Wait-ForResult { (Get-CellRichImage 'B7') -ne $null } "In-cell image for B7 (=INCHI2IMG)"
+    $imgInchi = Get-CellRichImage 'B7'
+    Write-Host "  -> PASS: Generated in-cell image for INCHI2IMG (${($imgInchi.Width)}x${($imgInchi.Height)}, $($imgInchi.Length) bytes)" -ForegroundColor Green
+    Wait-ForResult { $sheet.Shapes.Count -ge 2 } "Floating shape for C7 (=INCHI2IMG.FLOAT)"
+    Write-Host "  -> PASS: Floating shape created for INCHI2IMG.FLOAT" -ForegroundColor Green
+    if ($sheet.Range('D7').Text -ne '#VALUE!') { throw "Expected SMILES2IMG(InChI) to return #VALUE!, got: $($sheet.Range('D7').Text)" }
+    Write-Host "  -> PASS: Strict SMILES2IMG rejected non-SMILES InChI with #VALUE!" -ForegroundColor Green
 
     # Test Case 7: Save workbook, verify no file corruption, and reload
     Write-Host "`n[Test 7] Saving workbook with embedded molecular rich-data and reopening" -ForegroundColor Yellow

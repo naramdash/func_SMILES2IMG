@@ -15,7 +15,7 @@ public enum FormulaRewriteStatus
 }
 
 /// <summary>
-/// Lossless Excel formula argument parser and style rewriter for SMILES/KET/INCHI/NAME image UDFs.
+/// Lossless Excel formula argument parser and style rewriter for SMILES/INCHI/NAME image UDFs.
 /// Preserves argument 1 (including nested calls/references), non-color style tokens (num, stereo, h, all-c, hl:*),
 /// dynamic style expressions, and argument 4+ (rot90/rot180/rot270).
 /// </summary>
@@ -24,21 +24,19 @@ public static class ExcelFormulaRewriter
     private static readonly HashSet<string> ImageFunctionNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "SMILES2IMG",
-        "KET2IMG",
         "INCHI2IMG",
         "NAME2IMG",
         "SMILES2IMG.FLOAT",
-        "KET2IMG.FLOAT",
         "INCHI2IMG.FLOAT",
         "NAME2IMG.FLOAT"
     };
 
     private static readonly Regex CompositeImageCallRegex = new(
-        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:SMILES2IMG|KET2IMG|INCHI2IMG|NAME2IMG)(?:\.FLOAT)?\s*\(",
+        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:SMILES2IMG|INCHI2IMG|NAME2IMG)(?:\.FLOAT)?\s*\(",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex NameLookupCallRegex = new(
-        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:NAME2IMG(?:\.FLOAT)?|NAME2SMILES|SMILES2NAME|INCHI2NAME|KET2NAME)\s*\(",
+        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:NAME2IMG(?:\.FLOAT)?|NAME2SMILES|SMILES2NAME|INCHI2NAME)\s*\(",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex BatchPrefixExprRegex = new(
@@ -47,7 +45,7 @@ public static class ExcelFormulaRewriter
 
     /// <summary>
     /// Returns true when the Excel formula invokes any PubChem-capable name/CAS lookup UDF
-    /// (NAME2IMG, NAME2IMG.FLOAT, NAME2SMILES, SMILES2NAME, INCHI2NAME, KET2NAME) outside string literals.
+    /// (NAME2IMG, NAME2IMG.FLOAT, NAME2SMILES, SMILES2NAME, INCHI2NAME) outside string literals.
     /// </summary>
     public static bool IsNameLookupFormula(string? formula)
     {

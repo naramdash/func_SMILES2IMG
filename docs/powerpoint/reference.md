@@ -10,9 +10,9 @@ Complete command reference for the Microsoft PowerPoint **`[SMILES]`** ribbon ta
 | :--- | :--- | :--- |
 | **Insert Structure** | `Insert / Edit Structure` | Opens Ketcher 2D to insert onto the active slide (preloads selected TextBox text if present), or re-edits a selected 2D shape |
 | | `3D Structure (Mol*)` | Opens Mol\* 3D to insert a rotatable `3D Model (GLB)` or transparent `2D Picture` (local `.pdb`/`.cif` offline; fetches selected PDB ID when `Online Lookup` is `ON`), or re-edits a 3D shape |
-| | `Paste Structure` | Converts a selected TextBox (`SMILES`, `InChI`, `KET`, or compound name/CAS) in place, or pastes clipboard structure centered on slide (offers 1-click `Online Lookup` prompt for unlisted names while offline) |
-| **Structure Tools** | `Copy SMILES` / `Copy InChI` / `Copy KET` | Extracts canonical SMILES, IUPAC InChI, or lossless KET JSON (`Shape.Tags["KET"]`) from the selected shape or TextBox text |
-| | `Copy SVG` | Copies lossless vector SVG graphics + `<svg>` XML text to the clipboard for A0 posters, Illustrator, or Inkscape |
+| | `Paste Structure` | Converts a selected TextBox (`SMILES`, `InChI`, `CDXML`, `KET`, or compound name/CAS) in place, or pastes clipboard structure centered on slide (offers 1-click `Online Lookup` prompt for unlisted names while offline) |
+| **Structure Tools** | `Copy SMILES` / `Copy InChI` | Extracts canonical SMILES or IUPAC InChI from the selected shape or TextBox text |
+| | `Copy SVG ∨` *(Split Button)* | Primary click copies lossless vector SVG graphics + `<svg>` XML text for A0 posters, Illustrator, or Inkscape; click **`∨`** for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`** |
 | | `Molecule Info` | Copies individual properties, multi-line speaker-note/card lists, 12-column tables, or opens the instant local property window (with opt-in `[Lookup Name on PubChem]`) |
 | | `Batch Style` | Restyles selected shapes—or every ungrouped 2D structure across the **entire presentation deck** when nothing is selected |
 | **Network** | `Online Lookup` *(Toggle, default `OFF`)* | Enables or blocks external PubChem, Mol\* remote PDB/AlphaFold, and GitHub update requests **per presentation** (saved inside `Presentation.CustomXMLParts`; opening an `ON` deck shows a `func_SMILES2IMG` toast notice; locked `OFF` under `SMILES2IMG_OFFLINE=1` or GPO — [setup](/guide/enterprise-policy)) |

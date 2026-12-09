@@ -5,7 +5,7 @@ Use **`func_SMILES2IMG`** in Microsoft Excel to render crisp 2D chemical structu
 <FeatureMedia id="excel-overview" />
 
 ::: tip Download the 10-Tab Self-Contained Excel Playbook
-Practice all 49 formulas, organic stoichiometry calculators, SAR dashboards, and offline reference tables directly inside Excel—no separate web documentation required:  
+Practice all 33 formulas, organic stoichiometry calculators, SAR dashboards, and offline reference tables directly inside Excel—no separate web documentation required:  
 <a href="/func_SMILES2IMG/examples/func_SMILES2IMG_Excel_Playbook.xlsx" download="func_SMILES2IMG_Excel_Playbook.xlsx"><strong>func_SMILES2IMG_Excel_Playbook.xlsx</strong></a> · [See 10-tab breakdown & recommended tracks →](/excel/playbook)
 :::
 
@@ -34,7 +34,7 @@ Increase **row height** (`62–80 pt`) and **column width** to scale the molecul
 | **Mouse Actions** | **Double-click** to edit in-place; **Right-click** ➔ `Chemical Structure` | Direct structure edits, vector SVG copy, or opening `Molecule Info` |
 
 ::: info Microsoft 365 / Excel 2024+ vs. Excel 2016–2021 (`.FLOAT`)
-* **Microsoft 365 / Excel 2024+:** `=SMILES2IMG(B2)`, `=NAME2IMG(A2)`, `=KET2IMG(A2)`, `=INCHI2IMG(C2)` create native **in-cell images** that sort and filter with table rows.
+* **Microsoft 365 / Excel 2024+:** `=SMILES2IMG(B2)`, `=NAME2IMG(A2)`, `=INCHI2IMG(C2)` create native **in-cell images** that sort and filter with table rows.
 * **Excel 2016 / 2019 / 2021:** Append **`.FLOAT`** (`=SMILES2IMG.FLOAT(A2)`) to create cell-anchored floating shapes (`xlMoveAndSize`). All property and SAR formulas (`=SMILES2MW`, `=SMILES.MATCH`, etc.) work identically on every Excel version without `.FLOAT`. See [Legacy Excel (.FLOAT)](/excel/legacy-float).
 :::
 
@@ -42,8 +42,8 @@ Increase **row height** (`62–80 pt`) and **column width** to scale the molecul
 
 | Section | Pages | Key Formulas & Ribbon Tools |
 | :--- | :--- | :--- |
-| **Getting Started** | [**Playbook (.xlsx)**](/excel/playbook) · [**Use Cases**](/excel/use-cases) · [**All 49 Functions**](/excel/formulas) | Unified `=<INPUT>2<OUTPUT>` map, 6 lab scenarios & 10-tab workbook |
-| **Structure Images** | [**SMILES, InChI**](/excel/structures) · [**Names, Solvents, CAS**](/excel/name-cas) · [**Reaction Schemes (KET)**](/excel/reactions) · [**Styles & Highlights**](/excel/styles-reactions) | `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `=KET2IMG`, `.FLOAT` |
-| **Properties & 3D** | [**Formula, MW, Exact Mass**](/excel/properties) · [**LogP, TPSA & 3D**](/excel/lipinski-adme) | `=SMILES2MW`, `=INCHI2LOGP`, `=KET2TPSA`, `=SMILES2FSP3` |
-| **SAR & Identifiers** | [**Substructure Search**](/excel/sar) · [**Identifier Conversion**](/excel/data-sdf) | `=SMILES.MATCH`, `=INCHI.MATCH`, `=KET2SMILES`, `=SMILES2INCHIKEY` |
-| **Sheet Tools & 3D** | [**Batch Style, TSV, 3D**](/excel/tools-export) · [**Ribbon & Context Menus**](/excel/ribbon) | `[Batch Style]`, `[Copy TSV]`, `[Copy SVG]`, `[3D Structure (Mol*)]` |
+| **Getting Started** | [**Playbook (.xlsx)**](/excel/playbook) · [**Use Cases**](/excel/use-cases) · [**All 33 Functions**](/excel/formulas) | Unified `=<INPUT>2<OUTPUT>` map, 6 lab scenarios & 10-tab workbook |
+| **Structure Images** | [**SMILES, InChI**](/excel/structures) · [**Names, Solvents, CAS**](/excel/name-cas) · [**Reaction SMILES**](/excel/reactions) · [**Styles & Highlights**](/excel/styles-reactions) | `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `.FLOAT` |
+| **Properties & 3D** | [**Formula, MW, Exact Mass**](/excel/properties) · [**LogP, TPSA & 3D**](/excel/lipinski-adme) | `=SMILES2MW`, `=INCHI2LOGP`, `=INCHI2TPSA`, `=SMILES2FSP3` |
+| **SAR & Identifiers** | [**Substructure Search**](/excel/sar) · [**Identifier Conversion**](/excel/data-sdf) | `=SMILES.MATCH`, `=INCHI.MATCH`, `=INCHI2SMILES`, `=SMILES2INCHIKEY` |
+| **Sheet Tools & 3D** | [**Batch Style, TSV, 3D**](/excel/tools-export) · [**Ribbon & Context Menus**](/excel/ribbon) | `[Batch Style]`, `[Copy TSV]`, `[Copy SVG ∨ (CDXML/KET)]`, `[3D Structure (Mol*)]` |

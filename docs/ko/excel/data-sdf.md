@@ -7,7 +7,7 @@
   :columns='["입력값 (SMILES / InChI)", "수식"]'
   :rows='[
     { input: "", formula: "=NAME2SMILES(\"50-78-2\")", desc: "CAS 번호·시약명 단독 입력으로 SMILES 변환", out: "CC(=O)Oc1ccccc1C(=O)O" },
-    { input: "CC(=O)Oc1ccccc1C(=O)O", formula: "=SMILES2INCHI(A3)", desc: "SMILES·KET 셀을 IUPAC InChI로 변환", out: "InChI=1S/..." },
+    { input: "CC(=O)Oc1ccccc1C(=O)O", formula: "=SMILES2INCHI(A3)", desc: "SMILES 셀을 IUPAC InChI로 변환", out: "InChI=1S/..." },
     { input: "CC(=O)Oc1ccccc1C(=O)O", formula: "=SMILES2INCHIKEY(A4)", desc: "중복 제거용 27자리 고정 InChIKey 생성", out: "BSYNRYMUTXBXSQ-..." },
     { input: "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3", formula: "=INCHI2SMILES(A5)", desc: "IUPAC InChI를 표준 SMILES로 역변환", out: "CCO" }
   ]'
@@ -17,16 +17,15 @@
 
 ## 1. 화학 표기법 상호 변환 함수 목록
 
-모든 변환 함수는 엑셀 텍스트(`String`)를 반환합니다(SMILES · InChI · KET · InChIKey 구조 변환은 **100% 오프라인** 계산, `NAME2SMILES` · `*2NAME`은 내장 115종 사전 + 30일 로컬 캐시 오프라인 조회 후 **`[SMILES]` ➔ `[Online Lookup]`** `ON` 시 PubChem 조회):
+모든 변환 함수는 엑셀 텍스트(`String`)를 반환합니다(SMILES · InChI · InChIKey 구조 변환은 **100% 오프라인** 계산, `NAME2SMILES` · `*2NAME`은 내장 115종 사전 + 30일 로컬 캐시 오프라인 조회 후 **`[SMILES]` ➔ `[Online Lookup]`** `ON` 시 PubChem 조회):
 
 | 변환 방향 | 엑셀 수식 | 결과 예시 (`Aspirin`) |
 | :--- | :--- | :--- |
 | **시약 이름 / CAS 번호 ➔ 표준 SMILES** | `=NAME2SMILES("50-78-2")` / `=NAME2SMILES("Aspirin")` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **SMILES / InChI / KET ➔ 물질명** | `=SMILES2NAME(A2)` · `=INCHI2NAME(A2)` · `=KET2NAME(A2)` | `Aspirin` |
-| **SMILES / KET ➔ IUPAC InChI** | `=SMILES2INCHI(A2)` · `=KET2INCHI(A2)` | `InChI=1S/C9H8O4/c1-6(10)...` |
+| **SMILES / InChI ➔ 물질명** | `=SMILES2NAME(A2)` · `=INCHI2NAME(A2)` | `Aspirin` |
+| **SMILES ➔ IUPAC InChI** | `=SMILES2INCHI(A2)` | `InChI=1S/C9H8O4/c1-6(10)...` |
 | **InChI ➔ 표준 SMILES** | `=INCHI2SMILES(A2)` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **KET ➔ 표준 SMILES** | `=KET2SMILES(A2)` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **SMILES / InChI / KET ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` · `=INCHI2INCHIKEY(A2)` · `=KET2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
+| **SMILES / InChI ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` · `=INCHI2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
 
 ## 2. `InChIKey` 로 서로 다른 DB 간 중복 화합물 정리하기
 
@@ -42,5 +41,5 @@
 
 ## 관련 가이드
 
-- [**부분구조 검색 (SAR)**](/ko/excel/sar) — `=SMILES.MATCH`, `=INCHI.MATCH`, `=KET.MATCH` 골격 필터링
-- [**49개 함수 전체 개요**](/ko/excel/formulas) — 전체 49개 엑셀 수식 규격 및 반환 타입 한눈에 보기
+- [**부분구조 검색 (SAR)**](/ko/excel/sar) — `=SMILES.MATCH`, `=INCHI.MATCH` 골격 필터링
+- [**33개 함수 전체 개요**](/ko/excel/formulas) — 전체 33개 엑셀 수식 규격 및 반환 타입 한눈에 보기

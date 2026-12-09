@@ -302,22 +302,29 @@ internal static class RealSubstanceEdgeCaseTests
             var c = BenchmarkMatrix.First(x => x.Name == name);
             var inchi = MoleculeRenderer.TryConvertToInchi(c.Smiles);
             var ket = MoleculeRenderer.TryConvertToKet(c.Smiles);
+            var cdxml = MoleculeRenderer.TryConvertToCdxml(c.Smiles);
             Check(!string.IsNullOrEmpty(inchi), $"{name}: SMILES -> InChI succeeded");
             Check(!string.IsNullOrEmpty(ket), $"{name}: SMILES -> KET succeeded");
+            Check(!string.IsNullOrEmpty(cdxml) && MoleculeRenderer.IsCdxml(cdxml), $"{name}: SMILES -> CDXML succeeded");
 
             Check(Equals(Functions.InchiFormula(inchi!), Functions.SmilesFormula(c.Smiles)), $"{name}: INCHI2FORMULA parity");
-            Check(Equals(Functions.KetFormula(ket!), Functions.SmilesFormula(c.Smiles)), $"{name}: KET2FORMULA parity");
-
             AssertApprox(Functions.InchiMW(inchi!), c.Mw, 0.05, $"{name}: INCHI2MW parity");
-            AssertApprox(Functions.KetMW(ket!), c.Mw, 0.05, $"{name}: KET2MW parity");
-
             AssertApprox(Functions.InchiExactMass(inchi!), c.ExactMass, 0.002, $"{name}: INCHI2EXACTMASS parity");
-            AssertApprox(Functions.KetExactMass(ket!), c.ExactMass, 0.002, $"{name}: KET2EXACTMASS parity");
 
-            // KET always preserves exact bond orders (exact LogP & TPSA even for amides)
-            if (c.LogP.HasValue) AssertApprox(Functions.KetLogP(ket!), c.LogP.Value, 0.05, $"{name}: KET2LOGP parity");
-            if (c.TpsaNoSp.HasValue) AssertApprox(Functions.KetTpsa(ket!), c.TpsaNoSp.Value, 0.2, $"{name}: KET2TPSA(false) parity");
-            if (c.TpsaWithSp.HasValue) AssertApprox(Functions.KetTpsa(ket!, true), c.TpsaWithSp.Value, 0.2, $"{name}: KET2TPSA(true) parity");
+            // Core KET & CDXML -> MoleculeInfo parity (used by Word/PowerPoint canvases & Copy/Paste actions)
+            var ketInfo = MoleculeRenderer.TryGetMoleculeInfo(ket!, resolvePubChem: false)!;
+            Check(ketInfo != null && ketInfo.Formula == c.Formula && Math.Abs(ketInfo.MolecularWeight - c.Mw) <= 0.05 &&
+                  Math.Abs(ketInfo.ExactMass - c.ExactMass) <= 0.002 &&
+                  ketInfo.HeavyAtomCount == c.Heavy && ketInfo.RingCount == c.Rings && ketInfo.AromaticRingCount == c.Aromatic &&
+                  Math.Abs(ketInfo.Fsp3 - c.Fsp3) <= 0.02,
+                $"{name}: Core KET MoleculeInfo parity");
+            if (c.LogP.HasValue) Check(ketInfo!.HasLogP && Math.Abs(ketInfo.LogP - c.LogP.Value) <= 0.05, $"{name}: Core KET LogP parity");
+            if (c.TpsaNoSp.HasValue) Check(ketInfo!.HasTpsa && Math.Abs(ketInfo.Tpsa - c.TpsaNoSp.Value) <= 0.2, $"{name}: Core KET TPSA(false) parity");
+            if (c.TpsaWithSp.HasValue) Check(ketInfo!.HasTpsaWithSP && Math.Abs(ketInfo.TpsaWithSP - c.TpsaWithSp.Value) <= 0.2, $"{name}: Core KET TPSA(true) parity");
+
+            var cdxmlInfo = MoleculeRenderer.TryGetMoleculeInfo(cdxml!, resolvePubChem: false)!;
+            Check(cdxmlInfo != null && cdxmlInfo.Formula == c.Formula && Math.Abs(cdxmlInfo.MolecularWeight - c.Mw) <= 0.05,
+                $"{name}: Core CDXML MoleculeInfo parity");
 
             if (nonTautomericLogPTpsaNames.Contains(name))
             {
@@ -326,16 +333,15 @@ internal static class RealSubstanceEdgeCaseTests
                 if (c.TpsaWithSp.HasValue) AssertApprox(Functions.InchiTpsa(inchi!, true), c.TpsaWithSp.Value, 0.2, $"{name}: INCHI2TPSA(true) parity");
             }
 
-            Check(Equals(Functions.InchiHeavy(inchi!), c.Heavy) && Equals(Functions.KetHeavy(ket!), c.Heavy), $"{name}: HEAVY parity");
-            Check(Equals(Functions.InchiRings(inchi!), c.Rings) && Equals(Functions.KetRings(ket!), c.Rings), $"{name}: RINGS parity");
-            Check(Equals(Functions.InchiAromatic(inchi!), c.Aromatic) && Equals(Functions.KetAromatic(ket!), c.Aromatic), $"{name}: AROMATIC parity");
+            Check(Equals(Functions.InchiHeavy(inchi!), c.Heavy), $"{name}: INCHI2HEAVY parity");
+            Check(Equals(Functions.InchiRings(inchi!), c.Rings), $"{name}: INCHI2RINGS parity");
+            Check(Equals(Functions.InchiAromatic(inchi!), c.Aromatic), $"{name}: INCHI2AROMATIC parity");
             AssertApprox(Functions.InchiFsp3(inchi!), c.Fsp3, 0.02, $"{name}: INCHI2FSP3 parity");
-            AssertApprox(Functions.KetFsp3(ket!), c.Fsp3, 0.02, $"{name}: KET2FSP3 parity");
 
             var ik = Functions.SmilesInchiKey(c.Smiles);
-            Check(Equals(Functions.InchiKey(inchi!), ik) && Equals(Functions.KetInchiKey(ket!), ik), $"{name}: InChIKey parity");
+            Check(Equals(Functions.InchiKey(inchi!), ik) && Equals(MoleculeRenderer.TryConvertToInchiKey(ket!), ik), $"{name}: InChIKey parity");
             Check(Functions.InchiSmiles(inchi!) is string isml && !string.IsNullOrEmpty(isml), $"{name}: INCHI2SMILES non-empty");
-            Check(Functions.KetSmiles(ket!) is string ksml && !string.IsNullOrEmpty(ksml), $"{name}: KET2SMILES non-empty");
+            Check(!string.IsNullOrEmpty(MoleculeRenderer.TryConvertToSmiles(ket!)), $"{name}: Core KET->SMILES non-empty");
         }
 
         // Standard InChI (1S) mobile-H amide/imidol nuance: Paracetamol amide LogP=1.35 vs InChI imidic acid tautomer LogP=2.00
@@ -385,7 +391,7 @@ internal static class RealSubstanceEdgeCaseTests
             var ket = MoleculeRenderer.TryConvertToKet(tc.Target)!;
             Check(Equals(Functions.SmilesMatch(tc.Target, tc.Smarts), tc.Expected), $"{tc.Name} (SMILES.MATCH)");
             Check(Equals(Functions.InchiMatch(inchi, tc.Smarts), tc.Expected), $"{tc.Name} (INCHI.MATCH)");
-            Check(Equals(Functions.KetMatch(ket, tc.Smarts), tc.Expected), $"{tc.Name} (KET.MATCH)");
+            Check(MoleculeRenderer.IsSubstructureMatch(ket, tc.Smarts) == tc.Expected, $"{tc.Name} (Core KET SMARTS)");
         }
 
         // 2. Complex SMARTS highlight token parsing + live PNG rendering
@@ -422,10 +428,10 @@ internal static class RealSubstanceEdgeCaseTests
 
         Check(Equals(Functions.SmilesMatch("c1ccccc1", "[invalid_smarts"), ExcelError.ExcelErrorValue), "Invalid SMARTS query returns #VALUE!");
         Check(Equals(Functions.InchiMatch("CCO", "C"), ExcelError.ExcelErrorValue), "INCHI.MATCH rejects plain SMILES");
-        Check(Equals(Functions.KetMatch("CCO", "C"), ExcelError.ExcelErrorValue), "KET.MATCH rejects plain SMILES");
         Check(Equals(Functions.InchiLogP("c1ccccc1"), ExcelError.ExcelErrorValue), "INCHI2LOGP rejects plain SMILES");
-        Check(Equals(Functions.KetLogP("c1ccccc1"), ExcelError.ExcelErrorValue), "KET2LOGP rejects plain SMILES");
-        Check(Equals(Functions.KetImg("CCO"), ExcelError.ExcelErrorValue), "KET2IMG rejects plain SMILES");
+        Check(Equals(Functions.SmilesLogP(MoleculeRenderer.TryConvertToKet("CCO")!), ExcelError.ExcelErrorValue), "SMILES2LOGP strictly rejects KET JSON");
+        Check(Equals(Functions.Img(MoleculeRenderer.TryConvertToKet("CCO")!), ExcelError.ExcelErrorValue), "SMILES2IMG strictly rejects KET JSON");
+        Check(Equals(Functions.Img(MoleculeRenderer.TryConvertToInchi("CCO")!), ExcelError.ExcelErrorValue), "SMILES2IMG strictly rejects InChI");
         Check(Equals(Functions.SmilesFsp3("O"), 0.0), "SMILES2FSP3 returns 0.0 for 0-carbon inorganic molecule (Water)");
 
         // Reactions & query R-groups
@@ -548,9 +554,9 @@ internal static class RealSubstanceEdgeCaseTests
                 FormulaRewriteStatus.Updated,
                 ["=smiles2img.float(D4, \"trans\", \"white\")"],
                 ["bw"]),
-            ("=KET2IMG(C6, , \"hl:\"&$B$3, \"rot180\")", "#0F172A", "white",
+            ("=INCHI2IMG(C6, , \"hl:\"&$B$3, \"rot180\")", "#0F172A", "white",
                 FormulaRewriteStatus.Updated,
-                ["=KET2IMG(C6, \"#0F172A\", \"white \" & (\"hl:\"&$B$3), \"rot180\")"],
+                ["=INCHI2IMG(C6, \"#0F172A\", \"white \" & (\"hl:\"&$B$3), \"rot180\")"],
                 []),
             ("=IF(A2=\"\",\"\",SMILES2IMG(A2))", "trans", "bw",
                 FormulaRewriteStatus.SkippedComposite,

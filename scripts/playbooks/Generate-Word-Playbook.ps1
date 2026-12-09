@@ -378,9 +378,9 @@ try {
     $ribbonRows = @(
         @('Insert Structure', 'Insert / Edit Structure',   'Ribbon / Dbl-Click',     'Opens EPAM Ketcher 2D to draw molecules or reactions, or re-edit selected figure in place.'),
         @('Insert Structure', '3D Structure (Mol*)',       'Ribbon -> [SMILES]',     'Opens Mol* 3D viewer (local .pdb/.cif offline; toggle [Online Lookup] ON for 1CRN/4HHB/6LU7).'),
-        @('Insert Structure', 'Paste Structure',           'Ribbon / Right-Click',   'Converts selected text (SMILES, InChI, KET, or compound name) or clipboard into an inline figure.'),
-        @('Structure Tools',  'Copy SMILES / InChI / KET', 'Ribbon / Right-Click',   'Extracts exact SMILES, IUPAC InChI, or lossless KET JSON from any selected structure picture.'),
-        @('Structure Tools',  'Copy SVG',                  'Ribbon / Right-Click',   'Copies lossless vector SVG graphics directly to clipboard for Adobe Illustrator or Inkscape.'),
+        @('Insert Structure', 'Paste Structure',           'Ribbon / Right-Click',   'Converts selected text (SMILES, InChI, CDXML, KET, or name) or clipboard into an inline figure.'),
+        @('Structure Tools',  'Copy SMILES / InChI',       'Ribbon / Right-Click',   'Extracts canonical SMILES or IUPAC InChI from any selected structure picture.'),
+        @('Structure Tools',  'Copy SVG v (CDXML · KET)',  'Ribbon SplitButton / Menu', 'Click top for Vector SVG (Illustrator/Inkscape); click v dropdown for ChemDraw CDXML or Ketcher KET.'),
         @('Structure Tools',  'Molecule Info',             'Ribbon / Right-Click',   'Instant local 12 descriptors + 2D preview; opt-in [Lookup Name on PubChem]; TSV/MD/JSON copy.'),
         @('Structure Tools',  'Batch Style',               'Ribbon -> Batch Style',  'Document-wide restyle: Standard Color, Publication B&W (ACS), White Background, or Dark Mode.'),
         @('Network',          'Online Lookup (Default OFF)','Ribbon -> Toggle',      'Gates PubChem, Mol* remote PDB fetch & Update Check per document via CustomXMLParts (Env/GPO lockable).'),

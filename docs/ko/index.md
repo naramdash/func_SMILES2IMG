@@ -36,7 +36,7 @@ features:
       width: '28'
       height: '28'
     title: "표기법 변환 · SAR · InChIKey"
-    details: "이름·CAS·SMILES·KET·InChI·InChIKey 상호 변환, 중복 화합물 정리, SMARTS 부분구조 검색을 한 번에 처리합니다."
+    details: "이름·CAS·SMILES·InChI·InChIKey 상호 변환, 중복 화합물 정리, SMARTS 부분구조 검색을 한 번에 처리합니다."
     link: /ko/excel/formulas
   - icon:
       src: /icons/excel.svg
@@ -44,7 +44,7 @@ features:
       width: '28'
       height: '28'
     title: "Microsoft Excel"
-    details: "셀 안 구조식 수식, SMILES·InChI·KET 통합 49개 화학 함수, 더블클릭 제자리 편집과 Excel 2016~365 호환을 지원합니다."
+    details: "셀 안 구조식 수식, 엄격한 SMILES·InChI 기반 33개 화학 함수, 더블클릭 제자리 편집과 Excel 2016~365 호환을 지원합니다."
     link: /ko/excel/
   - icon:
       src: /icons/word.svg

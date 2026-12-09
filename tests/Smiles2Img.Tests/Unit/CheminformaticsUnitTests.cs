@@ -75,7 +75,6 @@ internal static class CheminformaticsUnitTests
 
         Check(Functions.SmilesExactMass("CCO") is double em1 && Math.Abs(em1 - 46.0419) < 0.01, "SMILES2EXACTMASS for CCO");
         Check(Functions.InchiExactMass(ethanolInchi) is double em2 && Math.Abs(em2 - 46.0419) < 0.01, "INCHI2EXACTMASS for ethanol");
-        Check(Functions.KetExactMass(RenderingUnitTests.SampleKet) is double em3 && Math.Abs(em3 - 32.0262) < 0.01, "KET2EXACTMASS for methanol KET");
         Check(Functions.SmilesLogP("CC(=O)Oc1ccccc1C(=O)O") is double lp && lp > 0.5, "SMILES2LOGP for Aspirin");
         Check(Functions.SmilesTpsa("CC(=O)Oc1ccccc1C(=O)O") is double tpsa && tpsa > 50, "SMILES2TPSA for Aspirin");
 
@@ -97,18 +96,28 @@ internal static class CheminformaticsUnitTests
         Check(Functions.SmilesLogP("CC(=O)Oc1ccccc1C(=O)O") is double lpAsp && Math.Abs(lpAsp - 1.31) < 0.05,
             $"SMILES2LOGP for Aspirin ~ 1.31, got: {Functions.SmilesLogP("CC(=O)Oc1ccccc1C(=O)O")}");
 
-        // Regression: aromatic SMILES, Kekule SMILES, InChI, and KET must return identical descriptors
+        // Regression: aromatic SMILES, Kekule SMILES, InChI, and KET (via core MoleculeInfo) must return identical descriptors
         const string cafArom = "Cn1cnc2c1c(=O)n(C)c(=O)n2C";
         const string cafKek = "CN1C=NC2=C1C(=O)N(C(=O)N2C)C";
         var cafInchi = MoleculeRenderer.TryConvertToInchi(cafArom)!;
         var cafKet = MoleculeRenderer.TryConvertToKet(cafArom)!;
-        foreach (var cafInput in new[] { cafArom, cafKek, cafInchi, cafKet })
+        var cafCdxml = MoleculeRenderer.TryConvertToCdxml(cafArom)!;
+        foreach (var cafSmiles in new[] { cafArom, cafKek })
         {
-            Check(Functions.SmilesLogP(cafInput) is double clp && Math.Abs(clp - (-1.03)) < 0.05,
-                $"Caffeine LogP consistent (~ -1.03) across representations, got: {Functions.SmilesLogP(cafInput)}");
-            Check(Functions.SmilesTpsa(cafInput) is double ctpsa && Math.Abs(ctpsa - 61.82) < 0.05,
-                $"Caffeine TPSA consistent (~ 61.82) across representations, got: {Functions.SmilesTpsa(cafInput)}");
+            Check(Functions.SmilesLogP(cafSmiles) is double clp && Math.Abs(clp - (-1.03)) < 0.05,
+                $"Caffeine LogP consistent (~ -1.03) across SMILES representations, got: {Functions.SmilesLogP(cafSmiles)}");
+            Check(Functions.SmilesTpsa(cafSmiles) is double ctpsa && Math.Abs(ctpsa - 61.82) < 0.05,
+                $"Caffeine TPSA consistent (~ 61.82) across SMILES representations, got: {Functions.SmilesTpsa(cafSmiles)}");
         }
+        Check(Functions.InchiLogP(cafInchi) is double cInchiLp && Math.Abs(cInchiLp - (-1.03)) < 0.05, "Caffeine INCHI2LOGP consistent (~ -1.03)");
+        Check(Functions.InchiTpsa(cafInchi) is double cInchiTpsa && Math.Abs(cInchiTpsa - 61.82) < 0.05, "Caffeine INCHI2TPSA consistent (~ 61.82)");
+        var cafKetInfo = MoleculeRenderer.TryGetMoleculeInfo(cafKet, resolvePubChem: false)!;
+        Check(Math.Abs(cafKetInfo.LogP - (-1.03)) < 0.05 && Math.Abs(cafKetInfo.Tpsa - 61.82) < 0.05,
+            "Caffeine KET core MoleculeInfo consistent with RDKit SMILES");
+        var cafCdxmlInfo = MoleculeRenderer.TryGetMoleculeInfo(cafCdxml, resolvePubChem: false)!;
+        Check(Math.Abs(cafCdxmlInfo.LogP - (-1.03)) < 0.05 && Math.Abs(cafCdxmlInfo.Tpsa - 61.82) < 0.05,
+            "Caffeine CDXML core MoleculeInfo consistent with RDKit SMILES");
+
         Check(Functions.SmilesLogP("c1ccncc1") is double lpPyr1 && Functions.SmilesLogP("C1=CC=NC=C1") is double lpPyr2 &&
               Math.Abs(lpPyr1 - lpPyr2) < 0.01 && Math.Abs(lpPyr1 - 1.08) < 0.05,
             "Pyridine LogP consistent between aromatic and Kekule SMILES");
@@ -116,7 +125,7 @@ internal static class CheminformaticsUnitTests
               Math.Abs(tpsaPyr1 - tpsaPyr2) < 0.01 && Math.Abs(tpsaPyr1 - 12.89) < 0.05,
             "Pyridine TPSA consistent between aromatic and Kekule SMILES");
 
-        // Regression: invalid InChI / KET / SMILES conversion guardrails & strict INCHI2* / KET2* prefix enforcement
+        // Regression: strict SMILES2* & INCHI2* format enforcement (SMILES2* rejects InChI/KET/CDXML; INCHI2* rejects non-InChI)
         Check(Equals(Functions.InchiSmiles("hello world"), ExcelError.ExcelErrorValue), "INCHI2SMILES rejects non-InChI input");
         Check(Equals(Functions.InchiMW("CCO"), ExcelError.ExcelErrorValue), "INCHI2MW rejects non-InChI SMILES");
         Check(Equals(Functions.InchiFormula("CCO"), ExcelError.ExcelErrorValue), "INCHI2FORMULA rejects non-InChI SMILES");
@@ -131,23 +140,26 @@ internal static class CheminformaticsUnitTests
         Check(Equals(Functions.InchiFsp3("CCO"), ExcelError.ExcelErrorValue), "INCHI2FSP3 rejects non-InChI SMILES");
         Check(Equals(Functions.InchiMatch("CCO", "CO"), ExcelError.ExcelErrorValue), "INCHI.MATCH rejects non-InChI target");
 
-        Check(Equals(Functions.KetSmiles("CCO"), ExcelError.ExcelErrorValue), "KET2SMILES rejects non-KET SMILES");
-        Check(Equals(Functions.KetMW("CCO"), ExcelError.ExcelErrorValue), "KET2MW rejects non-KET SMILES");
-        Check(Equals(Functions.KetFormula("CCO"), ExcelError.ExcelErrorValue), "KET2FORMULA rejects non-KET SMILES");
-        Check(Equals(Functions.KetExactMass("CCO"), ExcelError.ExcelErrorValue), "KET2EXACTMASS rejects non-KET SMILES");
-        Check(Equals(Functions.KetInchi("CCO"), ExcelError.ExcelErrorValue), "KET2INCHI rejects non-KET SMILES");
-        Check(Equals(Functions.KetInchiKey("CCO"), ExcelError.ExcelErrorValue), "KET2INCHIKEY rejects non-KET SMILES");
-        Check(Equals(Functions.KetName("CCO"), ExcelError.ExcelErrorValue), "KET2NAME rejects non-KET SMILES");
-        Check(Equals(Functions.KetLogP("CCO"), ExcelError.ExcelErrorValue), "KET2LOGP rejects non-KET SMILES");
-        Check(Equals(Functions.KetTpsa("CCO"), ExcelError.ExcelErrorValue), "KET2TPSA rejects non-KET SMILES");
-        Check(Equals(Functions.KetHeavy("CCO"), ExcelError.ExcelErrorValue), "KET2HEAVY rejects non-KET SMILES");
-        Check(Equals(Functions.KetRings("CCO"), ExcelError.ExcelErrorValue), "KET2RINGS rejects non-KET SMILES");
-        Check(Equals(Functions.KetAromatic("CCO"), ExcelError.ExcelErrorValue), "KET2AROMATIC rejects non-KET SMILES");
-        Check(Equals(Functions.KetFsp3("CCO"), ExcelError.ExcelErrorValue), "KET2FSP3 rejects non-KET SMILES");
-        Check(Equals(Functions.KetMatch("CCO", "c1ccccc1"), ExcelError.ExcelErrorValue), "KET.MATCH rejects non-KET target");
+        foreach (var nonSmiles in new[] { ethanolInchi, cafKet, cafCdxml, "KET:" + RenderingUnitTests.SampleKet })
+        {
+            Check(Equals(Functions.Img(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2IMG strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesMW(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2MW strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesFormula(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2FORMULA strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesExactMass(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2EXACTMASS strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesInchi(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2INCHI strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesInchiKey(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2INCHIKEY strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesName(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2NAME strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesLogP(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2LOGP strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesTpsa(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2TPSA strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesHeavy(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2HEAVY strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesRings(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2RINGS strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesAromatic(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2AROMATIC strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesFsp3(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2FSP3 strictly rejects non-SMILES input");
+            Check(Equals(Functions.SmilesMatch(nonSmiles, "C"), ExcelError.ExcelErrorValue), "SMILES.MATCH strictly rejects non-SMILES target");
+        }
 
         Check(MoleculeRenderer.TryConvertToSmiles("hello world") == null, "TryConvertToSmiles returns null for invalid SMILES");
-        Check(Equals(Functions.SmilesInchi("InChI=GARBAGE_INVALID"), ExcelError.ExcelErrorNA), "SMILES2INCHI rejects malformed InChI=");
+        Check(Equals(Functions.SmilesInchi("InChI=GARBAGE_INVALID"), ExcelError.ExcelErrorValue), "SMILES2INCHI rejects InChI= input as #VALUE!");
         Check(Equals(Functions.InchiKey("1S/INVALID_INCHI"), ExcelError.ExcelErrorNA), "INCHI2INCHIKEY rejects malformed 1S/ InChI");
 
         // Regression: half-up MW rounding (MidpointRounding.AwayFromZero)
@@ -161,7 +173,7 @@ internal static class CheminformaticsUnitTests
         Check(Equals(Functions.SmilesTpsa("*"), ExcelError.ExcelErrorNA), "SMILES2TPSA rejects dummy *");
         Check(Equals(Functions.SmilesHeavy("*"), ExcelError.ExcelErrorNA), "SMILES2HEAVY rejects dummy *");
 
-        // Regression: TPSA include_sp optional parameter (Ertl N/O default vs PubChem S/P) + INCHI2*/KET2* parity
+        // Regression: TPSA include_sp optional parameter (Ertl N/O default vs PubChem S/P) + INCHI2* parity
         const string amoxicillin = "CC1([C@@H](N2[C@H](S1)[C@@H](C2=O)NC(=O)[C@@H](c3ccc(O)cc3)N)C(=O)O)C";
         var amoxInchi = MoleculeRenderer.TryConvertToInchi(amoxicillin)!;
         var amoxKet = MoleculeRenderer.TryConvertToKet(amoxicillin)!;
@@ -173,16 +185,17 @@ internal static class CheminformaticsUnitTests
         Check(Functions.SmilesTpsa(amoxicillin, "sp") is double tpsaStrSp && Math.Abs(tpsaStrSp - 158.26) < 0.05,
             $"SMILES2TPSA(include_sp=\"sp\") for Amoxicillin ~ 158.26, got: {Functions.SmilesTpsa(amoxicillin, "sp")}");
 
-        // Full KET2* parity against Amoxicillin SMILES (lossless 2D graph round-trip)
-        Check(Equals(Functions.KetSmiles(amoxKet), MoleculeRenderer.TryConvertToSmiles(amoxKet)), "KET2SMILES converts Amoxicillin KET cleanly");
-        Check(Equals(Functions.KetLogP(amoxKet), Functions.SmilesLogP(amoxicillin)), "KET2LOGP matches SMILES2LOGP on Amoxicillin");
-        Check(Equals(Functions.KetTpsa(amoxKet), Functions.SmilesTpsa(amoxicillin)), "KET2TPSA matches SMILES2TPSA (N/O)");
-        Check(Equals(Functions.KetTpsa(amoxKet, "sp"), Functions.SmilesTpsa(amoxicillin, "sp")), "KET2TPSA(include_sp=\"sp\") matches SMILES2TPSA");
-        Check(Equals(Functions.KetHeavy(amoxKet), Functions.SmilesHeavy(amoxicillin)), "KET2HEAVY matches SMILES2HEAVY");
-        Check(Equals(Functions.KetRings(amoxKet), Functions.SmilesRings(amoxicillin)), "KET2RINGS matches SMILES2RINGS");
-        Check(Equals(Functions.KetAromatic(amoxKet), Functions.SmilesAromatic(amoxicillin)), "KET2AROMATIC matches SMILES2AROMATIC");
-        Check(Equals(Functions.KetFsp3(amoxKet), Functions.SmilesFsp3(amoxicillin)), "KET2FSP3 matches SMILES2FSP3");
-        Check(Equals(Functions.KetMatch(amoxKet, "c1ccc(O)cc1"), true), "KET.MATCH finds phenol ring in Amoxicillin KET");
+        // Core KET -> MoleculeInfo parity (used by Word/PowerPoint MoleculeInfo & Copy actions)
+        var amoxKetInfo = MoleculeRenderer.TryGetMoleculeInfo(amoxKet, resolvePubChem: false)!;
+        Check(amoxKetInfo != null && amoxKetInfo.Formula == "C16H19N3O5S" &&
+              Math.Abs(Math.Round(amoxKetInfo.LogP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesLogP(amoxicillin)) < 0.01 &&
+              Math.Abs(Math.Round(amoxKetInfo.Tpsa, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(amoxicillin)) < 0.01 &&
+              Math.Abs(Math.Round(amoxKetInfo.TpsaWithSP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(amoxicillin, "sp")) < 0.01 &&
+              amoxKetInfo.HeavyAtomCount == (int)Functions.SmilesHeavy(amoxicillin) &&
+              amoxKetInfo.RingCount == (int)Functions.SmilesRings(amoxicillin) &&
+              amoxKetInfo.AromaticRingCount == (int)Functions.SmilesAromatic(amoxicillin),
+            "Amoxicillin KET core MoleculeInfo matches SMILES RDKit descriptors");
+        Check(MoleculeRenderer.IsSubstructureMatch(amoxKet, "c1ccc(O)cc1") == true, "Core KET SMARTS finds phenol ring in Amoxicillin KET");
 
         // Full INCHI2* parity against Ibuprofen (non-tautomeric chiral aromatic carboxylic acid) + Amoxicillin S/P TPSA toggle
         const string ibuprofen = "CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O";
@@ -194,13 +207,12 @@ internal static class CheminformaticsUnitTests
         Check(Equals(Functions.InchiAromatic(ibuInchi), Functions.SmilesAromatic(ibuprofen)), "INCHI2AROMATIC matches SMILES2AROMATIC on Ibuprofen");
         Check(Equals(Functions.InchiFsp3(ibuInchi), Functions.SmilesFsp3(ibuprofen)), "INCHI2FSP3 matches SMILES2FSP3 on Ibuprofen");
         Check(Equals(Functions.InchiMatch(ibuInchi, "c1ccccc1"), true), "INCHI.MATCH finds benzene ring in Ibuprofen InChI");
-        Check(Equals(Functions.InchiLogP(amoxInchi), Functions.SmilesLogP(amoxInchi)), "INCHI2LOGP is identical to SMILES2LOGP(amoxInchi)");
         Check(Functions.InchiTpsa(amoxInchi, true) is double iSp && Functions.InchiTpsa(amoxInchi) is double iNoSp && iSp > iNoSp + 20.0,
             "INCHI2TPSA(include_sp=true) adds sulfur PSA contribution over default Ertl N/O");
         Check(Equals(Functions.InchiMatch(ethanolInchi, "c1ccccc1"), false), "INCHI.MATCH returns false for benzene in Ethanol InChI");
-        Check(Equals(Functions.KetMatch(RenderingUnitTests.SampleKet, "c1ccccc1"), false), "KET.MATCH returns false for benzene in Methanol KET");
+        Check(MoleculeRenderer.IsSubstructureMatch(RenderingUnitTests.SampleKet, "c1ccccc1") == false, "Core KET SMARTS returns false for benzene in Methanol KET");
 
-        PassSuite("Unit: Physicochemical Descriptors & Cross-Notation Parity (SMILES / InChI / KET)");
+        PassSuite("Unit: Physicochemical Descriptors & Cross-Notation Parity (SMILES / InChI / Core KET & CDXML)");
     }
 
     private static void RunStructuralComplexityTests()
@@ -244,7 +256,7 @@ internal static class CheminformaticsUnitTests
         var hlPng = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", hlOpts);
         Check(hlPng != null && hlPng.Length > 200, "Substructure highlighted PNG rendered");
 
-        PassSuite("Unit: Substructure Search (SMILES.MATCH / INCHI.MATCH / KET.MATCH) & Highlighting");
+        PassSuite("Unit: Substructure Search (SMILES.MATCH / INCHI.MATCH) & Highlighting");
     }
 
     private static void RunPubChemAndNameResolutionTests()

@@ -6,7 +6,7 @@
 
 | 현재 슬라이드 상태 | 실행할 동작 | PowerPoint 배치 결과 |
 | :--- | :--- | :--- |
-| **텍스트 상자 선택 상태** (SMILES, InChI, KET 또는 화합물명/CAS `Aspirin`, `Paracetamol`, `50-78-2`) | 상자 테두리를 클릭해 선택한 뒤 **`[SMILES]` ➔ `[Paste Structure]`** | **해당 텍스트 상자 자리에 제자리 치환**되며 비율 잠긴 구조식으로 교체 |
+| **텍스트 상자 선택 상태** (SMILES, InChI, CDXML, KET 또는 화합물명/CAS `Aspirin`, `Paracetamol`, `50-78-2`) | 상자 테두리를 클릭해 선택한 뒤 **`[SMILES]` ➔ `[Paste Structure]`** | **해당 텍스트 상자 자리에 제자리 치환**되며 비율 잠긴 구조식으로 교체 |
 | **문장 일부 텍스트 드래그** 또는 **클립보드 복사 상태** | 글자 일부 드래그(또는 아무것도 선택 안 함) ➔ **`[Paste Structure]`** | 기존 텍스트 상자를 지우지 않고 **슬라이드 중앙**에 새 구조식 삽입 |
 | **적어 둔 물질명/SMILES를 살짝 고쳐 넣고 싶을 때** | 텍스트 상자나 글자를 선택한 뒤 **`[Insert / Edit Structure]`** | **Ketcher 2D 캔버스에 해당 구조가 미리 그려진 채 열려** 바로 수정 후 삽입 가능 |
 | **빈 슬라이드** (새로 그리기) | **`[SMILES]` ➔ `[Insert / Edit Structure]`** | 오프라인 **Ketcher 2D** 열림 ➔ <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 시 슬라이드 중앙 삽입 |
@@ -31,11 +31,11 @@
 ## 3. 더블클릭 제자리 수정 · 애니메이션 팁 · 크로스 앱 재활용
 
 * **카드 위치·크기 유지:** 일반 편집 화면(`Slide View`)에서 슬라이드 편집 캔버스 위의 2D 구조식이나 반응식 도형을 **더블클릭**하면 Ketcher 2D가 바로 열립니다. 리본이나 다른 작업 창 더블클릭은 가로채지 않으며, 적용 시 기존 도형 박스(`Left`, `Top`, `Width`, `Height`) 안에 맞추어 교체되므로 카드 정렬이 흐트러지지 않습니다.
-* **물질명/CAS 안전 확인 & 캐시:** SMILES·InChI·KET·검증된 CAS 번호는 즉시 변환되며, 일반 영문 물질명이나 모호한 짧은 문자열은 **`Paste Structure`** 실행 시 변환 전 확인 창이 표시됩니다. 사전에 없는 물질명 조회 결과는 로컬 디스크에 **30일간** 캐시되며 잘못된 체크 디지트 CAS는 즉시 거부됩니다.
+* **물질명/CAS 안전 확인 & 캐시:** SMILES·InChI·CDXML·KET·검증된 CAS 번호는 즉시 변환되며, 일반 영문 물질명이나 모호한 짧은 문자열은 **`Paste Structure`** 실행 시 변환 전 확인 창이 표시됩니다. 사전에 없는 물질명 조회 결과는 로컬 디스크에 **30일간** 캐시되며 잘못된 체크 디지트 CAS는 즉시 거부됩니다.
 * **애니메이션 적용 순서 팁:** 재편집 시 기존 도형 개체를 교체(`Delete` + `AddPicture`)하므로, **나타내기/페이드 애니메이션은 화학 구조 수정을 마친 마지막 단계에 추가**하는 것이 좋습니다.
 * **Word 논문 · Excel 시트에서 발표 슬라이드로 가져오기:**
-  * **Word ➔ PowerPoint:** 논문 원고의 반응식을 클릭해 **`[Copy KET]`**(단일 분자는 **`[Copy SMILES]`**) 복사 ➔ PowerPoint에서 **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`** 실행.
-  * **Excel ➔ PowerPoint:** Excel SAR 시트 셀에서 **`[Copy SMILES]`** / **`[Copy KET]`** 복사 ➔ PowerPoint에서 **`[Paste Structure]`** 실행.
+  * **Word ➔ PowerPoint:** 논문 원고의 반응식을 클릭해 **`[Copy SVG ∨]` ➔ `[Copy KET]`**(단일 분자는 **`[Copy SMILES]`**) 복사 ➔ PowerPoint에서 **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`** 실행.
+  * **Excel ➔ PowerPoint:** Excel SAR 시트 셀에서 **`[Copy SMILES]`** 또는 **`[Copy SVG ∨]` ➔ `[Copy KET]`** 복사 ➔ PowerPoint에서 **`[Paste Structure]`** 실행.
 
 ## 관련 가이드
 

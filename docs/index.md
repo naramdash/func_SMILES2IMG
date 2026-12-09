@@ -36,7 +36,7 @@ features:
       width: '28'
       height: '28'
     title: "Conversion, SAR & InChIKey"
-    details: "Convert between Name, CAS, SMILES, KET, InChI, and InChIKey, deduplicate compound tables, and run SMARTS substructure screening."
+    details: "Convert between Name, CAS, SMILES, InChI, and InChIKey, deduplicate compound tables, and run SMARTS substructure screening."
     link: /excel/formulas
   - icon:
       src: /icons/excel.svg
@@ -44,7 +44,7 @@ features:
       width: '28'
       height: '28'
     title: "Microsoft Excel"
-    details: "In-cell formulas, 49 chemical functions with SMILES/InChI/KET parity, double-click 2D editing, and Excel 2016–365 support."
+    details: "In-cell formulas, 33 chemical functions with strict SMILES/InChI isolation, double-click 2D editing, and Excel 2016–365 support."
     link: /excel/
   - icon:
       src: /icons/word.svg

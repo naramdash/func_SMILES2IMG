@@ -8,7 +8,7 @@ Sketch 2D chemical structures and multi-step reaction schemes directly in Micros
 | :--- | :--- | :--- |
 | **Blank cursor** (drawing a new molecule or reaction scheme) | Click **`[SMILES]` ➔ `[Insert / Edit Structure]`** (or right-click ➔ **`Chemical Structure` ➔ `Insert / Edit Structure...`**) | Opens offline **Ketcher 2D**; press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to insert an aspect-ratio-locked PNG |
 | **Typed text in Word** (`CC(=O)Oc1ccccc1C(=O)O`, `InChI=...`, `Aspirin`, `50-78-2`) | Highlight the text ➔ click **`[SMILES]` ➔ `[Paste Structure]`** | Replaces the highlighted text **in place** with the rendered structure |
-| **Copied string on Clipboard** (from PubChem, Excel, ChemDraw, or ELN) | Place cursor without highlighting text ➔ click **`[Paste Structure]`** | Renders the clipboard SMILES, InChI, KET, or compound name at the cursor |
+| **Copied string on Clipboard** (from PubChem, Excel, ChemDraw, or ELN) | Place cursor without highlighting text ➔ click **`[Paste Structure]`** | Renders the clipboard SMILES, InChI, CDXML, KET, or compound name at the cursor |
 | **Typed text you want to modify before inserting** | Highlight `Aspirin` or a SMILES string ➔ click **`[Insert / Edit Structure]`** | **Preloads** that exact molecule straight into Ketcher 2D so you can modify substituents immediately |
 
 ::: tip Power Tip: Preload Text Directly Into Ketcher
@@ -29,7 +29,7 @@ You do not have to insert first and double-click later. Whenever a chemical name
 
 <FeatureMedia id="word-ch2-quick-insert" />
 
-* **Supports SMILES, InChI, KET, Names & CAS:** Common drugs, solvents, and bioactives (`Aspirin`, `Caffeine`, `Paracetamol`, `THF`, `50-78-2`) resolve offline from the built-in dictionary; unknown names and valid CAS numbers resolve via PubChem and cache locally on disk for **30 days** (`%LOCALAPPDATA%\Smiles2Img`). Invalid CAS check digits are rejected locally, and compound names or ambiguous short English words show a confirmation dialog on **`[Paste Structure]`**.
+* **Supports SMILES, InChI, CDXML, KET, Names & CAS:** Common drugs, solvents, and bioactives (`Aspirin`, `Caffeine`, `Paracetamol`, `THF`, `50-78-2`) resolve offline from the built-in dictionary; unknown names and valid CAS numbers resolve via PubChem and cache locally on disk for **30 days** (`%LOCALAPPDATA%\Smiles2Img`). Invalid CAS check digits are rejected locally, and compound names or ambiguous short English words show a confirmation dialog on **`[Paste Structure]`**.
 * **Replaces Highlighted Text In-Place:** Highlighting `Aspirin` or a SMILES string in prose or a table cell and clicking **`[Paste Structure]`** swaps the text directly for the rendered structure.
 
 ### Inline vs. Floating Pictures in Word
@@ -51,8 +51,8 @@ Draw complete synthesis schemes with reaction arrows (`➔`), `+` signs, reagent
 ## 4. Double-Click Re-Editing & Cross-App Migration
 
 * **Layout-Safe Replacement:** Double-clicking any inline or floating 2D picture reopens Ketcher 2D. Pressing <kbd>Ctrl</kbd> + <kbd>Enter</kbd> swaps the updated image at the exact original width and wrapping mode without disrupting surrounding text.
-* **From Excel to Word:** Select a formula cell in Excel (`=SMILES2IMG(...)` or `=KET2IMG(...)`), click **`[Copy KET]`** (for reactions) or **`[Copy SMILES]`**, then place your cursor in Word and click **`[Paste Structure]`**.
-* **From ChemDraw to Word:** Select your structure or reaction in ChemDraw, choose **Edit ➔ Copy As ➔ SMILES** (or paste into Ketcher / use **`[Paste Structure]`** in Word) to turn legacy figures into double-click-editable Word objects.
+* **From Excel to Word:** Select a formula cell in Excel (`=SMILES2IMG(...)` or `=INCHI2IMG(...)`), click **`[Copy SMILES]`** or **`[Copy SVG ∨]` ➔ `[Copy KET]`**, then place your cursor in Word and click **`[Paste Structure]`**.
+* **From ChemDraw to Word:** Select your structure or reaction in ChemDraw, copy as **CDXML** or **SMILES**, and click **`[Paste Structure]`** in Word to turn legacy figures into double-click-editable Word objects (preserving 2D coordinates from CDXML).
 
 ## Related Guides
 

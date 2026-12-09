@@ -101,10 +101,12 @@ public static class MoleculeActionHelper
 
         if (trimmed.StartsWith("SMILES:", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("KET:", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("CDXML:", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("InChI=", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("1S/", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("1/", StringComparison.OrdinalIgnoreCase) ||
-            trimmed.StartsWith("{", StringComparison.Ordinal))
+            trimmed.StartsWith("{", StringComparison.Ordinal) ||
+            trimmed.StartsWith("<", StringComparison.Ordinal))
         {
             return false;
         }
@@ -130,6 +132,7 @@ public static class MoleculeActionHelper
         if (input.IndexOf('\r') >= 0 || input.IndexOf('\n') >= 0)
             return false;
         if (input.StartsWith("{", StringComparison.Ordinal) ||
+            input.StartsWith("<", StringComparison.Ordinal) ||
             input.StartsWith("=", StringComparison.Ordinal) ||
             input.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
             input.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
@@ -439,6 +442,25 @@ public static class MoleculeActionHelper
         catch (Exception ex)
         {
             MoleculeNotification.NotifyWarning("Canvas Data (KET)", "Error copying canvas data: " + ex.Message);
+        }
+    }
+
+    public static void CopyCdxml(string? targetData, string emptyWarning)
+    {
+        try
+        {
+            var cdxml = MoleculeRenderer.TryConvertToCdxml(targetData);
+            if (string.IsNullOrEmpty(cdxml))
+            {
+                MoleculeNotification.NotifyWarning("ChemDraw XML (CDXML)", emptyWarning);
+                return;
+            }
+            SafeClipboard.SetText(cdxml!);
+            MoleculeNotification.NotifyCopied("ChemDraw XML (CDXML)", $"ChemDraw CDXML copied ({cdxml!.Length:N0} chars)");
+        }
+        catch (Exception ex)
+        {
+            MoleculeNotification.NotifyWarning("ChemDraw XML (CDXML)", "Error generating CDXML: " + ex.Message);
         }
     }
 

@@ -8,7 +8,7 @@ Instead of copy-pasting static screenshots from external drawing tools, write si
 
 | Office App | What You Can Do | Guide |
 | :--- | :--- | :--- |
-| <AppBadge app="excel" /> | Render compound names, CAS numbers, SMILES, or InChI into live in-cell 2D structures (`=SMILES2IMG`, `=NAME2IMG`), and run 49 property, 3D complexity, conversion, and SAR formulas across tables. | <span class="s2i-nowrap">[Overview →](/excel/)</span> |
+| <AppBadge app="excel" /> | Render compound names, CAS numbers, SMILES, or InChI into live in-cell 2D structures (`=SMILES2IMG`, `=NAME2IMG`), and run 33 property, 3D complexity, conversion, and SAR formulas across tables. | <span class="s2i-nowrap">[Overview →](/excel/)</span> |
 | <AppBadge app="word" /> | Insert crisp inline structures into manuscripts and fixed-width SAR tables, copy descriptors cleanly via `Molecule Info`, switch the whole document to ACS B&W, and copy lossless Vector SVG. | <span class="s2i-nowrap">[Overview →](/word/)</span> |
 | <AppBadge app="powerpoint" /> | Convert slide textboxes into transparent dark-mode structures, embed 360°-rotatable 3D proteins (`.glb`), and switch deck themes with `Batch Style`. | <span class="s2i-nowrap">[Overview →](/powerpoint/)</span> |
 
@@ -33,7 +33,7 @@ All three apps include the built-in offline **[Ketcher 2D](/editor/)** sketcher 
 ## Local-First Privacy, Offline-by-Default & Sharing {#privacy}
 
 ### Offline-by-Default Protection & `Online Lookup` Toggle
-Core physicochemical/3D/SAR/InChI calculations (**native Clang RDKit `2026.09.3`**), 2D rendering (**EPAM Indigo `1.49.0`**), 2D sketching (**EPAM Ketcher**), the 3D viewer runtime (**Mol\***), the built-in 115-compound offline catalog, Batch Style, and SVG copy run **100% locally on your PC**.
+Core physicochemical/3D/SAR/InChI calculations (**native Clang RDKit `2026.09.3`**), 2D rendering (**EPAM Indigo `1.49.0`**), 2D sketching (**EPAM Ketcher**), the 3D viewer runtime (**Mol\***), the built-in 115-compound offline catalog, Batch Style, and SVG/CDXML/KET copy run **100% locally on your PC**.
 
 To protect proprietary structures and intellectual property, **`[Online Lookup]` defaults to `OFF` (Offline Mode)** for every new or untagged Excel, Word, and PowerPoint file:
 * **Zero Background Uploads:** While `Online Lookup` is `OFF` for the active file, all external network requests are blocked—including a real-time Chromium WebView2 `403` firewall inside Mol\* and Ketcher.

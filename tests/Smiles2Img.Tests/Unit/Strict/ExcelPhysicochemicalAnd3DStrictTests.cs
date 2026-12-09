@@ -170,7 +170,7 @@ internal static class ExcelPhysicochemicalAnd3DStrictTests
             cases += 3;
         }
 
-        // 5. Full SMILES <-> InChI <-> KET 3-way parity across 15 diverse non-amide-tautomer compounds across all categories (15 * 14 = 210 cases)
+        // 5. Full SMILES <-> InChI parity + core KET MoleculeInfo parity across 15 diverse non-amide-tautomer compounds (15 * 14 = 210 cases)
         var parityNames = new HashSet<string>(StringComparer.Ordinal)
         {
             "Glycine", "L-Alanine", "L-Phenylalanine", "L-Tryptophan", "L-Proline",
@@ -183,32 +183,34 @@ internal static class ExcelPhysicochemicalAnd3DStrictTests
         {
             var inchi = MoleculeRenderer.TryConvertToInchi(c.Smiles)!;
             var ket = MoleculeRenderer.TryConvertToKet(c.Smiles)!;
+            var ketInfo = MoleculeRenderer.TryGetMoleculeInfo(ket, resolvePubChem: false)!;
 
             Check(Equals(Functions.InchiLogP(inchi), Functions.SmilesLogP(c.Smiles)), $"{c.Name}: INCHI2LOGP parity");
-            Check(Equals(Functions.KetLogP(ket), Functions.SmilesLogP(c.Smiles)), $"{c.Name}: KET2LOGP parity");
+            Check(Math.Abs(Math.Round(ketInfo.LogP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesLogP(c.Smiles)) < 0.01, $"{c.Name}: Core KET LogP parity");
             Check(Equals(Functions.InchiTpsa(inchi, false), Functions.SmilesTpsa(c.Smiles, false)), $"{c.Name}: INCHI2TPSA(F) parity");
-            Check(Equals(Functions.KetTpsa(ket, false), Functions.SmilesTpsa(c.Smiles, false)), $"{c.Name}: KET2TPSA(F) parity");
+            Check(Math.Abs(Math.Round(ketInfo.Tpsa, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(c.Smiles, false)) < 0.01, $"{c.Name}: Core KET TPSA(F) parity");
             Check(Equals(Functions.InchiTpsa(inchi, true), Functions.SmilesTpsa(c.Smiles, true)), $"{c.Name}: INCHI2TPSA(T) parity");
-            Check(Equals(Functions.KetTpsa(ket, true), Functions.SmilesTpsa(c.Smiles, true)), $"{c.Name}: KET2TPSA(T) parity");
+            Check(Math.Abs(Math.Round(ketInfo.TpsaWithSP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(c.Smiles, true)) < 0.01, $"{c.Name}: Core KET TPSA(T) parity");
             Check(Equals(Functions.InchiHeavy(inchi), Functions.SmilesHeavy(c.Smiles)), $"{c.Name}: INCHI2HEAVY parity");
-            Check(Equals(Functions.KetHeavy(ket), Functions.SmilesHeavy(c.Smiles)), $"{c.Name}: KET2HEAVY parity");
+            Check(ketInfo.HeavyAtomCount == (int)Functions.SmilesHeavy(c.Smiles), $"{c.Name}: Core KET Heavy parity");
             Check(Equals(Functions.InchiRings(inchi), Functions.SmilesRings(c.Smiles)), $"{c.Name}: INCHI2RINGS parity");
-            Check(Equals(Functions.KetRings(ket), Functions.SmilesRings(c.Smiles)), $"{c.Name}: KET2RINGS parity");
+            Check(ketInfo.RingCount == (int)Functions.SmilesRings(c.Smiles), $"{c.Name}: Core KET Rings parity");
             Check(Equals(Functions.InchiAromatic(inchi), Functions.SmilesAromatic(c.Smiles)), $"{c.Name}: INCHI2AROMATIC parity");
-            Check(Equals(Functions.KetAromatic(ket), Functions.SmilesAromatic(c.Smiles)), $"{c.Name}: KET2AROMATIC parity");
+            Check(ketInfo.AromaticRingCount == (int)Functions.SmilesAromatic(c.Smiles), $"{c.Name}: Core KET Aromatic parity");
             Check(Equals(Functions.InchiFsp3(inchi), Functions.SmilesFsp3(c.Smiles)), $"{c.Name}: INCHI2FSP3 parity");
-            Check(Equals(Functions.KetFsp3(ket), Functions.SmilesFsp3(c.Smiles)), $"{c.Name}: KET2FSP3 parity");
+            Check(Math.Abs(Math.Round(ketInfo.Fsp3, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesFsp3(c.Smiles)) < 0.01, $"{c.Name}: Core KET Fsp3 parity");
             cases += 14;
         }
-        // 5b. Mobile-H amide tautomer check (L-Asparagine): KET preserves exact bond orders (1:1 LogP/TPSA),
+        // 5b. Mobile-H amide tautomer check (L-Asparagine): Core KET preserves exact bond orders (1:1 LogP/TPSA),
         // while Standard InChI=1S preserves heavy/rings/aromatic/Fsp3 topology exactly.
         {
             var asn = CuratedCompounds.First(x => x.Name == "L-Asparagine");
             var asnInchi = MoleculeRenderer.TryConvertToInchi(asn.Smiles)!;
             var asnKet = MoleculeRenderer.TryConvertToKet(asn.Smiles)!;
-            Check(Equals(Functions.KetLogP(asnKet), Functions.SmilesLogP(asn.Smiles)), "L-Asparagine: KET2LOGP exact parity");
-            Check(Equals(Functions.KetTpsa(asnKet, false), Functions.SmilesTpsa(asn.Smiles, false)), "L-Asparagine: KET2TPSA(F) exact parity");
-            Check(Equals(Functions.KetTpsa(asnKet, true), Functions.SmilesTpsa(asn.Smiles, true)), "L-Asparagine: KET2TPSA(T) exact parity");
+            var asnKetInfo = MoleculeRenderer.TryGetMoleculeInfo(asnKet, resolvePubChem: false)!;
+            Check(Math.Abs(Math.Round(asnKetInfo.LogP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesLogP(asn.Smiles)) < 0.01, "L-Asparagine: Core KET LogP exact parity");
+            Check(Math.Abs(Math.Round(asnKetInfo.Tpsa, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(asn.Smiles, false)) < 0.01, "L-Asparagine: Core KET TPSA(F) exact parity");
+            Check(Math.Abs(Math.Round(asnKetInfo.TpsaWithSP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(asn.Smiles, true)) < 0.01, "L-Asparagine: Core KET TPSA(T) exact parity");
             Check(Equals(Functions.InchiHeavy(asnInchi), Functions.SmilesHeavy(asn.Smiles)), "L-Asparagine: INCHI2HEAVY parity");
             Check(Equals(Functions.InchiRings(asnInchi), Functions.SmilesRings(asn.Smiles)), "L-Asparagine: INCHI2RINGS parity");
             Check(Equals(Functions.InchiAromatic(asnInchi), Functions.SmilesAromatic(asn.Smiles)), "L-Asparagine: INCHI2AROMATIC parity");
@@ -235,13 +237,17 @@ internal static class ExcelPhysicochemicalAnd3DStrictTests
             Check(Equals(Functions.InchiRings(wrong), ExcelError.ExcelErrorValue), $"INCHI2RINGS('{wrong}') -> #VALUE!");
             Check(Equals(Functions.InchiAromatic(wrong), ExcelError.ExcelErrorValue), $"INCHI2AROMATIC('{wrong}') -> #VALUE!");
             Check(Equals(Functions.InchiFsp3(wrong), ExcelError.ExcelErrorValue), $"INCHI2FSP3('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetLogP(wrong), ExcelError.ExcelErrorValue), $"KET2LOGP('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetTpsa(wrong), ExcelError.ExcelErrorValue), $"KET2TPSA('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetHeavy(wrong), ExcelError.ExcelErrorValue), $"KET2HEAVY('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetRings(wrong), ExcelError.ExcelErrorValue), $"KET2RINGS('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetAromatic(wrong), ExcelError.ExcelErrorValue), $"KET2AROMATIC('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetFsp3(wrong), ExcelError.ExcelErrorValue), $"KET2FSP3('{wrong}') -> #VALUE!");
-            cases += 12;
+            cases += 6;
+        }
+        foreach (var nonSmiles in new[] { MoleculeRenderer.TryConvertToInchi("CCO")!, MoleculeRenderer.TryConvertToKet("CCO")!, MoleculeRenderer.TryConvertToCdxml("CCO")! })
+        {
+            Check(Equals(Functions.SmilesLogP(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2LOGP rejects non-SMILES -> #VALUE!");
+            Check(Equals(Functions.SmilesTpsa(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2TPSA rejects non-SMILES -> #VALUE!");
+            Check(Equals(Functions.SmilesHeavy(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2HEAVY rejects non-SMILES -> #VALUE!");
+            Check(Equals(Functions.SmilesRings(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2RINGS rejects non-SMILES -> #VALUE!");
+            Check(Equals(Functions.SmilesAromatic(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2AROMATIC rejects non-SMILES -> #VALUE!");
+            Check(Equals(Functions.SmilesFsp3(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2FSP3 rejects non-SMILES -> #VALUE!");
+            cases += 6;
         }
 
         PassStrictUnitSuite("Strict Unit 3: Physicochemical & 3D Complexity (Ertl 2000 & Crippen 1999)", cases, 300);

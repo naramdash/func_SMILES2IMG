@@ -29,16 +29,17 @@ When submitting a paper to a print journal or switching a presentation to a dark
 
 <FeatureMedia id="word-ch6-publication-finish" />
 
-## 2. 🖼️ Copy Lossless Vector Graphics for Illustrator & Posters (`Copy SVG`)
+## 2. 🖼️ Copy Lossless Vector SVG, ChemDraw CDXML & Ketcher KET (`Copy SVG ∨`)
 
 Standard screenshots (PNG/JPG bitmaps) blur or pixelate when zoomed in on large conference posters or high-DPI journal proofs.  
-Clicking **`[SMILES] ➔ [Copy SVG]`** (or right-clicking ➔ **`Chemical Structure ➔ Copy Vector SVG`**) places a **mathematically sharp scalable vector graphic (`SVG`)** onto your clipboard.
+Click the top face of **`[SMILES] ➔ [Copy SVG ∨]`** (or right-click ➔ **`Chemical Structure ➔ Copy Vector SVG`**) to copy a **mathematically sharp scalable vector graphic (`SVG`)**, or click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`**:
 
-| Target Application | How It Works & Why It's Better |
+| Target Format & Application | How It Works & Why It's Better |
 | :--- | :--- |
-| **Adobe Illustrator / Inkscape** | Press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste editable vector paths and atom labels directly onto your artboard—customize bond thickness, colors, or layout freely. |
-| **Conference Posters (A0 Print)** | Scale structures up to any poster size without pixelation or jagged edges. |
-| **Code & Web Editors (VS Code, HTML)** | Because both the `image/svg+xml` stream and raw `<svg>...</svg>` XML text are copied simultaneously, pasting into a text editor gives you clean inline SVG markup immediately. |
+| **Adobe Illustrator / Inkscape (`Copy SVG`)** | Press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste editable vector paths and atom labels directly onto your artboard—customize bond thickness, colors, or layout freely. |
+| **Conference Posters & Web (`Copy SVG`)** | Scale structures up to A0 print sizes without pixelation, or paste raw `<svg>...</svg>` XML straight into VS Code / HTML. |
+| **ChemDraw (`Copy SVG ∨ ➔ Copy CDXML`)** | Copies clean ChemDraw XML (`<CDXML>`) via embedded EPAM Indigo—and **`Paste Structure`** can also import CDXML back into Excel, Word, or PowerPoint. |
+| **Word / PowerPoint Canvas (`Copy SVG ∨ ➔ Copy KET`)** | Copies lossless Ketcher JSON (`KET`) to move reaction schemes and exact 2D layouts between Word, PowerPoint, and Ketcher. |
 
 <FeatureMedia id="powerpoint-slide-svg-animation" />
 
@@ -140,5 +141,5 @@ The bottom format dropdown in **`Detailed Molecule Info Window...`** also includ
 
 ## 🚀 Continue Exploring
 
-- [**All 49 Excel Functions**](/excel/formulas) — Complete parameter catalog, data types, and shared rendering options for all 49 chemical functions
+- [**All 33 Excel Functions**](/excel/formulas) — Complete parameter catalog, data types, and shared rendering options for all 33 chemical functions
 - [**FAQ & Troubleshooting**](/guide/faq) — Quick answers for installation, Excel formulas, styling, SVG copy, and local-first privacy

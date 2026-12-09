@@ -6,9 +6,9 @@
 | :--- | :--- | :--- |
 | [**1. 학회 발표 · 다크 모드 & 3D 모션**](#conference-talk) | 흰 사각형 없는 다크 모드 적용 및 `모핑(Morph)` 기반 3D 단백질 줌인 연출 | `[Batch Style]`, `[3D Structure (Mol*)]` |
 | [**2. 주간 랩미팅 4-카드 SAR 비교**](#sar-review) | 텍스트 상자를 구조식으로 바꾸고 카드 정렬 유지한 채 치환기 수정 | `[Paste Structure]`, 더블클릭 |
-| [**3. 대형 A0 포스터 · 흑백 유인물**](#a0-posters) | 인쇄 시 깨지지 않는 벡터 `SVG` 복사 및 발표 덱 사본의 흑백 유인물 변환 | `[Copy SVG]`, `[Publication B&W]` |
-| [**4. 합성 메커니즘 세미나 · Q&A 대비**](#qa-seminar) | Word·Excel `KET` 반응식 재활용 및 발표자 노트 Q&A 물성 요약 세팅 | `[Copy KET]`, `Multi-Line List` |
-| [**5. 단계별 반응식 SVG 애니메이션**](#svg-step-animation) | SVG를 개별 PowerPoint 도형으로 분해해 반응 부위 강조 및 클릭별 순차 전개 | `[Copy SVG]` ➔ `도형으로 변환` |
+| [**3. 대형 A0 포스터 · 흑백 유인물**](#a0-posters) | 인쇄 시 깨지지 않는 벡터 `SVG` 복사 및 발표 덱 사본의 흑백 유인물 변환 | `[Copy SVG ∨]`, `[Publication B&W]` |
+| [**4. 합성 메커니즘 세미나 · Q&A 대비**](#qa-seminar) | Word·Excel 반응식 재활용 및 발표자 노트 Q&A 물성 요약 세팅 | `[Copy SVG ∨ ➔ Copy KET]`, `Multi-Line List` |
+| [**5. 단계별 반응식 SVG 애니메이션**](#svg-step-animation) | SVG를 개별 PowerPoint 도형으로 분해해 반응 부위 강조 및 클릭별 순차 전개 | `[Copy SVG ∨]` ➔ `도형으로 변환` |
 
 ---
 
@@ -63,7 +63,7 @@ Word 논문이나 Excel 시트에 이미 만들어 둔 `KET` 반응식을 다시
 
 <FeatureMedia id="powerpoint-slide-reaction" />
 
-1. **논문 반응식 재활용:** Word 또는 Excel의 `KET` 반응식을 선택해 **`[SMILES]` ➔ `[Copy KET]`** 를 누른 뒤 PowerPoint에서 **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`** 를 적용합니다 *(PowerPoint 애니메이션은 화학 편집이 끝난 뒤 마지막에 지정)*.
+1. **논문 반응식 재활용:** Word의 `KET` 반응식(또는 Excel의 반응식 SMILES 셀)을 선택해 **`[SMILES]` ➔ `[Copy SVG ∨]` ➔ `[Copy KET]`** 를 누른 뒤 PowerPoint에서 **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`** 를 적용합니다 *(PowerPoint 애니메이션은 화학 편집이 끝난 뒤 마지막에 지정)*.
 2. **발표자 노트 Q&A 세팅:** 발표 전 주요 물질을 선택해 **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** 를 눌러 **발표자 노트**에 붙여두면 발표자 보기에서 청중에게 보이지 않게 수치를 읽을 수 있습니다.
 3. **12종 전체 물성 창 띄우기:** 세미나 Q&A 중에는 <kbd>Esc</kbd>로 쇼를 나와 구조식을 클릭하고 **`[Molecule Info]` ➔ `[Detailed Molecule Info Window...]`** 로 전체 물성을 함께 확인합니다.
 

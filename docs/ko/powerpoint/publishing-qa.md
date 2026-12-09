@@ -11,7 +11,7 @@
 일반 PNG/JPG 캡처는 노트북 화면에서는 괜찮아 보여도, 가로·세로 1미터 크기의 **A0 / A1 학회 포스터(90 × 120 cm, 300 DPI)** 로 출력하면 결합선과 원소 기호가 흐려지거나 픽셀이 깨집니다.
 
 1. 슬라이드의 분자 구조식·반응 메커니즘을 선택합니다(또는 텍스트 상자 속 SMILES/화합물명 문자열 드래그).
-2. 상단 **`[SMILES]` ➔ `[Copy SVG]`** (또는 우클릭 ➔ **`Chemical Structure` ➔ `Copy Vector SVG`**)를 클릭합니다.
+2. 상단 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭합니다(**`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** · **`Copy KET (Ketcher)`** 도 선택 가능, 우클릭 ➔ **`Chemical Structure`** 동일 지원).
 3. PowerPoint 포스터 슬라이드(Office 365/2019+)나 **Adobe Illustrator / Inkscape**에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣으면 확대 배율과 무관하게 매끈한 벡터 곡선이 유지됩니다.
 
 <FeatureMedia id="powerpoint-slide-svg-animation" />

@@ -34,18 +34,17 @@ Draw molecules and multi-step reaction schemes from scratch from the **`[SMILES]
 * In the top bar, toggle between **`[Background: White]`** (for standard pages and sheets) and **`[Background: Transparent]`** (for dark slides and colored cells).
 * Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (or click **`Apply to Cell / Document / Slide`**) to insert the rendered structure straight into your document!
 
-## 2. How Single Molecules vs. Multi-Step Reactions Are Saved
+## 2. How Excel vs. Word & PowerPoint Save Your Drawing
 
 <FeatureMedia id="excel-reactions-ket" />
 
-Ketcher automatically picks the best lossless format based on what you draw:
+Ketcher adapts automatically to the Office host so spreadsheets stay lightweight while manuscripts and slides stay lossless:
 
-| Feature | Single Molecule Sketch | Multi-Step Reaction Scheme (with Arrows · `+` · Text) |
+| Feature | Single Molecule or Simple `>>` Reaction | Multi-Step / Annotated Reaction Canvas (Text · Shapes · Multi-Arrows) |
 | :--- | :--- | :--- |
-| **Auto-Detected When** | Only a single chemical structure is drawn | Reaction arrows (`➔`), `+` signs, or catalyst/condition labels are present |
-| **Excel Formula** | `=SMILES2IMG("...")` | `=KET2IMG("...")` (preserves 2D layout, arrows, and text labels) |
-| **Word / PPT Picture** | High-DPI image + embedded SMILES metadata | High-DPI image + embedded KET JSON metadata |
-| **Double-Click Re-Edit** | Restores the exact molecule | Restores every arrow angle, reagent label, and coordinate |
+| **Excel (`Insert / Edit`)** | Writes `=SMILES2IMG("...")` (or `=INCHI2IMG("...")` for single molecules) | **Warns and blocks** while keeping Ketcher open so you never lose your drawing—use Word or PowerPoint for rich multi-step diagrams |
+| **Word / PowerPoint Picture** | High-DPI image + embedded SMILES/KET metadata | High-DPI image + lossless embedded KET JSON metadata (preserves every arrow angle, catalyst label, and coordinate) |
+| **Double-Click Re-Edit** | Restores the exact molecule or `>>` reaction | Restores every arrow angle, reagent label, and coordinate in Word & PowerPoint |
 
 ## 3. Essential Actions & Editor Shortcuts
 

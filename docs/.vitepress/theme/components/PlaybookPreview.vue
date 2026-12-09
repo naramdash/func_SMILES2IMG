@@ -72,8 +72,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/excel-07.webp',
-        captionEn: 'Tab 6 · Reactions & KET — Multi-step synthesis schemes & Ketcher',
-        captionKo: '탭 6 · 반응식 & KET — 다단계 합성 반응식 및 무손실 KET 편집'
+        captionEn: 'Tab 6 · Reaction SMILES — >> / >reagent> schemes & strict InChI parity',
+        captionKo: '탭 6 · 반응식 (Reaction SMILES) — >> / >촉매> 반응식 및 엄격 InChI 비교'
       },
       {
         img: '/examples/previews/excel-08.webp',
@@ -87,8 +87,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/excel-10.webp',
-        captionEn: 'Tab 9 · Ribbon & Reference — Complete 49-function offline reference',
-        captionKo: '탭 9 · 리본 · 레퍼런스 — 49종 전체 함수 및 오프라인 해결 가이드'
+        captionEn: 'Tab 9 · Ribbon & Reference — Complete 33-function offline reference',
+        captionKo: '탭 9 · 리본 · 레퍼런스 — 33종 전체 함수 및 오프라인 해결 가이드'
       }
     ]
   },

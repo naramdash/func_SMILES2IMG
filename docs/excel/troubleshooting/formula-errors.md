@@ -9,14 +9,14 @@ Excel displays `#NAME?` when it does not recognize the function name, or a `.FLO
 | Symptom | Cause | Fix |
 | :--- | :--- | :--- |
 | **`#NAME?` on every formula** | Add-in is not loaded/blocked, or workbook was recalculated on a PC without `func_SMILES2IMG` (`=SMILES2MW("CCO")` also returns `#NAME?`, or `[SMILES]` tab is missing). | Check [Installation Blocks](/guide/troubleshooting/install) and [Missing Ribbon Tab](/guide/troubleshooting/ribbon-tab). |
-| **`"Needs Excel 2024/365: use SMILES2IMG.FLOAT"`** | Native in-cell image formulas (`=SMILES2IMG`, `=NAME2IMG`, `=KET2IMG`, `=INCHI2IMG`) require Microsoft 365 or Excel 2024+. | Append **`.FLOAT`** to image formulas: `=SMILES2IMG.FLOAT(A2)` or `=NAME2IMG.FLOAT("Aspirin")` (scalar property formulas work without `.FLOAT`). |
+| **`"Needs Excel 2024/365: use SMILES2IMG.FLOAT"`** | Native in-cell image formulas (`=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`) require Microsoft 365 or Excel 2024+. | Append **`.FLOAT`** to image formulas: `=SMILES2IMG.FLOAT(A2)` or `=NAME2IMG.FLOAT("Aspirin")` (scalar property formulas work without `.FLOAT`). |
 
 ## 2. `#VALUE!` Error
 
 Excel displays `#VALUE!` when the formula ran, but the input or query string is invalid:
 
 1. **Empty or Over-Limit Input:** Blank/whitespace-only cells and inputs exceeding **16,384 characters** return `#VALUE!`.
-2. **Check Chemical Syntax & Valence:** Look for unclosed ring numbers (e.g., `c1ccccc` missing the closing `1`), unmatched or empty parentheses (`CC(=O`), bad atomic valence (e.g., neutral pentavalent carbon `C(C)(C)(C)(C)C`), non-InChI strings passed to `INCHI2*`, non-KET JSON passed to `KET2*`, or invalid SMARTS patterns in `*.MATCH`.
+2. **Check Chemical Syntax, Valence & Strict Format Isolation:** Look for unclosed ring numbers (e.g., `c1ccccc` missing the closing `1`), unmatched or empty parentheses (`CC(=O`), bad atomic valence (e.g., neutral pentavalent carbon `C(C)(C)(C)(C)C`), InChI/KET/CDXML strings passed to `SMILES2*` (use `INCHI2*` for InChI), non-InChI strings passed to `INCHI2*`, or invalid SMARTS patterns in `*.MATCH`.
 3. **Empty or Merged Cells:** When referencing a merged range, always point to its **top-left cell**.
 4. **Inspect Exact Parser Logs (`Diagnostics`):** Click **`[SMILES]` ➔ `[Diagnostics]`** on the ribbon to read the failing formula function name and exact EPAM Indigo parser error message (for example, `SMILES2IMG: Indigo: ...`).
 
@@ -24,7 +24,7 @@ Excel displays `#VALUE!` when the formula ran, but the input or query string is 
 
 ## 3. `#N/A` Status, Brief Blank Cell & Guardrails
 
-* **Brief Blank Cell During Async Rendering (`...2IMG`):** When rendering an uncached structure for the first time, `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, and `=KET2IMG` stay briefly blank (`""`) while the queued image update completes, then **automatically replace the cell** with the rendered image.
+* **Brief Blank Cell During Async Rendering (`...2IMG`):** When rendering an uncached structure for the first time, `=SMILES2IMG`, `=NAME2IMG`, and `=INCHI2IMG` stay briefly blank (`""`) while the queued image update completes, then **automatically replace the cell** with the rendered image.
 * **`Online Lookup: OFF` (Default) for Unlisted Names (`#N/A`):** `func_SMILES2IMG` ships Offline-by-Default (`[SMILES]` ➔ `[Online Lookup: OFF]`) for every new or untagged workbook. Built-in 115 compounds (`Aspirin`, `Caffeine`, `THF`, `50-78-2`, etc.) and previously cached names work offline, while unlisted compounds return `#N/A` with a single non-intrusive `func_SMILES2IMG` toast and a `Diagnostics Log` entry. Click **`[SMILES]` ➔ `[Online Lookup]`** to switch it **`ON`** for that workbook (`Workbook.CustomXMLParts`)—all `#N/A` name-lookup formula cells (`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`) in that workbook **recalculate automatically** while other open `OFF` workbooks remain isolated! *(If locked by `SMILES2IMG_OFFLINE=1` or corporate GPO, the button displays `Online Lookup (Locked)` — see [Enterprise Offline Lock](/guide/enterprise-policy).)*
 * **Unknown Names & Invalid CAS Numbers (`#N/A`):** Even when `Online Lookup` is `ON`, misspelled names not found on PubChem or CAS numbers failing mathematical check-digit validation (e.g., `"50-78-3"`) return `#N/A` cleanly (invalid CAS numbers fail locally without a network request).
 * **Queries & Reactions in Single-Molecule Descriptors (`#N/A`):** Passing query atoms / R-groups (`*`) or reaction schemes (`>>`) to single-molecule scalar property functions (`=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2FSP3`, etc.) returns `#N/A` instead of miscomputing a false number.
@@ -32,4 +32,4 @@ Excel displays `#VALUE!` when the formula ran, but the input or query string is 
 ## Related Guides
 
 - [**Image Sizing & .FLOAT**](/excel/troubleshooting/image-sizing) — Resize small structure cells cleanly and handle Excel 2016–2021 `.FLOAT` shapes
-- [**All 49 Functions**](/excel/formulas) — Verify exact formula signatures, return data types, and style keywords
+- [**All 33 Functions**](/excel/formulas) — Verify exact formula signatures, return data types, and style keywords

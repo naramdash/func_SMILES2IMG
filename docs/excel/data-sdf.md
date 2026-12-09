@@ -7,7 +7,7 @@ Standardize and deduplicate chemical identifiers across **Name**, **CAS Registry
   :columns='["Input (SMILES / InChI)", "Formula"]'
   :rows='[
     { input: "", formula: "=NAME2SMILES(\"50-78-2\")", desc: "Standalone CAS # or Name to canonical SMILES", out: "CC(=O)Oc1ccccc1C(=O)O" },
-    { input: "CC(=O)Oc1ccccc1C(=O)O", formula: "=SMILES2INCHI(A3)", desc: "SMILES or KET cell to IUPAC InChI", out: "InChI=1S/..." },
+    { input: "CC(=O)Oc1ccccc1C(=O)O", formula: "=SMILES2INCHI(A3)", desc: "Strict SMILES cell to IUPAC InChI", out: "InChI=1S/..." },
     { input: "CC(=O)Oc1ccccc1C(=O)O", formula: "=SMILES2INCHIKEY(A4)", desc: "Canonical 27-char InChIKey hash", out: "BSYNRYMUTXBXSQ-..." },
     { input: "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3", formula: "=INCHI2SMILES(A5)", desc: "IUPAC InChI back to canonical SMILES", out: "CCO" }
   ]'
@@ -17,16 +17,15 @@ Standardize and deduplicate chemical identifiers across **Name**, **CAS Registry
 
 ## 1. Cross-Notation Conversion Functions
 
-Every identifier conversion returns a native Excel text `String` (structural conversions between SMILES, InChI, KET, and InChIKey run **100% offline**; `NAME2SMILES` and `*2NAME` resolve the built-in 115-compound catalog + 30-day local cache offline, and query PubChem when **`[SMILES]` ➔ `[Online Lookup]`** is `ON`):
+Every identifier conversion returns a native Excel text `String` (structural conversions between SMILES, InChI, and InChIKey run **100% offline**; `NAME2SMILES` and `*2NAME` resolve the built-in 115-compound catalog + 30-day local cache offline, and query PubChem when **`[SMILES]` ➔ `[Online Lookup]`** is `ON`):
 
 | Conversion Direction | Excel Formula | Example Output (`Aspirin`) |
 | :--- | :--- | :--- |
 | **Name or CAS # ➔ Canonical SMILES** | `=NAME2SMILES("50-78-2")` / `=NAME2SMILES("Aspirin")` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **SMILES / InChI / KET ➔ Name** | `=SMILES2NAME(A2)` · `=INCHI2NAME(A2)` · `=KET2NAME(A2)` | `Aspirin` |
-| **SMILES / KET ➔ IUPAC InChI** | `=SMILES2INCHI(A2)` · `=KET2INCHI(A2)` | `InChI=1S/C9H8O4/c1-6(10)...` |
+| **SMILES / InChI ➔ Name** | `=SMILES2NAME(A2)` · `=INCHI2NAME(A2)` | `Aspirin` |
+| **SMILES ➔ IUPAC InChI** | `=SMILES2INCHI(A2)` | `InChI=1S/C9H8O4/c1-6(10)...` |
 | **InChI ➔ Canonical SMILES** | `=INCHI2SMILES(A2)` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **KET ➔ Canonical SMILES** | `=KET2SMILES(A2)` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **SMILES / InChI / KET ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` · `=INCHI2INCHIKEY(A2)` · `=KET2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
+| **SMILES / InChI ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` · `=INCHI2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
 
 ## 2. Deduplicating Multi-Vendor Tables with `InChIKey`
 
@@ -42,5 +41,5 @@ Add a canonical helper column using `=SMILES2INCHIKEY(B2)`—because the 27-char
 
 ## Related Guides
 
-- [**Substructure Search**](/excel/sar) — Screen scaffolds with `=SMILES.MATCH`, `=INCHI.MATCH`, and `=KET.MATCH` (`TRUE`/`FALSE`)
-- [**All 49 Functions**](/excel/formulas) — Full parameter catalog across all 49 Excel functions
+- [**Substructure Search**](/excel/sar) — Screen scaffolds with `=SMILES.MATCH` and `=INCHI.MATCH` (`TRUE`/`FALSE`)
+- [**All 33 Functions**](/excel/formulas) — Full parameter catalog across all 33 Excel functions

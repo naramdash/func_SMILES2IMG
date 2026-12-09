@@ -7,7 +7,7 @@
 | [**1. 유기 합성 ELN · 당량 칭량**](#synthesis-eln) | 시약명·CAS만으로 SMILES, 구조식, 분자량, 칭량 `mg` 자동 계산 | `=NAME2SMILES`, `=SMILES2MW` |
 | [**2. Hit-to-Lead SAR 선별**](#sar-triage) | 기준 쿼리 셀(`$B$2`)로 부분구조 필터·하이라이트·LogP 동시 선별 | `=SMILES.MATCH`, `"hl:"` |
 | [**3. 시약 재고 · 중복 화합물 제거**](#deduplication) | 표기 순서가 다른 SMILES를 `InChIKey` 로 표준화해 중복 검출·병합 | `=SMILES2INCHIKEY` |
-| [**4. 스타일 일괄 통일 · 보고서 연동**](#office-handoff) | 선별한 화합물 표를 클릭 한 번으로 흑백/다크 변환해 Word·PPT로 바로 이동 | `[Batch Style]`, `[Copy SVG]` |
+| [**4. 스타일 일괄 통일 · 보고서 연동**](#office-handoff) | 선별한 화합물 표를 클릭 한 번으로 흑백/다크 변환해 Word·PPT로 바로 이동 | `[Batch Style]`, `[Copy SVG ∨]` |
 | [**5. R-그룹 유도체 자동 조합**](#rgroup-enumeration) | `SUBSTITUTE` 치환기 조합만으로 구조식·MW·화학식 오프라인 산출 | `=SUBSTITUTE`, `=SMILES2IMG` |
 | [**6. 드롭다운 리드 비교 · FILTER 보드**](#dynamic-comparison) | `XLOOKUP`·`FILTER` 로 인셀 구조식 이미지를 동적으로 추출·비교 (365+) | `=XLOOKUP`, `=FILTER` |
 
@@ -15,13 +15,13 @@
 
 ## 1. 유기 합성 ELN · 당량 칭량 {#synthesis-eln}
 
-반응 셋업 때마다 ChemDraw·PubChem·계산기를 오갈 필요 없이, 상단에 **`[SMILES]` ➔ `[Insert / Edit (KET)]`** 로 반응식을 붙여 두고 `A` 열에 시약명이나 CAS 번호만 입력해 SMILES, 구조식, 분자량(`MW`), 칭량값(`mg`)을 자동 연동합니다.
+반응 셋업 때마다 ChemDraw·PubChem·계산기를 오갈 필요 없이, 상단에 **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`** 로 단일 화살표 반응식을 붙여 두고 `A` 열에 시약명이나 CAS 번호만 입력해 SMILES, 구조식, 분자량(`MW`), 칭량값(`mg`)을 자동 연동합니다.
 
 <FeatureMedia id="excel-usecase-eln-stoichiometry" />
 
 1. 아래 표를 **`전체 복사`** 해 엑셀 **`A1`** 셀에 붙여넣으세요 (Excel 2016~2021은 `=SMILES2IMG` 뒤에 **`.FLOAT`** 추가).
 2. 한계 시약 `E2` 셀(`5.0` mmol) 숫자만 바꾸면 전 시약의 필요 칭량값(`F2:F4`)이 즉시 재계산됩니다.
-3. 시트 상단 셀에는 **`[Insert / Edit (KET)]`** 로 더블클릭 편집 가능한 반응식을 배치하세요.
+3. 시트 상단 셀에는 **`[Insert / Edit (SMILES)]`** 로 더블클릭 편집 가능한 반응식 SMILES(`>>` / `>시약>`)를 배치하세요.
 
 <FormulaTable
   title="ELN 당량 칭량 계산기 시트"
@@ -33,7 +33,7 @@
   ]'
 />
 
-* **관련 가이드:** [**화학식 · 분자량 · 정밀질량**](/ko/excel/properties) · [**합성 반응식 (KET)**](/ko/excel/reactions) · Playbook **Tab 6 & Tab 7**
+* **관련 가이드:** [**화학식 · 분자량 · 정밀질량**](/ko/excel/properties) · [**반응식 SMILES**](/ko/excel/reactions) · Playbook **Tab 6 & Tab 7**
 
 ---
 
@@ -91,9 +91,9 @@
 <FeatureMedia id="excel-ribbon-tools" />
 
 1. **스타일 일괄 통일:** 상위 히트만 필터링한 뒤 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** (또는 `Dark Mode`)를 적용하면 기존 `hl:`, `num`, `stereo`, 회전 옵션을 보존한 채 테마만 일괄 변환됩니다.
-2. **물성 표 · 벡터 SVG 복사:** 분자 셀 우클릭 ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** 로 12열 TSV/Markdown 요약을 복사하거나 **`Copy Vector SVG`** 로 Illustrator/Inkscape에 붙여넣습니다.
+2. **물성 표 · SVG · CDXML · KET 복사:** 분자 셀 우클릭 ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** 로 12열 TSV/Markdown 요약을 복사하거나, **`Copy SVG ∨`** 에서 Illustrator/Inkscape SVG·ChemDraw CDXML·Ketcher KET를 복사합니다.
 3. **Word · PowerPoint 연동:**
-   - **Word 논문 표로:** 물성 행을 복사해 붙이거나, 구조식 셀에서 **`[Copy SMILES]`** / **`[Copy KET]`** 후 Word에서 **`[Paste Structure]`** 를 누르세요 ([Word 활용 사례](/ko/word/use-cases)).
+   - **Word 논문 표로:** 물성 행을 복사해 붙이거나, 구조식 셀에서 **`[Copy SMILES]`** / **`[Copy SVG ∨]` ➔ `[Copy KET]`** 후 Word에서 **`[Paste Structure]`** 를 누르세요 ([Word 활용 사례](/ko/word/use-cases)).
    - **PowerPoint 발표로:** 셀에서 복사 후 슬라이드에 **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`** 를 적용하세요 ([PowerPoint 활용 사례](/ko/powerpoint/use-cases)).
 
 * **관련 가이드:** [**일괄 스타일 · TSV · 3D**](/ko/excel/tools-export) · [**리본 · 우클릭 메뉴**](/ko/excel/ribbon) · Playbook **Tab 9**

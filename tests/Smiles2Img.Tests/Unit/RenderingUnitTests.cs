@@ -85,13 +85,13 @@ internal static class RenderingUnitTests
         Check(nativeAttribute.Description.StartsWith("[Excel 365/2024+]") && nativeAttribute.Description.Contains(".FLOAT") && nativeAttribute.Description.Length <= 255,
             "In-cell function states its Excel requirement");
 
-        var ketAttr = typeof(Functions).GetMethod(nameof(Functions.KetImg))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
+        var inchiAttr = typeof(Functions).GetMethod(nameof(Functions.InchiImg))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
             .Cast<ExcelFunctionAttribute>().Single();
-        Check(ketAttr.Name == "KET2IMG" && ketAttr.IsMacroType, "KET2IMG function registration");
+        Check(inchiAttr.Name == "INCHI2IMG" && inchiAttr.IsMacroType, "INCHI2IMG function registration");
 
-        var ketFloatAttr = typeof(FloatFunctions).GetMethod(nameof(FloatFunctions.KetImgFloat))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
+        var inchiFloatAttr = typeof(FloatFunctions).GetMethod(nameof(FloatFunctions.InchiImgFloat))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
             .Cast<ExcelFunctionAttribute>().Single();
-        Check(ketFloatAttr.Name == "KET2IMG.FLOAT" && ketFloatAttr.IsMacroType, "KET2IMG.FLOAT function registration");
+        Check(inchiFloatAttr.Name == "INCHI2IMG.FLOAT" && inchiFloatAttr.IsMacroType, "INCHI2IMG.FLOAT function registration");
 
         var udfCount = 0;
         foreach (var type in new[] { typeof(Functions), typeof(FloatFunctions) })
@@ -119,8 +119,8 @@ internal static class RenderingUnitTests
                 if (fnAttr.Name.EndsWith("2FSP3", StringComparison.Ordinal))
                     Check(desc.Contains("0.00"),
                         $"ExcelFunction {fnAttr.Name} states 0.00 range / carbon-free convention");
-                if (fnAttr.Name.StartsWith("INCHI2", StringComparison.Ordinal) || fnAttr.Name == "INCHI.MATCH" ||
-                    fnAttr.Name.StartsWith("KET2", StringComparison.Ordinal) || fnAttr.Name == "KET.MATCH")
+                if (fnAttr.Name.StartsWith("SMILES2", StringComparison.Ordinal) || fnAttr.Name == "SMILES.MATCH" ||
+                    fnAttr.Name.StartsWith("INCHI2", StringComparison.Ordinal) || fnAttr.Name == "INCHI.MATCH")
                     Check(desc.Contains("#VALUE!"),
                         $"ExcelFunction {fnAttr.Name} documents #VALUE! strict input validation");
                 if (fnAttr.Name.StartsWith("NAME2", StringComparison.Ordinal) || fnAttr.Name.EndsWith("2NAME", StringComparison.Ordinal))
@@ -144,7 +144,7 @@ internal static class RenderingUnitTests
                 }
             }
         }
-        Check(udfCount == 49, $"Expected 49 registered Excel UDFs, found {udfCount}");
+        Check(udfCount == 33, $"Expected 33 registered Excel UDFs, found {udfCount}");
 
         PassSuite("Unit: Excel-DNA Function Registration & Metadata Attributes");
     }
@@ -471,10 +471,67 @@ internal static class RenderingUnitTests
 
         var escapedSmiles = "CC(=O)Oc1ccccc1C(=O)O".Replace("\"", "\"\"");
         Check($"=SMILES2IMG(\"{escapedSmiles}\")" == "=SMILES2IMG(\"CC(=O)Oc1ccccc1C(=O)O\")", "SMILES in-cell formula generation");
-        var escapedKet = StructureMetadata.CompactKet(SampleKet).Replace("\"", "\"\"");
-        var ketFormula = $"=KET2IMG(\"{escapedKet}\")";
-        Check(ketFormula.StartsWith("=KET2IMG(\"") && ketFormula.Contains("\"\"root\"\"") && !ketFormula.Contains("\n"),
-            "KET in-cell formula generation with compact JSON and escaped double quotes");
+
+        // CDXML export, parsing, rendering & QuickInsert round-trip (molecule + reaction)
+        var aspirinCdxml = MoleculeRenderer.TryConvertToCdxml("CC(=O)Oc1ccccc1C(=O)O");
+        Check(!string.IsNullOrWhiteSpace(aspirinCdxml) && MoleculeRenderer.IsCdxml(aspirinCdxml),
+            "TryConvertToCdxml generates valid ChemDraw CDXML for Aspirin");
+        Check(MoleculeRenderer.TryConvertCdxmlToKetAndSmiles(aspirinCdxml, out var cdxmlKet, out var cdxmlSmiles) &&
+              !string.IsNullOrWhiteSpace(cdxmlKet) &&
+              MoleculeRenderer.TryConvertToInchiKey(cdxmlSmiles) == "BSYNRYMUTXBXSQ-UHFFFAOYSA-N",
+            "TryConvertCdxmlToKetAndSmiles preserves Aspirin connectivity and KET geometry");
+        Check(MoleculeRenderer.TryRenderStructure(aspirinCdxml, RenderOptions.Default, out var cdxmlPng, out var cdxmlOutKet, out var cdxmlOutSmiles) &&
+              cdxmlPng != null && cdxmlPng.Length > 200 && !string.IsNullOrWhiteSpace(cdxmlOutKet) && !string.IsNullOrWhiteSpace(cdxmlOutSmiles),
+            "TryRenderStructure renders CDXML to PNG with KET and SMILES");
+        Check(MoleculeActionHelper.TryResolveQuickInsertInput(aspirinCdxml, RenderOptions.Default, out var cdxmlQuickRes, resolvePubChem: false) &&
+              cdxmlQuickRes != null && cdxmlQuickRes.SourceKind == QuickInsertSourceKind.ExplicitStructure &&
+              !cdxmlQuickRes.RequiresConfirmation && !string.IsNullOrWhiteSpace(cdxmlQuickRes.Smiles),
+            "TryResolveQuickInsertInput accepts CDXML without confirmation");
+
+        var rxnCdxml = MoleculeRenderer.TryConvertToCdxml("CC(=O)O.OCC>>CC(=O)OCC.O");
+        Check(!string.IsNullOrWhiteSpace(rxnCdxml) && MoleculeRenderer.IsCdxml(rxnCdxml),
+            "TryConvertToCdxml generates valid ChemDraw CDXML for reaction SMILES");
+        Check(MoleculeRenderer.TryConvertCdxmlToKetAndSmiles(rxnCdxml, out var rxnCdxmlKet, out var rxnCdxmlSmiles) &&
+              !string.IsNullOrWhiteSpace(rxnCdxmlKet) && !string.IsNullOrWhiteSpace(rxnCdxmlSmiles) && rxnCdxmlSmiles!.Contains(">>"),
+            "TryConvertCdxmlToKetAndSmiles round-trips reaction CDXML");
+
+        // Strict Excel Ketcher canvas validation (blocks non-SMILES canvas objects, reactions in InChI mode, invalid SMILES)
+        Check(MoleculeRenderer.TryValidateExcelFormulaStructure("CCO", MoleculeRenderer.TryConvertToKet("CCO"), requireInchi: false, out var valSmi, out _) && valSmi == "CCO",
+            "Excel canvas validator accepts standard molecule SMILES");
+        Check(MoleculeRenderer.TryValidateExcelFormulaStructure("CCO", MoleculeRenderer.TryConvertToKet("CCO"), requireInchi: true, out var valInchi, out _) && valInchi!.StartsWith("InChI=1S/C2H6O"),
+            "Excel canvas validator converts single molecule to InChI in InChI mode");
+        Check(MoleculeRenderer.TryValidateExcelFormulaStructure("CC(=O)O.OCC>>CC(=O)OCC.O", MoleculeRenderer.TryConvertToKet("CC(=O)O.OCC>>CC(=O)OCC.O"), requireInchi: false, out var valRxn, out _) && valRxn == "CC(=O)O.OCC>>CC(=O)OCC.O",
+            "Excel canvas validator accepts simple single-arrow reaction SMILES in SMILES mode");
+        Check(!MoleculeRenderer.TryValidateExcelFormulaStructure("CC(=O)O.OCC>>CC(=O)OCC.O", MoleculeRenderer.TryConvertToKet("CC(=O)O.OCC>>CC(=O)OCC.O"), requireInchi: true, out _, out var rxnInchiWarn) &&
+              !string.IsNullOrWhiteSpace(rxnInchiWarn),
+            "Excel canvas validator blocks reactions in InChI mode");
+
+        const string ketWithText = "{\"root\":{\"nodes\":[{\"$ref\":\"mol0\"},{\"$ref\":\"text0\"}]},\"mol0\":{\"type\":\"molecule\",\"atoms\":[{\"label\":\"C\",\"location\":[0,0,0]}],\"bonds\":[]},\"text0\":{\"type\":\"text\",\"content\":\"Pd/C, 80 C\"}}";
+        Check(MoleculeRenderer.HasNonSmilesKetFeatures(ketWithText, out var textReason) && textReason!.Contains("text"),
+            "HasNonSmilesKetFeatures detects canvas text / reaction condition annotation");
+        Check(!MoleculeRenderer.TryValidateExcelFormulaStructure("C", ketWithText, requireInchi: false, out _, out var textWarn) && !string.IsNullOrWhiteSpace(textWarn),
+            "Excel canvas validator blocks KET containing text annotations even when SMILES is non-empty");
+
+        const string ketWithTwoArrows = "{\"root\":{\"nodes\":[{\"type\":\"arrow\",\"data\":{\"mode\":\"open-angle\"}},{\"type\":\"arrow\",\"data\":{\"mode\":\"open-angle\"}}]}}";
+        Check(MoleculeRenderer.HasNonSmilesKetFeatures(ketWithTwoArrows, out var arrowReason) && arrowReason!.Contains("multi-step"),
+            "HasNonSmilesKetFeatures detects multi-step reaction arrows");
+        Check(!MoleculeRenderer.TryValidateExcelFormulaStructure("C>>CC", ketWithTwoArrows, requireInchi: false, out _, out _),
+            "Excel canvas validator blocks multi-step reaction arrows");
+
+        const string ketWithShape = "{\"root\":{\"nodes\":[{\"type\":\"simpleObject\",\"mode\":\"rectangle\"}]}}";
+        Check(MoleculeRenderer.HasNonSmilesKetFeatures(ketWithShape, out _),
+            "HasNonSmilesKetFeatures detects drawn shapes");
+
+        const string ketWithRetroArrow = "{\"root\":{\"nodes\":[{\"type\":\"arrow\",\"data\":{\"mode\":\"retrosynthetic\"}}]}}";
+        Check(MoleculeRenderer.HasNonSmilesKetFeatures(ketWithRetroArrow, out _),
+            "HasNonSmilesKetFeatures detects non-standard retrosynthetic arrow");
+
+        const string ketWithPolymer = "{\"root\":{\"nodes\":[{\"$ref\":\"mol0\"}]},\"mol0\":{\"type\":\"molecule\",\"atoms\":[{\"label\":\"C\",\"location\":[0,0,0]}],\"bonds\":[],\"sgroups\":[{\"type\":\"SRU\",\"atoms\":[0]}]}}";
+        Check(MoleculeRenderer.HasNonSmilesKetFeatures(ketWithPolymer, out _),
+            "HasNonSmilesKetFeatures detects polymer SRU bracket S-group");
+
+        Check(!MoleculeRenderer.TryValidateExcelFormulaStructure("", SampleKet, requireInchi: false, out _, out _),
+            "Excel canvas validator blocks empty SMILES");
 
         Check(StructureMetadata.ExtractPreloadForKetcher("CCO") == "CCO", "ExtractPreloadForKetcher preloads valid SMILES");
         Check(StructureMetadata.ExtractPreloadForKetcher("Aspirin") == "CC(=O)Oc1ccccc1C(=O)O", "ExtractPreloadForKetcher preloads built-in offline name");

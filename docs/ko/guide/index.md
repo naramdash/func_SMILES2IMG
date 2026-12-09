@@ -8,7 +8,7 @@
 
 | Office 앱 | 주요 활용 | 가이드 |
 | :--- | :--- | :--- |
-| <AppBadge app="excel" /> | 화합물명·CAS·SMILES·InChI를 셀 안 2D 구조식(`=SMILES2IMG`, `=NAME2IMG`)으로 자동 렌더링하고, 49개 물성·3D·변환·SAR 함수 계산을 한 번에 처리합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/excel/)</span> |
+| <AppBadge app="excel" /> | 화합물명·CAS·SMILES·InChI를 셀 안 2D 구조식(`=SMILES2IMG`, `=NAME2IMG`)으로 자동 렌더링하고, 33개 물성·3D·변환·SAR 함수 계산을 한 번에 처리합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/excel/)</span> |
 | <AppBadge app="word" /> | 논문 본문과 화합물 SAR 표에 인라인 구조식을 배치하고, `Molecule Info`로 물성을 정확히 복사하며, ACS 학술지 흑백 일괄 변환과 벡터 SVG 복사를 지원합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/word/)</span> |
 | <AppBadge app="powerpoint" /> | 슬라이드 텍스트 상자를 투명 다크 모드 구조식으로 변환하고, 발표 중 360° 회전하는 3D 단백질(`.glb`) 삽입과 덱 전체 `Batch Style` 전환을 지원합니다. | <span class="s2i-nowrap">[개요 보기 →](/ko/powerpoint/)</span> |
 
@@ -33,7 +33,7 @@
 ## 로컬 우선(Local-First) 기본 오프라인 보안 & 문서 공유 {#privacy}
 
 ### 기본 오프라인 보호(`Online Lookup: OFF`) 및 실시간 토글 제어
-핵심 물성·3D·SAR·InChI 계산(**네이티브 Clang RDKit `2026.09.3`**), 2D 구조식 렌더링(**EPAM Indigo `1.49.0`**), 2D 스케처(**EPAM Ketcher**), 3D 뷰어 런타임(**Mol\***), 내장 115종 화합물 사전, Batch Style, SVG 복사는 **100% 내 PC에서 로컬로 실행**됩니다.
+핵심 물성·3D·SAR·InChI 계산(**네이티브 Clang RDKit `2026.09.3`**), 2D 구조식 렌더링(**EPAM Indigo `1.49.0`**), 2D 스케처(**EPAM Ketcher**), 3D 뷰어 런타임(**Mol\***), 내장 115종 화합물 사전, Batch Style, SVG/CDXML/KET 복사는 **100% 내 PC에서 로컬로 실행**됩니다.
 
 비공개 신약 후보물질 및 지식재산(IP) 보호를 위해 Excel·Word·PowerPoint의 모든 새 파일 및 미설정 파일은 **`[Online Lookup]` 기본값이 `OFF`(오프라인 모드)**로 동작합니다:
 * **백그라운드 외부 전송 0건:** 활성 파일의 `Online Lookup`이 `OFF`인 동안에는 모든 외부 네트워크 요청이 차단되며, Mol\*·Ketcher 내부에도 실시간 Chromium WebView2 `403` 방화벽이 작동합니다.

@@ -11,8 +11,8 @@
   - 다크 모드 (투명 배경 + 흰색 선): `=SMILES2IMG(A2, "trans", "white")`
   - 원하는 브랜드/테마 선 색상 지정: `=SMILES2IMG(A2, "", "ink=#1e40af")`
 
-### Q. Adobe Illustrator나 Inkscape용 벡터(`.svg`)로 복사할 수 있나요?
-네! 분자 셀이나 그림을 선택하고 상단 리본 **`[SMILES]` ➔ `[Copy SVG]`** (또는 우클릭 ➔ **`Chemical Structure` ➔ `Copy Vector SVG`**)를 클릭하면 확대해도 깨지지 않는 벡터 그래픽으로 복사되어 바로 붙여넣을 수 있습니다.
+### Q. Adobe Illustrator/Inkscape용 벡터(`.svg`)나 ChemDraw용 CDXML로 복사할 수 있나요?
+네! 분자 셀이나 그림을 선택하고 상단 리본 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭하면 깨지지 않는 벡터 SVG로 복사되며, 아래 **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`** 도 선택할 수 있습니다(우클릭 ➔ **`Chemical Structure`** 메뉴에서도 동일 지원).
 
 ## 2. 분자 물성 표 복사
 
@@ -47,4 +47,4 @@
 ## 관련 가이드
 
 - [**설치 가이드**](/ko/guide/install) — PowerShell 1줄 자동 설치, 오프라인 기업망 수동 설치 및 업데이트/제거 방법
-- [**49개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 전체 49종 함수 규격, 반환 데이터 형식 및 공용 스타일 키워드 사전
+- [**33개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 전체 33종 함수 규격, 반환 데이터 형식 및 공용 스타일 키워드 사전

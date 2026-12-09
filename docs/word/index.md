@@ -49,5 +49,5 @@ Copy Chemical Formula, Molecular Weight, Monoisotopic Exact Mass (`Da`), LogP, a
 | Sketch molecules, convert typed SMILES/names, and build lossless `KET` reaction schemes | [1. 2D Structures & Reaction Schemes](/word/structures) | `[Insert / Edit Structure]` / `[Paste Structure]` |
 | Lock SAR table widths, fix clipped top edges, and copy Formula / MW / HRMS / SI lists | [2. SAR Tables & Experimental Properties](/word/tables-properties) | Fixed Width + `[Molecule Info]` |
 | Fetch PDB IDs or local `.pdb`/`.cif` files as 2D PNGs or interactive 3D `.glb` models | [3. 3D Protein Figures (Mol*)](/word/3d-figures) | `[3D Structure (Mol*)]` |
-| Run the pre-submission checklist (ACS B&W, TOC SVG, SI extraction, Mac sharing) | [4. Journal Finish, SVG, Sharing](/word/publishing) | `[Batch Style]` / `[Copy SVG]` |
+| Run the pre-submission checklist (ACS B&W, TOC SVG / CDXML, SI extraction, Mac sharing) | [4. Journal Finish, SVG, Sharing](/word/publishing) | `[Batch Style]` / `[Copy SVG ∨]` |
 | Inspect every `[SMILES]` ribbon button and the 5 right-click context menus | [Ribbon & Context Menus](/word/reference) | Top `[SMILES]` tab & Right-Click |

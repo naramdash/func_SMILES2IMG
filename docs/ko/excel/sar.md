@@ -1,6 +1,6 @@
 # 부분구조 검색 (SAR & SMARTS)
 
-**`=SMILES.MATCH`**, **`=INCHI.MATCH`**, **`=KET.MATCH`** 수식으로 3가지 표기법 모두에서 특정 작용기·골격 포함 여부를 **`TRUE` / `FALSE` 논리값**으로 판별합니다. 같은 쿼리 셀을 `...2IMG` 의 `"hl:"` 옵션에 연결하면 일치하는 원자·결합만 구조식 안에서 컬러로 자동 강조됩니다.
+**`=SMILES.MATCH`** 및 **`=INCHI.MATCH`** 수식으로 SMILES와 InChI 표기법 모두에서 특정 작용기·골격 포함 여부를 **`TRUE` / `FALSE` 논리값**으로 판별합니다. 같은 쿼리 셀을 `...2IMG` 의 `"hl:"` 옵션에 연결하면 일치하는 원자·결합만 구조식 안에서 컬러로 자동 강조됩니다.
 
 <FormulaTable
   title="부분구조 · 하이라이트 SAR 시트"
@@ -21,7 +21,7 @@
 | 열 역할 | `$B$3` 참조 수식 | `$B$3` 셀을 수정할 때의 동작 |
 | :--- | :--- | :--- |
 | **SMILES 부분구조 (`TRUE`/`FALSE`)** | `=SMILES.MATCH(A6, $B$3)` | 새 쿼리 골격을 포함한 SMILES 행만 즉시 `TRUE` 로 판별 |
-| **InChI / KET 부분구조 검색** | `=INCHI.MATCH(A6, $B$3)` · `=KET.MATCH(A6, $B$3)` | InChI 또는 KET 캔버스 열을 직접 SMARTS 검색 |
+| **InChI 부분구조 검색** | `=INCHI.MATCH(A6, $B$3)` | 표준 IUPAC InChI 열을 직접 SMARTS 검색 |
 | **골격 컬러 하이라이트 구조식** | `=SMILES2IMG(A6, "", "hl:"&$B$3)` | 일치하는 원자·결합만 구조식 안에서 컬러로 자동 강조 |
 
 물성 조건과 부분구조 조건을 결합하면 핵심 약리작용단(Pharmacophore)을 가진 우수 후보만 투명하게 선별할 수 있습니다:
@@ -31,7 +31,7 @@
 ```
 
 ::: info SMARTS 문법 규격 안내 (RDKit `2026.09.3`, 입체화학 인식)
-`*.MATCH` 는 표준 Daylight/RDKit **SMARTS**(재귀 쿼리 `$(...)`, 헤테로원자 인접 프리미티브 `Z`/`z`, 사면체 *R/S* 카이랄성 및 이중결합 *E/Z* 기하이성질체 `useChirality=true` 포함)를 `SMILES` · `InChI` · `KET` 대상에 동일하게 적용합니다. 대문자 `C`, `N` 은 지방족 원자를, 소문자 `c`, `n` 은 방향족 원자를 의미하므로 둘 다 찾으려면 원자 번호 표기(`[#6]`, `[#7]`)를 사용하세요. 대상 분자는 RDKit 표준 방향족성 모델로 정규화되므로 케쿨레 표기와 방향족 SMILES가 동일하게 매칭됩니다. *(`...2IMG`의 시각적 `hl:` 하이라이트 렌더링은 EPAM Indigo가 담당합니다.)*
+`*.MATCH` 는 표준 Daylight/RDKit **SMARTS**(재귀 쿼리 `$(...)`, 헤테로원자 인접 프리미티브 `Z`/`z`, 사면체 *R/S* 카이랄성 및 이중결합 *E/Z* 기하이성질체 `useChirality=true` 포함)를 엄격한 `SMILES` · `InChI` 대상에 동일하게 적용합니다. 대문자 `C`, `N` 은 지방족 원자를, 소문자 `c`, `n` 은 방향족 원자를 의미하므로 둘 다 찾으려면 원자 번호 표기(`[#6]`, `[#7]`)를 사용하세요. 대상 분자는 RDKit 표준 방향족성 모델로 정규화되므로 케쿨레 표기와 방향족 SMILES가 동일하게 매칭됩니다. *(`...2IMG`의 시각적 `hl:` 하이라이트 렌더링은 EPAM Indigo가 담당합니다.)*
 :::
 
 ## 2. 바로 복사해 쓰는 12대 필수 작용기 SMARTS 패턴 사전
@@ -55,6 +55,6 @@
 
 ## 관련 가이드
 
-- [**표기법 변환 · InChIKey**](/ko/excel/data-sdf) — 시약명·CAS·SMILES·KET·InChIKey 표준화 및 중복 화합물 제거
+- [**표기법 변환 · InChIKey**](/ko/excel/data-sdf) — 시약명·CAS·SMILES·InChI·InChIKey 표준화 및 중복 화합물 제거
 - [**LogP · TPSA · 3D**](/ko/excel/lipinski-adme) — SAR 골격 필터와 LogP, TPSA, Fsp3 지표 결합하기
 - [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — `hl:` 강조를 `"bw"`, `"num"`, 다크 모드와 함께 조합하기

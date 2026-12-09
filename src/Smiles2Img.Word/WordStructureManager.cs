@@ -365,6 +365,15 @@ public static partial class WordStructureManager
             "Could not generate InChI from the selected structure or text.");
     }
 
+    public static void CopySelectedMoleculeCdxml(MSWord.Application app)
+    {
+        GetSelectionTexts(app, out var altText, out var title, out var selectedText);
+        var targetData = MoleculeActionHelper.ResolveStructureOrText(ExtractStructure(altText, title), ExtractSmiles(title, altText), selectedText);
+        MoleculeActionHelper.CopyCdxml(
+            targetData,
+            "Could not generate ChemDraw XML (CDXML) from the selected structure or text.");
+    }
+
     public static void CopySelectedMoleculeKet(MSWord.Application app)
     {
         GetSelectionTexts(app, out var altText, out var title, out var selectedText);
@@ -448,7 +457,7 @@ public static partial class WordStructureManager
             }
 
             DialogHelper.ShowInfo(
-                "No valid SMILES, InChI, KET, or chemical name/CAS found in selection or clipboard.\nPlease copy or highlight a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) first.",
+                "No valid SMILES, InChI, CDXML, KET, or chemical name/CAS found in selection or clipboard.\nPlease copy or highlight a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) first.",
                 hwnd);
         }
         catch (Exception ex)

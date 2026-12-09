@@ -41,7 +41,7 @@ internal static class ExcelCorePropertiesStrictTests
             cases++;
         }
 
-        // 2. Full SMILES <-> InChI <-> KET 3-way parity on 35 diverse compounds (35 * 6 = 210 cases)
+        // 2. Full SMILES <-> InChI parity + core KET/CDXML MoleculeInfo parity on 35 diverse compounds (35 * 6 = 210 cases)
         foreach (var c in CuratedCompounds.Where(x => x.CheckInchiParity).Take(35))
         {
             var inchi = MoleculeRenderer.TryConvertToInchi(c.Smiles)!;
@@ -58,11 +58,12 @@ internal static class ExcelCorePropertiesStrictTests
             Check(Functions.InchiExactMass(inchi) is double iem && Math.Abs(iem - sEm) <= 0.0005, $"{c.Name}: INCHI2EXACTMASS == SMILES2EXACTMASS");
             cases++;
 
-            Check(Equals(Functions.KetFormula(ket), sForm), $"{c.Name}: KET2FORMULA == SMILES2FORMULA");
+            var ketInfo = MoleculeRenderer.TryGetMoleculeInfo(ket, resolvePubChem: false)!;
+            Check(ketInfo != null && Equals(ketInfo.Formula, sForm), $"{c.Name}: Core KET Formula == SMILES2FORMULA");
             cases++;
-            Check(Functions.KetMW(ket) is double kmw && Math.Abs(kmw - sMw) <= 0.01, $"{c.Name}: KET2MW == SMILES2MW");
+            Check(ketInfo != null && Math.Abs(Math.Round(ketInfo.MolecularWeight, 2, MidpointRounding.AwayFromZero) - sMw) <= 0.01, $"{c.Name}: Core KET MW == SMILES2MW");
             cases++;
-            Check(Functions.KetExactMass(ket) is double kem && Math.Abs(kem - sEm) <= 0.0005, $"{c.Name}: KET2EXACTMASS == SMILES2EXACTMASS");
+            Check(ketInfo != null && Math.Abs(Math.Round(ketInfo.ExactMass, 4, MidpointRounding.AwayFromZero) - sEm) <= 0.0005, $"{c.Name}: Core KET ExactMass == SMILES2EXACTMASS");
             cases++;
         }
 
@@ -138,16 +139,23 @@ internal static class ExcelCorePropertiesStrictTests
             cases += 3;
         }
 
-        string[] nonInchiOrKet = ["CCO", "Aspirin", "CC(=O)Oc1ccccc1C(=O)O", "", "   "];
-        foreach (var wrong in nonInchiOrKet)
+        string[] nonInchi = ["CCO", "Aspirin", "CC(=O)Oc1ccccc1C(=O)O", "", "   "];
+        foreach (var wrong in nonInchi)
         {
             Check(Equals(Functions.InchiFormula(wrong), ExcelError.ExcelErrorValue), $"INCHI2FORMULA('{wrong}') -> #VALUE!");
             Check(Equals(Functions.InchiMW(wrong), ExcelError.ExcelErrorValue), $"INCHI2MW('{wrong}') -> #VALUE!");
             Check(Equals(Functions.InchiExactMass(wrong), ExcelError.ExcelErrorValue), $"INCHI2EXACTMASS('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetFormula(wrong), ExcelError.ExcelErrorValue), $"KET2FORMULA('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetMW(wrong), ExcelError.ExcelErrorValue), $"KET2MW('{wrong}') -> #VALUE!");
-            Check(Equals(Functions.KetExactMass(wrong), ExcelError.ExcelErrorValue), $"KET2EXACTMASS('{wrong}') -> #VALUE!");
-            cases += 6;
+            cases += 3;
+        }
+        var sampleInchi = MoleculeRenderer.TryConvertToInchi("CCO")!;
+        var sampleKet = MoleculeRenderer.TryConvertToKet("CCO")!;
+        var sampleCdxml = MoleculeRenderer.TryConvertToCdxml("CCO")!;
+        foreach (var nonSmiles in new[] { sampleInchi, sampleKet, sampleCdxml, "", "   " })
+        {
+            Check(Equals(Functions.SmilesFormula(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2FORMULA rejects non-SMILES -> #VALUE!");
+            Check(Equals(Functions.SmilesMW(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2MW rejects non-SMILES -> #VALUE!");
+            Check(Equals(Functions.SmilesExactMass(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2EXACTMASS rejects non-SMILES -> #VALUE!");
+            cases += 3;
         }
 
         PassStrictUnitSuite("Strict Unit 2: Core Molecular Properties (IUPAC 2021 & AME 2020)", cases, 300);

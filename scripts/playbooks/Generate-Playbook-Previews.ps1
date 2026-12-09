@@ -73,7 +73,7 @@ try {
                 @{ Name = '3. SAR & SMARTS';          Zoom = 78; Cell = 'E5'; Out = 'excel-04.webp' },
                 @{ Name = '4. Notation Conversions';  Zoom = 70; Cell = 'F4'; Out = 'excel-05.webp' },
                 @{ Name = '5. Styles & Transforms';   Zoom = 78; Cell = 'F5'; Out = 'excel-06.webp' },
-                @{ Name = '6. Reactions & KET';       Zoom = 78; Cell = 'E4'; Out = 'excel-07.webp' },
+                @{ Name = '6. Reaction SMILES';       Zoom = 78; Cell = 'E4'; Out = 'excel-07.webp' },
                 @{ Name = '7. Real-World Workflows';  Zoom = 82; Cell = 'D6'; Out = 'excel-08.webp' },
                 @{ Name = '8. Legacy Excel (.FLOAT)'; Zoom = 74; Cell = 'G4'; Out = 'excel-09.webp' },
                 @{ Name = '9. Ribbon & Reference';    Zoom = 80; Cell = 'B6'; Out = 'excel-10.webp' }

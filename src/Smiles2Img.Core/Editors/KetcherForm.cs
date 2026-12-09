@@ -20,6 +20,7 @@ public sealed class KetcherForm : PooledWebView2DialogForm
     public byte[]? ResultPngBytes { get; private set; }
     public byte[]? ResultUiViewportPngBytes { get; private set; }
     public string ResultBackground { get; private set; } = "transparent";
+    public Func<string?, string?, string?>? BeforeAcceptValidator { get; set; }
     public bool AutoApplyAfterLoadForTest { get; set; }
     public bool ToggleWhiteBackgroundForTest { get; set; }
 
@@ -59,6 +60,7 @@ public sealed class KetcherForm : PooledWebView2DialogForm
     {
         cellAddress = newCellAddress ?? "";
         initialStructure = newInitialStructure ?? "";
+        BeforeAcceptValidator = null;
         ClearResultBuffers();
         DialogResult = DialogResult.None;
         UpdateWindowTitle();
@@ -188,6 +190,16 @@ public sealed class KetcherForm : PooledWebView2DialogForm
                             try { ResultPngBytes = Convert.FromBase64String(imgBase64); } catch { }
                         }
                     }
+                    if (BeforeAcceptValidator != null)
+                    {
+                        var validationWarning = BeforeAcceptValidator(ResultSmiles, ResultKet);
+                        if (!string.IsNullOrWhiteSpace(validationWarning))
+                        {
+                            ClearResultBuffers();
+                            DialogHelper.ShowWarning(validationWarning!, Handle);
+                            return;
+                        }
+                    }
                     if (AutoApplyAfterLoadForTest)
                     {
                         ResultUiViewportPngBytes = await WebView2HostHelper.TryCaptureViewportPngAsync(WebView);
@@ -204,6 +216,16 @@ public sealed class KetcherForm : PooledWebView2DialogForm
             else if (msg.StartsWith("apply:", StringComparison.Ordinal))
             {
                 ResultSmiles = msg.Substring("apply:".Length);
+                if (BeforeAcceptValidator != null)
+                {
+                    var validationWarning = BeforeAcceptValidator(ResultSmiles, ResultKet);
+                    if (!string.IsNullOrWhiteSpace(validationWarning))
+                    {
+                        ClearResultBuffers();
+                        DialogHelper.ShowWarning(validationWarning!, Handle);
+                        return;
+                    }
+                }
                 DialogResult = DialogResult.OK;
                 Close();
             }

@@ -591,7 +591,6 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         Start-Sleep -Milliseconds 600
 
         $ptInsertSmiles = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Insert / Edit (SMILES)', 'Insert / Edit'))
-        $ptInsertKet    = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Insert / Edit (KET)'))
         $ptMolstar      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('3D Structure (Mol*)'))
         $ptPaste        = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Paste Structure'))
         $ptCopySvg      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Copy SVG'))
@@ -776,33 +775,35 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $c.Snap(8, -1, -1)
         Complete-FeatureClip $c
 
-        # --- 1.5 excel-reactions-ket ---
+        # --- 1.5 excel-reactions-ket (Reaction SMILES >> & >reagent> via =SMILES2IMG) ---
         $wsKet = $wb.Worksheets.Add()
-        $wsKet.Name = 'ReactionsKET'
-        $wsKet.Range('A1:C1').Value2 = @('Reaction / Aspirin KET JSON', 'Rendered Diagram (=KET2IMG)', 'Formula (=KET2FORMULA)')
+        $wsKet.Name = 'Reactions'
+        $wsKet.Range('A1:C1').Value2 = @('Reaction SMILES (>> / >reagent>)', 'Rendered Reaction (=SMILES2IMG)', 'Notes')
         $wsKet.Range('A1:C1').Font.Bold = $true
-        $wsKet.Columns.Item(1).ColumnWidth = 28
+        $wsKet.Columns.Item(1).ColumnWidth = 34
         $wsKet.Columns.Item(2).ColumnWidth = 44
-        $wsKet.Columns.Item(3).ColumnWidth = 22
+        $wsKet.Columns.Item(3).ColumnWidth = 24
         $wsKet.Rows.Item(2).RowHeight = 105
         $wsKet.Rows.Item(3).RowHeight = 90
-        $wsKet.Range('A2').Value2 = $sampleReactionKet
-        $wsKet.Range('A3').Value2 = $sampleSingleKet
+        $aspirinRxnSmiles = 'O=C(O)c1ccccc1O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O'
+        $fischerRxnSmiles = 'CC(=O)O.OCC>[H+]>CC(=O)OCC.O'
+        $wsKet.Range('A2').Value2 = $aspirinRxnSmiles
+        $wsKet.Range('A3').Value2 = $fischerRxnSmiles
         Select-ExcelCell $excel $wsKet 'B2' 350
         $c = Start-FeatureClip -Id 'excel-reactions-ket' -HostApp 'excel' -MainHwnd $xHwnd -OfficePid $xPid `
-            -TitleEn 'Recipe: Multi-Step Reaction Schemes (=KET2IMG & Ketcher)' `
-            -TitleKo '레시피: 화살표·촉매가 포함된 화학 반응식 (=KET2IMG & Ketcher)' `
-            -CaptionEn 'Launch Ketcher from Excel to draw reaction arrows and persist lossless KET JSON.' `
-            -CaptionKo '엑셀에서 Ketcher를 열어 반응 화살표를 그리고 =KET2IMG로 무손실 저장합니다.'
+            -TitleEn 'Recipe: Reaction SMILES Schemes (=SMILES2IMG & Ketcher)' `
+            -TitleKo '레시피: 반응 SMILES 도식 (=SMILES2IMG & Ketcher)' `
+            -CaptionEn 'Render >> and >reagent> reaction SMILES directly in Excel cells and edit in Ketcher.' `
+            -CaptionKo '엑셀 셀에서 >> 및 >촉매> 반응 SMILES를 =SMILES2IMG로 바로 렌더링하고 Ketcher로 편집합니다.'
         $c.Snap(4, (Scale-RefX $xHwnd 550), (Scale-RefY $xHwnd 560))
-        $c.ClickAt($ptInsertKet.X, $ptInsertKet.Y, 'Open Ketcher 2D editor to draw or inspect the KET reaction scheme.', 'Ketcher 2D 편집기를 열어 살리실산 아세틸화 반응식을 확인합니다.')
+        $c.ClickAt($ptInsertSmiles.X, $ptInsertSmiles.Y, 'Open Ketcher 2D editor to inspect or sketch the Aspirin acetylation reaction.', 'Ketcher 2D 편집기를 열어 살리실산 아세틸화 반응식을 확인합니다.')
         $c.RunWithModal('Ketcher', 2000, {
-            Show-LiveKetcherOverHost -OwnerHwnd $xHwnd -Context 'B2' -InitialInput $sampleReactionKet -HoldMs 2000
-        }, 'Apply the salicylic acid + acetic anhydride reaction back to B2.', 'Apply를 눌러 B2 셀에 =KET2IMG(A2) 반응식을 삽입합니다.')
-        $wsKet.Range('B2').Formula2 = '=KET2IMG(A2)'
-        $wsKet.Range('C2').Value2 = 'Aspirin Synthesis (KET)'
-        $wsKet.Range('B3').Formula2 = '=KET2IMG(A3)'
-        $wsKet.Range('C3').Formula2 = '=KET2FORMULA(A3)'
+            Show-LiveKetcherOverHost -OwnerHwnd $xHwnd -Context 'B2' -InitialInput $aspirinRxnSmiles -HoldMs 2000
+        }, 'Apply the salicylic acid + acetic anhydride reaction SMILES back to B2.', 'Apply를 눌러 B2 셀에 =SMILES2IMG(A2) 반응식을 삽입합니다.')
+        $wsKet.Range('B2').Formula2 = '=SMILES2IMG(A2)'
+        $wsKet.Range('C2').Value2 = 'Aspirin Synthesis (>>)'
+        $wsKet.Range('B3').Formula2 = '=SMILES2IMG(A3)'
+        $wsKet.Range('C3').Value2 = 'Fischer Esterification (>H+>)'
         Start-Sleep -Seconds 2
         Select-ExcelCell $excel $wsKet 'B2' 400
         $c.CaptureShot(@())

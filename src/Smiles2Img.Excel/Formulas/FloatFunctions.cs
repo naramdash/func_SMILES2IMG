@@ -20,14 +20,15 @@ public static class FloatFunctions
         object? background,
         object? style,
         object? transform,
-        bool strictKet = false)
+        bool strictSmiles = true)
     {
         if (IsWizard()) return funcName;
         if (XlCall.Excel(XlCall.xlfCaller) is not ExcelReference caller ||
             caller.RowFirst != caller.RowLast || caller.ColumnFirst != caller.ColumnLast)
             return ExcelError.ExcelErrorValue;
 
-        if (string.IsNullOrWhiteSpace(rawInput))
+        if (string.IsNullOrWhiteSpace(rawInput) ||
+            (strictSmiles && !MoleculeRenderer.IsStrictSmilesFormulaInput(rawInput)))
         {
             FloatingPictureUpdates.Remove(caller);
             return ExcelError.ExcelErrorValue;
@@ -36,22 +37,6 @@ public static class FloatFunctions
         try
         {
             var options = Functions.ParseOptions(background, style, transform);
-
-            if (strictKet || MoleculeRenderer.IsKet(rawInput))
-            {
-                if (strictKet && !MoleculeRenderer.IsKet(rawInput))
-                {
-                    FloatingPictureUpdates.Remove(caller);
-                    return ExcelError.ExcelErrorValue;
-                }
-
-                var cleanKet = MoleculeRenderer.CleanKet(rawInput);
-                var key = CellImages.Key(cleanKet, options);
-                var png = FloatingPictures.Render(key, () => MoleculeRenderer.RenderKet(cleanKet, options) ?? throw new InvalidOperationException("Invalid KET data"));
-                FloatingPictureUpdates.Place(caller, key, cleanKet, png);
-                return "";
-            }
-
             var input = MoleculeRenderer.Normalize(rawInput!);
             var keySmiles = CellImages.Key(input, options);
             var pngSmiles = FloatingPictures.Render(keySmiles, () => MoleculeRenderer.Render(input, options));
@@ -68,27 +53,18 @@ public static class FloatFunctions
         {
             LogDisplay.WriteLine($"{funcName}: " + error.Message);
             FloatingPictureUpdates.Remove(caller);
-            return strictKet ? ExcelError.ExcelErrorValue : ExcelError.ExcelErrorNA;
+            return ExcelError.ExcelErrorNA;
         }
     }
 
     [ExcelFunction(Name = "SMILES2IMG.FLOAT", Category = "SMILES",
-        Description = "[Excel 2016-2021] Cell-anchored floating 2D image (offline Indigo). Accepts SMILES, >>, InChI, or KET; #VALUE! on bad syntax.", IsMacroType = true)]
+        Description = "[Excel 2016-2021] Cell-anchored floating 2D image (offline Indigo). Accepts strict SMILES or >> reactions only; #VALUE! on bad syntax.", IsMacroType = true)]
     public static object ImgFloat(
         [ExcelArgument(Name = "smiles", Description = Functions.ArgSmilesImgDesc)] string smiles,
         [ExcelArgument(Name = "background", Description = Functions.ArgBgDesc)] object? background = null,
         [ExcelArgument(Name = "style", Description = Functions.ArgStyleDesc)] object? style = null,
         [ExcelArgument(Name = "transform", Description = Functions.ArgTransformDesc)] object? transform = null)
-        => EvaluateFloatImageUdf("SMILES2IMG.FLOAT", smiles, background, style, transform);
-
-    [ExcelFunction(Name = "KET2IMG.FLOAT", Category = "SMILES",
-        Description = "[Excel 2016-2021] Cell-anchored floating 2D image from strict Ketcher KET JSON (molecule or reaction, offline); #VALUE! if not KET.", IsMacroType = true)]
-    public static object KetImgFloat(
-        [ExcelArgument(Name = "ket", Description = Functions.ArgKetImgDesc)] string ket,
-        [ExcelArgument(Name = "background", Description = Functions.ArgBgDesc)] object? background = null,
-        [ExcelArgument(Name = "style", Description = Functions.ArgStyleDesc)] object? style = null,
-        [ExcelArgument(Name = "transform", Description = Functions.ArgTransformDesc)] object? transform = null)
-        => EvaluateFloatImageUdf("KET2IMG.FLOAT", ket, background, style, transform, strictKet: true);
+        => EvaluateFloatImageUdf("SMILES2IMG.FLOAT", smiles, background, style, transform, strictSmiles: true);
 
     [ExcelFunction(Name = "INCHI2IMG.FLOAT", Category = "SMILES",
         Description = "[Excel 2016-2021] Cell-anchored floating 2D image from strict IUPAC InChI (offline Indigo); #VALUE! if input is not InChI.", IsMacroType = true)]
@@ -107,7 +83,7 @@ public static class FloatFunctions
             FloatingPictureUpdates.Remove(caller);
             return ExcelError.ExcelErrorValue;
         }
-        return EvaluateFloatImageUdf("INCHI2IMG.FLOAT", inchi, background, style, transform);
+        return EvaluateFloatImageUdf("INCHI2IMG.FLOAT", inchi, background, style, transform, strictSmiles: false);
     }
 
     [ExcelFunction(Name = "NAME2IMG.FLOAT", Category = "SMILES",
@@ -172,7 +148,7 @@ public static class FloatFunctions
                 FloatingPictureUpdates.Remove(caller);
                 return ExcelError.ExcelErrorNA;
             }
-            return EvaluateFloatImageUdf("NAME2IMG.FLOAT", smiles!, background, style, transform);
+            return EvaluateFloatImageUdf("NAME2IMG.FLOAT", smiles!, background, style, transform, strictSmiles: true);
         }
         catch (Exception ex)
         {

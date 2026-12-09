@@ -1,6 +1,6 @@
 # Styles & Substructure Highlights
 
-All 8 structure image functions (**`=SMILES2IMG`**, **`=NAME2IMG`**, **`=INCHI2IMG`**, **`=KET2IMG`**, and their `.FLOAT` equivalents) use the exact same 2nd (`[background]`), 3rd (`[style]`), and 4th (`[transform]`) arguments—so one style vocabulary controls monochrome journals, dark mode, highlights, and labels across every formula.
+All 6 structure image functions (**`=SMILES2IMG`**, **`=NAME2IMG`**, **`=INCHI2IMG`**, and their `.FLOAT` equivalents) use the exact same 2nd (`[background]`), 3rd (`[style]`), and 4th (`[transform]`) arguments—so one style vocabulary controls monochrome journals, dark mode, highlights, and labels across every formula.
 
 <FormulaTable
   title="Styling & Highlighting Sheet"
@@ -16,7 +16,7 @@ All 8 structure image functions (**`=SMILES2IMG`**, **`=NAME2IMG`**, **`=INCHI2I
 
 | Argument | Position | Default | Supported Values |
 | :--- | :---: | :--- | :--- |
-| `input` | 1st | *(Required)* | SMILES, Name/CAS, InChI, or KET cell/string |
+| `input` | 1st | *(Required)* | SMILES (or Reaction SMILES `>>`), Name/CAS, or InChI cell/string |
 | `[background]` | 2nd | `""` (`trans`) | `""` / `"trans"`, `"white"`, CSS color (`"yellow"`), or `#RRGGBB` hex fill |
 | `[style]` | 3rd | `""` (`color`) | `"color"`, `"bw"`, `"white"`, `"ink=#HEX"`, `"hl:<smarts>"`, `"hl(#HEX):<smarts>"`, `"align:<smarts>"`, `"thin"`, `"bold"`, `"hd"`, `"compact"`, `"num"`, `"stereo"`, `"h"`, `"all-c"` |
 | `[transform]` | 4th | `""` | `"rot90"`, `"rot180"`, `"rot270"`, arbitrary `"rot<deg>"` (e.g. `"rot30"`, `"rot-45"`), `"align:<smarts>"` *(also accepted inside `[style]`)* |
@@ -55,6 +55,6 @@ Pass `"bw"` (or `FALSE`) directly in the 2nd argument to skip empty quotes: `=SM
 
 ## Related Guides
 
-- [**All 49 Functions**](/excel/formulas) — Full parameter catalog and accepted style aliases
+- [**All 33 Functions**](/excel/formulas) — Full parameter catalog and accepted style aliases
 - [**Substructure Search**](/excel/sar) — Pair `hl:<SMARTS>` with `=SMILES.MATCH` and the 12-group SMARTS dictionary
 - [**Batch Style, TSV, 3D**](/excel/tools-export) — Convert an entire sheet cleanly to ACS B&W or Dark Mode

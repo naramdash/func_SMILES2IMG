@@ -22,7 +22,7 @@ internal static class FloatingPictures
     private const string NamePrefix = "SMILES2IMG.FLOAT_";
     private const double Padding = 2.0;
     private const int RenderCacheLimit = 1024;
-    private static readonly Regex FormulaPattern = new(@"(?:SMILES2IMG|KET2IMG|INCHI2IMG|NAME2IMG)\.FLOAT\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FormulaPattern = new(@"(?:SMILES2IMG|INCHI2IMG|NAME2IMG)\.FLOAT\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Bounded LRU cache prevents >256-row thrashing while bounding memory.
     private static readonly object RenderCacheLock = new();

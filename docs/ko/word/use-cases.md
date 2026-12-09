@@ -4,9 +4,9 @@
 
 | 시나리오 | 해결하는 작업 | 핵심 기능 |
 | :--- | :--- | :--- |
-| [**1. 학술지 투고 · 흑백 통일**](#journal-manuscript) | 컬러 초안 전체를 순수 흑백 선화로 일괄 변환하고 TOC 벡터 SVG 추출 | `[Batch Style]`, `[Copy SVG]` |
+| [**1. 학술지 투고 · 흑백 통일**](#journal-manuscript) | 컬러 초안 전체를 순수 흑백 선화로 일괄 변환하고 TOC 벡터 SVG 추출 | `[Batch Style]`, `[Copy SVG ∨]` |
 | [**2. 특허 명세서 · SAR 화합물 표**](#patent-sar) | 열 너비 고정 상태에서 구조식 변환 및 계산된 물성 표 채움 | `[Paste Structure]`, `[Molecule Info]` |
-| [**3. 합성 실험 보고서 · SI 작성**](#lab-report-si) | 무손실 편집 가능한 `KET` 반응식 저장 및 SI 특성 요약 목록 복사 | `[Insert / Edit (KET)]`, `Multi-Line List` |
+| [**3. 합성 실험 보고서 · SI 작성**](#lab-report-si) | 무손실 편집 가능한 `KET` 반응식 저장 및 SI 특성 요약 목록 복사 | `[Insert / Edit Structure]`, `Multi-Line List` |
 | [**4. 3D 단백질 · 결합 포켓 보고서**](#structural-reports) | PDB·로컬 `.pdb` 결합 포켓(`PNG` / 3D `.glb`) 삽입 및 카메라 각도 재편집 | `[3D Structure (Mol*)]` |
 | [**5. 장문 학위논문 · 인쇄본 분기**](#thesis-dissertation) | Word 캡션·상호 참조를 유지한 채 심사본(컬러)과 제본본(흑백) 생성 | 더블클릭 편집 + `[Batch Style]` |
 
@@ -20,7 +20,7 @@
 
 1. **초안은 컬러로 작성:** 본문과 표에 기본 IUPAC 컬러로 인라인 구조식과 `KET` 반응식을 넣습니다.
 2. **투고 전 흑백 일괄 통일:** 그림 선택 없이 본문에 커서를 둔 채 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W (ACS Monochrome)]`** 를 클릭하면 모든 2D 구조식·반응식이 열 너비 변경 없이 순수 흑백으로 바뀝니다(`Mol*` 3D 그림은 컬러 유지).
-3. **Illustrator용 TOC 벡터 추출:** 대표 반응식을 선택하고 **`[SMILES]` ➔ `[Copy SVG]`** ➔ Illustrator/Inkscape에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣어 선 굵기까지 자유롭게 편집합니다.
+3. **Illustrator용 TOC 벡터 추출:** 대표 반응식을 선택하고 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단 클릭(ChemDraw 전달 시 **`∨`** 드롭다운에서 **`Copy CDXML`**) ➔ Illustrator/Inkscape에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣어 선 굵기까지 자유롭게 편집합니다.
 4. **Mac 공동저자 · 심사 포털 공유:** 표준 고해상도 PNG로 저장되므로 애드인 없는 Mac·웹 Word에서도 그대로 보이며, 대체 텍스트(Alt Text) 태그 덕분에 다음 교정 시 Windows에서 다시 더블클릭 편집이 가능합니다.
 
 * **관련 가이드:** [**4. 투고 마감 · 벡터 SVG · 공동저자 공유**](/ko/word/publishing) · Playbook **6쪽**
@@ -67,7 +67,7 @@
 3. **카메라 각도 유지 재편집:** 삽입된 그림을 **더블클릭**하면 `CustomXMLParts`에 저장된 카메라 각도와 배색 그대로 Mol\*이 다시 열립니다.
 
 ::: tip 3종 앱 연계 워크플로우
-[**Excel 활용 사례**](/ko/excel/use-cases)에서 후보를 선별하고 ➔ Word 논문 표·반응식을 작성한 뒤 ➔ **`[Copy KET]`** / **`[Copy SMILES]`** 로 [**PowerPoint 활용 사례**](/ko/powerpoint/use-cases)의 다크모드 슬라이드로 바로 옮길 수 있습니다.
+[**Excel 활용 사례**](/ko/excel/use-cases)에서 후보를 선별하고 ➔ Word 논문 표·반응식을 작성한 뒤 ➔ **`[Copy SVG ∨]` ➔ `[Copy KET]`** 또는 **`[Copy SMILES]`** 로 [**PowerPoint 활용 사례**](/ko/powerpoint/use-cases)의 다크모드 슬라이드로 바로 옮길 수 있습니다.
 :::
 
 * **관련 가이드:** [**3. 3D 단백질 Figure (`Mol*`)**](/ko/word/3d-figures) · Playbook **5쪽**

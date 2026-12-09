@@ -79,8 +79,7 @@ public static partial class KetcherEditor
     {
         Auto = 0,
         Smiles = 1,
-        InChI = 2,
-        Ket = 3
+        InChI = 2
     }
 
     [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Insert/Edit Structure (SMILES2IMG)")]
@@ -88,9 +87,6 @@ public static partial class KetcherEditor
 
     [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Insert/Edit Structure (INCHI2IMG)")]
     public static void OpenKetcherInchiCommand() => OpenKetcherWithPreference(StructureFormatPreference.InChI);
-
-    [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Insert/Edit Structure (KET2IMG)")]
-    public static void OpenKetcherKetCommand() => OpenKetcherWithPreference(StructureFormatPreference.Ket);
 
     private static void OpenKetcherWithPreference(StructureFormatPreference preference)
     {
@@ -111,20 +107,6 @@ public static partial class KetcherEditor
         catch (Exception ex)
         {
             LogDisplay.WriteLine("Ketcher command error: " + ex.Message);
-        }
-    }
-
-    [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Insert Canvas Structure (KET)")]
-    public static void InsertCanvasMoleculeCommand()
-    {
-        try
-        {
-            var app = (MSExcel.Application)ExcelDnaUtil.Application;
-            InsertCanvasMolecule(app);
-        }
-        catch (Exception ex)
-        {
-            LogDisplay.WriteLine("Ketcher canvas insert error: " + ex.Message);
         }
     }
 
@@ -177,6 +159,25 @@ public static partial class KetcherEditor
         catch (Exception ex)
         {
             MoleculeNotification.NotifyWarning("InChI", "Error copying InChI: " + ex.Message);
+        }
+    }
+
+    [ExcelCommand(MenuName = "SMILES2IMG", MenuText = "Copy ChemDraw XML (CDXML)")]
+    public static void CopySelectedMoleculeCdxmlCommand()
+    {
+        try
+        {
+            var app = (MSExcel.Application)ExcelDnaUtil.Application;
+            var targetShape = GetSelectedShape(app);
+            string? targetData = targetShape != null
+                ? (ExtractStructure(targetShape) ?? ExtractSmiles(targetShape))
+                : (app.ActiveCell is MSExcel.Range cell ? (ExtractSmilesFromCell(cell) ?? ExtractKetFromCell(cell)) : null);
+
+            MoleculeActionHelper.CopyCdxml(targetData, "Could not generate ChemDraw XML (CDXML) from the selected cell or object.");
+        }
+        catch (Exception ex)
+        {
+            MoleculeNotification.NotifyWarning("ChemDraw XML (CDXML)", "Error copying CDXML: " + ex.Message);
         }
     }
 
@@ -355,40 +356,39 @@ public static partial class KetcherEditor
             if (resolution == null || resolution.PngBytes == null || resolution.PngBytes.Length == 0)
             {
                 DialogHelper.ShowInfo(
-                    "No valid SMILES, InChI, KET, or chemical name/CAS found in the active cell or on clipboard.\nPlease select a structure cell or copy a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) and try again.",
+                    "No valid SMILES, InChI, CDXML, or chemical name/CAS found in the active cell or on clipboard.\nPlease select a structure cell or copy a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) and try again.",
                     ExcelDnaUtil.WindowHandle);
                 return;
             }
 
-            byte[] pngBytes = resolution.PngBytes;
             string? ket = resolution.Ket;
             string? smiles = resolution.Smiles;
 
-            if (app.ActiveCell is MSExcel.Range targetCell)
+            if (!MoleculeRenderer.TryValidateExcelFormulaStructure(smiles, ket, requireInchi: false, out var validatedSmiles, out var blockWarning) ||
+                string.IsNullOrEmpty(validatedSmiles))
             {
-                var isKet = !string.IsNullOrEmpty(ket);
-                var dataToWrite = isKet ? StructureMetadata.CompactKet(ket) : smiles;
-
-                if (!string.IsNullOrEmpty(dataToWrite) &&
-                    TryBuildFormulaStringExpression(dataToWrite!, out var expr, showWarning: false))
-                {
-                    try
-                    {
-                        if (Convert.ToDouble(targetCell.RowHeight) < 85) targetCell.RowHeight = 95;
-                        if (Convert.ToDouble(targetCell.ColumnWidth) < 16) targetCell.ColumnWidth = 20;
-                    }
-                    catch { }
-
-                    var funcName = isKet
-                        ? (CellImages.NativeImagesUnsupported ? "KET2IMG.FLOAT" : "KET2IMG")
-                        : (CellImages.NativeImagesUnsupported ? "SMILES2IMG.FLOAT" : "SMILES2IMG");
-
-                    targetCell.Formula = $"={funcName}({expr})";
-                    return;
-                }
+                DialogHelper.ShowWarning(
+                    blockWarning ?? "Only structures convertible to SMILES can be pasted into Excel cells.",
+                    ExcelDnaUtil.WindowHandle);
+                return;
             }
 
-            InsertCanvasShapeOnSheet(app, sheet, ket, smiles, pngBytes);
+            if (app.ActiveCell is MSExcel.Range targetCell)
+            {
+                if (!TryBuildFormulaStringExpression(validatedSmiles!, out var expr, showWarning: true))
+                    return;
+
+                try
+                {
+                    if (Convert.ToDouble(targetCell.RowHeight) < 85) targetCell.RowHeight = 95;
+                    if (Convert.ToDouble(targetCell.ColumnWidth) < 16) targetCell.ColumnWidth = 20;
+                }
+                catch { }
+
+                var funcName = CellImages.NativeImagesUnsupported ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
+                targetCell.Formula = $"={funcName}({expr})";
+                return;
+            }
         }
         catch (Exception ex)
         {
@@ -433,9 +433,7 @@ public static partial class KetcherEditor
                     continue;
 
                 string? funcName = null;
-                if (MoleculeRenderer.IsKet(srcVal))
-                    funcName = useFloat ? "KET2IMG.FLOAT" : "KET2IMG";
-                else if (MoleculeRenderer.IsInchi(srcVal))
+                if (MoleculeRenderer.IsInchi(srcVal))
                     funcName = useFloat ? "INCHI2IMG.FLOAT" : "INCHI2IMG";
                 else if (MoleculeRenderer.IsLikelySmiles(srcVal) && !MoleculeActionHelper.IsAmbiguousPlainAlphaSmiles(srcVal))
                     funcName = useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
@@ -499,7 +497,7 @@ public static partial class KetcherEditor
 
     /// <summary>
     /// Marks all #N/A PubChem-dependent name lookup formula cells (NAME2IMG, NAME2IMG.FLOAT,
-    /// NAME2SMILES, SMILES2NAME, INCHI2NAME, KET2NAME) in the active workbook as dirty and triggers
+    /// NAME2SMILES, SMILES2NAME, INCHI2NAME) in the active workbook as dirty and triggers
     /// recalculation when Online Lookup transitions from OFF to ON for that workbook.
     /// </summary>
     public static int RecalculateBlockedNameFormulas(MSExcel.Application app)

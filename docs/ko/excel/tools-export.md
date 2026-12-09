@@ -8,7 +8,7 @@
 
 <FeatureMedia id="excel-ribbon-tools" />
 
-* **무손실 수식 인자 재작성:** 모든 단독 `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `=KET2IMG` 및 `.FLOAT` 수식에서 첫 번째 입력 인수(중첩 수식·인용된 KET 포함)와 **`hl:` 하이라이트, `num`, `stereo`, `h`, `all-c`, 4번째 회전 인수(`rot90`/`180`/`270`)를 손실 없이 그대로 보존**한 채 배경과 선 색상만 새 프리셋으로 교체합니다.
+* **무손실 수식 인자 재작성:** 모든 단독 `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG` 및 `.FLOAT` 수식에서 첫 번째 입력 인수(중첩 수식 포함)와 **`hl:` 하이라이트, `num`, `stereo`, `h`, `all-c`, 4번째 회전 인수(`rot90`/`180`/`270`)를 손실 없이 그대로 보존**한 채 배경과 선 색상만 새 프리셋으로 교체합니다.
 * **동적 하이라이트 연동 & 복합 수식 보호:** `=SMILES2IMG(C5, , "hl:" & $B$3)` 같은 동적 수식도 `$B$3` 참조를 깨지 않고 프리셋을 덧입히며, `=IF(..., SMILES2IMG(...))` 같은 복합 수식은 임의로 덮어쓰지 않고 안전하게 건너뜁니다.
 * **적용 범위 선택:** 특정 표 범위만 변환하려면 2개 이상의 셀을 드래그하고, 단일 셀만 선택한 상태에서는 **현재 시트의 모든 수식 셀**(`SpecialCells`)이, 2D 그림 도형을 선택한 상태에서는 해당 도형만 변환됩니다.
 
@@ -21,13 +21,13 @@
 
 ## 2. 12열 TSV 행 확장 & 수식 식별자 역추출
 
-수식 구조식 셀(`=NAME2IMG`, `=SMILES2IMG`, `=INCHI2IMG`, `=KET2IMG`) 또는 삽입된 그림 도형을 선택한 상태에서 **`[SMILES]`** 리본(또는 우클릭 ➔ **`Chemical Structure`**)으로 물성 표를 확장하거나 원본 데이터를 추출합니다:
+수식 구조식 셀(`=NAME2IMG`, `=SMILES2IMG`, `=INCHI2IMG`) 또는 삽입된 그림 도형을 선택한 상태에서 **`[SMILES]`** 리본(또는 우클릭 ➔ **`Chemical Structure`**)으로 물성 표를 확장하거나 원본 데이터를 추출합니다:
 
 <FeatureMedia id="common-molecule-info" />
 
 * **`Copy as Excel Row (TSV Columns)` (`Molecule Info`):** `Name`, `Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`, `Canonical SMILES`, `InChIKey`까지 **12개 지표를 탭으로 구분해 복사**합니다. 수식 12개를 일일이 쓰지 않고 <kbd>Ctrl</kbd> + <kbd>V</kbd> 한 번으로 옆 열에 고정값으로 채울 때 유용합니다 ([5종 복사 서식 규격 →](/ko/editor/publishing)).
-* **`Copy SMILES` / `Copy InChI` / `Copy KET`:** `=NAME2IMG("Aspirin")` 이나 CAS 번호 수식 셀, `.FLOAT` 도형에서도 해석된 표준 SMILES·InChI·KET JSON을 즉시 추출합니다.
-* **`Copy SVG`:** 벡터 그래픽(`image/svg+xml` 및 `<svg>` XML)으로 복사해 스크리닝 표의 선도 물질을 Adobe Illustrator · Inkscape로 깨짐 없이 옮깁니다.
+* **`Copy SMILES` / `Copy InChI`:** `=NAME2IMG("Aspirin")` 이나 CAS 번호 수식 셀, `.FLOAT` 도형에서도 해석된 표준 SMILES·InChI를 즉시 추출합니다.
+* **`Copy SVG ∨` (`Copy SVG`, `Copy CDXML`, `Copy KET`):** 상단 클릭 시 벡터 그래픽(`image/svg+xml` 및 `<svg>` XML)으로 복사해 Adobe Illustrator · Inkscape로 깨짐 없이 옮기며, **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`** 를 선택해 ChemDraw나 Word/PowerPoint 캔버스와 구조를 주고받을 수 있습니다.
 
 ## 3. 셀 PDB 코드 연동 3D 단백질 (`Mol*`)
 

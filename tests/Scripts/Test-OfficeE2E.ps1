@@ -104,8 +104,8 @@ if (-not (Test-Path $xllPath)) {
     $xllPath = Join-Path $env:APPDATA "Microsoft\AddIns\Smiles2Img\Smiles2Img-AddIn64.xll"
 }
 
-# Clean up any headless background WINWORD / POWERPNT left over from aborted automation runs
-Get-Process WINWORD, POWERPNT -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '' } | Stop-Process -Force -ErrorAction SilentlyContinue
+# Clean up any headless background EXCEL / WINWORD / POWERPNT left over from aborted automation runs
+Get-Process EXCEL, WINWORD, POWERPNT -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '' } | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 300
 
 # Sync dist\x64 DLLs into %APPDATA%\Microsoft\AddIns\Smiles2Img and update HKCU CLSID Assembly version non-interactively
@@ -259,10 +259,20 @@ try {
     $wAspForm = [Smiles2Img.Office.SafeClipboard]::GetText()
     if ($wAspForm -ne "C9H8O4") { throw "Word Copy Formula on 'Aspirin' expected 'C9H8O4', got '$wAspForm'" }
 
+    [void]$wordObj.ExecuteRibbonAction("OnCopyCdxml")
+    $wAspCdxml = [Smiles2Img.Office.SafeClipboard]::GetText()
+    if (-not $wAspCdxml -or -not $wAspCdxml.Contains("<CDXML")) { throw "Word Copy CDXML on 'Aspirin' failed!" }
+
     [void]$wordObj.ExecuteRibbonAction("OnCopyKet")
     $wAspKet = [Smiles2Img.Office.SafeClipboard]::GetText()
     if (-not $wAspKet -or -not $wAspKet.Contains('"root"')) { throw "Word Copy KET on 'Aspirin' failed!" }
-    Write-Host "  [PASS] Word Cross-Host Parity: LockAspectRatio=msoTrue & 'Aspirin' Copy SMILES/InChI/SVG/Formula/KET all resolved" -ForegroundColor Green
+
+    $word.Selection.Collapse(0)
+    $beforeCdxmlShapes = $doc.InlineShapes.Count
+    [void][Smiles2Img.Office.SafeClipboard]::SetText($wAspCdxml)
+    [void]$wordObj.ExecuteRibbonAction("OnQuickInsert")
+    if ($doc.InlineShapes.Count -le $beforeCdxmlShapes) { throw "Word OnQuickInsert from CDXML clipboard failed to create InlineShape!" }
+    Write-Host "  [PASS] Word Cross-Host Parity: LockAspectRatio=msoTrue & 'Aspirin' Copy SMILES/InChI/SVG/CDXML/KET/Formula + CDXML Paste all resolved" -ForegroundColor Green
 
     # Test 1H: Word Per-File Online Lookup (CustomXMLParts Save/Close/Reopen & New-Doc Isolation)
     $policyNs = [Smiles2Img.Network.NetworkPolicyManager]::CustomXmlNamespace
@@ -413,6 +423,10 @@ try {
     $pAspForm = [Smiles2Img.Office.SafeClipboard]::GetText()
     if ($pAspForm -ne "C9H8O4") { throw "PowerPoint Copy Formula on TextBox 'Aspirin' expected 'C9H8O4', got '$pAspForm'" }
 
+    [void]$pptObj.ExecuteRibbonAction("OnCopyCdxml")
+    $pAspCdxml = [Smiles2Img.Office.SafeClipboard]::GetText()
+    if (-not $pAspCdxml -or -not $pAspCdxml.Contains("<CDXML")) { throw "PowerPoint Copy CDXML on TextBox 'Aspirin' failed!" }
+
     [void]$pptObj.ExecuteRibbonAction("OnCopyKet")
     $pAspKet = [Smiles2Img.Office.SafeClipboard]::GetText()
     if (-not $pAspKet -or -not $pAspKet.Contains('"root"')) { throw "PowerPoint Copy KET on TextBox 'Aspirin' failed!" }
@@ -425,7 +439,14 @@ try {
     if ($slide.Shapes.Count -ne $beforeQuickShapes) { throw "PowerPoint OnQuickInsert on TextBox 'CCO' expected in-place replacement (count=$beforeQuickShapes), got $($slide.Shapes.Count)!" }
     $quickInsertedPptShape = $slide.Shapes.Item($slide.Shapes.Count)
     if ($quickInsertedPptShape.Tags.Item("SMILES") -ne "CCO") { throw "PowerPoint TextBox QuickInsert expected SMILES 'CCO', got '$($quickInsertedPptShape.Tags.Item("SMILES"))'" }
-    Write-Host "  [PASS] PowerPoint Cross-Host Parity: LockAspectRatio=msoTrue, TextBox 'Aspirin' Copy* & TextBox 'CCO' QuickInsert verified" -ForegroundColor Green
+
+    # CDXML clipboard Paste Structure into PowerPoint
+    $ppt.ActiveWindow.Selection.Unselect()
+    $beforePptCdxml = $slide.Shapes.Count
+    [void][Smiles2Img.Office.SafeClipboard]::SetText($pAspCdxml)
+    [void]$pptObj.ExecuteRibbonAction("OnQuickInsert")
+    if ($slide.Shapes.Count -le $beforePptCdxml) { throw "PowerPoint OnQuickInsert from CDXML clipboard failed!" }
+    Write-Host "  [PASS] PowerPoint Cross-Host Parity: LockAspectRatio=msoTrue, TextBox 'Aspirin' Copy*(incl. CDXML), TextBox 'CCO' & CDXML QuickInsert verified" -ForegroundColor Green
 
     # Test 2G: PowerPoint Per-File Online Lookup (Presentation.CustomXMLParts Save/Close/Reopen & New-Deck Isolation)
     $policyNs = [Smiles2Img.Network.NetworkPolicyManager]::CustomXmlNamespace
@@ -519,12 +540,12 @@ try {
     $ws.Range("K1").Formula = "=INCHI2LOGP(F1)"
     $ws.Range("L1").Formula = "=INCHI.MATCH(F1, ""c1ccccc1"")"
     $ws.Range("A3").Value2 = $sampleKet
-    $ws.Range("B3").Formula = "=KET2FORMULA(A3)"
-    $ws.Range("C3").Formula = "=KET2HEAVY(A3)"
-    $ws.Range("D3").Formula = "=KET2EXACTMASS(A3)"
-    $ws.Range("E3").Formula = "=KET2SMILES(A3)"
-    $ws.Range("F3").Formula = "=KET2LOGP(A3)"
-    $ws.Range("G3").Formula = "=KET.MATCH(A3, ""C"")"
+    $ws.Range("B3").Formula = "=SMILES2FORMULA(A3)"
+    $ws.Range("C3").Formula = "=SMILES2MW(F1)"
+    $ws.Range("D3").Formula = "=INCHI2FORMULA(F1)"
+    $ws.Range("E3").Formula = "=INCHI2HEAVY(F1)"
+    $ws.Range("F3").Formula = "=INCHI2EXACTMASS(F1)"
+    $ws.Range("G3").Formula = "=INCHI2SMILES(F1)"
     Start-Sleep -Seconds 1
 
     $mwVal = [double]$ws.Range("D1").Value2
@@ -541,10 +562,11 @@ try {
     $aromVal = [int]$ws.Range("Q1").Value2
     $fsp3Val = [double]$ws.Range("R1").Value2
     $matchVal = [bool]$ws.Range("T1").Value2
-    $ketFormVal = $ws.Range("B3").Text
-    $ketHeavyVal = [int]$ws.Range("C3").Value2
-    $ketSmilesVal = $ws.Range("E3").Text
-    $ketMatchVal = [bool]$ws.Range("G3").Value2
+    $strictKetErr = $ws.Range("B3").Text
+    $strictInchiErr = $ws.Range("C3").Text
+    $inchiFormVal = $ws.Range("D3").Text
+    $inchiHeavyVal = [int]$ws.Range("E3").Value2
+    $inchiSmilesVal = $ws.Range("G3").Text
 
     if ([math]::Abs($mwVal - 180.16) -gt 0.2) { throw "Excel =SMILES2MW(A1) mismatch: $mwVal" }
     if ($formulaVal -ne "C9H8O4") { throw "Excel =SMILES2FORMULA(A1) mismatch: $formulaVal" }
@@ -558,10 +580,13 @@ try {
         throw "Excel structural complexity UDF mismatch: Heavy=$heavyVal, Rings=$ringsVal, Arom=$aromVal, Fsp3=$fsp3Val"
     }
     if (-not $matchVal) { throw "Excel SMILES.MATCH UDF mismatch: Match=$matchVal" }
-    if ($ketFormVal -ne "CH4O" -or $ketHeavyVal -ne 2 -or $ketSmilesVal -ne "CO" -or -not $ketMatchVal) {
-        throw "Excel KET2* parity UDF mismatch: Formula=$ketFormVal, Heavy=$ketHeavyVal, Smiles=$ketSmilesVal, KetMatch=$ketMatchVal"
+    if ($strictKetErr -ne "#VALUE!" -or $strictInchiErr -ne "#VALUE!") {
+        throw "Excel strict SMILES2* rejection failed: KET='$strictKetErr', InChI='$strictInchiErr'"
     }
-    Write-Host "  [PASS] Excel Live Worksheet UDFs (Core + SMILES/InChI/KET Parity + Complexity + SMARTS Match) verified" -ForegroundColor Green
+    if ($inchiFormVal -ne "C9H8O4" -or $inchiHeavyVal -ne 13 -or [string]::IsNullOrWhiteSpace($inchiSmilesVal)) {
+        throw "Excel INCHI2* parity UDF mismatch: Formula=$inchiFormVal, Heavy=$inchiHeavyVal, Smiles=$inchiSmilesVal"
+    }
+    Write-Host "  [PASS] Excel Live Worksheet UDFs (Core + Strict SMILES/InChI Isolation + Complexity + SMARTS Match) verified" -ForegroundColor Green
 
     # Test 3C: Lossless Selection-Scoped BatchStyleBwCommand in Excel (preserves hl: and rot90)
     Invoke-ComRetry { $ws.Range("A2").Value2 = "CCO" }
@@ -656,10 +681,16 @@ try {
     }
     Write-Host "  [PASS] Excel =SMILES2IMG() & .FLOAT() rendered live reaction SMILES (>>) cleanly (RichData=$rxnHasRich, Cached=$rxnCachedInStore, EmptyRxn='#VALUE!', Shapes=$shapesBeforeRxn -> $shapesAfterRxn)" -ForegroundColor Green
 
-    # Test 3G: Excel Cross-Host Parity (Plain-text 'Aspirin' Copy KET + InChI ActiveCell QuickInsert)
+    # Test 3G: Excel Cross-Host Parity (Plain-text 'Aspirin' Copy CDXML/KET + InChI ActiveCell QuickInsert + CDXML Clipboard QuickInsert)
     Invoke-ComRetry { [void]$ws.Activate() }
     Invoke-ComRetry { $ws.Range("A5").Value2 = "Aspirin" }
     Invoke-ComRetry { [void]$ws.Range("A5").Select() }
+    try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
+    Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeCdxmlCommand") }
+    Start-Sleep -Milliseconds 400
+    $excelCdxml = [Smiles2Img.Office.SafeClipboard]::GetText()
+    if (-not $excelCdxml -or -not $excelCdxml.Contains("<CDXML")) { throw "Excel CopySelectedMoleculeCdxmlCommand on plain text 'Aspirin' failed! Got: $excelCdxml" }
+
     try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
     Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeKetCommand") }
     Start-Sleep -Milliseconds 400
@@ -675,7 +706,17 @@ try {
     if (-not $fA6.StartsWith("=SMILES2IMG", [System.StringComparison]::OrdinalIgnoreCase) -or -not $fA6.Contains("CCO")) {
         throw "Excel QuickInsertCommand on InChI cell failed! Got formula: $fA6"
     }
-    Write-Host "  [PASS] Excel Cross-Host Parity: Copy KET on 'Aspirin' cell & QuickInsert on InChI cell verified ('$fA6')" -ForegroundColor Green
+
+    Invoke-ComRetry { $ws.Range("A7").Value2 = "" }
+    Invoke-ComRetry { [void]$ws.Range("A7").Select() }
+    [void][Smiles2Img.Office.SafeClipboard]::SetText($excelCdxml)
+    Invoke-ComRetry { [void]$excel.Run("QuickInsertCommand") }
+    Start-Sleep -Milliseconds 800
+    $fA7 = [string](Invoke-ComRetry { $ws.Range("A7").Formula })
+    if (-not $fA7.StartsWith("=SMILES2IMG", [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Excel QuickInsertCommand on CDXML clipboard failed! Got formula: $fA7"
+    }
+    Write-Host "  [PASS] Excel Cross-Host Parity: Copy CDXML/KET on 'Aspirin', QuickInsert on InChI ('$fA6') & CDXML ('$fA7') verified" -ForegroundColor Green
 
     # Test 3H: Excel Per-File Online Lookup (CustomXMLParts Save/Reopen, Multi-Workbook Isolation & Auto-Recalc!)
     $policyNs = [Smiles2Img.Network.NetworkPolicyManager]::CustomXmlNamespace

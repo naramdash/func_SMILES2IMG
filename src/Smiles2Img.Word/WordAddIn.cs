@@ -325,13 +325,14 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
                     molstarScreentip: "Mol* 3D Macromolecular Viewer",
                     molstarSupertip: "Open Mol* 3D viewer to render macromolecular structures (PDB/AlphaFold/CIF/SDF) as interactive 3D models or publication images.",
                     quickInsertScreentip: "Paste Structure from Selection or Clipboard",
-                    quickInsertSupertip: "Convert highlighted or clipboard SMILES, InChI, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                    quickInsertSupertip: "Convert highlighted or clipboard SMILES, InChI, CDXML, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
                 RibbonXmlBuilder.BuildRibbonStructureToolsGroup(new StructureToolsGroupSpec
                 {
                     AppTag = "Word",
                     CopySmilesScreentip = "Copy SMILES of Selected Molecule",
                     CopySmilesSupertip = "Extract SMILES string from the selected molecule and copy it to the clipboard.",
                     CopyInchiSupertip = "Extract or convert the selected molecular structure into an IUPAC InChI string and copy to clipboard.",
+                    CopyCdxmlSupertip = "Converts the selected molecular structure or reaction into ChemDraw XML (CDXML) and copies it to the clipboard.",
                     CopyKetSupertip = "Extracts or converts the selected molecule image into native Ketcher JSON (KET) and copies it to the clipboard.",
                     CopySvgBtnId = "btnWordCopySvg",
                     CopySvgScreentip = "Copy Scalable Vector Graphics (SVG)",
@@ -500,6 +501,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
     public void OnQuickInsert(IRibbonControl control) => RunSafe(WordStructureManager.QuickInsertFromSelectionOrClipboard);
     public void OnCopySmiles(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeSmiles);
     public void OnCopyInchi(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeInchi);
+    public void OnCopyCdxml(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeCdxml);
     public void OnCopyKet(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeKet);
     public void OnCopySvg(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeSvg);
 

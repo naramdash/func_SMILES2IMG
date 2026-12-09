@@ -102,12 +102,13 @@ internal static class ExcelIdentifiersAndCatalogStrictTests
             cases++;
         }
 
-        // 4. 3-Way Round-Trip Invariance: SMILES -> InChI -> SMILES -> InChIKey & SMILES -> KET -> SMILES -> InChIKey (30 * 3 = 90 cases)
+        // 4. 3-Way Round-Trip Invariance: SMILES -> InChI -> SMILES -> InChIKey, SMILES -> KET -> SMILES, and SMILES -> CDXML -> SMILES (30 * 3 = 90 cases)
         foreach (var c in CuratedCompounds.Where(x => x.CheckInchiParity).Take(30))
         {
             var expectedKey = (string)Functions.SmilesInchiKey(c.Smiles);
             var inchi = (string)Functions.SmilesInchi(c.Smiles);
             var ket = MoleculeRenderer.TryConvertToKet(c.Smiles)!;
+            var cdxml = MoleculeRenderer.TryConvertToCdxml(c.Smiles)!;
 
             var backFromInchi = Functions.InchiSmiles(inchi) as string;
             Check(!string.IsNullOrWhiteSpace(backFromInchi), $"INCHI2SMILES:{c.Name}");
@@ -115,13 +116,16 @@ internal static class ExcelIdentifiersAndCatalogStrictTests
             Check(Equals(Functions.InchiKey(inchi), expectedKey), $"INCHI2INCHIKEY == SMILES2INCHIKEY:{c.Name}");
             cases++;
 
-            var backFromKet = Functions.KetSmiles(ket) as string;
-            Check(!string.IsNullOrWhiteSpace(backFromKet), $"KET2SMILES:{c.Name}");
+            var backFromKet = MoleculeRenderer.TryConvertToSmiles(ket);
+            Check(!string.IsNullOrWhiteSpace(backFromKet), $"Core KET->SMILES:{c.Name}");
             Check(Equals(Functions.SmilesInchiKey(backFromKet!), expectedKey), $"Round-trip SMILES->KET->SMILES->InChIKey:{c.Name}");
+            Check(Equals(MoleculeRenderer.TryConvertToInchi(ket), inchi), $"Core KET->InChI == SMILES2INCHI:{c.Name}");
+            Check(Equals(MoleculeRenderer.TryConvertToInchiKey(ket), expectedKey), $"Core KET->InChIKey == SMILES2INCHIKEY:{c.Name}");
             cases++;
 
-            Check(Equals(Functions.KetInchi(ket), inchi), $"KET2INCHI == SMILES2INCHI:{c.Name}");
-            Check(Equals(Functions.KetInchiKey(ket), expectedKey), $"KET2INCHIKEY == SMILES2INCHIKEY:{c.Name}");
+            var backFromCdxml = MoleculeRenderer.TryConvertToSmiles(cdxml);
+            Check(!string.IsNullOrWhiteSpace(backFromCdxml), $"Core CDXML->SMILES:{c.Name}");
+            Check(Equals(Functions.SmilesInchiKey(backFromCdxml!), expectedKey), $"Round-trip SMILES->CDXML->SMILES->InChIKey:{c.Name}");
             cases++;
         }
 
@@ -200,10 +204,13 @@ internal static class ExcelIdentifiersAndCatalogStrictTests
         {
             Check(Equals(Functions.InchiSmiles(bad), ExcelError.ExcelErrorValue), $"INCHI2SMILES('{bad}') -> #VALUE!");
             Check(Equals(Functions.InchiKey(bad), ExcelError.ExcelErrorValue), $"INCHI2INCHIKEY('{bad}') -> #VALUE!");
-            Check(Equals(Functions.KetSmiles(bad), ExcelError.ExcelErrorValue), $"KET2SMILES('{bad}') -> #VALUE!");
-            Check(Equals(Functions.KetInchi(bad), ExcelError.ExcelErrorValue), $"KET2INCHI('{bad}') -> #VALUE!");
-            Check(Equals(Functions.KetInchiKey(bad), ExcelError.ExcelErrorValue), $"KET2INCHIKEY('{bad}') -> #VALUE!");
-            cases += 5;
+            cases += 2;
+        }
+        foreach (var nonSmiles in new[] { MoleculeRenderer.TryConvertToInchi("CCO")!, MoleculeRenderer.TryConvertToKet("CCO")!, MoleculeRenderer.TryConvertToCdxml("CCO")! })
+        {
+            Check(Equals(Functions.SmilesInchi(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2INCHI rejects non-SMILES -> #VALUE!");
+            Check(Equals(Functions.SmilesInchiKey(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2INCHIKEY rejects non-SMILES -> #VALUE!");
+            cases += 2;
         }
         foreach (var rxnOrQuery in new[] { "*c1ccccc1", "CC(=O)O.OCC>>CC(=O)OCC.O" })
         {

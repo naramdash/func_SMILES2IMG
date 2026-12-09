@@ -49,5 +49,5 @@ Select a TextBox containing a SMILES string or chemical name (`Aspirin`, `Parace
 | Convert TextBoxes in-place, draw 2D molecules, and build `KET` reaction slides | [1. 2D Structures & Reaction Slides](/powerpoint/slides-structures) | `[Paste Structure]` / `[Insert / Edit Structure]` |
 | Style transparent white-ink cards, build 4-card SAR grids, and switch deck themes | [2. Dark Mode, Cards, Deck Restyle](/powerpoint/dark-mode) | `[Batch Style]` + `[Molecule Info]` |
 | Embed 360°-rotatable 3D protein models (`.glb`) and animate binding pockets with **Morph** | [3. 360° 3D Protein Slides (Mol* & Morph)](/powerpoint/3d-proteins) | `[3D Structure (Mol*)]` |
-| Copy vector `SVG` for A0 posters, prep Q&A property notes, and check podium compatibility | [4. A0 Posters (SVG), Q&A, Podium Sharing](/powerpoint/publishing-qa) | `[Copy SVG]` / `[Molecule Info]` |
+| Copy vector `SVG` for A0 posters, CDXML/KET exchange, prep Q&A property notes, and check podium compatibility | [4. A0 Posters (SVG), Q&A, Podium Sharing](/powerpoint/publishing-qa) | `[Copy SVG ∨]` / `[Molecule Info]` |
 | Inspect every `[SMILES]` ribbon button and the 5 slide right-click context menus | [Ribbon & Context Menus](/powerpoint/reference) | Top `[SMILES]` tab & Right-Click |

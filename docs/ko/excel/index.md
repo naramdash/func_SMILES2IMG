@@ -5,7 +5,7 @@ Microsoft Excel에서 **`func_SMILES2IMG`** 를 사용하면 셀 수식으로 2D
 <FeatureMedia id="excel-overview" />
 
 ::: tip 10개 탭 자체 완결형 Excel Playbook 다운로드
-웹 문서 없이 엑셀 파일 하나만으로 49개 전체 함수, 실전 합성 당량·Hit-to-Lead 템플릿, 오프라인 함수 사전까지 실습해 보세요:  
+웹 문서 없이 엑셀 파일 하나만으로 33개 전체 함수, 실전 합성 당량·Hit-to-Lead 템플릿, 오프라인 함수 사전까지 실습해 보세요:  
 <a href="/func_SMILES2IMG/examples/func_SMILES2IMG_Excel_Playbook.xlsx" download="func_SMILES2IMG_Excel_Playbook.xlsx"><strong>func_SMILES2IMG_Excel_Playbook.xlsx</strong></a> · [10개 탭 구성 및 추천 실습 코스 →](/ko/excel/playbook)
 :::
 
@@ -34,7 +34,7 @@ Microsoft Excel에서 **`func_SMILES2IMG`** 를 사용하면 셀 수식으로 2D
 | **마우스 조작** | 구조식 셀 **더블클릭** (제자리 편집) / **우클릭** ➔ `Chemical Structure` | 구조 수정, 벡터 SVG 복사, `Molecule Info` 물성 확인 |
 
 ::: info Microsoft 365 / Excel 2024+ vs. Excel 2016~2021 (`.FLOAT`)
-* **Microsoft 365 / Excel 2024 이상:** `=SMILES2IMG(B2)`, `=NAME2IMG(A2)`, `=KET2IMG(A2)`, `=INCHI2IMG(C2)`로 정렬·필터와 연동되는 네이티브 **인셀 이미지**를 생성합니다.
+* **Microsoft 365 / Excel 2024 이상:** `=SMILES2IMG(B2)`, `=NAME2IMG(A2)`, `=INCHI2IMG(C2)`로 정렬·필터와 연동되는 네이티브 **인셀 이미지**를 생성합니다.
 * **Excel 2016 / 2019 / 2021:** 뒤에 **`.FLOAT`**(`=SMILES2IMG.FLOAT(A2)`)를 붙여 셀에 고정되는 그림 도형(`xlMoveAndSize`)으로 생성합니다. 물성·SAR 계산 수식(`=SMILES2MW`, `=SMILES.MATCH` 등)은 모든 Excel 버전에서 `.FLOAT` 없이 동일하게 작동합니다. 자세한 내용은 [구버전 Excel (.FLOAT)](/ko/excel/legacy-float)를 참고하세요.
 :::
 
@@ -42,8 +42,8 @@ Microsoft Excel에서 **`func_SMILES2IMG`** 를 사용하면 셀 수식으로 2D
 
 | 섹션 | 세부 페이지 | 핵심 수식 · 리본 도구 |
 | :--- | :--- | :--- |
-| **시작하기** | [**예제 파일 (.xlsx)**](/ko/excel/playbook) · [**활용 사례**](/ko/excel/use-cases) · [**49개 함수 전체 개요**](/ko/excel/formulas) | `=<입력>2<출력>` 통합 규격, 6가지 실전 시나리오 & 10개 탭 실습 파일 |
-| **구조식 이미지** | [**SMILES · InChI**](/ko/excel/structures) · [**시약명 · 용매 · CAS**](/ko/excel/name-cas) · [**합성 반응식 (KET)**](/ko/excel/reactions) · [**스타일 · 하이라이트**](/ko/excel/styles-reactions) | `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `=KET2IMG`, `.FLOAT` |
-| **물성 · 3D 지표** | [**화학식 · 분자량 · 정밀질량**](/ko/excel/properties) · [**LogP · TPSA · 3D**](/ko/excel/lipinski-adme) | `=SMILES2MW`, `=INCHI2LOGP`, `=KET2TPSA`, `=SMILES2FSP3` |
-| **SAR · 식별자** | [**부분구조 검색 (SMARTS)**](/ko/excel/sar) · [**표기법 변환 · InChIKey**](/ko/excel/data-sdf) | `=SMILES.MATCH`, `=INCHI.MATCH`, `=KET2SMILES`, `=SMILES2INCHIKEY` |
-| **시트 도구 · 3D** | [**일괄 스타일 · TSV · 3D**](/ko/excel/tools-export) · [**리본 · 우클릭 메뉴**](/ko/excel/ribbon) | `[Batch Style]`, `[Copy TSV]`, `[Copy SVG]`, `[3D Structure (Mol*)]` |
+| **시작하기** | [**예제 파일 (.xlsx)**](/ko/excel/playbook) · [**활용 사례**](/ko/excel/use-cases) · [**33개 함수 전체 개요**](/ko/excel/formulas) | `=<입력>2<출력>` 통합 규격, 6가지 실전 시나리오 & 10개 탭 실습 파일 |
+| **구조식 이미지** | [**SMILES · InChI**](/ko/excel/structures) · [**시약명 · 용매 · CAS**](/ko/excel/name-cas) · [**반응식 SMILES**](/ko/excel/reactions) · [**스타일 · 하이라이트**](/ko/excel/styles-reactions) | `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`, `.FLOAT` |
+| **물성 · 3D 지표** | [**화학식 · 분자량 · 정밀질량**](/ko/excel/properties) · [**LogP · TPSA · 3D**](/ko/excel/lipinski-adme) | `=SMILES2MW`, `=INCHI2LOGP`, `=INCHI2TPSA`, `=SMILES2FSP3` |
+| **SAR · 식별자** | [**부분구조 검색 (SMARTS)**](/ko/excel/sar) · [**표기법 변환 · InChIKey**](/ko/excel/data-sdf) | `=SMILES.MATCH`, `=INCHI.MATCH`, `=INCHI2SMILES`, `=SMILES2INCHIKEY` |
+| **시트 도구 · 3D** | [**일괄 스타일 · TSV · 3D**](/ko/excel/tools-export) · [**리본 · 우클릭 메뉴**](/ko/excel/ribbon) | `[Batch Style]`, `[Copy TSV]`, `[Copy SVG ∨ (CDXML/KET)]`, `[3D Structure (Mol*)]` |

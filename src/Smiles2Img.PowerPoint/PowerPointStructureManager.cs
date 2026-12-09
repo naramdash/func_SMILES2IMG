@@ -341,6 +341,20 @@ public static partial class PowerPointStructureManager
             "Could not generate InChI from the selected structure or text.");
     }
 
+    public static void CopySelectedMoleculeCdxml(MSPowerPoint.Application app)
+    {
+        GetSelectedShapeOrText(app, out var shape, out var selectedText);
+        var targetData = ResolveTargetData(shape, selectedText, structureFirst: true);
+        if (string.IsNullOrEmpty(targetData))
+        {
+            MoleculeNotification.NotifyWarning("ChemDraw XML (CDXML)", "Please select a molecular structure picture or text first.");
+            return;
+        }
+        MoleculeActionHelper.CopyCdxml(
+            targetData,
+            "Could not generate ChemDraw XML (CDXML) from the selected structure or text.");
+    }
+
     public static void CopySelectedMoleculeKet(MSPowerPoint.Application app)
     {
         GetSelectedShapeOrText(app, out var shape, out var selectedText);
@@ -577,7 +591,7 @@ public static partial class PowerPointStructureManager
             }
 
             DialogHelper.ShowInfo(
-                "No valid SMILES, InChI, KET, or chemical name/CAS found in clipboard or selected text.\nPlease select a TextBox or copy a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) first.",
+                "No valid SMILES, InChI, CDXML, KET, or chemical name/CAS found in clipboard or selected text.\nPlease select a TextBox or copy a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) first.",
                 hwnd);
         }
         catch (Exception ex)

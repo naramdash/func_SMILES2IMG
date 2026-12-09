@@ -270,6 +270,16 @@ public static partial class MoleculeRenderer
 
         if (string.IsNullOrWhiteSpace(input)) return false;
 
+        if (IsCdxml(input))
+        {
+            if (!TryConvertCdxmlToKetAndSmiles(input, out var cdxmlKet, out var cdxmlSmiles))
+                return false;
+            var bridged = !string.IsNullOrWhiteSpace(cdxmlKet) ? cdxmlKet! : (cdxmlSmiles ?? "");
+            if (string.IsNullOrWhiteSpace(bridged))
+                return false;
+            return TryPrepareRdkitInput(bridged, out rdkitInput, out rdkitFormat, out isReaction, out reactionSmiles, out hasIndigoQueryOrDummy, out fallbackSmiles);
+        }
+
         if (IsKet(input))
         {
             if (!TryBridgeKetToMolBlock(input, out var molBlock, out isReaction, out reactionSmiles, out hasIndigoQueryOrDummy, out fallbackSmiles))

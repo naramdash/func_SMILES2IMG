@@ -59,20 +59,20 @@ internal static class RdkitEngineUnitTests
         Check(Equals(Functions.SmilesMatch(dAla, lAla), false), "SMILES.MATCH D-Alanine rejects L-Alanine stereo query");
         Check(Equals(Functions.SmilesMatch(dAla, dAla), true), "SMILES.MATCH D-Alanine matches D-Alanine stereo query");
 
-        // KET -> Molblock -> RDKit bridge preserves BOTH tetrahedral R/S AND E/Z stereochemistry!
+        // KET -> Molblock -> RDKit core bridge preserves BOTH tetrahedral R/S AND E/Z stereochemistry (Word/PowerPoint canvas support)!
         var lAlaKet = MoleculeRenderer.TryConvertToKet(lAla)!;
         var dAlaKet = MoleculeRenderer.TryConvertToKet(dAla)!;
-        Check(Equals(Functions.KetMatch(lAlaKet, lAla), true), "KET.MATCH L-Alanine KET preserves (S) chirality");
-        Check(Equals(Functions.KetMatch(dAlaKet, lAla), false), "KET.MATCH D-Alanine KET rejects (S) chirality query");
-        Check(Equals(Functions.KetInchiKey(lAlaKet), Functions.SmilesInchiKey(lAla)), "KET2INCHIKEY preserves L-Alanine stereo InChIKey");
-        Check(Equals(Functions.KetInchiKey(dAlaKet), Functions.SmilesInchiKey(dAla)), "KET2INCHIKEY preserves D-Alanine stereo InChIKey");
+        Check(MoleculeRenderer.IsSubstructureMatch(lAlaKet, lAla) == true, "Core KET->RDKit L-Alanine KET preserves (S) chirality");
+        Check(MoleculeRenderer.IsSubstructureMatch(dAlaKet, lAla) == false, "Core KET->RDKit D-Alanine KET rejects (S) chirality query");
+        Check(Equals(MoleculeRenderer.TryConvertToInchiKey(lAlaKet), Functions.SmilesInchiKey(lAla)), "Core KET->RDKit preserves L-Alanine stereo InChIKey");
+        Check(Equals(MoleculeRenderer.TryConvertToInchiKey(dAlaKet), Functions.SmilesInchiKey(dAla)), "Core KET->RDKit preserves D-Alanine stereo InChIKey");
 
         var fumaricKet = MoleculeRenderer.TryConvertToKet(@"O=C(O)/C=C/C(=O)O")!;
         var maleicKet = MoleculeRenderer.TryConvertToKet(@"O=C(O)\C=C/C(=O)O")!;
-        Check(Equals(Functions.KetMatch(fumaricKet, @"O=C(O)/C=C/C(=O)O"), true), "KET.MATCH Fumaric Acid (E) KET preserves E geometry");
-        Check(Equals(Functions.KetMatch(maleicKet, @"O=C(O)/C=C/C(=O)O"), false), "KET.MATCH Maleic Acid (Z) KET rejects E geometry");
-        Check(Equals(Functions.KetInchiKey(fumaricKet), "VZCYOOQTPOCHFL-OWOJBTEDSA-N"), "KET2INCHIKEY Fumaric Acid (E) exact stereo InChIKey");
-        Check(Equals(Functions.KetInchiKey(maleicKet), "VZCYOOQTPOCHFL-UPHRSURJSA-N"), "KET2INCHIKEY Maleic Acid (Z) exact stereo InChIKey");
+        Check(MoleculeRenderer.IsSubstructureMatch(fumaricKet, @"O=C(O)/C=C/C(=O)O") == true, "Core KET->RDKit Fumaric Acid (E) KET preserves E geometry");
+        Check(MoleculeRenderer.IsSubstructureMatch(maleicKet, @"O=C(O)/C=C/C(=O)O") == false, "Core KET->RDKit Maleic Acid (Z) KET rejects E geometry");
+        Check(Equals(MoleculeRenderer.TryConvertToInchiKey(fumaricKet), "VZCYOOQTPOCHFL-OWOJBTEDSA-N"), "Core KET->RDKit Fumaric Acid (E) exact stereo InChIKey");
+        Check(Equals(MoleculeRenderer.TryConvertToInchiKey(maleicKet), "VZCYOOQTPOCHFL-UPHRSURJSA-N"), "Core KET->RDKit Maleic Acid (Z) exact stereo InChIKey");
 
         PassSuite("Unit: RDKit Stereo-Aware SMARTS (R/S & E/Z) & Lossless KET->MolBlock->RDKit Bridge");
     }

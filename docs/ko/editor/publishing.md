@@ -29,16 +29,17 @@ Excel 시트, Word 논문, PowerPoint 발표 자료 전체의 구조식을 **학
 
 <FeatureMedia id="word-ch6-publication-finish" />
 
-## 2. 🖼️ Illustrator · 포스터용 무손실 벡터 복사 (`Copy SVG`)
+## 2. 🖼️ Illustrator SVG · ChemDraw CDXML · Ketcher KET 복사 (`Copy SVG ∨`)
 
 일반 화면 캡처(PNG/JPG 비트맵)는 학회 포스터처럼 크게 확대하거나 인쇄할 때 가장자리가 흐려지거나 픽셀이 깨집니다.  
-**`[SMILES]` ➔ `[Copy SVG]`** (또는 우클릭 ➔ **`Chemical Structure` ➔ `Copy Vector SVG`**) 메뉴를 사용하면 **확대해도 화질 저하가 없는 벡터 그래픽(`SVG`)** 포맷으로 클립보드에 복사됩니다.
+**`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭하면 **무손실 벡터 그래픽(`SVG`)**이 복사되며, 아래 **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`** 를 선택할 수 있습니다 (우클릭 ➔ **`Chemical Structure`** 메뉴에서도 동일 지원):
 
-| 붙여넣을 프로그램 | 활용 방법 및 장점 |
+| 출력 포맷 & 대상 프로그램 | 활용 방법 및 장점 |
 | :--- | :--- |
-| **Adobe Illustrator / Inkscape** | <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣으면 개별 결합선(Path)과 원자 텍스트가 살아있는 벡터 객체로 들어갑니다. 선 굵기나 색상을 자유롭게 재편집할 수 있습니다. |
-| **학회 포스터 (PowerPoint / 대판 인쇄)** | A0 크기의 대형 학회 포스터로 확대해 인쇄해도 결합선과 글자가 선명하게 유지됩니다. |
-| **웹 에디터 / 코드 편집기 (VS Code 등)** | 클립보드에 그래픽 스트림(`image/svg+xml`)과 원본 `<svg>...</svg>` XML 텍스트가 동시에 복사되므로, 텍스트 에디터에 붙여넣으면 깔끔한 SVG 코드를 바로 얻을 수 있습니다. |
+| **Adobe Illustrator / Inkscape (`Copy SVG`)** | <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣으면 개별 결합선(Path)과 원자 텍스트가 살아있는 벡터 객체로 들어가 선 굵기·색상을 자유롭게 재편집할 수 있습니다. |
+| **학회 포스터 · 웹 에디터 (`Copy SVG`)** | A0 대형 포스터로 확대해도 선명하며, `image/svg+xml`과 `<svg>` XML 텍스트가 함께 복사되어 VS Code/HTML에도 바로 붙여넣을 수 있습니다. |
+| **ChemDraw 연동 (`Copy SVG ∨ ➔ Copy CDXML`)** | 내장 EPAM Indigo 엔진으로 표준 ChemDraw `<CDXML>`을 생성해 복사합니다. 반대로 복사한 CDXML을 **`Paste Structure`** 로 Excel·Word·PowerPoint에 가져올 수도 있습니다. |
+| **Word / PowerPoint 캔버스 (`Copy SVG ∨ ➔ Copy KET`)** | 무손실 Ketcher JSON(`KET`)을 복사해 Word · PowerPoint · Ketcher 간 반응식과 2D 좌표를 손실 없이 옮깁니다. |
 
 <FeatureMedia id="powerpoint-slide-svg-animation" />
 
@@ -142,5 +143,5 @@ InChIKey: BSYNRYMUTXBXSQ-UHFFFAOYSA-N
 
 ## 🚀 다음 단계로 이어서 보기
 
-- [**49개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 49종 전체 엑셀 화학 함수의 입력·출력 규격 및 공용 렌더링 옵션 레퍼런스
+- [**33개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 33종 전체 엑셀 화학 함수의 입력·출력 규격 및 공용 렌더링 옵션 레퍼런스
 - [**자주 묻는 질문 (FAQ)**](/ko/guide/faq) — 설치·실행, 엑셀 수식, 스타일·벡터 연동, 로컬 실행 및 네트워크 보안 관련 핵심 Q&A

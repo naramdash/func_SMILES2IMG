@@ -22,7 +22,7 @@ When colored internal drafts need strict monochrome line art for journal submiss
 Standard bitmaps pixelate when resized or edited inside **Adobe Illustrator**, **Inkscape**, or **CorelDRAW** for a **Table of Contents (TOC) / Graphical Abstract** or multi-panel `Figure 1A–C`:
 
 1. Click any 2D structure or KET reaction scheme in your Word manuscript (or highlight a SMILES string in prose).
-2. Click **`[SMILES]` ➔ `[Copy SVG]`** (or right-click ➔ **`Chemical Structure` ➔ `Copy Vector SVG`**).
+2. Click **`[SMILES]` ➔ `[Copy SVG ∨]`** (primary click copies vector SVG; click **`∨`** for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`**; also available via right-click ➔ **`Chemical Structure`**).
 3. Press <kbd>Ctrl</kbd> + <kbd>V</kbd> inside Illustrator, Inkscape, or modern Microsoft 365 documents—every bond path, wedge, and atom label pastes as editable vector paths.
 
 ### Step 3: Extract Supporting Information (SI) Identifiers Without Typos
@@ -36,7 +36,7 @@ Standard bitmaps pixelate when resized or edited inside **Adobe Illustrator**, *
 * **Round-Trip Editing Survives Co-Author Reviews:** Because chemical tags remain stored in picture **Alt Text** and `CustomXMLParts`, your co-authors can edit surrounding text or track changes on Mac, and when you reopen the `.docx` on Windows, double-click editing still works.
 
 ::: tip Reuse Your Manuscript Schemes in PowerPoint
-Preparing a group meeting or conference deck from your paper? Click any KET reaction scheme in Word, press **`[SMILES]` ➔ `[Copy KET]`**, switch to PowerPoint, click **`[Paste Structure]`**, and run **`[Batch Style]` ➔ `[Dark Mode]`**—your entire synthesis scheme transforms into transparent white ink on your dark slides.
+Preparing a group meeting or conference deck from your paper? Click any KET reaction scheme in Word, press **`[SMILES]` ➔ `[Copy SVG ∨]` ➔ `[Copy KET (Ketcher)]`**, switch to PowerPoint, click **`[Paste Structure]`**, and run **`[Batch Style]` ➔ `[Dark Mode]`**—your entire synthesis scheme transforms into transparent white ink on your dark slides.
 :::
 
 ## Related Guides

@@ -427,13 +427,14 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
                     molstarScreentip: "Mol* 3D Molecular Viewer",
                     molstarSupertip: "Open Mol* 3D Web Viewer to visualize macromolecules, load PDB structures, and insert 2D pictures or interactive 3D models into the active slide.",
                     quickInsertScreentip: "Paste Structure from TextBox or Clipboard",
-                    quickInsertSupertip: "Convert selected TextBox or clipboard SMILES, InChI, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                    quickInsertSupertip: "Convert selected TextBox or clipboard SMILES, InChI, CDXML, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
                 RibbonXmlBuilder.BuildRibbonStructureToolsGroup(new StructureToolsGroupSpec
                 {
                     AppTag = "Ppt",
                     CopySmilesScreentip = "Copy SMILES of Selected Molecule",
                     CopySmilesSupertip = "Extract SMILES string from the selected molecule and copy it to the clipboard.",
                     CopyInchiSupertip = "Extract or convert the selected molecular structure into an IUPAC InChI string and copy to clipboard.",
+                    CopyCdxmlSupertip = "Converts the selected molecular structure or reaction into ChemDraw XML (CDXML) and copies it to the clipboard.",
                     CopyKetSupertip = "Extracts or converts the selected molecule image into native Ketcher JSON (KET) and copies it to the clipboard.",
                     CopySvgBtnId = "btnPptCopySvg",
                     CopySvgScreentip = "Copy Vector Graphic (SVG)",
@@ -592,6 +593,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     public void OnQuickInsert(IRibbonControl control) => RunSafe(PowerPointStructureManager.QuickInsertFromClipboard);
     public void OnCopySmiles(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeSmiles);
     public void OnCopyInchi(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeInchi);
+    public void OnCopyCdxml(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeCdxml);
     public void OnCopyKet(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeKet);
     public void OnCopySvg(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeSvg);
 

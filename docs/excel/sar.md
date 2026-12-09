@@ -1,6 +1,6 @@
 # Substructure Search (SAR & SMARTS)
 
-Output native Excel **`TRUE` / `FALSE` filter flags** across all three chemical notations (**`=SMILES.MATCH`**, **`=INCHI.MATCH`**, **`=KET.MATCH`**), and visually highlight matching atoms and bonds inside rendered structures (`hl:`).
+Output native Excel **`TRUE` / `FALSE` filter flags** across both SMILES and InChI notations (**`=SMILES.MATCH`**, **`=INCHI.MATCH`**), and visually highlight matching atoms and bonds inside rendered structures (`hl:`).
 
 <FormulaTable
   title="SAR Substructure & Highlight Sheet"
@@ -21,7 +21,7 @@ Instead of hardcoding a SMARTS pattern in every row, place your query motif in a
 | Column Purpose | Formula Referencing `$B$3` | What Happens When You Edit `$B$3` |
 | :--- | :--- | :--- |
 | **SMILES Substructure Match (`TRUE`/`FALSE`)** | `=SMILES.MATCH(A6, $B$3)` | Flags every SMILES row containing the new query motif |
-| **InChI / KET Parity Match (`TRUE`/`FALSE`)** | `=INCHI.MATCH(A6, $B$3)` · `=KET.MATCH(A6, $B$3)` | Screens native InChI or KET canvas columns directly |
+| **InChI Parity Match (`TRUE`/`FALSE`)** | `=INCHI.MATCH(A6, $B$3)` | Screens strict IUPAC InChI columns directly |
 | **Highlighted Structure Image** | `=SMILES2IMG(A6, "", "hl:"&$B$3)` | Colors the matching substructure atoms and bonds inside every cell image |
 
 Combine `=SMILES.MATCH` with exact physicochemical thresholds to prioritize drug-like hits containing your required pharmacophore:
@@ -31,12 +31,12 @@ Combine `=SMILES.MATCH` with exact physicochemical thresholds to prioritize drug
 ```
 
 ::: info SMARTS Matching Convention (RDKit `2026.09.3`, Stereochemistry-Aware)
-`*.MATCH` evaluates standard Daylight/RDKit **SMARTS** (including recursive `$(...)` patterns, heteroatom neighbor primitives `Z`/`z`, tetrahedral *R/S* chirality, and alkene *E/Z* double-bond geometry with `useChirality=true`) across `SMILES`, `InChI`, and `KET` targets. Uppercase `C` / `N` match aliphatic atoms and lowercase `c` / `n` match aromatic atoms; use atomic numbers (`[#6]`, `[#7]`) when matching either. Target aromaticity is sanitized under RDKit's standard model so Kekule and lowercase aromatic SMILES match identically. *(Visual `hl:` highlighting inside `...2IMG` renders via EPAM Indigo.)*
+`*.MATCH` evaluates standard Daylight/RDKit **SMARTS** (including recursive `$(...)` patterns, heteroatom neighbor primitives `Z`/`z`, tetrahedral *R/S* chirality, and alkene *E/Z* double-bond geometry with `useChirality=true`) across strict `SMILES` and `InChI` targets. Uppercase `C` / `N` match aliphatic atoms and lowercase `c` / `n` match aromatic atoms; use atomic numbers (`[#6]`, `[#7]`) when matching either. Target aromaticity is sanitized under RDKit's standard model so Kekule and lowercase aromatic SMILES match identically. *(Visual `hl:` highlighting inside `...2IMG` renders via EPAM Indigo.)*
 :::
 
 ## 2. Copy-Ready Dictionary: 12 Common Functional Group SMARTS
 
-Use these standard SMILES/SMARTS patterns with `=SMILES.MATCH` (`INCHI.MATCH` / `KET.MATCH`) or `"hl:<pattern>"` across your spreadsheets:
+Use these standard SMILES/SMARTS patterns with `=SMILES.MATCH` (`=INCHI.MATCH`) or `"hl:<pattern>"` across your spreadsheets:
 
 | Functional Group / Ring | SMARTS Pattern | Substructure Match (`TRUE` / `FALSE`) | Highlighted Structure Formula |
 | :--- | :--- | :--- | :--- |
@@ -55,6 +55,6 @@ Use these standard SMILES/SMARTS patterns with `=SMILES.MATCH` (`INCHI.MATCH` / 
 
 ## Related Guides
 
-- [**Identifier Conversion**](/excel/data-sdf) — Standardize Name/CAS/SMILES/KET/InChIKey strings and deduplicate compound tables
+- [**Identifier Conversion**](/excel/data-sdf) — Standardize Name/CAS/SMILES/InChI/InChIKey strings and deduplicate compound tables
 - [**LogP, TPSA & 3D**](/excel/lipinski-adme) — Pair SAR scaffold filters with LogP, TPSA, and Fsp3 cutoffs
 - [**Styles & Highlights**](/excel/styles-reactions) — Customize highlight options alongside `"bw"`, `"num"`, and dark mode

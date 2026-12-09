@@ -13,7 +13,7 @@
 
 구버전 영구 라이선스 엑셀은 네이티브 인셀 이미지 수식(`=SMILES2IMG`)을 지원하지 않습니다.
 
-* 대신 `.FLOAT` 수식을 사용하세요: `=SMILES2IMG.FLOAT(A2)`, `=NAME2IMG.FLOAT("Aspirin")`, `=KET2IMG.FLOAT(A2)`, `=INCHI2IMG.FLOAT(A2)`
+* 대신 `.FLOAT` 수식을 사용하세요: `=SMILES2IMG.FLOAT(A2)`, `=NAME2IMG.FLOAT("Aspirin")`, `=INCHI2IMG.FLOAT(A2)`
 * 생성된 그림 도형은 셀에 고정(`xlMoveAndSize`)되어 셀 크기를 조정하면 구조식도 함께 조절됩니다.
 
 <FeatureMedia id="excel-legacy-float" />

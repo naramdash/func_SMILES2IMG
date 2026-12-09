@@ -38,6 +38,7 @@ public class SmilesRibbon : ExcelRibbon
                     CopySmilesScreentip = "Copy Canonical SMILES",
                     CopySmilesSupertip = "Extracts and copies canonical SMILES from the selected formula cell or molecule image to the clipboard.",
                     CopyInchiSupertip = "Extracts and copies IUPAC InChI string from the selected formula cell or molecule image to the clipboard.",
+                    CopyCdxmlSupertip = "Converts the selected formula cell or molecule image into ChemDraw XML (CDXML) and copies it to the clipboard.",
                     CopyKetSupertip = "Extracts or converts the selected formula cell or molecule image into native Ketcher JSON (KET) and copies it to the clipboard.",
                     CopySvgBtnId = "btnCopySvg",
                     CopySvgScreentip = "Copy Scalable Vector Graphics (SVG)",
@@ -143,9 +144,6 @@ public class SmilesRibbon : ExcelRibbon
     public void OnInsertInchiMolecule(IRibbonControl control)
         => RunMacroSafe(() => KetcherEditor.OpenKetcherInchiCommand());
 
-    public void OnInsertKetMolecule(IRibbonControl control)
-        => RunMacroSafe(() => KetcherEditor.OpenKetcherKetCommand());
-
     public void OnQuickInsert(IRibbonControl control)
         => RunMacroSafe(() => KetcherEditor.QuickInsertCommand());
 
@@ -154,6 +152,9 @@ public class SmilesRibbon : ExcelRibbon
 
     public void OnCopyInchi(IRibbonControl control)
         => RunDirectSafe(() => KetcherEditor.CopySelectedMoleculeInchiCommand());
+
+    public void OnCopyCdxml(IRibbonControl control)
+        => RunDirectSafe(() => KetcherEditor.CopySelectedMoleculeCdxmlCommand());
 
     public void OnCopyKet(IRibbonControl control)
         => RunDirectSafe(() => KetcherEditor.CopySelectedMoleculeKetCommand());

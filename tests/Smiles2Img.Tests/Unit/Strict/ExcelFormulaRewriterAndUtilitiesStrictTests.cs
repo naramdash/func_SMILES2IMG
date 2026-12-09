@@ -15,9 +15,9 @@ using Smiles2Img.Excel.Editors;
 namespace Smiles2Img.Tests.Unit.Strict;
 
 /// <summary>
-/// Functional Unit 6: Excel Formula Rewriter (Lossless Batch Style across all 8 image UDFs),
+/// Functional Unit 6: Excel Formula Rewriter (Lossless Batch Style across all 6 image UDFs),
 /// FloatingPictures Geometry/Title/Aspect Helpers, CellImages.Key Determinism,
-/// and All 49 Excel-DNA [ExcelFunction] Registration &amp; Tooltip Contracts.
+/// and All 33 Excel-DNA [ExcelFunction] Registration &amp; Tooltip Contracts.
 /// </summary>
 internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
 {
@@ -27,8 +27,8 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
 
         string[] imageFuncs =
         [
-            "SMILES2IMG", "NAME2IMG", "INCHI2IMG", "KET2IMG",
-            "SMILES2IMG.FLOAT", "NAME2IMG.FLOAT", "INCHI2IMG.FLOAT", "KET2IMG.FLOAT"
+            "SMILES2IMG", "NAME2IMG", "INCHI2IMG",
+            "SMILES2IMG.FLOAT", "NAME2IMG.FLOAT", "INCHI2IMG.FLOAT"
         ];
         (string Bg, string Style)[] presets =
         [
@@ -73,7 +73,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
         string[] prefixes = ["@", "_xll.", "@_xll.", "  ", "@_XLL."];
         foreach (var pfx in prefixes)
         {
-            foreach (var fn in new[] { "SMILES2IMG", "smiles2img.float", "Name2Img", "KET2IMG" })
+            foreach (var fn in new[] { "SMILES2IMG", "smiles2img.float", "Name2Img", "INCHI2IMG" })
             {
                 var input = $"={pfx}{fn}(B5, \"white\", \"ink=#1E40AF num hl:c1ccccc1\", \"rot180\")";
                 var st1 = ExcelFormulaRewriter.TryRewriteImageStyle(input, "trans", "bw", out var out1);
@@ -156,7 +156,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             "=IFERROR(SMILES2IMG(A2, \"bw\"), \"\")",
             "=LET(s, A2, SMILES2IMG(s))",
             "=SWITCH(B2, 1, SMILES2IMG(A2), 2, NAME2IMG(A2))",
-            "=IF(A2>0, KET2IMG(B2), INCHI2IMG(C2))",
+            "=IF(A2>0, SMILES2IMG(B2), INCHI2IMG(C2))",
             "=IF(A2>0, SMILES2IMG.FLOAT(B2), \"\")",
             "=IFNA(NAME2IMG(\"Aspirin\"), \"N/A\")",
             "=CHOOSE(1, SMILES2IMG(A2))"
@@ -177,6 +177,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             "=SMILES2TPSA(A2, TRUE)",
             "=SMILES.MATCH(A2, \"c1ccccc1\")",
             "=INCHI2SMILES(A2)",
+            "=KET2IMG(A2)",
             "=KET2FORMULA(A2)",
             "=NAME2SMILES(\"Aspirin\")",
             "=\"SMILES2IMG(A2)\"",
@@ -261,14 +262,16 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             }
         }
 
-        // 7. All 49 Excel-DNA [ExcelFunction] registration, category, tooltip (<255 char), MacroType & argument contracts (50 cases)
+        // 7. All 33 Excel-DNA [ExcelFunction] registration, category, tooltip (<255 char), MacroType & argument contracts (34 cases)
         var allFunctions = typeof(Functions).GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Concat(typeof(FloatFunctions).GetMethods(BindingFlags.Public | BindingFlags.Static))
             .Select(m => (Method: m, Attr: m.GetCustomAttribute<ExcelFunctionAttribute>()))
             .Where(x => x.Attr != null)
             .ToList();
 
-        Check(allFunctions.Count == 49, $"Expected exact 49 registered Excel UDFs, found {allFunctions.Count}");
+        Check(allFunctions.Count == 33, $"Expected exact 33 registered Excel UDFs, found {allFunctions.Count}");
+        Check(!allFunctions.Any(f => f.Attr!.Name!.StartsWith("KET", StringComparison.OrdinalIgnoreCase)),
+            "No legacy KET2* or KET.MATCH Excel UDFs remain registered");
         cases++;
 
         var imgFnSet = new HashSet<string>(imageFuncs, StringComparer.OrdinalIgnoreCase);
@@ -384,6 +387,6 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             }
         }
 
-        PassStrictUnitSuite("Strict Unit 6: Excel FormulaRewriter, Geometry/Cache Helpers & 49 UDF Contracts", cases, 300);
+        PassStrictUnitSuite("Strict Unit 6: Excel FormulaRewriter, Geometry/Cache Helpers & 33 UDF Contracts", cases, 300);
     }
 }

@@ -22,6 +22,7 @@ public sealed class StructureToolsGroupSpec
     public string CopySmilesScreentip { get; set; } = "";
     public string CopySmilesSupertip { get; set; } = "";
     public string CopyInchiSupertip { get; set; } = "";
+    public string CopyCdxmlSupertip { get; set; } = "";
     public string CopyKetSupertip { get; set; } = "";
     public string CopySvgBtnId { get; set; } = "btnCopySvg";
     public string CopySvgScreentip { get; set; } = "Copy Scalable Vector Graphics (SVG)";
@@ -116,19 +117,16 @@ public static class RibbonXmlBuilder
             new XAttribute("label", "Insert Structure"),
             Button("btnInsertMolecule", "Insert / Edit (SMILES)", "PensGallery", "OnInsertMolecule", "large",
                 "Insert / Edit Structure (SMILES2IMG)",
-                "Opens Ketcher editor to sketch chemical structures and insert them into the active cell as formulas (=SMILES2IMG)."),
+                "Opens Ketcher editor to sketch chemical structures or simple reactions and insert them into the active cell as formulas (=SMILES2IMG)."),
             Button("btnInsertInchiMolecule", "Insert / Edit (InChI)", "TextBoxInsert", "OnInsertInchiMolecule", "large",
                 "Insert / Edit Structure (INCHI2IMG)",
-                "Opens Ketcher editor to sketch chemical structures and insert them into the active cell as formulas (=INCHI2IMG)."),
-            Button("btnInsertKetMolecule", "Insert / Edit (KET)", "SmartArtInsert", "OnInsertKetMolecule", "large",
-                "Insert / Edit Structure (KET2IMG)",
-                "Opens Ketcher editor to sketch chemical structures, reactions, and canvases and insert them into the active cell as formulas (=KET2IMG)."),
+                "Opens Ketcher editor to sketch single-molecule chemical structures and insert them into the active cell as formulas (=INCHI2IMG)."),
             Button("btnInsertMolstar", "3D Structure (Mol*)", "Insert3DModelFromFile", "OnInsertMolstar", "large",
                 "Mol* 3D Macromolecular Viewer",
                 "Opens Mol* 3D viewer to download PDB structures, visualize macromolecules, and insert interactive 3D models (.glb) or 2D images onto the worksheet."),
             Button("btnQuickInsert", "Paste Structure", "Paste", "OnQuickInsert", "large",
                 "Paste Structure from Clipboard or Cell",
-                "Converts active-cell, multi-cell column, or clipboard SMILES, InChI, KET, or chemical names/CAS (e.g. Aspirin) into structure formulas without opening the editor."));
+                "Converts active-cell, multi-cell column, or clipboard SMILES, InChI, CDXML, or chemical names/CAS (e.g. Aspirin) into structure formulas without opening the editor."));
 
     public static XElement BuildOfficeInsertGroup(
         string insertSupertip,
@@ -154,10 +152,19 @@ public static class RibbonXmlBuilder
                 spec.CopySmilesScreentip, spec.CopySmilesSupertip),
             Button("btnCopyInchi", "Copy InChI", "SignatureLineInsert", "OnCopyInchi", "large",
                 "Copy IUPAC InChI", spec.CopyInchiSupertip),
-            Button("btnCopyKet", "Copy KET", "Copy", "OnCopyKet", "large",
-                "Copy Canvas Data (KET)", spec.CopyKetSupertip),
-            Button(spec.CopySvgBtnId, "Copy SVG", "CopyPicture", "OnCopySvg", "large",
-                spec.CopySvgScreentip, spec.CopySvgSupertip),
+            Elem("splitButton",
+                new XAttribute("id", $"split{spec.AppTag}CopySvg"),
+                new XAttribute("size", "large"),
+                Button(spec.CopySvgBtnId, "Copy SVG", "CopyPicture", "OnCopySvg",
+                    screentip: spec.CopySvgScreentip, supertip: spec.CopySvgSupertip),
+                Elem("menu",
+                    new XAttribute("id", $"menu{spec.AppTag}CopySvgMore"),
+                    Button($"btn{spec.AppTag}CopyCdxml", "Copy CDXML (ChemDraw)", "Copy", "OnCopyCdxml",
+                        screentip: "Copy ChemDraw XML (CDXML)",
+                        supertip: spec.CopyCdxmlSupertip),
+                    Button($"btn{spec.AppTag}CopyKet", "Copy KET (Ketcher)", "SmartArtInsert", "OnCopyKet",
+                        screentip: "Copy Canvas Data (KET)",
+                        supertip: spec.CopyKetSupertip))),
             BuildRibbonMoleculeInfoMenu(spec.AppTag),
             BuildRibbonBatchStyleMenu(spec.BatchStyle));
 
@@ -261,13 +268,15 @@ public static class RibbonXmlBuilder
     private static XElement[] BuildContextStructureCopyButtons(
         string smilesBtnId,
         string inchiBtnId,
-        string ketBtnId,
-        string svgBtnId) =>
+        string svgBtnId,
+        string cdxmlBtnId,
+        string ketBtnId) =>
     [
         Button(smilesBtnId, "Copy SMILES", "Copy", "OnCopySmiles"),
         Button(inchiBtnId, "Copy InChI", "SignatureLineInsert", "OnCopyInchi"),
-        Button(ketBtnId, "Copy Canvas Data (KET)", "Copy", "OnCopyKet"),
-        Button(svgBtnId, "Copy Vector SVG", "CopyPicture", "OnCopySvg")
+        Button(svgBtnId, "Copy Vector SVG", "CopyPicture", "OnCopySvg"),
+        Button(cdxmlBtnId, "Copy CDXML (ChemDraw)", "Copy", "OnCopyCdxml"),
+        Button(ketBtnId, "Copy Canvas Data (KET)", "SmartArtInsert", "OnCopyKet")
     ];
 
     public static XElement BuildObjectContextMenu(ContextMenuSpec spec) =>
@@ -281,8 +290,9 @@ public static class RibbonXmlBuilder
         var copyButtons = BuildContextStructureCopyButtons(
             $"{spec.BtnPrefix}CopySmiles",
             $"{spec.BtnPrefix}CopyInchi",
-            $"{spec.BtnPrefix}CopyKet",
-            $"{spec.BtnPrefix}CopySvg");
+            $"{spec.BtnPrefix}CopySvg",
+            $"{spec.BtnPrefix}CopyCdxml",
+            $"{spec.BtnPrefix}CopyKet");
 
         var menuChildren = new List<object>
         {
@@ -327,8 +337,9 @@ public static class RibbonXmlBuilder
         var copyButtons = BuildContextStructureCopyButtons(
             $"{spec.CopyBtnPrefix}CopySmilesCell",
             $"{spec.CopyBtnPrefix}CopyInchiCell",
-            $"{spec.CopyBtnPrefix}CopyKetCell",
-            $"{spec.CopyBtnPrefix}CopySvgCell");
+            $"{spec.CopyBtnPrefix}CopySvgCell",
+            $"{spec.CopyBtnPrefix}CopyCdxmlCell",
+            $"{spec.CopyBtnPrefix}CopyKetCell");
 
         var menuChildren = new List<object>
         {
@@ -338,7 +349,6 @@ public static class RibbonXmlBuilder
             new XAttribute(anchor),
             Button($"{spec.InsertBtnPrefix}InsertMolecule", "Insert / Edit Structure (SMILES2IMG)...", "EquationInsertNew", "OnInsertMolecule"),
             Button($"{spec.InsertBtnPrefix}InsertInchiMolecule", "Insert / Edit Structure (INCHI2IMG)...", "FunctionWizard", "OnInsertInchiMolecule"),
-            Button($"{spec.InsertBtnPrefix}InsertKetMolecule", "Insert / Edit Structure (KET2IMG)...", "SmartArtInsert", "OnInsertKetMolecule"),
             Button(spec.InsertMolstarBtnId, "3D Structure (Mol*)...", "Insert3DModelFromFile", "OnInsertMolstar"),
             Button(spec.QuickInsertBtnId, "Paste Structure", "Paste", "OnQuickInsert"),
             Separator($"{spec.SepPrefix}SubCopy")

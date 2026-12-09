@@ -19,8 +19,8 @@ Both formulas share the exact same **4-argument signature `(input, [background],
 
 | Input Column | Modern Excel (365 / 2024+) | Legacy Excel (2016–2021) | Notes |
 | :--- | :--- | :--- | :--- |
-| **SMILES / Reaction (`>>`)** | `=SMILES2IMG(B2, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(...)` | Renders single molecules & reaction SMILES (`>>`, `>agent>`); also auto-detects InChI and KET JSON |
-| **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [bg], [style], [transform])` | `=INCHI2IMG.FLOAT(...)` | Renders standard PubChem/ChEMBL/NIST InChI strings directly |
+| **SMILES / Reaction (`>>`)** | `=SMILES2IMG(B2, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(...)` | Strictly accepts SMILES & single-arrow Reaction SMILES (`>>`, `>agent>`); returns `#VALUE!` on InChI, KET, or CDXML |
+| **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [bg], [style], [transform])` | `=INCHI2IMG.FLOAT(...)` | Strictly accepts standard PubChem/ChEMBL/NIST InChI strings directly |
 
 ## 2. Build a Multi-Row Structure Table
 
@@ -33,13 +33,13 @@ Both formulas share the exact same **4-argument signature `(input, [background],
 
 | Action | How to Do It | Result |
 | :--- | :--- | :--- |
-| **Draw a Molecule** | Select a cell ➔ **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`** (or `InChI`) ➔ sketch in Ketcher ➔ <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Writes `=SMILES2IMG("...")` (or `=INCHI2IMG(...)`) directly into the cell |
-| **Paste Structure** | Copy SMILES/InChI/KET/Name/CAS text or select a cell ➔ **`[SMILES]` ➔ `[Paste Structure]`** | Writes `=SMILES2IMG(...)` or `=KET2IMG(...)` directly; shows a confirmation dialog for chemical names or ambiguous short English words |
+| **Draw a Molecule** | Select a cell ➔ **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`** (or `InChI`) ➔ sketch in Ketcher ➔ <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Writes `=SMILES2IMG("...")` (or `=INCHI2IMG(...)`) directly into the cell; warns & keeps Ketcher open if non-SMILES canvas objects are drawn |
+| **Paste Structure** | Copy SMILES/InChI/CDXML/Molfile/Name/CAS text or select a cell ➔ **`[SMILES]` ➔ `[Paste Structure]`** | Writes `=SMILES2IMG(...)`, `=INCHI2IMG(...)`, or `=NAME2IMG(...)` directly; blocks non-SMILES KET/CDXML canvas drawings with a warning and confirms ambiguous short words |
 | **In-Place Re-Editing** | **Double-click** any rendered structure cell or `.FLOAT` picture | Reopens **Ketcher 2D** with the molecule preloaded (ambiguous plain words are skipped when preloading empty cells) |
 
 ## Related Guides
 
 - [**Names, Solvents, CAS**](/excel/name-cas) — Render `Aspirin`, `THF`, `DMSO`, or `"50-78-2"` directly with `=NAME2IMG` (built-in offline dictionary + 30-day local PubChem cache; invalid CAS check digits rejected locally)
-- [**Reaction Schemes (KET)**](/excel/reactions) — Store multi-step reactions cleanly inside cells with `=KET2IMG`
+- [**Reaction SMILES**](/excel/reactions) — Render single-arrow organic reaction schemes (`>>`, `>reagent>`) cleanly inside cells with `=SMILES2IMG`
 - [**Styles & Highlights**](/excel/styles-reactions) — Customize `[bg]`, `[style]` (`"bw"`, `"hl:..."`, `"num stereo"`), and `[transform]`
 - [**Legacy Excel (.FLOAT)**](/excel/legacy-float) — Cell-anchored shapes for Excel 2016, 2019, and 2021

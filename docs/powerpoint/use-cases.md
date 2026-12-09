@@ -6,9 +6,9 @@ Explore 5 practical ways **`func_SMILES2IMG`** elevates chemistry slides and pos
 | :--- | :--- | :--- |
 | [**1. Conference Talk & 3D Motion**](#conference-talk) | Match dark templates cleanly and animate native `.glb` 3D protein fly-ins via Morph | `[Batch Style]`, `[3D Structure (Mol*)]` |
 | [**2. Weekly Lab Meeting SAR Grid**](#sar-review) | Convert candidate TextBoxes in-place and keep 4-card layouts aligned between tweaks | `[Paste Structure]`, Double-Click |
-| [**3. A0 Posters & Print Handouts**](#a0-posters) | Paste scalable `SVG` paths onto A0 canvases and switch a deck copy to ACS B&W | `[Copy SVG]`, `[Publication B&W]` |
-| [**4. Mechanism Seminar & Q&A Notes**](#qa-seminar) | Move `KET` schemes from Word/Excel onto dark slides and preload Q&A Speaker Notes | `[Copy KET]`, `Multi-Line List` |
-| [**5. Step-by-Step SVG Animation**](#svg-step-animation) | Split pasted SVG drawings into native PowerPoint shapes for custom highlight & click build | `[Copy SVG]` ➔ `Convert to Shape` |
+| [**3. A0 Posters & Print Handouts**](#a0-posters) | Paste scalable `SVG` paths onto A0 canvases and switch a deck copy to ACS B&W | `[Copy SVG ∨]`, `[Publication B&W]` |
+| [**4. Mechanism Seminar & Q&A Notes**](#qa-seminar) | Move `KET` schemes from Word/Excel onto dark slides and preload Q&A Speaker Notes | `[Copy SVG ∨ ➔ Copy KET]`, `Multi-Line List` |
+| [**5. Step-by-Step SVG Animation**](#svg-step-animation) | Split pasted SVG drawings into native PowerPoint shapes for custom highlight & click build | `[Copy SVG ∨]` ➔ `Convert to Shape` |
 
 ---
 
@@ -63,7 +63,7 @@ Bring `KET` reaction schemes directly over from your Word paper onto dark semina
 
 <FeatureMedia id="powerpoint-slide-reaction" />
 
-1. **Reuse Paper Schemes:** Select any `KET` reaction scheme in Word or Excel and click **`[SMILES]` ➔ `[Copy KET]`**. Switch to PowerPoint, click **`[Paste Structure]`**, and run **`[Batch Style]` ➔ `[Dark Mode]`** *(apply PowerPoint animations after finishing chemical edits)*.
+1. **Reuse Paper Schemes:** Select any `KET` reaction scheme in Word (or Reaction SMILES cell in Excel) and click **`[SMILES]` ➔ `[Copy SVG ∨]` ➔ `[Copy KET]`**. Switch to PowerPoint, click **`[Paste Structure]`**, and run **`[Batch Style]` ➔ `[Dark Mode]`** *(apply PowerPoint animations after finishing chemical edits)*.
 2. **Preload Q&A Speaker Notes:** Click **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** on key compounds and paste into **Speaker Notes** so exact values appear privately in Presenter View.
 3. **Inspect All 12 Descriptors Live:** After finishing full-screen slides (<kbd>Esc</kbd>), click any structure and open **`[Molecule Info]` ➔ `[Detailed Molecule Info Window...]`** to show calculated properties side by side.
 

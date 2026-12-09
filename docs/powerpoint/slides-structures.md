@@ -6,7 +6,7 @@ Convert PowerPoint TextBoxes containing SMILES strings or compound names in-plac
 
 | Starting Point on Your Slide | What to Do | How PowerPoint Places It |
 | :--- | :--- | :--- |
-| **A selected TextBox** containing SMILES, InChI, KET, or name/CAS (`Aspirin`, `Paracetamol`, `50-78-2`) | Click the TextBox border so the shape is selected ➔ **`[SMILES]` ➔ `[Paste Structure]`** | **Replaces the TextBox in-place** at its slide position with an aspect-ratio-locked structure |
+| **A selected TextBox** containing SMILES, InChI, CDXML, KET, or name/CAS (`Aspirin`, `Paracetamol`, `50-78-2`) | Click the TextBox border so the shape is selected ➔ **`[SMILES]` ➔ `[Paste Structure]`** | **Replaces the TextBox in-place** at its slide position with an aspect-ratio-locked structure |
 | **Highlighted text inside a paragraph** or **string on your Clipboard** | Highlight the text (or copy to clipboard with nothing selected) ➔ **`[Paste Structure]`** | Inserts the rendered structure centered on the slide while keeping surrounding text intact |
 | **Typed name/SMILES you want to tweak first** | Select the TextBox or highlight text ➔ **`[Insert / Edit Structure]`** | **Preloads** that molecule into Ketcher 2D immediately so you can adjust groups before inserting |
 | **Blank slide** (drawing from scratch) | Click **`[SMILES]` ➔ `[Insert / Edit Structure]`** | Opens offline **Ketcher 2D**; press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to insert centered on the slide |
@@ -31,11 +31,11 @@ Build synthetic schemes complete with reaction arrows (`➔`), `+` signs, cataly
 ## 3. Double-Click In-Place Re-Editing & Cross-App Reuse
 
 * **Keeps Exact Card Position & Size:** Double-clicking any 2D molecule or reaction shape on the slide canvas in Normal view reopens Ketcher 2D directly (ribbon and pane double-clicks are never intercepted). Pressing <kbd>Ctrl</kbd> + <kbd>Enter</kbd> swaps the image right inside the original bounding box (`Left`, `Top`, `Width`, `Height`) so multi-card slide alignment never shifts.
-* **Safe Name/CAS Confirmation & Cache:** SMILES, InChI, KET, and validated CAS numbers convert immediately, while compound names or ambiguous short English words prompt briefly on **`[Paste Structure]`**. PubChem lookups cache locally for **30 days** (`%LOCALAPPDATA%\Smiles2Img`), and malformed CAS check digits are rejected before lookup.
+* **Safe Name/CAS Confirmation & Cache:** SMILES, InChI, CDXML, KET, and validated CAS numbers convert immediately, while compound names or ambiguous short English words prompt briefly on **`[Paste Structure]`**. PubChem lookups cache locally for **30 days** (`%LOCALAPPDATA%\Smiles2Img`), and malformed CAS check digits are rejected before lookup.
 * **Animation Tip:** Because updating a shape replaces the underlying picture object, add PowerPoint **Appear / Fade** animations **after** finalizing your chemical edits (or re-apply them afterward).
 * **From Excel or Word to PowerPoint:**
-  * **From Word manuscripts:** Select a reaction scheme in Word ➔ **`[Copy KET]`** (or **`[Copy SMILES]`** for a single molecule) ➔ switch to PowerPoint ➔ **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`**.
-  * **From Excel SAR sheets:** Select any `=SMILES2IMG(...)` or `=KET2IMG(...)` cell ➔ **`[Copy SMILES]`** / **`[Copy KET]`** ➔ paste directly onto your slide with **`[Paste Structure]`**.
+  * **From Word manuscripts:** Select a reaction scheme in Word ➔ **`[Copy SVG ∨]` ➔ `[Copy KET]`** (or **`[Copy SMILES]`** for a single molecule) ➔ switch to PowerPoint ➔ **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`**.
+  * **From Excel SAR sheets:** Select any `=SMILES2IMG(...)` or `=INCHI2IMG(...)` cell ➔ **`[Copy SMILES]`** or **`[Copy SVG ∨]` ➔ `[Copy KET]`** ➔ paste directly onto your slide with **`[Paste Structure]`**.
 
 ## Related Guides
 

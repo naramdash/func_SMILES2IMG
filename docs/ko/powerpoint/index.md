@@ -49,5 +49,5 @@ SMILES나 화합물명(`Aspirin`, `Paracetamol`)이 적힌 텍스트 상자를 �
 | 텍스트 상자 제자리 변환, 2D 스케치, 무손실 반응 메커니즘(`KET`) 제작 | [1. 2D 구조식 · 반응식 슬라이드](/ko/powerpoint/slides-structures) | `[Paste Structure]` / `[Insert / Edit Structure]` |
 | 투명 배경 다크 모드 선화, 4-카드 SAR 그리드, 덱 전체 테마 전환 | [2. 다크 모드 · 후보 카드 · 덱 테마 전환](/ko/powerpoint/dark-mode) | `[Batch Style]` + `[Molecule Info]` |
 | 슬라이드 쇼 중 360° 회전하는 3D 단백질(`.glb`) 및 **모핑(Morph)** 줌인 연출 | [3. 360° 3D 단백질 발표 (`Mol*` & 모핑)](/ko/powerpoint/3d-proteins) | `[3D Structure (Mol*)]` |
-| A0 포스터 벡터 `SVG`, 발표 전 Q&A 노트 준비, 학회장 PC/Mac 점검 | [4. A0 포스터(SVG) · Q&A · 발표장 공유](/ko/powerpoint/publishing-qa) | `[Copy SVG]` / `[Molecule Info]` |
+| A0 포스터 벡터 `SVG` · CDXML/KET 교환, Q&A 노트 준비, 학회장 PC/Mac 점검 | [4. A0 포스터(SVG) · Q&A · 발표장 공유](/ko/powerpoint/publishing-qa) | `[Copy SVG ∨]` / `[Molecule Info]` |
 | 상단 `[SMILES]` 리본 전체 기능 및 5종 슬라이드 우클릭 메뉴 살펴보기 | [리본 · 우클릭 메뉴](/ko/powerpoint/reference) | 상단 `[SMILES]` 탭 & 우클릭 |

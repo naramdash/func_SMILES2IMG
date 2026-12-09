@@ -76,12 +76,12 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 | :--- | :--- | :--- |
 | **구조 삽입** | `PensGallery` | `btnInsertMolecule` (SMILES 구조 그리기 / 편집) |
 | | `TextBoxInsert` | `btnInsertInchiMolecule` (InChI 텍스트 구조 입력) |
-| | `SmartArtInsert` | `btnInsertKetMolecule` (KET 캔버스/반응식 다이어그램) |
 | | `Insert3DModelFromFile` | `btnInsertMolstar` (Mol* 3D 거대분자 뷰어) |
-| | `Paste` | `btnQuickInsert` (클립보드 구조 즉시 붙여넣기) |
-| **복사 도구** | `Copy` | `btnCopySmiles`, `btnCopyKet` (표준 텍스트/데이터 복사) |
+| | `Paste` | `btnQuickInsert` (클립보드/셀 구조 즉시 붙여넣기 — SMILES/InChI/CDXML/Name) |
+| **복사 도구** | `Copy` | `btnCopySmiles`, `btn*CopyCdxml` (`Copy SVG ∨` 드롭다운 `Copy CDXML`) |
 | | `SignatureLineInsert` | `btnCopyInchi` (공식 표준 인증 식별자 InChI 서명 복사) |
-| | `CopyPicture` | `btnCopySvg` (벡터 그래픽 SVG 그림 복사) |
+| | `CopyPicture` | `btnCopySvg` (`Copy SVG ∨` 스플릿 버튼 기본 동작 — 벡터 그래픽 SVG 복사) |
+| | `SmartArtInsert` | `btn*CopyKet` (`Copy SVG ∨` 드롭다운 `Copy KET` — Ketcher 캔버스/반응식 데이터 복사) |
 | **분자 정보** | `FileProperties` | `menuRibbonExcelMoleculeInfo` (분자 물성 드롭다운 & 상세창) |
 | | `FontSize` | `btnRibbonExcelCopyName` (화합물 명칭 텍스트 복사) |
 | | `Subscript` | `btnRibbonExcelCopyFormula` (화학식 $X_2$ 아래첨자 복사) |
