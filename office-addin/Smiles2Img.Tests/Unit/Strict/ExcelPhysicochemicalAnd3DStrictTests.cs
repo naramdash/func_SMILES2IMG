@@ -101,21 +101,44 @@ internal static class ExcelPhysicochemicalAnd3DStrictTests
             cases += 2;
         }
 
-        // 3. All ParseIncludeSp Excel argument forms on Thiophene (0.00 vs 28.24)
-        object?[] falseSpArgs = [null, ExcelMissing.Value, ExcelEmpty.Value, false, 0.0, "false", "0", "no", "rdkit", ""];
+        // 3. Strict BOOL TryParseIncludeSp Excel argument forms on Thiophene (0.00 vs 28.24) + #VALUE! on non-boolean flags
+        const string thiopheneInchi = "InChI=1S/C4H4S/c1-2-4-5-3-1/h1-4H";
+        object?[] falseSpArgs = [null, ExcelMissing.Value, ExcelEmpty.Value, false, 0.0, 0];
         foreach (var arg in falseSpArgs)
         {
             var v = (double)Functions.SmilesTpsa("c1ccsc1", arg);
             Check(Math.Abs(v - 0.0) <= 0.01, $"TPSA include_sp={arg ?? "null"} -> 0.00");
-            cases++;
+            var vi = (double)Functions.InchiTpsa(thiopheneInchi, arg);
+            Check(Math.Abs(vi - 0.0) <= 0.01, $"INCHI2TPSA include_sp={arg ?? "null"} -> 0.00");
+            cases += 2;
         }
-        object?[] trueSpArgs = [true, 1.0, -1.0, "true", "TRUE", "1", "yes", "sp", "SP", "s", "p", "pubchem", "all"];
+        object?[] trueSpArgs = [true, 1.0, 1];
         foreach (var arg in trueSpArgs)
         {
             var v = (double)Functions.SmilesTpsa("c1ccsc1", arg);
             Check(Math.Abs(v - 28.24) <= 0.02, $"TPSA include_sp={arg} -> 28.24");
-            cases++;
+            var vi = (double)Functions.InchiTpsa(thiopheneInchi, arg);
+            Check(Math.Abs(vi - 28.24) <= 0.02, $"INCHI2TPSA include_sp={arg} -> 28.24");
+            cases += 2;
         }
+        object[] invalidSpArgs =
+        [
+            -1.0, 2.0, 0.5, double.NaN, double.PositiveInfinity,
+            "", "false", "0", "no", "rdkit", "true", "TRUE", "1", "yes", "sp", "SP", "s", "p", "pubchem", "pubchme", "all"
+        ];
+        foreach (var arg in invalidSpArgs)
+        {
+            Check(Equals(Functions.SmilesTpsa("c1ccsc1", arg), ExcelError.ExcelErrorValue),
+                $"SMILES2TPSA rejects invalid include_sp='{arg}' -> #VALUE!");
+            Check(Equals(Functions.InchiTpsa(thiopheneInchi, arg), ExcelError.ExcelErrorValue),
+                $"INCHI2TPSA rejects invalid include_sp='{arg}' -> #VALUE!");
+            cases += 2;
+        }
+        Check(Equals(Functions.SmilesTpsa("c1ccsc1", ExcelError.ExcelErrorDiv0), ExcelError.ExcelErrorDiv0),
+            "SMILES2TPSA propagates ExcelError from include_sp");
+        Check(Equals(Functions.InchiTpsa(thiopheneInchi, ExcelError.ExcelErrorDiv0), ExcelError.ExcelErrorDiv0),
+            "INCHI2TPSA propagates ExcelError from include_sp");
+        cases += 2;
 
         // 4. Wildman-Crippen (1999) LogP physical & mathematical invariants (45 cases)
         // 4a. Strictly monotonic alkane homologous series C1..C15 (CH2 increment ~ +0.39)

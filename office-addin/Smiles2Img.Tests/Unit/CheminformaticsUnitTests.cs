@@ -182,15 +182,17 @@ internal static class CheminformaticsUnitTests
             $"SMILES2TPSA default (N/O only) for Amoxicillin ~ 132.96, got: {Functions.SmilesTpsa(amoxicillin)}");
         Check(Functions.SmilesTpsa(amoxicillin, true) is double tpsaBoolSp && Math.Abs(tpsaBoolSp - 158.26) < 0.05,
             $"SMILES2TPSA(include_sp=true) for Amoxicillin ~ 158.26, got: {Functions.SmilesTpsa(amoxicillin, true)}");
-        Check(Functions.SmilesTpsa(amoxicillin, "sp") is double tpsaStrSp && Math.Abs(tpsaStrSp - 158.26) < 0.05,
-            $"SMILES2TPSA(include_sp=\"sp\") for Amoxicillin ~ 158.26, got: {Functions.SmilesTpsa(amoxicillin, "sp")}");
+        Check(Functions.SmilesTpsa(amoxicillin, 1.0) is double tpsaOneSp && Math.Abs(tpsaOneSp - 158.26) < 0.05,
+            $"SMILES2TPSA(include_sp=1) for Amoxicillin ~ 158.26, got: {Functions.SmilesTpsa(amoxicillin, 1.0)}");
+        Check(Equals(Functions.SmilesTpsa(amoxicillin, "sp"), ExcelError.ExcelErrorValue),
+            $"SMILES2TPSA(include_sp=\"sp\") strictly rejects string flag with #VALUE!, got: {Functions.SmilesTpsa(amoxicillin, "sp")}");
 
         // Core KET -> MoleculeInfo parity (used by Word/PowerPoint MoleculeInfo & Copy actions)
         var amoxKetInfo = MoleculeRenderer.TryGetMoleculeInfo(amoxKet, resolvePubChem: false)!;
         Check(amoxKetInfo != null && amoxKetInfo.Formula == "C16H19N3O5S" &&
               Math.Abs(Math.Round(amoxKetInfo.LogP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesLogP(amoxicillin)) < 0.01 &&
               Math.Abs(Math.Round(amoxKetInfo.Tpsa, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(amoxicillin)) < 0.01 &&
-              Math.Abs(Math.Round(amoxKetInfo.TpsaWithSP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(amoxicillin, "sp")) < 0.01 &&
+              Math.Abs(Math.Round(amoxKetInfo.TpsaWithSP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(amoxicillin, true)) < 0.01 &&
               amoxKetInfo.HeavyAtomCount == (int)Functions.SmilesHeavy(amoxicillin) &&
               amoxKetInfo.RingCount == (int)Functions.SmilesRings(amoxicillin) &&
               amoxKetInfo.AromaticRingCount == (int)Functions.SmilesAromatic(amoxicillin),
@@ -209,6 +211,8 @@ internal static class CheminformaticsUnitTests
         Check(Equals(Functions.InchiMatch(ibuInchi, "c1ccccc1"), true), "INCHI.MATCH finds benzene ring in Ibuprofen InChI");
         Check(Functions.InchiTpsa(amoxInchi, true) is double iSp && Functions.InchiTpsa(amoxInchi) is double iNoSp && iSp > iNoSp + 20.0,
             "INCHI2TPSA(include_sp=true) adds sulfur PSA contribution over default Ertl N/O");
+        Check(Equals(Functions.InchiTpsa(amoxInchi, "sp"), ExcelError.ExcelErrorValue),
+            "INCHI2TPSA strictly rejects string include_sp flag with #VALUE!");
         Check(Equals(Functions.InchiMatch(ethanolInchi, "c1ccccc1"), false), "INCHI.MATCH returns false for benzene in Ethanol InChI");
         Check(MoleculeRenderer.IsSubstructureMatch(RenderingUnitTests.SampleKet, "c1ccccc1") == false, "Core KET SMARTS returns false for benzene in Methanol KET");
 

@@ -22,7 +22,7 @@ public static class Functions
     internal const string ArgTransformDesc = "Optional planar rotation or SAR alignment: \"rot90\"/\"rot180\"/\"rot270\"/\"rot<deg>\" or \"align:<SMARTS>\" (preserves R/S stereo).";
     internal const string ArgSmilesScalarDesc = "Strict SMILES string/cell. #VALUE! if not SMILES (e.g. InChI/KET/CDXML); #N/A on queries (*), reactions (>>), or invalid SMILES.";
     internal const string ArgInchiScalarDesc = "Strict IUPAC InChI string/cell (\"InChI=1S/...\"). #VALUE! if not InChI; #N/A if unparseable.";
-    internal const string ArgTpsaIncludeSpDesc = "Optional: FALSE (default, Ertl N/O only = RDKit) or TRUE/\"sp\"/\"pubchem\" (include S & P = PubChem).";
+    internal const string ArgTpsaIncludeSpDesc = "Optional BOOL (TRUE/FALSE or 1/0): FALSE (default, Ertl N/O only = RDKit) or TRUE (include S & P = PubChem). #VALUE! on text/other values.";
     internal const string ArgSmartsQueryDesc = "Substructure query in SMILES or SMARTS (e.g., \"c1ccccc1\", \"[CX3](=O)[OX2H1]\"). #VALUE! on bad syntax.";
 
     private static bool IsWizard() => AddIn.IsOpen && ExcelDnaUtil.IsInFunctionWizard();
@@ -369,40 +369,61 @@ public static class Functions
         [ExcelArgument(Name = "inchi", Description = ArgInchiScalarDesc)] string inchi)
         => EvaluateInchiProperty(inchi, "INCHI2LOGP", info => info.HasLogP ? Math.Round(info.LogP, 2, MidpointRounding.AwayFromZero) : (object?)null);
 
-    private static bool ParseIncludeSp(object? arg)
+    internal static bool TryParseIncludeSp(object? arg, out bool includeSp)
     {
-        if (arg is null or ExcelMissing or ExcelEmpty) return false;
-        if (arg is bool b) return b;
-        if (arg is double d) return d != 0;
-        if (arg is string s)
+        switch (arg)
         {
-            var norm = s.Trim().ToLowerInvariant();
-            return norm is "true" or "1" or "yes" or "sp" or "s" or "p" or "pubchem" or "all";
+            case null or ExcelMissing or ExcelEmpty:
+                includeSp = false;
+                return true;
+            case bool b:
+                includeSp = b;
+                return true;
+            case double d when d == 0.0:
+                includeSp = false;
+                return true;
+            case double d when d == 1.0:
+                includeSp = true;
+                return true;
+            case int i when i == 0:
+                includeSp = false;
+                return true;
+            case int i when i == 1:
+                includeSp = true;
+                return true;
+            default:
+                includeSp = false;
+                return false;
         }
-        return false;
     }
 
     [ExcelFunction(Name = "SMILES2TPSA", Category = "SMILES", IsThreadSafe = true,
-        Description = "Ertl TPSA in Å² (2 dec, offline RDKit) for strict SMILES. FALSE=N/O only (RDKit); TRUE=+S/P (PubChem). #VALUE! if not SMILES; #N/A on metals/reactions.", IsMacroType = false)]
+        Description = "Ertl TPSA in Å² (2 dec, offline RDKit) for strict SMILES. FALSE=N/O only (RDKit); TRUE=+S/P (PubChem). #VALUE! on bad input/flag; #N/A on metals/reactions.", IsMacroType = false)]
     public static object SmilesTpsa(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesScalarDesc)] string smiles,
         [ExcelArgument(Name = "include_sp", Description = ArgTpsaIncludeSpDesc)] object? includeSp = null)
     {
-        var sp = ParseIncludeSp(includeSp);
-        return EvaluateSmilesProperty(smiles, "SMILES2TPSA",
+        if (IsWizard()) return "SMILES2TPSA";
+        if (!MoleculeRenderer.IsStrictSmilesFormulaInput(smiles)) return ExcelError.ExcelErrorValue;
+        if (includeSp is ExcelError err) return err;
+        if (!TryParseIncludeSp(includeSp, out var sp)) return ExcelError.ExcelErrorValue;
+        return EvaluateMoleculePropertyCore(smiles, "SMILES2TPSA",
             info => sp
                 ? (info.HasTpsaWithSP ? Math.Round(info.TpsaWithSP, 2, MidpointRounding.AwayFromZero) : (object?)null)
                 : (info.HasTpsa ? Math.Round(info.Tpsa, 2, MidpointRounding.AwayFromZero) : (object?)null));
     }
 
     [ExcelFunction(Name = "INCHI2TPSA", Category = "SMILES", IsThreadSafe = true,
-        Description = "Ertl TPSA in Å² (2 dec, offline) for strict InChI. FALSE=N/O (RDKit), TRUE=+S/P (PubChem). InChI=1S mobile-H may shift amides; #VALUE! if not InChI.", IsMacroType = false)]
+        Description = "Ertl TPSA in Å² (2 dec, offline) for strict InChI. FALSE=N/O (RDKit), TRUE=+S/P (PubChem). InChI=1S mobile-H may shift amides; #VALUE! on bad input/flag.", IsMacroType = false)]
     public static object InchiTpsa(
         [ExcelArgument(Name = "inchi", Description = ArgInchiScalarDesc)] string inchi,
         [ExcelArgument(Name = "include_sp", Description = ArgTpsaIncludeSpDesc)] object? includeSp = null)
     {
-        var sp = ParseIncludeSp(includeSp);
-        return EvaluateInchiProperty(inchi, "INCHI2TPSA",
+        if (IsWizard()) return "INCHI2TPSA";
+        if (string.IsNullOrWhiteSpace(inchi) || !MoleculeRenderer.IsInchi(inchi)) return ExcelError.ExcelErrorValue;
+        if (includeSp is ExcelError err) return err;
+        if (!TryParseIncludeSp(includeSp, out var sp)) return ExcelError.ExcelErrorValue;
+        return EvaluateMoleculePropertyCore(inchi, "INCHI2TPSA",
             info => sp
                 ? (info.HasTpsaWithSP ? Math.Round(info.TpsaWithSP, 2, MidpointRounding.AwayFromZero) : (object?)null)
                 : (info.HasTpsa ? Math.Round(info.Tpsa, 2, MidpointRounding.AwayFromZero) : (object?)null));

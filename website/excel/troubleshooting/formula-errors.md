@@ -16,7 +16,7 @@ Excel displays `#NAME?` when it does not recognize the function name, or a `.FLO
 Excel displays `#VALUE!` when the formula ran, but the input or query string is invalid:
 
 1. **Empty or Over-Limit Input:** Blank/whitespace-only cells and inputs exceeding **16,384 characters** return `#VALUE!`.
-2. **Check Chemical Syntax, Valence & Strict Format Isolation:** Look for unclosed ring numbers (e.g., `c1ccccc` missing the closing `1`), unmatched or empty parentheses (`CC(=O`), bad atomic valence (e.g., neutral pentavalent carbon `C(C)(C)(C)(C)C`), InChI/KET/CDXML strings passed to `SMILES2*` (use `INCHI2*` for InChI), non-InChI strings passed to `INCHI2*`, or invalid SMARTS patterns in `*.MATCH`.
+2. **Check Chemical Syntax, Valence & Strict Format Isolation:** Look for unclosed ring numbers (e.g., `c1ccccc` missing the closing `1`), unmatched or empty parentheses (`CC(=O`), bad atomic valence (e.g., neutral pentavalent carbon `C(C)(C)(C)(C)C`), InChI/KET/CDXML strings passed to `SMILES2*` (use `INCHI2*` for InChI), non-InChI strings passed to `INCHI2*`, invalid SMARTS patterns in `*.MATCH`, or non-boolean `include_sp` flags in `*2TPSA` (use `TRUE`/`FALSE` or `1`/`0`).
 3. **Empty or Merged Cells:** When referencing a merged range, always point to its **top-left cell**.
 4. **Inspect Exact Parser Logs (`Diagnostics`):** Click **`[SMILES]` ➔ `[Diagnostics]`** on the ribbon to read the failing formula function name and exact RDKit / EPAM Indigo parser error message (for example, `SMILES2IMG: Indigo: ...`).
 

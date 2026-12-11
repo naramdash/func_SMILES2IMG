@@ -606,11 +606,14 @@ internal static class RealSubstanceEdgeCaseTests
         foreach (var transparentAlias in new[] { "", "trans", "transparent", "none", "clear", "nobg" })
             Check(RenderOptions.Parse(transparentAlias, null, null).Background == "transparent", $"Transparent alias '{transparentAlias}'");
 
-        // 3. Functions.SmilesTpsa include_sp optional parameter matrix on Thiophene (0.0 vs 28.24)
-        foreach (var spTrue in new object[] { true, 1.0, "true", "1", "yes", "sp", "s", "p", "pubchem", "ALL" })
+        // 3. Functions.SmilesTpsa strict BOOL include_sp parameter matrix on Thiophene (0.0 vs 28.24)
+        foreach (var spTrue in new object[] { true, 1.0, 1 })
             AssertApprox(Functions.SmilesTpsa("c1ccsc1", spTrue), 28.24, 0.2, $"TPSA include_sp='{spTrue}'");
-        foreach (var spFalse in new object?[] { null, false, 0.0, "false", "0", "no", "" })
+        foreach (var spFalse in new object?[] { null, false, 0.0, 0 })
             AssertApprox(Functions.SmilesTpsa("c1ccsc1", spFalse), 0.0, 0.2, $"TPSA include_sp='{spFalse}'");
+        foreach (var spInvalid in new object[] { "true", "false", "1", "0", "yes", "no", "sp", "s", "p", "pubchem", "ALL", "", -1.0, 2.0, 0.5, double.NaN })
+            Check(Equals(Functions.SmilesTpsa("c1ccsc1", spInvalid), ExcelError.ExcelErrorValue), $"TPSA rejects invalid include_sp='{spInvalid}' -> #VALUE!");
+        Check(Equals(Functions.SmilesTpsa("c1ccsc1", ExcelError.ExcelErrorDiv0), ExcelError.ExcelErrorDiv0), "TPSA propagates ExcelError from include_sp");
 
         PassSuite("Unit: ExcelFormulaRewriter & RenderOptions Edge-Case Stress Matrix");
     }
