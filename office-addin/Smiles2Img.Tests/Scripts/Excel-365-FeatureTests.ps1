@@ -113,37 +113,37 @@ try {
     $sheet.Range('B2:E10').RowHeight = 100
     $sheet.Range('B2:E10').ColumnWidth = 35
 
-    # Test Case 1: Standard In-cell SMILES2IMG with space-separated styles
-    Write-Host "`n[Test 1] Space-delimited styles: =SMILES2IMG(A2, 'trans', 'bw num')" -ForegroundColor Yellow
+    # Test Case 1: Standard In-cell SMILES2IMG with key=value styles
+    Write-Host "`n[Test 1] Key=value styles: =SMILES2IMG(A2, 'theme=bw label=num')" -ForegroundColor Yellow
     $sheet.Range('A2').Value2 = 'CC(=O)Oc1ccccc1C(=O)O'  # Aspirin
-    $sheet.Range('B2').Formula = '=SMILES2IMG(A2, "trans", "bw num")'
+    $sheet.Range('B2').Formula = '=SMILES2IMG(A2, "theme=bw label=num")'
     Invoke-Excel { $excel.Calculate() }
-    Wait-ForResult { (Get-CellRichImage 'B2') -ne $null } "In-cell image for B2 (space delimited style)"
+    Wait-ForResult { (Get-CellRichImage 'B2') -ne $null } "In-cell image for B2 (key=value style)"
     $img1 = Get-CellRichImage 'B2'
     Write-Host "  -> PASS: Generated in-cell image (${($img1.Width)}x${($img1.Height)}, $($img1.Length) bytes)" -ForegroundColor Green
 
-    # Test Case 2: Pipe-delimited styles
-    Write-Host "`n[Test 2] Pipe-delimited styles: =SMILES2IMG(A3, , 'bw|stereo|num')" -ForegroundColor Yellow
+    # Test Case 2: Comma-combined label= + 3rd arg [highlight]
+    Write-Host "`n[Test 2] Multi-label + highlight arg: =SMILES2IMG(A3, 'theme=bw label=stereo,num', 'C(=O)O')" -ForegroundColor Yellow
     $sheet.Range('A3').Value2 = 'C[C@H](O)C(=O)O'  # Lactic acid
-    $sheet.Range('B3').Formula = '=SMILES2IMG(A3, , "bw|stereo|num")'
+    $sheet.Range('B3').Formula = '=SMILES2IMG(A3, "theme=bw label=stereo,num", "C(=O)O")'
     Invoke-Excel { $excel.Calculate() }
-    Wait-ForResult { (Get-CellRichImage 'B3') -ne $null } "In-cell image for B3 (pipe delimited style)"
+    Wait-ForResult { (Get-CellRichImage 'B3') -ne $null } "In-cell image for B3 (multi-label + highlight)"
     $img2 = Get-CellRichImage 'B3'
     Write-Host "  -> PASS: Generated in-cell image (${($img2.Width)}x${($img2.Height)}, $($img2.Length) bytes)" -ForegroundColor Green
 
     # Test Case 3: The Ultimate Full-Option Formula
-    Write-Host "`n[Test 3] Ultimate Full-Option Formula: =SMILES2IMG(A4, 'white', 'bw num stereo h all-c', 'rot90')" -ForegroundColor Yellow
+    Write-Host "`n[Test 3] Ultimate Full-Option Formula: =SMILES2IMG(A4, 'bg=white theme=bw label=num,stereo,h,all-c rot=90')" -ForegroundColor Yellow
     $sheet.Range('A4').Value2 = 'Cn1cnc2c1c(=O)n(C)c(=O)n2C'  # Caffeine
-    $sheet.Range('B4').Formula = '=SMILES2IMG(A4, "white", "bw num stereo h all-c", "rot90")'
+    $sheet.Range('B4').Formula = '=SMILES2IMG(A4, "bg=white theme=bw label=num,stereo,h,all-c rot=90")'
     Invoke-Excel { $excel.Calculate() }
     Wait-ForResult { (Get-CellRichImage 'B4') -ne $null } "In-cell image for B4 (Ultimate Full-Option)"
     $img3 = Get-CellRichImage 'B4'
     Write-Host "  -> PASS: Generated in-cell image (${($img3.Width)}x${($img3.Height)}, $($img3.Length) bytes)" -ForegroundColor Green
 
     # Test Case 4: Full-Option Dark Mode
-    Write-Host "`n[Test 4] Full-Option Dark Mode: =SMILES2IMG(A5, '#1a1a1a', 'white stereo num h', 'rot180')" -ForegroundColor Yellow
+    Write-Host "`n[Test 4] Full-Option Dark Mode: =SMILES2IMG(A5, 'bg=#1a1a1a theme=dark label=stereo,num,h rot=180')" -ForegroundColor Yellow
     $sheet.Range('A5').Value2 = 'C1=CC=C2C(=C1)C(=O)NS2(=O)=O'  # Saccharin
-    $sheet.Range('B5').Formula = '=SMILES2IMG(A5, "#1a1a1a", "white stereo num h", "rot180")'
+    $sheet.Range('B5').Formula = '=SMILES2IMG(A5, "bg=#1a1a1a theme=dark label=stereo,num,h rot=180")'
     Invoke-Excel { $excel.Calculate() }
     Wait-ForResult { (Get-CellRichImage 'B5') -ne $null } "In-cell image for B5 (Dark mode full option)"
     $img4 = Get-CellRichImage 'B5'
@@ -152,7 +152,7 @@ try {
     # Test Case 5: SMILES2IMG.FLOAT with Ultimate Full-Option Formula
     Write-Host "`n[Test 5] SMILES2IMG.FLOAT with Full-Option Formula" -ForegroundColor Yellow
     $sheet.Range('A6').Value2 = 'CC(=O)NC1=CC=C(O)C=C1'  # Acetaminophen
-    $sheet.Range('C6').Formula = '=SMILES2IMG.FLOAT(A6, "white", "bw num stereo h all-c", "rot90")'
+    $sheet.Range('C6').Formula = '=SMILES2IMG.FLOAT(A6, "bg=white theme=bw label=num,stereo,h,all-c rot=90")'
     Invoke-Excel { $excel.Calculate() }
     Wait-ForResult { $sheet.Shapes.Count -ge 1 } "Floating shape for C6"
     $shape = $sheet.Shapes.Item(1)
@@ -185,7 +185,7 @@ try {
     Invoke-Excel { $excel.CalculateFull() }
     
     # Verify formulas and images survived reload
-    if ($sheet.Range('B4').Formula -ne '=SMILES2IMG(A4, "white", "bw num stereo h all-c", "rot90")') {
+    if ($sheet.Range('B4').Formula -ne '=SMILES2IMG(A4, "bg=white theme=bw label=num,stereo,h,all-c rot=90")') {
         throw "Formula in B4 did not match after reopen."
     }
     $reloadedImg = Get-CellRichImage 'B4'

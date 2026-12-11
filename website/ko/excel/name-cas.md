@@ -8,7 +8,7 @@ SMILES 문자열을 따로 찾지 않아도 **영문 화합물 이름**, **실�
   :rows='[
     { input: "Aspirin", formula: "=NAME2IMG(A2)", desc: "영문 시약명·의약품 이름으로 즉시 렌더링", out: "아스피린 2D" },
     { input: "50-78-2", formula: "=NAME2IMG(A3)", desc: "CAS 등록번호 직접 입력 렌더링", out: "아스피린 2D" },
-    { input: "", formula: "=NAME2IMG(\"THF\", \"\", \"bw\")", desc: "실험실 용매 약어 ACS 흑백 선화 단독 출력", out: "흑백 THF" }
+    { input: "", formula: "=NAME2IMG(\"THF\", \"theme=bw\")", desc: "실험실 용매 약어 ACS 흑백 선화 단독 출력", out: "흑백 THF" }
   ]'
 />
 
@@ -16,7 +16,7 @@ SMILES 문자열을 따로 찾지 않아도 **영문 화합물 이름**, **실�
 
 ## 1. 내장 오프라인 사전 + Opt-In PubChem 캐시 (`Online Lookup`)
 
-`=NAME2IMG(이름_또는_CAS, [배경색], [스타일], [변형])` (및 Excel 2016~2021용 `=NAME2IMG.FLOAT`)는 먼저 **내장 115종 오프라인 사전**과 **30일 로컬 디스크 캐시**(`%LOCALAPPDATA%\Smiles2Img`)를 조회하므로, 주요 의약품·용매·아미노산·CAS 번호는 외부 통신 없이 **100% 오프라인**으로 즉시 렌더링됩니다.
+`=NAME2IMG(이름_또는_CAS, [style], [highlight])` (및 Excel 2016~2021용 `=NAME2IMG.FLOAT`)는 먼저 **내장 115종 오프라인 사전**과 **30일 로컬 디스크 캐시**(`%LOCALAPPDATA%\Smiles2Img`)를 조회하므로, 주요 의약품·용매·아미노산·CAS 번호는 외부 통신 없이 **100% 오프라인**으로 즉시 렌더링됩니다.
 
 ::: info 기본 오프라인(`Online Lookup: OFF`), 파일 단위 저장 및 `#N/A` 자동 재계산
 기밀 연구 보호를 위해 모든 새 파일·미설정 파일의 **`[SMILES]` ➔ `[Online Lookup]`은 기본 `OFF`** 상태입니다:
@@ -32,13 +32,13 @@ SMILES 문자열을 따로 찾지 않아도 **영문 화합물 이름**, **실�
 | **주요 의약품** | `Aspirin` (`50-78-2`), `Caffeine` (`58-08-2`), `Acetaminophen` (`Paracetamol`, `103-90-2`), `Ibuprofen` (`15687-27-1`), `Naproxen`, `Penicillin G`, `Amoxicillin`, `Artemisinin`, `Paclitaxel` | `=NAME2IMG("50-78-2")` |
 | **생체분자 · 아미노산** | `Glucose`, `Vitamin C`, `Citric Acid`, `Glycine`, `Alanine`, `Dopamine`, `Serotonin`, `Epinephrine`, `Cholesterol` | `=NAME2IMG("Caffeine")` |
 
-::: tip 공용 `[배경색]` · `[스타일]` 옵션을 그대로 지원합니다
-`=NAME2IMG` 역시 `=SMILES2IMG`와 동일한 옵션 파서를 사용합니다:
-* 논문 투고용 ACS 흑백: `=NAME2IMG(A2, "", "bw")`
-* 다크 모드 흰색 선화: `=NAME2IMG(A2, "#1E293B", "white")`
-* 카복실산 작용기 강조: `=NAME2IMG(A2, "", "hl:C(=O)[OH]")`
+::: tip 공용 `[style]` · `[highlight]` 옵션을 그대로 지원합니다
+`=NAME2IMG` 역시 `=SMILES2IMG`와 동일한 `key=value` 스타일 파서 및 3번째 `[highlight]` 인수를 사용합니다:
+* 논문 투고용 ACS 흑백: `=NAME2IMG(A2, "theme=bw")`
+* 다크 모드 흰색 선화: `=NAME2IMG(A2, "theme=dark bg=#1E293B")`
+* 카복실산 작용기 강조: `=NAME2IMG(A2, , "C(=O)[OH]")`
 
-전체 옵션 키워드는 [**스타일 · 하이라이트**](/ko/excel/styles-reactions) 페이지에서 확인하세요.
+표준 9종 키 전체 규격은 [**스타일 · 하이라이트**](/ko/excel/styles-reactions) 페이지에서 확인하세요.
 :::
 
 ## 2. `=NAME2SMILES` 및 분자량(`MW`) 열과 함께 쓰기
@@ -53,6 +53,6 @@ SMILES 문자열을 따로 찾지 않아도 **영문 화합물 이름**, **실�
 
 ## 관련 가이드
 
-- [**SMILES · InChI**](/ko/excel/structures) — 공용 4인수 구조 및 대량 SMILES/InChI 구조식 표 만들기
+- [**SMILES · InChI**](/ko/excel/structures) — 공용 3인수 구조 및 대량 SMILES/InChI 구조식 표 만들기
 - [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — 배경색, ACS 흑백, SMARTS 강조, 회전 키워드 전체 규격
 - [**표기법 변환 · InChIKey**](/ko/excel/data-sdf) — 시약명·CAS를 표준 SMILES(`=NAME2SMILES`) 및 InChIKey로 변환하기

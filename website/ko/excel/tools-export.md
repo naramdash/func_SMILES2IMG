@@ -8,16 +8,16 @@
 
 <FeatureMedia id="excel-ribbon-tools" />
 
-* **무손실 수식 인자 재작성:** 모든 단독 `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG` 및 `.FLOAT` 수식에서 첫 번째 입력 인수(중첩 수식 포함)와 **`hl:` 하이라이트, `align:`, `thin`/`bold`/`hd`/`compact`, `num`, `stereo`, `h`, `all-c`, 4번째 회전 인수(`rot90`/`180`/`270`/`rot<각도>`)를 손실 없이 그대로 보존**한 채 배경과 선 색상만 새 프리셋으로 교체합니다.
-* **동적 하이라이트 연동 & 복합 수식 보호:** `=SMILES2IMG(C5, , "hl:" & $B$3)` 같은 동적 수식도 `$B$3` 참조를 깨지 않고 프리셋을 덧입히며, `=IF(..., SMILES2IMG(...))` 같은 복합 수식은 임의로 덮어쓰지 않고 안전하게 건너뜁니다.
+* **무손실 수식 인자 재작성:** 모든 단독 `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG` 및 `.FLOAT` 수식에서 첫 번째 입력 인수(중첩 수식 포함)와 **구조 옵션(`label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=`) 및 3번째 `[highlight]` 인수를 손실 없이 그대로 보존**한 채 `theme=`·`bg=`·`ink=`만 새 프리셋으로 교체합니다. `Standard Color`를 적용하면 기본 스타일 인수를 생략한 축약형(`=SMILES2IMG(A2)` 또는 `=SMILES2IMG(A2, , $B$3)`)으로 깔끔하게 정리됩니다.
+* **동적 수식 연동 & 복합 수식 보호:** `=SMILES2IMG(C5, $D$1, $B$3)` 같은 동적 수식도 여러 번 `Batch Style`을 바꿔도 중첩 없이 `$D$1`·`$B$3` 참조를 유지하며, `=IF(..., SMILES2IMG(...))` 같은 복합 수식은 임의로 덮어쓰지 않고 안전하게 건너뜁니다.
 * **적용 범위 선택:** 특정 표 범위만 변환하려면 2개 이상의 셀을 드래그하고, 단일 셀만 선택한 상태에서는 **현재 시트의 모든 수식 셀**(`SpecialCells`)이, 2D 그림 도형을 선택한 상태에서는 해당 도형만 변환됩니다.
 
 | `Batch Style` 프리셋 | 자동 기록되는 Excel 수식 | 추천 시트 활용처 |
 | :--- | :--- | :--- |
-| **`Standard Color (Transparent)`** | `=SMILES2IMG(A2, "trans", "color ...")` | 투명 배경 + IUPAC 표준 원소 컬러 기본 표 |
-| **`Publication B&W (ACS Monochrome)`** | `=SMILES2IMG(A2, "trans", "bw ...")` | 학술지 투고 요약표, 특허 명세서, 흑백 인쇄 |
-| **`White Background (Color)`** | `=SMILES2IMG(A2, "white", "color ...")` | 음영·조건부 서식이 칠해진 행 위 구조식 분리 |
-| **`Dark Mode (White Ink)`** | `=SMILES2IMG(A2, "trans", "white ...")` | 어두운 배경의 대시보드 시트 위 흰색 결합선 |
+| **`Standard Color (Transparent)`** | `=SMILES2IMG(A2)` *(하이라이트 시 `=SMILES2IMG(A2, , $B$3)`)* | 투명 배경 + IUPAC 표준 원소 컬러 기본 표 |
+| **`Publication B&W (ACS Monochrome)`** | `=SMILES2IMG(A2, "theme=bw")` | 학술지 투고 요약표, 특허 명세서, 흑백 인쇄 |
+| **`White Background (Color)`** | `=SMILES2IMG(A2, "bg=white")` | 음영·조건부 서식이 칠해진 행 위 구조식 분리 |
+| **`Dark Mode (White Ink)`** | `=SMILES2IMG(A2, "theme=dark")` | 어두운 배경의 대시보드 시트 위 흰색 결합선 + 헤테로원자 |
 
 ## 2. 12열 TSV 행 확장 & 수식 식별자 역추출
 

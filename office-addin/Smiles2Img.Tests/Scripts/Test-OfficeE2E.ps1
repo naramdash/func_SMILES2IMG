@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     True End-to-End (E2E) Automated UI & Functional Verification for func_SMILES2IMG (Word, PowerPoint, Excel)
     - Syncs freshly built dist\x64 binaries to %APPDATA%\Microsoft\AddIns\Smiles2Img
@@ -42,7 +42,7 @@ public static class OfficeE2EWindow {
     public static int LastDetectedHeight = 0;
     public static bool DialogDetected = false;
 
-    public static void StartModalDialogCloser(string expectedTitleSubstring, int timeoutMs = 8000) {
+    public static void StartModalDialogCloser(string expectedTitleSubstring, uint targetPid = 0, int timeoutMs = 8000) {
         LastDetectedTitle = "";
         LastDetectedWidth = 0;
         LastDetectedHeight = 0;
@@ -53,6 +53,18 @@ public static class OfficeE2EWindow {
             while (sw.ElapsedMilliseconds < timeoutMs && !DialogDetected) {
                 EnumWindows((hWnd, lParam) => {
                     if (!IsWindowVisible(hWnd)) return true;
+                    uint winPid = 0;
+                    GetWindowThreadProcessId(hWnd, out winPid);
+                    if (targetPid != 0 && winPid != targetPid) return true;
+                    if (targetPid == 0) {
+                        try {
+                            string procName = System.Diagnostics.Process.GetProcessById((int)winPid).ProcessName;
+                            if (!procName.Equals("WINWORD", StringComparison.OrdinalIgnoreCase) &&
+                                !procName.Equals("POWERPNT", StringComparison.OrdinalIgnoreCase) &&
+                                !procName.Equals("EXCEL", StringComparison.OrdinalIgnoreCase))
+                                return true;
+                        } catch { return true; }
+                    }
                     var sb = new StringBuilder(256);
                     if (GetWindowText(hWnd, sb, sb.Capacity) > 0) {
                         string title = sb.ToString();
@@ -214,13 +226,15 @@ try {
     Write-Host "  [PASS] Word In-Process OnCopySvg copied valid Vector SVG ($($svgClip.Length) chars)" -ForegroundColor Green
 
     # Test 1E: Live Modal UI Popup inside Word (OnCopyMoleculeInfo -> MoleculeInfoDialog & OnAbout -> AboutDialog)
+    [uint32]$wordPid = 0
+    try { [void][OfficeE2EWindow]::GetWindowThreadProcessId([IntPtr]$word.ActiveWindow.Hwnd, [ref]$wordPid) } catch {}
     $doc.InlineShapes.Item(1).Range.Select()
-    [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info")
+    [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info", $wordPid)
     [void]$wordObj.ExecuteRibbonAction("OnCopyMoleculeInfo")
     if (-not [OfficeE2EWindow]::DialogDetected) { throw "Word OnCopyMoleculeInfo modal UI dialog did not appear on screen!" }
     Write-Host "  [PASS] Word Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
-    [OfficeE2EWindow]::StartModalDialogCloser("func_SMILES2IMG")
+    [OfficeE2EWindow]::StartModalDialogCloser("About func_SMILES2IMG", $wordPid)
     [void]$wordObj.ExecuteRibbonAction("OnAbout")
     if (-not [OfficeE2EWindow]::DialogDetected) { throw "Word OnAbout modal UI dialog did not appear on screen!" }
     Write-Host "  [PASS] Word Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
@@ -390,13 +404,15 @@ try {
     Write-Host "  [PASS] PowerPoint In-Process OnCopyAllSummary copied 12-column TSV header + row" -ForegroundColor Green
 
     # Test 2E: Live Modal UI Popup inside PowerPoint (OnCopyMoleculeInfo -> MoleculeInfoDialog & OnAbout -> AboutDialog)
+    [uint32]$pptPid = 0
+    try { [void][OfficeE2EWindow]::GetWindowThreadProcessId([IntPtr]$ppt.HWND, [ref]$pptPid) } catch {}
     $slide.Shapes.Item(2).Select()
-    [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info")
+    [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info", $pptPid)
     [void]$pptObj.ExecuteRibbonAction("OnCopyMoleculeInfo")
     if (-not [OfficeE2EWindow]::DialogDetected) { throw "PowerPoint OnCopyMoleculeInfo modal UI dialog did not appear on screen!" }
     Write-Host "  [PASS] PowerPoint Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
-    [OfficeE2EWindow]::StartModalDialogCloser("func_SMILES2IMG")
+    [OfficeE2EWindow]::StartModalDialogCloser("About func_SMILES2IMG", $pptPid)
     [void]$pptObj.ExecuteRibbonAction("OnAbout")
     if (-not [OfficeE2EWindow]::DialogDetected) { throw "PowerPoint OnAbout modal UI dialog did not appear on screen!" }
     Write-Host "  [PASS] PowerPoint Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
@@ -589,9 +605,9 @@ try {
     }
     Write-Host "  [PASS] Excel Live Worksheet UDFs (Core + Strict SMILES/InChI Isolation + Complexity + SMARTS Match) verified" -ForegroundColor Green
 
-    # Test 3C: Lossless Selection-Scoped BatchStyleBwCommand in Excel (preserves hl: and rot90)
+    # Test 3C: Lossless Selection-Scoped BatchStyleBwCommand in Excel (preserves rot=90 and 3rd arg [highlight])
     Invoke-ComRetry { $ws.Range("A2").Value2 = "CCO" }
-    Invoke-ComRetry { $ws.Range("B1").Formula = "=SMILES2IMG.FLOAT(A1, ""white"", ""hl:c1ccccc1"", ""rot90"")" }
+    Invoke-ComRetry { $ws.Range("B1").Formula = "=SMILES2IMG.FLOAT(A1, ""bg=white rot=90"", ""c1ccccc1"")" }
     Start-Sleep -Milliseconds 300
     Invoke-ComRetry { $ws.Range("B2").Formula = "=SMILES2IMG.FLOAT(A2)" }
     Start-Sleep -Milliseconds 500
@@ -601,10 +617,10 @@ try {
     Start-Sleep -Milliseconds 500
     $fB1 = [string](Invoke-ComRetry { $ws.Range("B1").Formula })
     $fB2 = [string](Invoke-ComRetry { $ws.Range("B2").Formula })
-    if (-not $fB1.Contains('"bw hl:c1ccccc1"') -or -not $fB1.Contains('"rot90"')) {
-        throw "Excel BatchStyleBwCommand did not preserve structural highlight / rot90 on B1! Got: $fB1"
+    if (-not $fB1.Contains('"theme=bw rot=90"') -or -not $fB1.Contains('"c1ccccc1"')) {
+        throw "Excel BatchStyleBwCommand did not preserve rot=90 / 3rd arg highlight on B1! Got: $fB1"
     }
-    if ($fB2.Contains('"bw"')) { throw "Excel BatchStyleBwCommand modified unselected cell B2! Got: $fB2" }
+    if ($fB2.Contains('theme=bw')) { throw "Excel BatchStyleBwCommand modified unselected cell B2! Got: $fB2" }
     Write-Host "  [PASS] Excel Lossless BatchStyleBwCommand (B1 -> '$fB1', unselected B2 -> '$fB2')" -ForegroundColor Green
 
     # Test 3D: CopySelectedAllSummaryCommand, CopySelectedMoleculeSvgCommand & Live Modal MoleculeInfoDialog Popup
@@ -627,7 +643,7 @@ try {
     }
     Write-Host "  [PASS] Excel CopySelectedMoleculeSvgCommand copied valid Vector SVG ($($excelSvg.Length) chars)" -ForegroundColor Green
 
-    [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info")
+    [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info", [uint32]$ownedExcelId)
     Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeInfoCommand") }
     if (-not [OfficeE2EWindow]::DialogDetected) { throw "Excel CopySelectedMoleculeInfoCommand modal UI dialog did not appear on screen!" }
     Write-Host "  [PASS] Excel Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green

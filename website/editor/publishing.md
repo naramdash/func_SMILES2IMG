@@ -18,12 +18,12 @@ When submitting a paper to a print journal or switching a presentation to a dark
 | `Batch Style` Preset | Background & Bond Style | Best For | Equivalent Excel Formula |
 | :--- | :--- | :--- | :--- |
 | **🎨 `Standard Color (Transparent)`** | Transparent BG + CPK heteroatom colors | Everyday reports & light slides | `=SMILES2IMG(A2)` |
-| **✒️ `Publication B&W (ACS Monochrome)`** | Transparent BG + pure black line art | Journal submissions (ACS style) & print | `=SMILES2IMG(A2, "", "bw")` |
-| **⬜ `White Background (Color)`** | Opaque white rectangle + CPK colors | Shaded table rows or colored backgrounds | `=SMILES2IMG(A2, "white")` |
-| **⬛ `Dark Mode (White Ink)`** | Transparent BG + crisp white ink | Dark-themed conference slide decks | `=SMILES2IMG(A2, "trans", "white")` |
+| **✒️ `Publication B&W (ACS Monochrome)`** | Transparent BG + pure black line art | Journal submissions (ACS style) & print | `=SMILES2IMG(A2, "theme=bw")` |
+| **⬜ `White Background (Color)`** | Opaque white rectangle + CPK colors | Shaded table rows or colored backgrounds | `=SMILES2IMG(A2, "bg=white")` |
+| **⬛ `Dark Mode (White Ink)`** | Transparent BG + crisp white ink + heteroatoms | Dark-themed conference slide decks | `=SMILES2IMG(A2, "theme=dark")` |
 
 ### How Scope Works in Each App
-* **📗 Excel:** Converts all chemical formulas in your highlighted cell range—or across the **entire active worksheet** if only a single cell is selected (losslessly preserving `hl:`, `align:`, `thin`/`bold`/`hd`/`compact`, `num`, `stereo`, rotations, and dynamic cell expressions).
+* **📗 Excel:** Converts all chemical formulas in your highlighted cell range—or across the **entire active worksheet** if only a single cell is selected (losslessly preserving `label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=`, dynamic expressions, and the 3rd `[highlight]` argument).
 * **📘 Word:** Converts structures within your highlighted text/table selection—or across the **entire Word document** if nothing is highlighted.
 * **📙 PowerPoint:** Converts your selected slide shapes—or every chemical structure across the **entire presentation** if no shape is selected.
 

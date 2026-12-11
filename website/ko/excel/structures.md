@@ -13,14 +13,14 @@
 
 <FeatureMedia id="excel-formula-table" />
 
-## 1. SMILES · InChI 공통 4인수 문법
+## 1. SMILES · InChI 공통 3인수 문법
 
-두 수식 모두 동일한 **4개 인수 규격 `(입력, [배경색], [스타일], [변형])`** 을 사용하며 오프라인으로 동작합니다:
+두 수식 모두 동일한 **3개 인수 규격 `(입력, [style], [highlight])`** 을 사용하며 오프라인으로 동작합니다:
 
 | 입력 데이터 | Microsoft 365 / Excel 2024+ | Excel 2016~2021용 | 특징 |
 | :--- | :--- | :--- | :--- |
-| **SMILES / 반응식 (`>>`)** | `=SMILES2IMG(B2, [배경색], [스타일], [변형])` | `=SMILES2IMG.FLOAT(...)` | 단일 분자 및 단일 화살표 반응식 SMILES(`>>`, `>시약>`) 전용 (InChI·KET·CDXML 입력 시 `#VALUE!`) |
-| **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [배경색], [스타일], [변형])` | `=INCHI2IMG.FLOAT(...)` | PubChem·ChEMBL·NIST 표준 InChI 전용 직접 렌더링 |
+| **SMILES / 반응식 (`>>`)** | `=SMILES2IMG(B2, [style], [highlight])` | `=SMILES2IMG.FLOAT(...)` | 단일 분자 및 단일 화살표 반응식 SMILES(`>>`, `>시약>`) 전용 (InChI·KET·CDXML 입력 시 `#VALUE!`) |
+| **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [style], [highlight])` | `=INCHI2IMG.FLOAT(...)` | PubChem·ChEMBL·NIST 표준 InChI 전용 직접 렌더링 |
 
 ## 2. 수백 행 구조식 표 만들기
 
@@ -41,5 +41,5 @@
 
 - [**시약명 · 용매 · CAS**](/ko/excel/name-cas) — `=NAME2IMG` 로 영문 이름, `THF`/`DMSO`, `"50-78-2"` 그리기 (내장 오프라인 사전 + PubChem 30일 로컬 캐시)
 - [**반응식 SMILES**](/ko/excel/reactions) — `=SMILES2IMG` 로 `>>` · `>시약>` 단일 화살표 유기 반응식 렌더링
-- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — `[배경색]`, `[스타일]` (`"bw"`, `"hl:..."`, `"num stereo"`), `[변형]` 옵션 활용
+- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — `key=value` `[style]` (`"theme=bw"`, `"label=num,stereo"`, `"rot=90"`) 및 3번째 `[highlight]` SMARTS 활용
 - [**구버전 Excel (.FLOAT)**](/ko/excel/legacy-float) — Excel 2016~2021용 셀 고정 도형 수식 안내

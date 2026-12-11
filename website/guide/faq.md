@@ -7,9 +7,9 @@ Answers to common workflow questions about styling, vector SVG copy, property ta
 ### Q. How do I switch to ACS Black & White, Dark Mode, or a custom bond color?
 * **Whole-Document Restyle:** In Excel, Word, or PowerPoint, click **`[SMILES]` ➔ `[Batch Style]`** on the ribbon to convert structures in your selection or document to **Publication B&W (ACS style)**, **Dark Mode (White Ink)**, **Standard Color**, or **White Background**.
 * **Per-Formula Styling in Excel (Including Custom Ink Color):**
-  - Black & White line art: `=SMILES2IMG(A2, "", "bw")`
-  - Dark Mode (White Ink + Transparent BG): `=SMILES2IMG(A2, "trans", "white")`
-  - Custom bond/atom ink color: `=SMILES2IMG(A2, "", "ink=#1e40af")`
+  - Black & White line art: `=SMILES2IMG(A2, "theme=bw")`
+  - Dark Mode (White Ink + Transparent BG): `=SMILES2IMG(A2, "theme=dark")`
+  - Custom bond/atom ink color: `=SMILES2IMG(A2, "ink=#1E40AF")`
 
 ### Q. Can I copy lossless vector graphics (`.svg`) or ChemDraw CDXML?
 Yes! Select any molecule cell or picture and click **`[SMILES]` ➔ `[Copy SVG ∨]`** on the ribbon (primary click copies lossless vector SVG for Adobe Illustrator or Inkscape without pixelation; click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`**; also available under right-click ➔ **`Chemical Structure`**).

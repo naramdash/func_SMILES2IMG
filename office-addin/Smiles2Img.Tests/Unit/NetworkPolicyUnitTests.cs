@@ -487,7 +487,7 @@ internal static class NetworkPolicyUnitTests
         string[] shouldMatch =
         [
             "=NAME2IMG(A2)",
-            "=NAME2IMG(\"Aspirin\", \"white\")",
+            "=NAME2IMG(\"Aspirin\", \"bg=white\")",
             "=NAME2IMG.FLOAT(A2)",
             "=@_xll.NAME2IMG.FLOAT(A2)",
             "=NAME2SMILES(B5)",

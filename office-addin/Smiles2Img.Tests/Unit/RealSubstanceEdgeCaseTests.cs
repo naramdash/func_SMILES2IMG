@@ -351,15 +351,15 @@ internal static class RealSubstanceEdgeCaseTests
 
         // KET highlight dearomatization + chiral rotation regression checks
         var ibuKet = MoleculeRenderer.TryConvertToKet("CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O")!;
-        var hlKetOpt = RenderOptions.Parse("white", "hl:c1ccccc1 num stereo", null);
+        var hlKetOpt = RenderOptions.Parse("bg=white label=num,stereo", "c1ccccc1");
         AssertValidPng(MoleculeRenderer.RenderKet(ibuKet, hlKetOpt), "Highlighted chiral KET PNG");
         AssertValidSvg(MoleculeRenderer.RenderSvg("KET:" + ibuKet, hlKetOpt), "Highlighted chiral KET SVG");
 
-        foreach (var rot in new[] { "rot90", "rot180", "rot270" })
+        foreach (var rotDeg in new[] { "90", "180", "270" })
         {
-            var rotOpt = RenderOptions.Parse("trans", "stereo", rot);
-            AssertValidPng(MoleculeRenderer.Render("CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O", rotOpt), $"Chiral SMILES {rot}");
-            AssertValidPng(MoleculeRenderer.RenderKet(ibuKet, rotOpt), $"Chiral KET {rot}");
+            var rotOpt = RenderOptions.Parse($"label=stereo rot={rotDeg}");
+            AssertValidPng(MoleculeRenderer.Render("CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O", rotOpt), $"Chiral SMILES rot={rotDeg}");
+            AssertValidPng(MoleculeRenderer.RenderKet(ibuKet, rotOpt), $"Chiral KET rot={rotDeg}");
         }
 
         PassSuite("Unit: Stereochemistry, Permutation Invariance & SMILES/InChI/KET Round-Trip Parity");
@@ -394,20 +394,20 @@ internal static class RealSubstanceEdgeCaseTests
             Check(MoleculeRenderer.IsSubstructureMatch(ket, tc.Smarts) == tc.Expected, $"{tc.Name} (Core KET SMARTS)");
         }
 
-        // 2. Complex SMARTS highlight token parsing + live PNG rendering
-        string[][] hlRenderCases =
+        // 2. Complex SMARTS highlight arg parsing + live PNG rendering
+        (string Style, string Highlight, string Target)[] hlRenderCases =
         [
-            [@"hl:F/C=C/F", "F/C=C/F"],
-            [@"bw+hl:F/C=C/F", "F/C=C/F"],
-            ["hl:[CX3;R0](=O)[OX2H1] bw", "CC(=O)Oc1ccccc1C(=O)O"],
-            ["hl:[$([NX3](=O)=O)] num stereo", "O=[N+]([O-])OCC(CO[N+](=O)[O-])O[N+](=O)[O-]"],
-            ["hl:O=[N+]([O-]) white", "O=[N+]([O-])c1ccccc1"]
+            ("bg=#1E293B theme=dark", @"F/C=C/F", "F/C=C/F"),
+            ("bg=#1E293B theme=bw ink=white", @"F/C=C/F", "F/C=C/F"),
+            ("bg=#1E293B theme=bw ink=white", "[CX3;R0](=O)[OX2H1]", "CC(=O)Oc1ccccc1C(=O)O"),
+            ("bg=#1E293B theme=dark label=num,stereo", "[$([NX3](=O)=O)]", "O=[N+]([O-])OCC(CO[N+](=O)[O-])O[N+](=O)[O-]"),
+            ("bg=#1E293B theme=dark", "O=[N+]([O-])", "O=[N+]([O-])c1ccccc1")
         ];
-        foreach (var pair in hlRenderCases)
+        foreach (var tc in hlRenderCases)
         {
-            var opt = RenderOptions.Parse("#1E293B", pair[0], null);
-            Check(!string.IsNullOrWhiteSpace(opt.HighlightQuery), $"Complex hl parsed: {pair[0]}");
-            AssertValidPng(MoleculeRenderer.Render(pair[1], opt), $"Complex hl PNG ({pair[0]})");
+            var opt = RenderOptions.Parse(tc.Style, tc.Highlight);
+            Check(!string.IsNullOrWhiteSpace(opt.HighlightQuery), $"Complex hl parsed: {tc.Highlight}");
+            AssertValidPng(MoleculeRenderer.Render(tc.Target, opt), $"Complex hl PNG ({tc.Highlight})");
         }
 
         // 3. Adversarial / malformed / oversized / format-mismatch / query / reaction guardrails
@@ -437,7 +437,7 @@ internal static class RealSubstanceEdgeCaseTests
         // Reactions & query R-groups
         const string rxn = "O=C(O)c1ccccc1O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O";
         AssertValidPng(MoleculeRenderer.Render(rxn, RenderOptions.Default), "Reaction SMILES Render PNG");
-        AssertValidPng(MoleculeRenderer.Render("CC(=O)O.OCC>[H+]>CC(=O)OCC.O", RenderOptions.Parse("white", "bw hl:CC(=O)", null)),
+        AssertValidPng(MoleculeRenderer.Render("CC(=O)O.OCC>[H+]>CC(=O)OCC.O", RenderOptions.Parse("bg=white theme=bw", "CC(=O)")),
             "Reaction SMILES with reagent & highlight PNG");
         AssertValidSvg(MoleculeRenderer.RenderSvg(rxn, RenderOptions.Default), "Reaction SMILES Render SVG");
         foreach (var badRxn in new[] { ">>", "CCO>", "C(C)(C)(C)(C)C>>CCO", "c1ccccc>>CCO" })
@@ -535,46 +535,50 @@ internal static class RealSubstanceEdgeCaseTests
 
     private static void RunFormulaRewriterAndTpsaOptionMatrixTests()
     {
-        // 1. Batch Style ExcelFormulaRewriter stress matrix
-        (string Input, string Bg, string Style, FormulaRewriteStatus ExpectedStatus, string[] MustContain, string[] MustNotContain)[] matrix =
+        // 1. Batch Style ExcelFormulaRewriter stress matrix (v2 3-arg key=value + default-omitted Standard Color)
+        (string Input, string Style, FormulaRewriteStatus ExpectedStatus, string[] MustContain, string[] MustNotContain)[] matrix =
         [
-            ("=SMILES2IMG('Lab''s Sheet'!A2, , \"bw num stereo\", \"rot90\")", "trans", "white",
+            ("=SMILES2IMG('Lab''s Sheet'!A2, \"theme=bw label=num,stereo rot=90\")", "theme=dark",
                 FormulaRewriteStatus.Updated,
-                ["'Lab''s Sheet'!A2", "\"white num stereo\"", "\"rot90\""],
-                ["bw"]),
-            ("=SMILES2IMG(SUBSTITUTE($B$2,\"[R]\",A2),\"white\",\"hl:[CX3](=O)[OX2H1] bw\",\"rot270\")", "trans", "color",
+                ["'Lab''s Sheet'!A2", "\"theme=dark label=num,stereo rot=90\""],
+                ["theme=bw"]),
+            ("=SMILES2IMG(SUBSTITUTE($B$2,\"[R]\",A2), \"bg=white theme=bw rot=270\", \"[CX3](=O)[OX2H1]\")", "",
                 FormulaRewriteStatus.Updated,
-                ["SUBSTITUTE($B$2,\"[R]\",A2)", "\"color hl:[CX3](=O)[OX2H1]\"", "\"rot270\""],
-                ["\"white\""]),
-            ("=@_xll.INCHI2IMG(B5, \"#0F172A\", \"ink=#1E40AF num h all-c\")", "white", "bw",
+                ["SUBSTITUTE($B$2,\"[R]\",A2)", "\"rot=270\"", "\"[CX3](=O)[OX2H1]\""],
+                ["bg=white", "theme=bw"]),
+            ("=@_xll.INCHI2IMG(B5, \"bg=#0F172A ink=#1E40AF label=num,h,all-c\")", "theme=bw",
                 FormulaRewriteStatus.Updated,
-                ["=@_xll.INCHI2IMG(B5,", "\"white\"", "\"bw num h all-c\""],
-                ["#1E40AF"]),
-            ("=smiles2img.float(D4, \"bw\")", "trans", "white",
+                ["=@_xll.INCHI2IMG(B5,", "\"theme=bw label=num,h,all-c\""],
+                ["#1E40AF", "#0F172A"]),
+            ("=smiles2img.float(D4, \"theme=bw\")", "theme=dark",
                 FormulaRewriteStatus.Updated,
-                ["=smiles2img.float(D4, \"trans\", \"white\")"],
-                ["bw"]),
-            ("=INCHI2IMG(C6, , \"hl:\"&$B$3, \"rot180\")", "#0F172A", "white",
+                ["=smiles2img.float(D4, \"theme=dark\")"],
+                ["theme=bw"]),
+            ("=INCHI2IMG(C6, \"rot=180\", $B$3)", "bg=white",
                 FormulaRewriteStatus.Updated,
-                ["=INCHI2IMG(C6, \"#0F172A\", \"white \" & (\"hl:\"&$B$3), \"rot180\")"],
+                ["=INCHI2IMG(C6, \"bg=white rot=180\", $B$3)"],
                 []),
-            ("=IF(A2=\"\",\"\",SMILES2IMG(A2))", "trans", "bw",
+            ("=SMILES2IMG(A2, \"theme=bw\", $B$3)", "",
+                FormulaRewriteStatus.Updated,
+                ["=SMILES2IMG(A2, , $B$3)"],
+                ["theme=bw"]),
+            ("=IF(A2=\"\",\"\",SMILES2IMG(A2))", "theme=bw",
                 FormulaRewriteStatus.SkippedComposite,
                 ["=IF(A2=\"\",\"\",SMILES2IMG(A2))"],
                 []),
-            ("=LET(x,A2,SMILES2IMG(x))", "trans", "bw",
+            ("=LET(x,A2,SMILES2IMG(x))", "theme=bw",
                 FormulaRewriteStatus.SkippedComposite,
                 ["=LET(x,A2,SMILES2IMG(x))"],
                 []),
-            ("=SMILES2IMG(A2)&\"\"", "trans", "bw",
+            ("=SMILES2IMG(A2)&\"\"", "theme=bw",
                 FormulaRewriteStatus.SkippedComposite,
                 [],
                 []),
-            ("=\"SMILES2IMG(A2)\"", "trans", "bw",
+            ("=\"SMILES2IMG(A2)\"", "theme=bw",
                 FormulaRewriteStatus.NotApplicable,
                 ["=\"SMILES2IMG(A2)\""],
                 []),
-            ("=SUM(A1:A10)", "trans", "bw",
+            ("=SUM(A1:A10)", "theme=bw",
                 FormulaRewriteStatus.NotApplicable,
                 ["=SUM(A1:A10)"],
                 [])
@@ -582,7 +586,7 @@ internal static class RealSubstanceEdgeCaseTests
 
         foreach (var tc in matrix)
         {
-            var status = ExcelFormulaRewriter.TryRewriteImageStyle(tc.Input, tc.Bg, tc.Style, out var rewritten);
+            var status = ExcelFormulaRewriter.TryRewriteImageStyle(tc.Input, tc.Style, out var rewritten);
             Check(status == tc.ExpectedStatus, $"Rewriter status for '{tc.Input}': expected {tc.ExpectedStatus}, got {status}");
             foreach (var sub in tc.MustContain)
                 Check(rewritten.Contains(sub), $"Rewriter '{tc.Input}' output '{rewritten}' contains '{sub}'");
@@ -590,21 +594,26 @@ internal static class RealSubstanceEdgeCaseTests
                 Check(!rewritten.Contains(bad), $"Rewriter '{tc.Input}' output '{rewritten}' omits '{bad}'");
         }
 
-        // Multi-cycle idempotency on dynamic hl: expression (no nested "bw " & ("white " & ...) accumulation)
-        var dyn = "=SMILES2IMG(A2, , \"hl:\" & $B$3, \"rot90\")";
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "trans", "bw", out dyn) == FormulaRewriteStatus.Updated, "Cycle 1 ok");
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "white", "color", out dyn) == FormulaRewriteStatus.Updated, "Cycle 2 ok");
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "trans", "white", out dyn) == FormulaRewriteStatus.Updated, "Cycle 3 ok");
-        Check(dyn == "=SMILES2IMG(A2, \"trans\", \"white \" & (\"hl:\" & $B$3), \"rot90\")", $"Multi-cycle idempotent output, got: {dyn}");
+        // Multi-cycle idempotency on dynamic style expression + highlight arg (no nested "theme=bw " & ("theme=dark " & ...) accumulation)
+        var dyn = "=SMILES2IMG(A2, $D$1, $B$3)";
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "theme=bw", out dyn) == FormulaRewriteStatus.Updated, "Cycle 1 ok");
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "bg=white", out dyn) == FormulaRewriteStatus.Updated, "Cycle 2 ok");
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "theme=dark", out dyn) == FormulaRewriteStatus.Updated, "Cycle 3 ok");
+        Check(dyn == "=SMILES2IMG(A2, \"theme=dark \" & ($D$1), $B$3)", $"Multi-cycle idempotent output, got: {dyn}");
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "", out dyn) == FormulaRewriteStatus.Updated, "Cycle 4 default ok");
+        Check(dyn == "=SMILES2IMG(A2, $D$1, $B$3)", $"Standard Color unwraps dynamic prefix cleanly, got: {dyn}");
 
-        // 2. RenderOptions background, ink, delimiters & silent legacy flip ignore
-        var optBg = RenderOptions.Parse("bg=FFFF00", "line=#1e40af;num|stereo,h+all-c+hl:[N+](=O)[O-]", "ROT270");
+        // 2. RenderOptions v2 key=value parsing (bg=, ink=, label=, rot=, highlight arg)
+        var optBg = RenderOptions.Parse("bg=#FFFF00 ink=#1e40af label=num,stereo,h,all-c rot=270", "[N+](=O)[O-]");
         Check(optBg.Background == "#ffff00" && optBg.BaseColor == "#1e40af" && optBg.AtomNumbers && optBg.StereoLabels &&
               optBg.UnfoldHydrogens && optBg.AllCarbons && optBg.Transform == "rot270" && optBg.HighlightQuery == "[N+](=O)[O-]",
-            "RenderOptions parses all background, ink, delimiter, and bracketed SMARTS variants");
+            "RenderOptions parses all v2 key=value style & bracketed SMARTS highlight variants");
 
-        foreach (var transparentAlias in new[] { "", "trans", "transparent", "none", "clear", "nobg" })
-            Check(RenderOptions.Parse(transparentAlias, null, null).Background == "transparent", $"Transparent alias '{transparentAlias}'");
+        foreach (var transparentStyle in new[] { "", "   ", "bg=trans", "bg=TRANS" })
+            Check(RenderOptions.Parse(transparentStyle).Background == "transparent", $"Transparent style '{transparentStyle}'");
+
+        foreach (var rejectedAlias in new[] { "bg=transparent", "bg=none", "bg=clear", "bg=nobg", "bg=FFFF00" })
+            Check(!RenderOptions.TryParse(rejectedAlias, null, out _, out _), $"Strict v2 rejects non-canonical bg value '{rejectedAlias}'");
 
         // 3. Functions.SmilesTpsa strict BOOL include_sp parameter matrix on Thiophene (0.0 vs 28.24)
         foreach (var spTrue in new object[] { true, 1.0, 1 })

@@ -7,7 +7,7 @@
   :columns='["반응식 SMILES", "수식"]'
   :rows='[
     { input: "O=C(O)c1ccccc1O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O", formula: "=SMILES2IMG(A2)", desc: "아스피린 아세틸화 반응식(>>) 표준 컬러 렌더링", out: "컬러 반응식" },
-    { input: "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", formula: "=SMILES2IMG(A3, \"\", \"bw\")", desc: "화살표 위 촉매 포함 ACS 흑백 반응식 렌더링", out: "흑백 반응식" }
+    { input: "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", formula: "=SMILES2IMG(A3, \"theme=bw\")", desc: "화살표 위 촉매 포함 ACS 흑백 반응식 렌더링", out: "흑백 반응식" }
   ]'
 />
 
@@ -26,17 +26,17 @@ Excel 셀 수식은 **SMILES로 변환 가능한 구조**(단일 분자 및 단�
 **촉매/온도 텍스트 주석이나 다단계 반응 도식·자유 2D 레이아웃**이 필요할 때는 내부 메타데이터(`CustomXMLParts` / `Shape.Tags`)에 KET 캔버스를 무손실 저장하는 [**Word**](/ko/word/structures) 또는 [**PowerPoint**](/ko/powerpoint/slides-structures)에서 작성하세요.
 :::
 
-## 2. 반응식에도 공용 스타일(`[bg]`, `[style]`) 바로 적용
+## 2. 반응식에도 공용 `[style]` · `[highlight]` 바로 적용
 
-`=SMILES2IMG` 와 `=SMILES2IMG.FLOAT` 의 모든 스타일 옵션은 반응물·화살표·시약·생성물 전체에 일괄 적용됩니다:
+`=SMILES2IMG` 와 `=SMILES2IMG.FLOAT` 의 모든 `key=value` 스타일 옵션과 3번째 `[highlight]` 인수는 반응물·화살표·시약·생성물 전체에 일괄 적용됩니다:
 
 | 활용 상황 | 엑셀 수식 | 결과 |
 | :--- | :--- | :--- |
 | **표준 컬러 (투명 배경)** | `=SMILES2IMG(A2)` | 원소별 색상 (`O` 빨강, `N` 파랑) + 투명 배경 기본 렌더링 |
-| **논문 투고용 ACS 흑백** | `=SMILES2IMG(A2, "", "bw")` *(단축형 `=SMILES2IMG(A2, "bw")`)* | 학술지 투고 및 특허 명세서용 순수 흑백 반응식 |
-| **부분구조 하이라이트** | `=SMILES2IMG(A2, "", "hl:c1ccccc1")` | 반응물과 생성물 양쪽의 일치 골격을 동시 강조 |
-| **다크 슬라이드 / 대시보드용 흰색** | `=SMILES2IMG(A2, "#0F172A", "white")` | 어두운 배경 위 선명한 흰색 화살표·결합선 |
-| **구버전 Excel (2016~2021)** | `=SMILES2IMG.FLOAT(A2, "", "bw")` | 셀 크기 연동 부동 반응식 그림 (`xlMoveAndSize`) |
+| **논문 투고용 ACS 흑백** | `=SMILES2IMG(A2, "theme=bw")` | 학술지 투고 및 특허 명세서용 순수 흑백 반응식 |
+| **부분구조 하이라이트** | `=SMILES2IMG(A2, , "c1ccccc1")` | 반응물과 생성물 양쪽의 일치 골격을 동시 강조 |
+| **다크 슬라이드 / 대시보드용 흰색** | `=SMILES2IMG(A2, "theme=dark bg=#0F172A")` | 어두운 배경 위 선명한 흰색 화살표·결합선 + 헤테로원자 |
+| **구버전 Excel (2016~2021)** | `=SMILES2IMG.FLOAT(A2, "theme=bw")` | 셀 크기 연동 부동 반응식 그림 (`xlMoveAndSize`) |
 
 ## 3. SVG · ChemDraw (CDXML) · Ketcher (KET) 내보내기
 
@@ -48,6 +48,6 @@ Excel 셀 수식은 **SMILES로 변환 가능한 구조**(단일 분자 및 단�
 
 ## 관련 가이드
 
-- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — 6개 이미지 함수 공용 `[bg]`, `[style]`, `[transform]` 키워드 전체 정리
+- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — 6개 이미지 함수 공용 9종 `[style]` 키 및 `[highlight]` 전체 정리
 - [**SMILES · InChI**](/ko/excel/structures) — 대량 SMILES/InChI 구조식 표 및 엄격 표기법 분리 안내
 - [**Ketcher 2D 편집기 상세 매뉴얼**](/ko/editor/) — 반응 화살표, 원자 매핑, 입체 중심 그리기 단축키 안내

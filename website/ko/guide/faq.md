@@ -7,9 +7,9 @@
 ### Q. 논문 투고용 흑백(ACS 스타일), 다크 모드, 또는 원하는 선 색상으로 바꿀 수 있나요?
 * **문서 전체 일괄 변환:** Excel, Word, PowerPoint 상단 리본에서 **`[SMILES]` ➔ `[Batch Style]`** 메뉴를 클릭하면 선택한 영역이나 문서 전체의 구조식을 **논문용 흑백**(`Publication B&W`), **다크 모드**(`Dark Mode`), **표준 컬러**(`Standard Color`), **흰색 배경**(`White Background`)으로 통일합니다.
 * **엑셀 수식에서 개별 지정 (커스텀 선 색상 포함):**
-  - 흑백 선화: `=SMILES2IMG(A2, "", "bw")`
-  - 다크 모드 (투명 배경 + 흰색 선): `=SMILES2IMG(A2, "trans", "white")`
-  - 원하는 브랜드/테마 선 색상 지정: `=SMILES2IMG(A2, "", "ink=#1e40af")`
+  - 흑백 선화: `=SMILES2IMG(A2, "theme=bw")`
+  - 다크 모드 (투명 배경 + 흰색 선): `=SMILES2IMG(A2, "theme=dark")`
+  - 원하는 브랜드/테마 선 색상 지정: `=SMILES2IMG(A2, "ink=#1E40AF")`
 
 ### Q. Adobe Illustrator/Inkscape용 벡터(`.svg`)나 ChemDraw용 CDXML로 복사할 수 있나요?
 네! 분자 셀이나 그림을 선택하고 상단 리본 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭하면 깨지지 않는 벡터 SVG로 복사되며, 아래 **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`** 도 선택할 수 있습니다(우클릭 ➔ **`Chemical Structure`** 메뉴에서도 동일 지원).

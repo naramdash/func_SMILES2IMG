@@ -255,8 +255,8 @@ internal static class CheminformaticsUnitTests
         Check(Equals(Functions.SmilesMatch("CCOC(=O)C", "C(=O)[OH]"), false), "SMILES.MATCH distinguishes ester from carboxylic acid SMARTS");
         Check(Equals(Functions.SmilesMatch("C1=CC=CC=C1", "c1ccccc1"), true), "SMILES.MATCH normalizes Kekule target to match aromatic SMARTS");
 
-        var hlOpts = Functions.ParseOptions(null, "hl:c1ccccc1,num", null);
-        Check(hlOpts.HighlightQuery == "c1ccccc1" && hlOpts.AtomNumbers == true, "ParseOptions extracts hl:c1ccccc1 and num");
+        var hlOpts = Functions.ParseOptions("label=num", "c1ccccc1");
+        Check(hlOpts.HighlightQuery == "c1ccccc1" && hlOpts.AtomNumbers == true, "ParseOptions extracts label=num and highlight c1ccccc1");
         var hlPng = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", hlOpts);
         Check(hlPng != null && hlPng.Length > 200, "Substructure highlighted PNG rendered");
 

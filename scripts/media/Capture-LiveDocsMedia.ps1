@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Captures genuine live-driven screenshots (.png), usage videos (.webm + .mp4),
     bilingual WebVTT captions (.en.vtt / .ko.vtt), and hero GIF directly from running
@@ -732,11 +732,11 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         for ($col = 3; $col -le 6; $col++) { $wsStyle.Columns.Item($col).ColumnWidth = 15 }
         $styleMols = @($aspirinSmiles, $caffeineSmiles, $ibuprofenSmiles, $nicotineSmiles)
         $styleDefs = @(
-            @{ Label = 'Standard Color'; Bg = ''; Style = '' },
-            @{ Label = 'ACS Publication B&W'; Bg = ''; Style = 'bw' },
-            @{ Label = 'Highlight Benzene'; Bg = ''; Style = 'hl:c1ccccc1' },
-            @{ Label = 'Dark Mode (White Ink)'; Bg = '#1E293B'; Style = 'white' },
-            @{ Label = 'NMR Atom # & Stereo'; Bg = ''; Style = 'num stereo' }
+            @{ Label = 'Standard Color';        Style = '';                       Hl = '';         Dark = $false; Display = '=SMILES2IMG(smiles)' },
+            @{ Label = 'ACS Publication B&W';   Style = 'theme=bw';               Hl = '';         Dark = $false; Display = '=SMILES2IMG(smiles, "theme=bw")' },
+            @{ Label = 'Highlight Benzene';     Style = '';                       Hl = 'c1ccccc1'; Dark = $false; Display = '=SMILES2IMG(smiles, , "c1ccccc1")' },
+            @{ Label = 'Dark Mode (White Ink)'; Style = 'theme=dark bg=#1E293B';  Hl = '';         Dark = $true;  Display = '=SMILES2IMG(smiles, "theme=dark bg=#1E293B")' },
+            @{ Label = 'NMR Atom # & Stereo';   Style = 'label=num,stereo';       Hl = '';         Dark = $false; Display = '=SMILES2IMG(smiles, "label=num,stereo")' }
         )
         for ($rIdx = 0; $rIdx -lt $styleDefs.Count; $rIdx++) {
             $rowNum = $rIdx + 2
@@ -744,13 +744,13 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
             $wsStyle.Rows.Item($rowNum).RowHeight = 44
             $wsStyle.Cells.Item($rowNum, 1).Value2 = $sd.Label
             $wsStyle.Cells.Item($rowNum, 2).NumberFormat = '@'
-            $wsStyle.Cells.Item($rowNum, 2).Value2 = "=SMILES2IMG(smiles, `"$($sd.Bg)`", `"$($sd.Style)`")"
+            $wsStyle.Cells.Item($rowNum, 2).Value2 = $sd.Display
         }
         $c = Start-FeatureClip -Id 'excel-style-matrix' -HostApp 'excel' -MainHwnd $xHwnd -OfficePid $xPid `
             -TitleEn 'Recipe: ACS B&W, Highlighting, Dark Mode & Atom Numbering' `
             -TitleKo '레시피: 논문 흑백(ACS), 작용기 강조, 다크 모드, 원자 번호 스타일' `
-            -CaptionEn 'Customize background [bg] and [style] tokens per cell.' `
-            -CaptionKo '2번째 [배경색]과 3번째 [스타일] 인수로 셀별 스타일을 지정합니다.'
+            -CaptionEn 'Customize key=value [style] options and SMARTS [highlight] per cell.' `
+            -CaptionKo '2번째 [style](key=value)과 3번째 [highlight](SMARTS) 인수로 셀별 스타일을 지정합니다.'
         Select-ExcelCell $excel $wsStyle 'C2' 300
         $c.Snap(4, (Scale-RefX $xHwnd 650), (Scale-RefY $xHwnd 500))
         $c.AddCue(1.8, 'Compare Standard Color, ACS B&W, Benzene Highlight, Dark Mode, and Atom #.', '표준 컬러, ACS 흑백, 벤젠 강조, 다크 모드, 원자 번호 5종 스타일을 렌더링합니다.')
@@ -759,9 +759,16 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
             $sd = $styleDefs[$rIdx]
             for ($mIdx = 0; $mIdx -lt $styleMols.Count; $mIdx++) {
                 $colNum = $mIdx + 3
-                $wsStyle.Cells.Item($rowNum, $colNum).Formula2 = "=SMILES2IMG(`"$($styleMols[$mIdx])`", `"$($sd.Bg)`", `"$($sd.Style)`")"
+                $sm = $styleMols[$mIdx]
+                if ($sd.Hl) {
+                    $wsStyle.Cells.Item($rowNum, $colNum).Formula2 = if ($sd.Style) { "=SMILES2IMG(`"$sm`", `"$($sd.Style)`", `"$($sd.Hl)`")" } else { "=SMILES2IMG(`"$sm`", , `"$($sd.Hl)`")" }
+                } elseif ($sd.Style) {
+                    $wsStyle.Cells.Item($rowNum, $colNum).Formula2 = "=SMILES2IMG(`"$sm`", `"$($sd.Style)`")"
+                } else {
+                    $wsStyle.Cells.Item($rowNum, $colNum).Formula2 = "=SMILES2IMG(`"$sm`")"
+                }
             }
-            if ($sd.Bg -eq '#1E293B') {
+            if ($sd.Dark) {
                 $wsStyle.Range("C${rowNum}:F${rowNum}").Interior.Color = 0x3B291E # Dark slate BGR
             }
             Start-Sleep -Milliseconds 650
@@ -950,13 +957,13 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $c = Start-FeatureClip -Id 'excel-sar-screening' -HostApp 'excel' -MainHwnd $xHwnd -OfficePid $xPid `
             -TitleEn 'Recipe: Substructure Search (SMILES.MATCH) & Scaffold Highlighting' `
             -TitleKo '레시피: 부분구조 검색(SMILES.MATCH) & 골격 하이라이트 스크리닝' `
-            -CaptionEn 'Filter scaffolds with =SMILES.MATCH and highlight matching rings with hl:SMARTS.' `
-            -CaptionKo '=SMILES.MATCH로 골격 포함 여부를 판별하고 hl: 옵션으로 매칭 고리를 강조합니다.'
+            -CaptionEn 'Filter scaffolds with =SMILES.MATCH and highlight matching rings with the 3rd [highlight] argument.' `
+            -CaptionKo '=SMILES.MATCH로 골격 포함 여부를 판별하고 3번째 [highlight] 인수로 매칭 고리를 강조합니다.'
         Select-ExcelCell $excel $wsSar 'C2' 350
         $c.Snap(4, (Scale-RefX $xHwnd 600), (Scale-RefY $xHwnd 500))
         $c.AddCue(1.8, 'Run =SMILES.MATCH(B2,"c1ccccc1") and highlight benzene rings across rows.', '=SMILES.MATCH 부분구조 검색과 하이라이트 이미지를 순차 생성합니다.')
         for ($r = 2; $r -le 5; $r++) {
-            $wsSar.Range("C$r").Formula2 = "=SMILES2IMG(B$r, `"`", `"hl:c1ccccc1`")"
+            $wsSar.Range("C$r").Formula2 = "=SMILES2IMG(B$r, , `"c1ccccc1`")"
             $wsSar.Range("D$r").Formula2 = "=SMILES.MATCH(B$r, `"c1ccccc1`")"
             $wsSar.Range("E$r").Formula2 = "=SMILES.MATCH(B$r, `"C(=O)O`")"
             Start-Sleep -Milliseconds 500

@@ -8,7 +8,7 @@ using Smiles2Img.Excel.Images;
 
 namespace Smiles2Img.Excel.Formulas;
 
-// Excel 2016/2019/2021 variant of SMILES2IMG: same arguments, but the molecule is a
+// Excel 2016/2019/2021 variant of SMILES2IMG: same 3-arg signature, but the molecule is a
 // picture floating over the cell instead of a native in-cell image.
 public static class FloatFunctions
 {
@@ -17,9 +17,8 @@ public static class FloatFunctions
     private static object EvaluateFloatImageUdf(
         string funcName,
         string? rawInput,
-        object? background,
         object? style,
-        object? transform,
+        object? highlight,
         bool strictSmiles = true)
     {
         if (IsWizard()) return funcName;
@@ -34,9 +33,14 @@ public static class FloatFunctions
             return ExcelError.ExcelErrorValue;
         }
 
+        if (!Functions.TryParseOptions(funcName, style, highlight, out var options, out var optionError))
+        {
+            FloatingPictureUpdates.Remove(caller);
+            return optionError!;
+        }
+
         try
         {
-            var options = Functions.ParseOptions(background, style, transform);
             var input = MoleculeRenderer.Normalize(rawInput!);
             var keySmiles = CellImages.Key(input, options);
             var pngSmiles = FloatingPictures.Render(keySmiles, () => MoleculeRenderer.Render(input, options));
@@ -58,21 +62,19 @@ public static class FloatFunctions
     }
 
     [ExcelFunction(Name = "SMILES2IMG.FLOAT", Category = "SMILES",
-        Description = "[Excel 2016-2021] Cell-anchored floating 2D image (offline Indigo). Accepts strict SMILES or >> reactions only; #VALUE! on bad syntax.", IsMacroType = true)]
+        Description = "[Excel 2016-2021] Cell-anchored floating 2D image (offline Indigo) for strict SMILES or >> reactions, key=value [style], SMARTS [highlight]. #VALUE! on bad input/syntax.", IsMacroType = true)]
     public static object ImgFloat(
         [ExcelArgument(Name = "smiles", Description = Functions.ArgSmilesImgDesc)] string smiles,
-        [ExcelArgument(Name = "background", Description = Functions.ArgBgDesc)] object? background = null,
         [ExcelArgument(Name = "style", Description = Functions.ArgStyleDesc)] object? style = null,
-        [ExcelArgument(Name = "transform", Description = Functions.ArgTransformDesc)] object? transform = null)
-        => EvaluateFloatImageUdf("SMILES2IMG.FLOAT", smiles, background, style, transform, strictSmiles: true);
+        [ExcelArgument(Name = "highlight", Description = Functions.ArgHighlightDesc)] object? highlight = null)
+        => EvaluateFloatImageUdf("SMILES2IMG.FLOAT", smiles, style, highlight, strictSmiles: true);
 
     [ExcelFunction(Name = "INCHI2IMG.FLOAT", Category = "SMILES",
-        Description = "[Excel 2016-2021] Cell-anchored floating 2D image from strict IUPAC InChI (offline Indigo); #VALUE! if input is not InChI.", IsMacroType = true)]
+        Description = "[Excel 2016-2021] Cell-anchored floating 2D image from strict IUPAC InChI (offline Indigo) with key=value [style] and SMARTS [highlight]. #VALUE! if not InChI or bad syntax.", IsMacroType = true)]
     public static object InchiImgFloat(
         [ExcelArgument(Name = "inchi", Description = Functions.ArgInchiImgDesc)] string inchi,
-        [ExcelArgument(Name = "background", Description = Functions.ArgBgDesc)] object? background = null,
         [ExcelArgument(Name = "style", Description = Functions.ArgStyleDesc)] object? style = null,
-        [ExcelArgument(Name = "transform", Description = Functions.ArgTransformDesc)] object? transform = null)
+        [ExcelArgument(Name = "highlight", Description = Functions.ArgHighlightDesc)] object? highlight = null)
     {
         if (IsWizard()) return "INCHI2IMG.FLOAT";
         if (XlCall.Excel(XlCall.xlfCaller) is not ExcelReference caller ||
@@ -83,16 +85,15 @@ public static class FloatFunctions
             FloatingPictureUpdates.Remove(caller);
             return ExcelError.ExcelErrorValue;
         }
-        return EvaluateFloatImageUdf("INCHI2IMG.FLOAT", inchi, background, style, transform, strictSmiles: false);
+        return EvaluateFloatImageUdf("INCHI2IMG.FLOAT", inchi, style, highlight, strictSmiles: false);
     }
 
     [ExcelFunction(Name = "NAME2IMG.FLOAT", Category = "SMILES",
-        Description = "[Excel 2016-2021] Cell-anchored floating 2D image from name/CAS. Built-in offline catalog + CAS check; else PubChem (30d cache, #N/A if offline).", IsMacroType = true)]
+        Description = "[Excel 2016-2021] Cell-anchored floating 2D image from name/CAS with key=value [style] and SMARTS [highlight]. Offline catalog + PubChem (30d cache).", IsMacroType = true)]
     public static object NameImgFloat(
         [ExcelArgument(Name = "name", Description = Functions.ArgNameDesc)] string name,
-        [ExcelArgument(Name = "background", Description = Functions.ArgBgDesc)] object? background = null,
         [ExcelArgument(Name = "style", Description = Functions.ArgStyleDesc)] object? style = null,
-        [ExcelArgument(Name = "transform", Description = Functions.ArgTransformDesc)] object? transform = null)
+        [ExcelArgument(Name = "highlight", Description = Functions.ArgHighlightDesc)] object? highlight = null)
     {
         if (IsWizard()) return "NAME2IMG.FLOAT";
         if (XlCall.Excel(XlCall.xlfCaller) is not ExcelReference caller ||
@@ -102,6 +103,11 @@ public static class FloatFunctions
         {
             FloatingPictureUpdates.Remove(caller);
             return ExcelError.ExcelErrorValue;
+        }
+        if (!Functions.TryParseOptions("NAME2IMG.FLOAT", style, highlight, out _, out var optionError))
+        {
+            FloatingPictureUpdates.Remove(caller);
+            return optionError!;
         }
         try
         {
@@ -148,7 +154,7 @@ public static class FloatFunctions
                 FloatingPictureUpdates.Remove(caller);
                 return ExcelError.ExcelErrorNA;
             }
-            return EvaluateFloatImageUdf("NAME2IMG.FLOAT", smiles!, background, style, transform, strictSmiles: true);
+            return EvaluateFloatImageUdf("NAME2IMG.FLOAT", smiles!, style, highlight, strictSmiles: true);
         }
         catch (Exception ex)
         {

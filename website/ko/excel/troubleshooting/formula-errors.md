@@ -16,7 +16,7 @@ Microsoft Excel에서 `func_SMILES2IMG` 수식이 반환하는 오류·상태 �
 수식은 실행되었지만 입력값을 유효한 화학 구조로 파싱할 수 없을 때 나타납니다.
 
 1. **빈 셀 또는 글자 수 제한 초과:** 비어 있거나 공백만 있는 셀, 그리고 **16,384자**를 넘는 입력은 `#VALUE!`를 반환합니다.
-2. **화학 문법 · 원자가 · 엄격한 포맷 확인:** 닫히지 않은 고리 번호(예: 끝 `1`이 빠진 `c1ccccc`), 괄호 불일치·빈 괄호(`CC(=O`), 잘못된 원자가(예: 중성 5가 탄소 `C(C)(C)(C)(C)C`), `SMILES2*`에 InChI/KET/CDXML 전달(`INCHI2*` 사용 필요), `INCHI2*`에 일반 SMILES 전달, `*.MATCH`의 잘못된 SMARTS 패턴, 또는 `*2TPSA`의 2번째 `include_sp` 인자에 문자열 등 비논리값 전달(`TRUE`/`FALSE` 또는 `1`/`0`만 허용)을 점검하세요.
+2. **화학 문법 · 원자가 · 엄격한 포맷 · `[style]`/`[highlight]` 옵션 확인:** 닫히지 않은 고리 번호(예: 끝 `1`이 빠진 `c1ccccc`), 괄호 불일치·빈 괄호(`CC(=O`), 잘못된 원자가(예: 중성 5가 탄소 `C(C)(C)(C)(C)C`), `SMILES2*`에 InChI/KET/CDXML 전달(`INCHI2*` 사용 필요), `INCHI2*`에 일반 SMILES 전달, `*.MATCH` · `[highlight]` · `align=`의 잘못된 SMARTS 패턴, 잘못된 `[style]` 옵션(공백 구분 `key=value`만 허용, 예: `"theme=bw bg=white label=num,stereo rot=90"` — `"bw"` 같은 단독 플래그나 숫자/논리값은 `#VALUE!` 반환), 또는 `*2TPSA`의 2번째 `include_sp` 인자에 문자열 등 비논리값 전달(`TRUE`/`FALSE` 또는 `1`/`0`만 허용)을 점검하세요.
 3. **병합된 셀:** 병합된 셀을 참조할 때는 반드시 **가장 왼쪽 위(좌상단) 셀**을 지정하세요.
 4. **정확한 파서 오류 확인 (`Diagnostics`):** 리본 **`[SMILES]` ➔ `[Diagnostics]`** 메뉴를 클릭하면 오류가 발생한 수식 함수명과 RDKit / EPAM Indigo 파서가 보고한 정확한 문법 오류 메시지(예: `SMILES2IMG: Indigo: ...`)를 확인할 수 있습니다.
 

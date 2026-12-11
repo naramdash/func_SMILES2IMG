@@ -383,9 +383,9 @@ public static partial class PowerPointStructureManager
     }
 
     public static void ApplyBatchStyle(MSPowerPoint.Application app, BatchStylePreset preset)
-        => ApplyBatchStyle(app, preset.Background, preset.Style, preset.Label);
+        => ApplyBatchStyle(app, preset.Style, preset.Label);
 
-    public static void ApplyBatchStyle(MSPowerPoint.Application app, string background, string style, string presetLabel)
+    public static void ApplyBatchStyle(MSPowerPoint.Application app, string style, string presetLabel)
     {
         try
         {
@@ -395,7 +395,7 @@ public static partial class PowerPointStructureManager
                 return;
             }
 
-            var opts = RenderOptions.Parse(background, style, null);
+            var opts = RenderOptions.Parse(style);
             var shapesToUpdate = new System.Collections.Generic.List<(MSPowerPoint.Shape Shape, string RawStructure, string Smiles)>();
             bool hasShapeSelection = false;
 

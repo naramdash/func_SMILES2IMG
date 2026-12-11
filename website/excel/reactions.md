@@ -7,7 +7,7 @@ Render organic synthesis reactions directly inside Excel cells with **`=SMILES2I
   :columns='["Reaction SMILES", "Formula"]'
   :rows='[
     { input: "O=C(O)c1ccccc1O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O", formula: "=SMILES2IMG(A2)", desc: "Aspirin acetylation reaction (>>) in standard IUPAC color", out: "Color reaction" },
-    { input: "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", formula: "=SMILES2IMG(A3, \"\", \"bw\")", desc: "Monochrome ACS reaction with reagent above arrow", out: "B&W reaction" }
+    { input: "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", formula: "=SMILES2IMG(A3, \"theme=bw\")", desc: "Monochrome ACS reaction with reagent above arrow", out: "B&W reaction" }
   ]'
 />
 
@@ -26,17 +26,17 @@ Excel cell formulas strictly accept **SMILES-convertible structures** (single mo
 For **multi-step reaction cascades with catalyst/temperature text annotations or custom 2D layouts**, sketch them directly in [**Microsoft Word**](/word/structures) or [**Microsoft PowerPoint**](/powerpoint/slides-structures), where full Ketcher canvas diagrams are stored losslessly in hidden document metadata (`CustomXMLParts` / `Shape.Tags`).
 :::
 
-## 2. Applying Shared Styles (`[bg]`, `[style]`) to Reaction SMILES
+## 2. Applying Shared `[style]` & `[highlight]` Options to Reaction SMILES
 
-`=SMILES2IMG` and `=SMILES2IMG.FLOAT` apply all styling tokens across every reactant, arrow, reagent, and product simultaneously:
+`=SMILES2IMG` and `=SMILES2IMG.FLOAT` apply all `key=value` styling tokens and `[highlight]` SMARTS across every reactant, arrow, reagent, and product simultaneously:
 
 | Use Case | Excel Formula | Result |
 | :--- | :--- | :--- |
 | **Standard IUPAC Color (Transparent)** | `=SMILES2IMG(A2)` | Colored heteroatoms (`O` red, `N` blue) with transparent background |
-| **ACS Journal Monochrome B&W** | `=SMILES2IMG(A2, "", "bw")` *(or `=SMILES2IMG(A2, "bw")`)* | High-contrast black-and-white publication reaction scheme |
-| **Substructure Highlighting** | `=SMILES2IMG(A2, "", "hl:c1ccccc1")` | Highlights matching scaffolds across reactants and products |
-| **Dark Slide / Dashboard White Ink** | `=SMILES2IMG(A2, "#0F172A", "white")` | Crisp white arrows and bonds over dark backgrounds |
-| **Legacy Excel (2016–2021)** | `=SMILES2IMG.FLOAT(A2, "", "bw")` | Cell-anchored floating reaction image (`xlMoveAndSize`) |
+| **ACS Journal Monochrome B&W** | `=SMILES2IMG(A2, "theme=bw")` | High-contrast black-and-white publication reaction scheme |
+| **Substructure Highlighting** | `=SMILES2IMG(A2, , "c1ccccc1")` | Highlights matching scaffolds across reactants and products |
+| **Dark Slide / Dashboard White Ink** | `=SMILES2IMG(A2, "theme=dark bg=#0F172A")` | Crisp white arrows and bonds + heteroatoms over dark backgrounds |
+| **Legacy Excel (2016–2021)** | `=SMILES2IMG.FLOAT(A2, "theme=bw")` | Cell-anchored floating reaction image (`xlMoveAndSize`) |
 
 ## 3. Exporting Reactions to SVG, ChemDraw (CDXML) & Ketcher (KET)
 
@@ -48,6 +48,6 @@ Select any rendered reaction cell and use **`[SMILES]` ➔ `[Copy SVG ∨]`**:
 
 ## Related Guides
 
-- [**Styles & Highlights**](/excel/styles-reactions) — Complete list of shared `[bg]`, `[style]`, and `[transform]` keywords across all 6 image formulas
+- [**Styles & Highlights**](/excel/styles-reactions) — Complete list of the 9 canonical `[style]` keys and `[highlight]` across all 6 image formulas
 - [**SMILES, InChI**](/excel/structures) — Multi-row SMILES/InChI tables and strict notation isolation
 - [**Ketcher 2D Sketcher Manual**](/editor/) — Toolbar shortcuts for reaction arrows, atom-mapping, and stereocenters

@@ -30,41 +30,54 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             "SMILES2IMG", "NAME2IMG", "INCHI2IMG",
             "SMILES2IMG.FLOAT", "NAME2IMG.FLOAT", "INCHI2IMG.FLOAT"
         ];
-        (string Bg, string Style)[] presets =
+        string[] presets =
         [
-            ("trans", "color"),
-            ("trans", "bw"),
-            ("white", "color"),
-            ("trans", "white")
+            "",
+            "theme=bw",
+            "bg=white",
+            "theme=dark"
         ];
 
-        // 1. All 8 image UDFs x 4 Batch Style presets x 4 arg arities = 128 strict cases
+        // 1. All 6 image UDFs x 4 Batch Style presets x 5 arg shapes = 120 strict cases
         foreach (var fn in imageFuncs)
         {
-            foreach (var (bg, st) in presets)
+            foreach (var st in presets)
             {
+                var exp1 = string.IsNullOrEmpty(st) ? $"={fn}(A2)" : $"={fn}(A2, \"{st}\")";
+                var exp2 = string.IsNullOrEmpty(st) ? $"={fn}(A2)" : $"={fn}(A2, \"{st}\")";
+                var exp3 = string.IsNullOrEmpty(st)
+                    ? $"={fn}(A2, \"label=num,stereo\", \"c1ccccc1\")"
+                    : $"={fn}(A2, \"{st} label=num,stereo\", \"c1ccccc1\")";
+                var exp4 = string.IsNullOrEmpty(st)
+                    ? $"={fn}(A2, \"label=h,all-c rot=90\")"
+                    : $"={fn}(A2, \"{st} label=h,all-c rot=90\")";
+                var exp5 = string.IsNullOrEmpty(st)
+                    ? $"={fn}(A2, , $B$3)"
+                    : $"={fn}(A2, \"{st}\", $B$3)";
+
                 // 1-arg
-                var s1 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2)", bg, st, out var r1);
-                Check(s1 == FormulaRewriteStatus.Updated && r1 == $"={fn}(A2, \"{bg}\", \"{st}\")",
-                    $"1-arg {fn} -> ({bg},{st}): got '{r1}'");
+                var s1 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2)", st, out var r1);
+                Check(s1 == FormulaRewriteStatus.Updated && r1 == exp1, $"1-arg {fn} -> '{st}': expected '{exp1}', got '{r1}'");
                 cases++;
 
-                // 2-arg shorthand ("bw")
-                var s2 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"bw\")", bg, st, out var r2);
-                Check(s2 == FormulaRewriteStatus.Updated && r2 == $"={fn}(A2, \"{bg}\", \"{st}\")",
-                    $"2-arg {fn} -> ({bg},{st}): got '{r2}'");
+                // 2-arg theme-only
+                var s2 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"theme=bw\")", st, out var r2);
+                Check(s2 == FormulaRewriteStatus.Updated && r2 == exp2, $"2-arg {fn} -> '{st}': expected '{exp2}', got '{r2}'");
                 cases++;
 
-                // 3-arg with structural tokens preserved
-                var s3 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"white\", \"bw num stereo hl:c1ccccc1\")", bg, st, out var r3);
-                Check(s3 == FormulaRewriteStatus.Updated && r3 == $"={fn}(A2, \"{bg}\", \"{st} num stereo hl:c1ccccc1\")",
-                    $"3-arg {fn} -> ({bg},{st}): got '{r3}'");
+                // 3-arg with structural tokens & highlight preserved
+                var s3 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"bg=white theme=bw label=num,stereo\", \"c1ccccc1\")", st, out var r3);
+                Check(s3 == FormulaRewriteStatus.Updated && r3 == exp3, $"3-arg {fn} -> '{st}': expected '{exp3}', got '{r3}'");
                 cases++;
 
-                // 4-arg with rotation preserved
-                var s4 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"#0F172A\", \"white h all-c\", \"rot90\")", bg, st, out var r4);
-                Check(s4 == FormulaRewriteStatus.Updated && r4 == $"={fn}(A2, \"{bg}\", \"{st} h all-c\", \"rot90\")",
-                    $"4-arg {fn} -> ({bg},{st}): got '{r4}'");
+                // 2-arg with rot= preserved
+                var s4 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"bg=#0F172A theme=dark label=h,all-c rot=90\")", st, out var r4);
+                Check(s4 == FormulaRewriteStatus.Updated && r4 == exp4, $"rot {fn} -> '{st}': expected '{exp4}', got '{r4}'");
+                cases++;
+
+                // 3-arg with blank 2nd arg & cell-ref highlight
+                var s5 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, , $B$3)", st, out var r5);
+                Check(s5 == FormulaRewriteStatus.Updated && r5 == exp5, $"hl-only {fn} -> '{st}': expected '{exp5}', got '{r5}'");
                 cases++;
             }
         }
@@ -75,56 +88,55 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
         {
             foreach (var fn in new[] { "SMILES2IMG", "smiles2img.float", "Name2Img", "INCHI2IMG" })
             {
-                var input = $"={pfx}{fn}(B5, \"white\", \"ink=#1E40AF num hl:c1ccccc1\", \"rot180\")";
-                var st1 = ExcelFormulaRewriter.TryRewriteImageStyle(input, "trans", "bw", out var out1);
+                var input = $"={pfx}{fn}(B5, \"bg=white ink=#1E40AF label=num rot=180\", \"c1ccccc1\")";
+                var st1 = ExcelFormulaRewriter.TryRewriteImageStyle(input, "theme=bw", out var out1);
                 Check(st1 == FormulaRewriteStatus.Updated, $"Prefix rewrite 1 failed: {input}");
-                Check(out1.Contains("num hl:c1ccccc1") && out1.Contains("\"rot180\"") && !out1.Contains("ink=#1E40AF"),
-                    $"Prefix tokens preserved & old ink stripped: {out1}");
+                Check(out1.Contains("\"theme=bw label=num rot=180\"") && out1.Contains("\"c1ccccc1\"") && !out1.Contains("ink=#1E40AF") && !out1.Contains("bg=white"),
+                    $"Prefix tokens preserved & old ink/bg stripped: {out1}");
 
                 // Idempotency: applying the same preset again yields exact same output; switching preset replaces cleanly
-                var st2 = ExcelFormulaRewriter.TryRewriteImageStyle(out1, "trans", "bw", out var out2);
+                var st2 = ExcelFormulaRewriter.TryRewriteImageStyle(out1, "theme=bw", out var out2);
                 Check(st2 == FormulaRewriteStatus.Updated && out2 == out1, $"Idempotency failed: '{out1}' vs '{out2}'");
 
-                var st3 = ExcelFormulaRewriter.TryRewriteImageStyle(out2, "trans", "white", out var out3);
-                Check(st3 == FormulaRewriteStatus.Updated && out3.Contains("\"white num hl:c1ccccc1\"") && !out3.Contains("bw"),
+                var st3 = ExcelFormulaRewriter.TryRewriteImageStyle(out2, "theme=dark", out var out3);
+                Check(st3 == FormulaRewriteStatus.Updated && out3.Contains("\"theme=dark label=num rot=180\"") && !out3.Contains("theme=bw"),
                     $"Preset switch failed: {out3}");
                 cases += 2;
             }
         }
 
-        // 3. Dynamic style expressions ("hl:" & $B$3, cell ref, IF) & unwrapping prior batch prefixes without nesting bloat (24 cases)
+        // 3. Dynamic style expressions ($D$1, cell ref, IF) & unwrapping prior batch prefixes without nesting bloat (24 cases)
         string[] dynamicStyleExprs =
         [
-            "\"hl:\" & $B$3",
-            "\"hl:\" & Sheet2!$C$1",
+            "$D$1",
+            "Sheet2!$C$1",
             "D2",
-            "IF(E2>0, \"hl:c1ccccc1\", \"\")",
+            "IF(E2>0, \"label=num\", \"\")",
             "TRIM(F2)",
-            "\"num \" & \"hl:\" & $B$3"
+            "\"label=num \" & $B$1"
         ];
         foreach (var dyn in dynamicStyleExprs)
         {
-            var f0 = $"=SMILES2IMG(C5, , {dyn})";
-            Check(ExcelFormulaRewriter.TryRewriteImageStyle(f0, "trans", "bw", out var f1) == FormulaRewriteStatus.Updated, $"Dyn1 {dyn}");
-            Check(f1 == $"=SMILES2IMG(C5, \"trans\", \"bw \" & ({dyn}))", $"Dyn1 exact: {f1}");
+            var f0 = $"=SMILES2IMG(C5, {dyn}, $B$3)";
+            Check(ExcelFormulaRewriter.TryRewriteImageStyle(f0, "theme=bw", out var f1) == FormulaRewriteStatus.Updated, $"Dyn1 {dyn}");
+            Check(f1 == $"=SMILES2IMG(C5, \"theme=bw \" & ({dyn}), $B$3)", $"Dyn1 exact: {f1}");
             cases++;
 
-            Check(ExcelFormulaRewriter.TryRewriteImageStyle(f1, "white", "color", out var f2) == FormulaRewriteStatus.Updated, $"Dyn2 {dyn}");
-            Check(f2 == $"=SMILES2IMG(C5, \"white\", \"color \" & ({dyn}))", $"Dyn2 unwrap no bloat: {f2}");
+            Check(ExcelFormulaRewriter.TryRewriteImageStyle(f1, "bg=white", out var f2) == FormulaRewriteStatus.Updated, $"Dyn2 {dyn}");
+            Check(f2 == $"=SMILES2IMG(C5, \"bg=white \" & ({dyn}), $B$3)", $"Dyn2 unwrap no bloat: {f2}");
             cases++;
 
-            Check(ExcelFormulaRewriter.TryRewriteImageStyle(f2, "trans", "white", out var f3) == FormulaRewriteStatus.Updated, $"Dyn3 {dyn}");
-            Check(f3 == $"=SMILES2IMG(C5, \"trans\", \"white \" & ({dyn}))", $"Dyn3 unwrap no bloat: {f3}");
+            Check(ExcelFormulaRewriter.TryRewriteImageStyle(f2, "theme=dark", out var f3) == FormulaRewriteStatus.Updated, $"Dyn3 {dyn}");
+            Check(f3 == $"=SMILES2IMG(C5, \"theme=dark \" & ({dyn}), $B$3)", $"Dyn3 unwrap no bloat: {f3}");
             cases++;
 
-            // With 4th arg rotation
-            var fRot = $"=SMILES2IMG.FLOAT(C5, , {dyn}, \"rot270\")";
-            Check(ExcelFormulaRewriter.TryRewriteImageStyle(fRot, "trans", "bw", out var fRotOut) == FormulaRewriteStatus.Updated, $"DynRot {dyn}");
-            Check(fRotOut == $"=SMILES2IMG.FLOAT(C5, \"trans\", \"bw \" & ({dyn}), \"rot270\")", $"DynRot exact: {fRotOut}");
+            // Standard Color unwraps prefix back to original dynamic expression cleanly
+            Check(ExcelFormulaRewriter.TryRewriteImageStyle(f3, "", out var f4) == FormulaRewriteStatus.Updated, $"Dyn4 default {dyn}");
+            Check(f4 == $"=SMILES2IMG(C5, {dyn}, $B$3)", $"Dyn4 unwrapped exact: {f4}");
             cases++;
         }
 
-        // 4. Quoted KET JSON with commas/escaped quotes + nested 1st arguments (16 cases)
+        // 4. Quoted strings with commas/escaped quotes + nested 1st arguments (16 cases)
         string[] complexArg1s =
         [
             "\"{\"\"root\"\":{\"\"nodes\"\":[{\"\"$ref\"\":\"\"mol0\"\"}]}}\"",
@@ -138,9 +150,9 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
         ];
         foreach (var a1 in complexArg1s)
         {
-            var orig = $"=SMILES2IMG({a1}, \"white\", \"bw stereo\", \"rot90\")";
-            Check(ExcelFormulaRewriter.TryRewriteImageStyle(orig, "trans", "color", out var rew) == FormulaRewriteStatus.Updated, $"Complex arg1: {a1}");
-            Check(rew == $"=SMILES2IMG({a1}, \"trans\", \"color stereo\", \"rot90\")", $"Complex arg1 exact: {rew}");
+            var orig = $"=SMILES2IMG({a1}, \"bg=white theme=bw label=stereo rot=90\")";
+            Check(ExcelFormulaRewriter.TryRewriteImageStyle(orig, "", out var rew) == FormulaRewriteStatus.Updated, $"Complex arg1: {a1}");
+            Check(rew == $"=SMILES2IMG({a1}, \"label=stereo rot=90\")", $"Complex arg1 exact: {rew}");
             cases++;
 
             // Unquote round-trip check
@@ -149,11 +161,11 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             cases++;
         }
 
-        // 5. Composite formulas -> SkippedComposite; non-image formulas & quoted sheet names -> NotImageFormula (24 cases)
+        // 5. Composite formulas -> SkippedComposite; non-image formulas & quoted sheet names -> NotApplicable (25 cases)
         string[] compositeFormulas =
         [
             "=IF(A2<>\"\", SMILES2IMG(A2), \"\")",
-            "=IFERROR(SMILES2IMG(A2, \"bw\"), \"\")",
+            "=IFERROR(SMILES2IMG(A2, \"theme=bw\"), \"\")",
             "=LET(s, A2, SMILES2IMG(s))",
             "=SWITCH(B2, 1, SMILES2IMG(A2), 2, NAME2IMG(A2))",
             "=IF(A2>0, SMILES2IMG(B2), INCHI2IMG(C2))",
@@ -163,7 +175,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
         ];
         foreach (var comp in compositeFormulas)
         {
-            var st = ExcelFormulaRewriter.TryRewriteImageStyle(comp, "trans", "bw", out var unchanged);
+            var st = ExcelFormulaRewriter.TryRewriteImageStyle(comp, "theme=bw", out var unchanged);
             Check(st == FormulaRewriteStatus.SkippedComposite && unchanged == comp, $"SkippedComposite: {comp}");
             cases++;
         }
@@ -187,7 +199,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
         ];
         foreach (var nonImg in nonImageFormulas)
         {
-            var st = ExcelFormulaRewriter.TryRewriteImageStyle(nonImg, "trans", "bw", out var unchanged);
+            var st = ExcelFormulaRewriter.TryRewriteImageStyle(nonImg, "theme=bw", out var unchanged);
             Check(st == FormulaRewriteStatus.NotApplicable && unchanged == nonImg,
                 $"NotApplicable expected for '{nonImg}', got {st}");
             cases++;
@@ -239,16 +251,16 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
         string[] smSamples = ["CCO", "c1ccccc1", "CC(=O)Oc1ccccc1C(=O)O"];
         RenderOptions[] optSamples =
         [
-            RenderOptions.Parse("trans", "color", null),
-            RenderOptions.Parse("trans", "bw", null),
-            RenderOptions.Parse("white", "color", null),
-            RenderOptions.Parse("#0F172A", "white", null),
-            RenderOptions.Parse("trans", "color num", null),
-            RenderOptions.Parse("trans", "color stereo", null),
-            RenderOptions.Parse("trans", "color h", null),
-            RenderOptions.Parse("trans", "color all-c", null),
-            RenderOptions.Parse("trans", "color hl:c1ccccc1", null),
-            RenderOptions.Parse("trans", "color", "rot90")
+            RenderOptions.Parse("bg=trans theme=color"),
+            RenderOptions.Parse("bg=trans theme=bw"),
+            RenderOptions.Parse("bg=white theme=color"),
+            RenderOptions.Parse("bg=#0F172A theme=dark"),
+            RenderOptions.Parse("label=num"),
+            RenderOptions.Parse("label=stereo"),
+            RenderOptions.Parse("label=h"),
+            RenderOptions.Parse("label=all-c"),
+            RenderOptions.Parse(null, "c1ccccc1"),
+            RenderOptions.Parse("rot=90")
         ];
         foreach (var sm in smSamples)
         {
@@ -285,6 +297,8 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
                 $"UDF {attr.Name} Description length 1..255 (got {attr.Description?.Length})");
             bool expectedMacro = imgFnSet.Contains(attr.Name!);
             Check(attr.IsMacroType == expectedMacro, $"UDF {attr.Name} IsMacroType expected {expectedMacro}, got {attr.IsMacroType}");
+            if (expectedMacro)
+                Check(method.GetParameters().Length == 3, $"Image UDF {attr.Name} must have exact 3 parameters (input, style, highlight)");
             foreach (var p in method.GetParameters())
             {
                 var pa = p.GetCustomAttribute<ExcelArgumentAttribute>();
@@ -343,7 +357,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
                         var info = MoleculeRenderer.TryGetMoleculeInfo(sm, resolvePubChem: false);
                         if (info == null || info.MolecularWeight <= 0)
                             throw new Exception($"Thread {i}: invalid MoleculeInfo for {sm}");
-                        var png = MoleculeRenderer.Render(sm, RenderOptions.Parse("trans", "color hl:c1ccccc1", null));
+                        var png = MoleculeRenderer.Render(sm, RenderOptions.Parse("theme=color", "c1ccccc1"));
                         if (png.Length < 100)
                             throw new Exception($"Thread {i}: invalid PNG for {sm}");
                         var name = PubChemResolver.ResolveNameToSmilesOffline("Aspirin");

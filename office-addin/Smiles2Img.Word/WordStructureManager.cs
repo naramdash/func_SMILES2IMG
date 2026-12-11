@@ -523,9 +523,9 @@ public static partial class WordStructureManager
     }
 
     public static int ApplyBatchStyle(MSWord.Application app, BatchStylePreset preset)
-        => ApplyBatchStyle(app, preset.Background, preset.Style, preset.Label);
+        => ApplyBatchStyle(app, preset.Style, preset.Label);
 
-    public static int ApplyBatchStyle(MSWord.Application app, string background, string style, string presetLabel = "Preset")
+    public static int ApplyBatchStyle(MSWord.Application app, string style, string presetLabel = "Preset")
     {
         int updated = 0;
         try
@@ -534,7 +534,7 @@ public static partial class WordStructureManager
                 return 0;
 
             var doc = app.ActiveDocument;
-            var options = RenderOptions.Parse(background, style, null);
+            var options = RenderOptions.Parse(style);
             var sel = app.Selection;
             bool useSelection = sel != null && (sel.InlineShapes.Count > 0 || sel.ShapeRange.Count > 0);
 

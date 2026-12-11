@@ -5,7 +5,7 @@
 | 시나리오 | 해결하는 작업 | 핵심 기능 |
 | :--- | :--- | :--- |
 | [**1. 유기 합성 ELN · 당량 칭량**](#synthesis-eln) | 시약명·CAS만으로 SMILES, 구조식, 분자량, 칭량 `mg` 자동 계산 | `=NAME2SMILES`, `=SMILES2MW` |
-| [**2. Hit-to-Lead SAR 선별**](#sar-triage) | 기준 쿼리 셀(`$B$2`)로 부분구조 필터·하이라이트·LogP 동시 선별 | `=SMILES.MATCH`, `"hl:"` |
+| [**2. Hit-to-Lead SAR 선별**](#sar-triage) | 기준 쿼리 셀(`$B$2`)로 부분구조 필터·하이라이트·LogP 동시 선별 | `=SMILES.MATCH`, `[highlight]` |
 | [**3. 시약 재고 · 중복 화합물 제거**](#deduplication) | 표기 순서가 다른 SMILES를 `InChIKey` 로 표준화해 중복 검출·병합 | `=SMILES2INCHIKEY` |
 | [**4. 스타일 일괄 통일 · 보고서 연동**](#office-handoff) | 선별한 화합물 표를 클릭 한 번으로 흑백/다크 변환해 Word·PPT로 바로 이동 | `[Batch Style]`, `[Copy SVG ∨]` |
 | [**5. R-그룹 유도체 자동 조합**](#rgroup-enumeration) | `SUBSTITUTE` 치환기 조합만으로 구조식·MW·화학식 오프라인 산출 | `=SUBSTITUTE`, `=SMILES2IMG` |
@@ -51,8 +51,8 @@
   title="동적 쿼리 SAR 선별 시트"
   :columns='["대상 SMILES", "쿼리 ($B$2)", "포함 여부", "하이라이트 2D", "선별 등급"]'
   :rows='[
-    { cells: ["CC(=O)Oc1ccccc1C(=O)O", "c1ccncc1", "=SMILES.MATCH(A2, $B$2)", "=SMILES2IMG(A2, \"\", \"hl:\"&$B$2)", "=IF(AND(SMILES2MW(A2)<=500, SMILES2LOGP(A2)<=4, SMILES.MATCH(A2, $B$2)), \"Priority\", \"Monitor\")"], desc: "아스피린 vs. 피리딘 쿼리", out: "Monitor" },
-    { cells: ["CN1CCCC1c2cccnc2", "", "=SMILES.MATCH(A3, $B$2)", "=SMILES2IMG(A3, \"\", \"hl:\"&$B$2)", "=IF(AND(SMILES2MW(A3)<=500, SMILES2LOGP(A3)<=4, SMILES.MATCH(A3, $B$2)), \"Priority\", \"Monitor\")"], desc: "니코틴 — $B$2 피리딘 포함", out: "Priority" }
+    { cells: ["CC(=O)Oc1ccccc1C(=O)O", "c1ccncc1", "=SMILES.MATCH(A2, $B$2)", "=SMILES2IMG(A2, , $B$2)", "=IF(AND(SMILES2MW(A2)<=500, SMILES2LOGP(A2)<=4, SMILES.MATCH(A2, $B$2)), \"Priority\", \"Monitor\")"], desc: "아스피린 vs. 피리딘 쿼리", out: "Monitor" },
+    { cells: ["CN1CCCC1c2cccnc2", "", "=SMILES.MATCH(A3, $B$2)", "=SMILES2IMG(A3, , $B$2)", "=IF(AND(SMILES2MW(A3)<=500, SMILES2LOGP(A3)<=4, SMILES.MATCH(A3, $B$2)), \"Priority\", \"Monitor\")"], desc: "니코틴 — $B$2 피리딘 포함", out: "Priority" }
   ]'
 />
 
@@ -90,7 +90,7 @@
 
 <FeatureMedia id="excel-ribbon-tools" />
 
-1. **스타일 일괄 통일:** 상위 히트만 필터링한 뒤 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** (또는 `Dark Mode`)를 적용하면 기존 `hl:`, `num`, `stereo`, 회전 옵션을 보존한 채 테마만 일괄 변환됩니다.
+1. **스타일 일괄 통일:** 상위 히트만 필터링한 뒤 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** (또는 `Dark Mode`)를 적용하면 기존 `label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=` 및 3번째 `[highlight]` 인수를 보존한 채 테마만 일괄 변환됩니다.
 2. **물성 표 · SVG · CDXML · KET 복사:** 분자 셀 우클릭 ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** 로 12열 TSV/Markdown 요약을 복사하거나, **`Copy SVG ∨`** 에서 Illustrator/Inkscape SVG·ChemDraw CDXML·Ketcher KET를 복사합니다.
 3. **Word · PowerPoint 연동:**
    - **Word 논문 표로:** 물성 행을 복사해 붙이거나, 구조식 셀에서 **`[Copy SMILES]`** / **`[Copy SVG ∨]` ➔ `[Copy KET]`** 후 Word에서 **`[Paste Structure]`** 를 누르세요 ([Word 활용 사례](/ko/word/use-cases)).

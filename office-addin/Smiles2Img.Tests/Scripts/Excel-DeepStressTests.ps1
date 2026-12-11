@@ -202,7 +202,7 @@ try {
         $s.Name = "Molecules2"
         $s.Range("B2").RowHeight = 80
         $s.Range("B2").ColumnWidth = 30
-        $s.Range("B2").Formula = '=SMILES2IMG(Molecules!A4, "white", "bw num")'
+        $s.Range("B2").Formula = '=SMILES2IMG(Molecules!A4, "bg=white theme=bw label=num")'
         $s
     }
     Invoke-Excel { $excel.Calculate() }
@@ -210,15 +210,21 @@ try {
     Write-Host "  -> PASS: Cross-sheet referencing successfully produced in-cell image!" -ForegroundColor Green
 
     # -------------------------------------------------------------
-    # Scenario 3: Unknown/Invalid tokens & Graceful Fallback
+    # Scenario 3: Strict v2 Validation (Unknown/Invalid tokens -> #VALUE!)
     # -------------------------------------------------------------
-    Write-Host "`n[Scenario 3] Robustness: Unknown color name & Unknown style tokens..." -ForegroundColor Yellow
+    Write-Host "`n[Scenario 3] Strict v2 validation: Unknown style tokens & legacy bare flags return #VALUE!..." -ForegroundColor Yellow
     Invoke-Excel {
-        $sheet1.Range("C2").Formula = '=SMILES2IMG(A2, "non_existent_color_name_xyz", "unknown_style_abc bw")'
+        $sheet1.Range("C2").Formula = '=SMILES2IMG(A2, "bg=non_existent_color_name_xyz theme=bw")'
+        $sheet1.Range("C3").Formula = '=SMILES2IMG(A2, "bw")'
+        $sheet1.Range("C4").Formula = '=SMILES2IMG(A2, , "[[[invalid_smarts")'
         $excel.Calculate()
     }
-    Wait-ForResult { (Get-CellRichImage 'C2' 'Molecules') -ne $null } "Fallback with unknown tokens in C2"
-    Write-Host "  -> PASS: Unknown tokens safely ignored without crash, bw recognized!" -ForegroundColor Green
+    Wait-ForResult {
+        ($sheet1.Range("C2").Text -eq '#VALUE!') -and
+        ($sheet1.Range("C3").Text -eq '#VALUE!') -and
+        ($sheet1.Range("C4").Text -eq '#VALUE!')
+    } "Strict v2 #VALUE! validation in C2:C4"
+    Write-Host "  -> PASS: Invalid color, bare flag, and malformed highlight SMARTS cleanly return #VALUE!!" -ForegroundColor Green
 
     # -------------------------------------------------------------
     # Scenario 4: Non-string SMILES cell types (Empty cell, Number, Formula Error)
@@ -251,7 +257,7 @@ try {
     # -------------------------------------------------------------
     Write-Host "`n[Scenario 5] Complex natural product with full options (Paclitaxel)..." -ForegroundColor Yellow
     Invoke-Excel {
-        $sheet1.Range("D17").Formula = '=SMILES2IMG(A17, "white", "bw num stereo h all-c", "rot90")'
+        $sheet1.Range("D17").Formula = '=SMILES2IMG(A17, "bg=white theme=bw label=num,stereo,h,all-c rot=90")'
         $excel.Calculate()
     }
     Wait-ForResult { (Get-CellRichImage 'D17' 'Molecules') -ne $null } "Full-option complex molecule in D17"

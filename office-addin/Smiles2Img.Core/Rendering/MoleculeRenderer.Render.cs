@@ -174,6 +174,7 @@ public static partial class MoleculeRenderer
                     else ApplyTransform(obj, options.Transform);
                 }
             }
+            catch (InvalidSmilesException) { throw; }
             catch { }
 
             return renderer.renderToBuffer(obj);
@@ -372,8 +373,9 @@ public static partial class MoleculeRenderer
                 var queryObj = session.GetOrLoadCachedQuery(rawQuery.Trim());
                 if (queryObj == null)
                 {
-                    DiagnosticLog.Warn("Highlight", $"Invalid highlight SMARTS/SMILES query ignored: '{rawQuery}'");
-                    continue;
+                    var msg = $"Invalid highlight SMARTS/SMILES query: '{rawQuery}'";
+                    DiagnosticLog.Warn("Highlight", msg);
+                    throw new InvalidSmilesException(msg);
                 }
 
                 foreach (IndigoObject m in matcher.iterateMatches(queryObj))
@@ -408,6 +410,7 @@ public static partial class MoleculeRenderer
                 }
             }
         }
+        catch (InvalidSmilesException) { throw; }
         catch { }
     }
 
@@ -472,8 +475,9 @@ public static partial class MoleculeRenderer
             using var scaffold = TryLoadScaffoldWithLayout(indigo, alignScaffold!.Trim());
             if (scaffold == null)
             {
-                DiagnosticLog.Warn("Align", $"Invalid align scaffold SMILES/SMARTS ignored: '{alignScaffold}'");
-                return;
+                var msg = $"Invalid align scaffold SMILES/SMARTS (requires >=2 atoms): '{alignScaffold}'";
+                DiagnosticLog.Warn("Align", msg);
+                throw new InvalidSmilesException(msg);
             }
 
             using var targetForMatch = molecule.clone();
@@ -505,6 +509,7 @@ public static partial class MoleculeRenderer
                 molecule.alignAtoms(atomIds.ToArray(), desiredXyz.ToArray());
             }
         }
+        catch (InvalidSmilesException) { throw; }
         catch { }
     }
 

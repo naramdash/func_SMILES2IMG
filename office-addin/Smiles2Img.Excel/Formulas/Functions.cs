@@ -17,9 +17,8 @@ public static class Functions
     internal const string ArgSmilesImgDesc = "Strict SMILES or reaction SMILES (>>) string/cell (e.g., A2, \"CCO\"). #VALUE! if not SMILES or on invalid syntax.";
     internal const string ArgInchiImgDesc = "Strict IUPAC InChI string/cell (\"InChI=1S/...\"). Returns #VALUE! if input is not InChI.";
     internal const string ArgNameDesc = "Compound name, IUPAC name, or CAS number (e.g., \"Aspirin\", \"50-78-2\"). #N/A if unknown or offline.";
-    internal const string ArgBgDesc = "Optional background: \"trans\" (default), \"white\", CSS color (\"yellow\"), or hex (\"#1E293B\").";
-    internal const string ArgStyleDesc = "Optional tokens (space/pipe): \"color\" (default), \"bw\", \"white\" (dark ink), \"ink=#HEX\", \"num\", \"stereo\", \"h\", \"all-c\", \"hl:<SMARTS>\".";
-    internal const string ArgTransformDesc = "Optional planar rotation or SAR alignment: \"rot90\"/\"rot180\"/\"rot270\"/\"rot<deg>\" or \"align:<SMARTS>\" (preserves R/S stereo).";
+    internal const string ArgStyleDesc = "Optional space-separated key=value options: theme=color|bw|dark, bg=trans|<color>, ink=<color>, hl-color=<color>, label=num,stereo,h,all-c, weight=thin|normal|bold, size=compact|normal|hd, rot=<deg>, align=<SMARTS>. #VALUE! on bad syntax.";
+    internal const string ArgHighlightDesc = "Optional SMARTS/SMILES substructure query or cell ref (space-separated for multiple). Color uses hl-color= in [style]. #VALUE! on bad SMARTS.";
     internal const string ArgSmilesScalarDesc = "Strict SMILES string/cell. #VALUE! if not SMILES (e.g. InChI/KET/CDXML); #N/A on queries (*), reactions (>>), or invalid SMILES.";
     internal const string ArgInchiScalarDesc = "Strict IUPAC InChI string/cell (\"InChI=1S/...\"). #VALUE! if not InChI; #N/A if unparseable.";
     internal const string ArgTpsaIncludeSpDesc = "Optional BOOL (TRUE/FALSE or 1/0): FALSE (default, Ertl N/O only = RDKit) or TRUE (include S & P = PubChem). #VALUE! on text/other values.";
@@ -59,9 +58,8 @@ public static class Functions
     internal static object EvaluateImageUdf(
         string funcName,
         string? rawInput,
-        object? background,
         object? style,
-        object? transform,
+        object? highlight,
         bool strictSmiles = true)
     {
         if (IsWizard()) return funcName;
@@ -73,9 +71,11 @@ public static class Functions
 
         if (CellImages.IsUnsupportedForSheet(caller.SheetId)) return CellImages.UnsupportedMessage;
 
+        if (!TryParseOptions(funcName, style, highlight, out var options, out var optionError))
+            return optionError!;
+
         try
         {
-            var options = ParseOptions(background, style, transform);
             var input = MoleculeRenderer.Normalize(rawInput!);
             if (CellImages.Find(caller, input, options) is { } image) return image;
 
@@ -96,13 +96,12 @@ public static class Functions
     }
 
     [ExcelFunction(Name = "SMILES2IMG", Category = "SMILES",
-        Description = "[Excel 365/2024+] In-cell 2D structure/reaction image (offline Indigo). Accepts strict SMILES or >> reactions only. Use .FLOAT on Excel 2016-2021; #VALUE! on bad syntax.", IsMacroType = true)]
+        Description = "[Excel 365/2024+] In-cell 2D image (offline Indigo) for strict SMILES or >> reactions, key=value [style], SMARTS [highlight]. #VALUE! on bad input/syntax; use .FLOAT on 2016-2021.", IsMacroType = true)]
     public static object Img(
         [ExcelArgument(Name = "smiles", Description = ArgSmilesImgDesc)] string smiles,
-        [ExcelArgument(Name = "background", Description = ArgBgDesc)] object? background = null,
         [ExcelArgument(Name = "style", Description = ArgStyleDesc)] object? style = null,
-        [ExcelArgument(Name = "transform", Description = ArgTransformDesc)] object? transform = null)
-        => EvaluateImageUdf("SMILES2IMG", smiles, background, style, transform, strictSmiles: true);
+        [ExcelArgument(Name = "highlight", Description = ArgHighlightDesc)] object? highlight = null)
+        => EvaluateImageUdf("SMILES2IMG", smiles, style, highlight, strictSmiles: true);
 
     private static object EvaluateMoleculePropertyCore(
         string input,
@@ -287,16 +286,15 @@ public static class Functions
     }
 
     [ExcelFunction(Name = "INCHI2IMG", Category = "SMILES",
-        Description = "[Excel 365/2024+] In-cell 2D image from strict IUPAC InChI (offline Indigo). Use .FLOAT on Excel 2016-2021; #VALUE! if input is not InChI.", IsMacroType = true)]
+        Description = "[Excel 365/2024+] In-cell 2D image from strict IUPAC InChI (offline Indigo) with key=value [style] and SMARTS [highlight]. #VALUE! if not InChI or bad syntax; use .FLOAT on 2016-2021.", IsMacroType = true)]
     public static object InchiImg(
         [ExcelArgument(Name = "inchi", Description = ArgInchiImgDesc)] string inchi,
-        [ExcelArgument(Name = "background", Description = ArgBgDesc)] object? background = null,
         [ExcelArgument(Name = "style", Description = ArgStyleDesc)] object? style = null,
-        [ExcelArgument(Name = "transform", Description = ArgTransformDesc)] object? transform = null)
+        [ExcelArgument(Name = "highlight", Description = ArgHighlightDesc)] object? highlight = null)
     {
         if (IsWizard()) return "INCHI2IMG";
         if (string.IsNullOrWhiteSpace(inchi) || !MoleculeRenderer.IsInchi(inchi)) return ExcelError.ExcelErrorValue;
-        return EvaluateImageUdf("INCHI2IMG", inchi, background, style, transform, strictSmiles: false);
+        return EvaluateImageUdf("INCHI2IMG", inchi, style, highlight, strictSmiles: false);
     }
 
     [ExcelFunction(Name = "INCHI2SMILES", Category = "SMILES", IsThreadSafe = true,
@@ -539,12 +537,11 @@ public static class Functions
     }
 
     [ExcelFunction(Name = "NAME2IMG", Category = "SMILES",
-        Description = "[Excel 365/2024+] In-cell 2D image from name/CAS. Built-in offline catalog + CAS check; else PubChem (30d cache, #N/A if offline). Use .FLOAT on Excel 2016-2021.", IsMacroType = true)]
+        Description = "[Excel 365/2024+] In-cell 2D image from name/CAS with key=value [style] and SMARTS [highlight]. Offline catalog + PubChem (30d cache). Use .FLOAT on Excel 2016-2021.", IsMacroType = true)]
     public static object NameImg(
         [ExcelArgument(Name = "name", Description = ArgNameDesc)] string name,
-        [ExcelArgument(Name = "background", Description = ArgBgDesc)] object? background = null,
         [ExcelArgument(Name = "style", Description = ArgStyleDesc)] object? style = null,
-        [ExcelArgument(Name = "transform", Description = ArgTransformDesc)] object? transform = null)
+        [ExcelArgument(Name = "highlight", Description = ArgHighlightDesc)] object? highlight = null)
     {
         if (IsWizard()) return "NAME2IMG";
         if (XlCall.Excel(XlCall.xlfCaller) is not ExcelReference caller ||
@@ -552,6 +549,8 @@ public static class Functions
             return ExcelError.ExcelErrorValue;
         if (CellImages.IsUnsupportedForSheet(caller.SheetId)) return CellImages.UnsupportedMessage;
         if (string.IsNullOrWhiteSpace(name)) return ExcelError.ExcelErrorValue;
+        if (!TryParseOptions("NAME2IMG", style, highlight, out _, out var optionError))
+            return optionError!;
 
         try
         {
@@ -587,7 +586,7 @@ public static class Functions
                 }
             }
             if (string.IsNullOrWhiteSpace(smiles)) return ExcelError.ExcelErrorNA;
-            return EvaluateImageUdf("NAME2IMG", smiles!, background, style, transform, strictSmiles: true);
+            return EvaluateImageUdf("NAME2IMG", smiles!, style, highlight, strictSmiles: true);
         }
         catch (Exception ex)
         {
@@ -597,10 +596,79 @@ public static class Functions
     }
 
     /// <summary>
-    /// Delegates parsing of Excel formula arguments to RenderOptions.
+    /// Validates Excel-DNA style & highlight arguments and parses them via <see cref="RenderOptions.TryParse"/>.
+    /// Rejects non-string values (e.g. legacy booleans/numbers) with #VALUE! and propagates ExcelError inputs.
     /// </summary>
-    internal static RenderOptions ParseOptions(object? bgArg, object? styleArg, object? transformArg)
-        => RenderOptions.Parse(bgArg, styleArg, transformArg);
+    internal static bool TryParseOptions(
+        string funcName,
+        object? styleArg,
+        object? highlightArg,
+        out RenderOptions options,
+        out object? excelError)
+    {
+        options = RenderOptions.Default;
+        excelError = null;
+
+        if (styleArg is ExcelError sErr)
+        {
+            excelError = sErr;
+            return false;
+        }
+        if (highlightArg is ExcelError hErr)
+        {
+            excelError = hErr;
+            return false;
+        }
+
+        string? styleText;
+        if (styleArg is null or ExcelMissing or ExcelEmpty)
+        {
+            styleText = null;
+        }
+        else if (styleArg is string s)
+        {
+            styleText = s;
+        }
+        else
+        {
+            var msg = $"Invalid [style] argument type '{styleArg.GetType().Name}'. Expected key=value text (e.g. \"theme=bw\").";
+            DiagnosticLog.Warn(funcName, msg);
+            if (AddIn.IsOpen) LogDisplay.WriteLine($"{funcName}: {msg}");
+            excelError = ExcelError.ExcelErrorValue;
+            return false;
+        }
+
+        string? highlightText;
+        if (highlightArg is null or ExcelMissing or ExcelEmpty)
+        {
+            highlightText = null;
+        }
+        else if (highlightArg is string h)
+        {
+            highlightText = h;
+        }
+        else
+        {
+            var msg = $"Invalid [highlight] argument type '{highlightArg.GetType().Name}'. Expected SMARTS/SMILES text.";
+            DiagnosticLog.Warn(funcName, msg);
+            if (AddIn.IsOpen) LogDisplay.WriteLine($"{funcName}: {msg}");
+            excelError = ExcelError.ExcelErrorValue;
+            return false;
+        }
+
+        if (!RenderOptions.TryParse(styleText, highlightText, out options, out var errMsg))
+        {
+            DiagnosticLog.Warn(funcName, errMsg ?? "Invalid render options.");
+            if (AddIn.IsOpen) LogDisplay.WriteLine($"{funcName}: {errMsg}");
+            excelError = ExcelError.ExcelErrorValue;
+            return false;
+        }
+
+        return true;
+    }
+
+    internal static RenderOptions ParseOptions(string? style = null, string? highlight = null)
+        => RenderOptions.Parse(style, highlight);
 
     [ExcelCommand(MenuName = "SMILES", MenuText = "Show diagnostics")]
     public static void ShowDiagnostics() => LogDisplay.Show();

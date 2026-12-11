@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 
 namespace Smiles2Img.Rendering;
@@ -63,13 +62,13 @@ public sealed class RenderOptions
         if (!string.IsNullOrWhiteSpace(Transform))
             parts.Add("TR-" + Transform!.Trim().ToLowerInvariant());
         if (HighlightQueries.Count == 1)
-            parts.Add("HL-" + ComputeShortSha1Hex(HighlightQueries[0]));
+            parts.Add("HL-" + ComputeHashHex(HighlightQueries[0]));
         else if (HighlightQueries.Count > 1)
-            parts.Add("HL-" + ComputeShortSha1Hex(string.Join("\n", HighlightQueries)));
+            parts.Add("HL-" + ComputeHashHex(string.Join("\n", HighlightQueries)));
         if (!string.IsNullOrWhiteSpace(HighlightColor))
             parts.Add("HLC-" + HighlightColor!.Trim().ToLowerInvariant());
         if (!string.IsNullOrWhiteSpace(AlignScaffold))
-            parts.Add("ALN-" + ComputeShortSha1Hex(AlignScaffold!.Trim()));
+            parts.Add("ALN-" + ComputeHashHex(AlignScaffold!.Trim()));
         if (RelativeThickness.HasValue)
             parts.Add("THK-" + RelativeThickness.Value.ToString("0.##", CultureInfo.InvariantCulture));
         if (BondLength.HasValue)
@@ -78,237 +77,212 @@ public sealed class RenderOptions
         return string.Join("_", parts);
     }
 
-    private static string ComputeShortSha1Hex(string text)
+    private static string ComputeHashHex(string text)
         => MoleculeRenderer.ComputeFnv1a64Hex(text);
 
-    private static readonly char[] PrimaryStyleSeparators = [' ', ',', '|', ';'];
-    private static readonly char[] SecondaryStyleSeparators = ['+', '/'];
-    private static readonly char[] TransformSeparators = [' ', ',', '|', ';'];
+    private static readonly char[] WhitespaceSeparators = [' ', '\t', '\r', '\n'];
 
     /// <summary>
-    /// Parses Excel formula arguments into validated RenderOptions.
-    /// Supports legacy booleans/numbers and modern string tokens.
+    /// Strictly parses v2 space-separated 'key=value' style text and optional space-separated highlight SMARTS.
+    /// Allowed style keys (9): theme, bg, ink, hl-color, label, weight, size, rot, align.
+    /// Repeated keys use last-wins semantics (CSS-like), except 'label=' which accumulates as a union.
+    /// Returns false with a diagnostic message on any unrecognized key, bare flag, or invalid value.
     /// </summary>
-    public static RenderOptions Parse(object? bgArg, object? styleArg, object? transformArg)
+    public static bool TryParse(string? styleText, string? highlightText, out RenderOptions options, out string? errorMessage)
     {
-        var options = new RenderOptions();
+        options = new RenderOptions();
+        errorMessage = null;
 
-        // 1. Background (2nd argument)
-        if (bgArg is bool bgBool)
+        if (!string.IsNullOrWhiteSpace(styleText))
         {
-            options.Color = bgBool;
-            options.Background = "transparent";
-        }
-        else if (bgArg is double bgNum)
-        {
-            options.Color = bgNum != 0;
-            options.Background = "transparent";
-        }
-        else if (bgArg is string bgStr && !string.IsNullOrWhiteSpace(bgStr))
-        {
-            var raw = bgStr.Trim().ToLowerInvariant();
-            if (raw is "false" or "bw" or "mono")
+            var tokens = ExtractStyleTokens(styleText);
+            foreach (var rawToken in tokens)
             {
-                options.Color = false;
-                options.Background = "transparent";
-            }
-            else
-            {
-                options.Background = ColorHelper.Normalize(raw, isBackground: true);
-            }
-        }
-
-        // 2. Style / Domain options (3rd argument)
-        var extraTransforms = new List<string>();
-        if (styleArg is bool sBool)
-        {
-            options.Color = sBool;
-        }
-        else if (styleArg is double d)
-        {
-            options.Color = d != 0;
-        }
-        else if (styleArg is string sStr && !string.IsNullOrWhiteSpace(sStr))
-        {
-            foreach (var rawToken in ExtractStyleTokens(sStr))
-            {
-                if (TryExtractHighlightQuery(rawToken, out var hlQuery, out var hlColor))
+                int eqIdx = rawToken.IndexOf('=');
+                if (eqIdx <= 0 || eqIdx == rawToken.Length - 1)
                 {
-                    options.AddHighlightQuery(hlQuery);
-                    if (!string.IsNullOrWhiteSpace(hlColor))
-                        options.HighlightColor = hlColor;
-                    continue;
+                    errorMessage = $"Invalid style token '{rawToken}'. Expected 'key=value' separated by spaces.";
+                    return false;
                 }
 
-                if (TryExtractAlignScaffold(rawToken, out var alignScaffold))
-                {
-                    options.AlignScaffold = alignScaffold;
-                    continue;
-                }
+                var key = rawToken.Substring(0, eqIdx).ToLowerInvariant();
+                var rawVal = rawToken.Substring(eqIdx + 1);
+                var valLower = rawVal.ToLowerInvariant();
 
-                var token = rawToken.ToLowerInvariant();
-                switch (token)
+                switch (key)
                 {
-                    case "bw" or "mono" or "monochrome" or "black" or "gray" or "grayscale" or "false":
-                        options.Color = false;
-                        break;
-                    case "color" or "colour" or "cpk" or "true":
-                        options.Color = true;
-                        break;
-                    case "white" or "light":
-                        options.BaseColor = "white";
-                        break;
-                    case "num" or "number" or "numbers" or "idx" or "index" or "atom-num" or "atom-nums" or "atom-ids" or "atom-number":
-                        options.AtomNumbers = true;
-                        break;
-                    case "stereo" or "chiral" or "abs" or "ext" or "stereochemistry":
-                        options.StereoLabels = true;
-                        break;
-                    case "h" or "hydrogen" or "hydrogens" or "unfoldh" or "all-h":
-                        options.UnfoldHydrogens = true;
-                        break;
-                    case "carbon" or "carbons" or "all-c" or "c":
-                        options.AllCarbons = true;
-                        break;
-                    case "thin":
-                        options.RelativeThickness = 1.0;
-                        break;
-                    case "bold" or "thick":
-                        options.RelativeThickness = 2.2;
-                        break;
-                    case "hd" or "highres" or "print" or "dpi=300":
-                        options.BondLength = 120.0;
-                        break;
-                    case "compact":
-                        options.BondLength = 48.0;
-                        break;
-                    case "flip" or "flipx" or "flipy":
-                        // Mirror reflection is disabled for stereochemical reliability; silently ignored for legacy workbook compatibility.
-                        break;
-                    default:
-                        if (TryParseRotationToken(token, out var rotToken))
+                    case "theme":
+                        switch (valLower)
                         {
-                            extraTransforms.Add(rotToken);
+                            case "color":
+                                options.Color = true;
+                                options.BaseColor = null;
+                                break;
+                            case "bw":
+                                options.Color = false;
+                                options.BaseColor = null;
+                                break;
+                            case "dark":
+                                options.Color = true;
+                                options.BaseColor = "white";
+                                break;
+                            default:
+                                errorMessage = $"Invalid theme value '{rawVal}'. Allowed: color, bw, dark.";
+                                return false;
                         }
-                        else if (token.StartsWith("ink=", StringComparison.Ordinal) ||
-                            token.StartsWith("line=", StringComparison.Ordinal) ||
-                            token.StartsWith("base=", StringComparison.Ordinal))
+                        break;
+
+                    case "bg":
+                        if (valLower == "trans")
                         {
-                            options.BaseColor = ColorHelper.Normalize(token);
+                            options.Background = "transparent";
                         }
-                        else if (TryExtractNamedColorArg(token, out var namedHlColor))
+                        else if (ColorHelper.TryNormalizeStrictColor(rawVal, out var normBg))
                         {
-                            options.HighlightColor = namedHlColor;
-                        }
-                        else if (TryParseClampedDoubleArg(token, ["thickness="], 0.5, 4.0, out var thk))
-                        {
-                            options.RelativeThickness = thk;
-                        }
-                        else if (TryParseClampedDoubleArg(token, ["bond=", "bond-length="], 24.0, 200.0, out var bl))
-                        {
-                            options.BondLength = bl;
+                            options.Background = normBg;
                         }
                         else
                         {
-                            DiagnosticLog.Warn("RenderOptions", $"Unrecognized style token ignored: '{rawToken}'");
+                            errorMessage = $"Invalid bg value '{rawVal}'. Expected 'trans', CSS color name, or '#RGB'/'#RRGGBB'.";
+                            return false;
                         }
                         break;
+
+                    case "ink":
+                        if (ColorHelper.TryNormalizeStrictColor(rawVal, out var normInk))
+                        {
+                            options.BaseColor = normInk;
+                        }
+                        else
+                        {
+                            errorMessage = $"Invalid ink color '{rawVal}'. Expected CSS color name or '#RGB'/'#RRGGBB'.";
+                            return false;
+                        }
+                        break;
+
+                    case "hl-color":
+                        if (ColorHelper.TryNormalizeStrictColor(rawVal, out var normHl))
+                        {
+                            options.HighlightColor = normHl;
+                        }
+                        else
+                        {
+                            errorMessage = $"Invalid hl-color value '{rawVal}'. Expected CSS color name or '#RGB'/'#RRGGBB'.";
+                            return false;
+                        }
+                        break;
+
+                    case "label":
+                        var labelParts = rawVal.Split(',');
+                        foreach (var rawPart in labelParts)
+                        {
+                            if (string.IsNullOrEmpty(rawPart))
+                            {
+                                errorMessage = $"Invalid empty entry in label value '{rawVal}'. Allowed: num, stereo, h, all-c.";
+                                return false;
+                            }
+                            switch (rawPart.ToLowerInvariant())
+                            {
+                                case "num":
+                                    options.AtomNumbers = true;
+                                    break;
+                                case "stereo":
+                                    options.StereoLabels = true;
+                                    break;
+                                case "h":
+                                    options.UnfoldHydrogens = true;
+                                    break;
+                                case "all-c":
+                                    options.AllCarbons = true;
+                                    break;
+                                default:
+                                    errorMessage = $"Invalid label value '{rawPart}'. Allowed: num, stereo, h, all-c.";
+                                    return false;
+                            }
+                        }
+                        break;
+
+                    case "weight":
+                        switch (valLower)
+                        {
+                            case "thin":
+                                options.RelativeThickness = 1.0;
+                                break;
+                            case "normal":
+                                options.RelativeThickness = null;
+                                break;
+                            case "bold":
+                                options.RelativeThickness = 2.2;
+                                break;
+                            default:
+                                errorMessage = $"Invalid weight value '{rawVal}'. Allowed: thin, normal, bold.";
+                                return false;
+                        }
+                        break;
+
+                    case "size":
+                        switch (valLower)
+                        {
+                            case "compact":
+                                options.BondLength = 48.0;
+                                break;
+                            case "normal":
+                                options.BondLength = null;
+                                break;
+                            case "hd":
+                                options.BondLength = 120.0;
+                                break;
+                            default:
+                                errorMessage = $"Invalid size value '{rawVal}'. Allowed: compact, normal, hd.";
+                                return false;
+                        }
+                        break;
+
+                    case "rot":
+                        if (!double.TryParse(rawVal, NumberStyles.Float, CultureInfo.InvariantCulture, out var deg) ||
+                            double.IsNaN(deg) || double.IsInfinity(deg) || Math.Abs(deg) > 3600.0)
+                        {
+                            errorMessage = $"Invalid rot angle '{rawVal}'. Expected a number between -3600 and 3600.";
+                            return false;
+                        }
+                        options.Transform = Math.Abs(deg) < 1e-9
+                            ? null
+                            : "rot" + deg.ToString("0.##", CultureInfo.InvariantCulture);
+                        break;
+
+                    case "align":
+                        // Preserve exact chemical capitalization for SMILES/SMARTS scaffold.
+                        options.AlignScaffold = rawVal;
+                        break;
+
+                    default:
+                        errorMessage = $"Unknown style key '{key}'. Allowed keys: theme, bg, ink, hl-color, label, weight, size, rot, align.";
+                        return false;
                 }
             }
         }
 
-        // 3. Transform (4th argument)
-        var transforms = new List<string>(extraTransforms);
-        if (transformArg is string transStr && !string.IsNullOrWhiteSpace(transStr))
+        if (!string.IsNullOrWhiteSpace(highlightText))
         {
-            foreach (var rawPart in SplitRespectingBrackets(transStr, TransformSeparators))
-            {
-                var part = rawPart.Trim();
-                if (TryExtractAlignScaffold(part, out var alignScaffold))
-                {
-                    options.AlignScaffold = alignScaffold;
-                    continue;
-                }
-
-                var t = part.ToLowerInvariant();
-                if (TryParseRotationToken(t, out var rotToken))
-                    transforms.Add(rotToken);
-                else if (t is not ("flip" or "flipx" or "flipy"))
-                    DiagnosticLog.Warn("RenderOptions", $"Unrecognized transform token ignored: '{part}'");
-            }
+            foreach (var query in highlightText!.Split(WhitespaceSeparators, StringSplitOptions.RemoveEmptyEntries))
+                options.AddHighlightQuery(query);
         }
 
-        if (transforms.Count > 0)
-            options.Transform = string.Join(",", transforms);
-
-        return options;
-    }
-
-    private static readonly string[] HighlightPrefixes = ["highlight:", "highlight=", "hl:", "hl="];
-    private static readonly string[] AlignPrefixes = ["align:", "align="];
-
-    internal static bool TryParseRotationToken(string token, out string normalized)
-    {
-        normalized = "";
-        if (string.IsNullOrEmpty(token) || !token.StartsWith("rot", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        var lower = token.ToLowerInvariant();
-        if (lower is "rot90" or "rot180" or "rot270")
-        {
-            normalized = lower;
-            return true;
-        }
-
-        var numPart = lower.Substring(3);
-        if (numPart.Length == 0) return false;
-        if (!double.TryParse(numPart, NumberStyles.Float, CultureInfo.InvariantCulture, out var deg))
-            return false;
-        if (double.IsNaN(deg) || double.IsInfinity(deg) || Math.Abs(deg) > 3600.0)
-            return false;
-
-        normalized = "rot" + deg.ToString("0.##", CultureInfo.InvariantCulture);
         return true;
     }
 
-    private static bool TryExtractNamedColorArg(string lowerToken, out string normalizedColor)
+    /// <summary>
+    /// Parses v2 'key=value' style text and optional space-separated highlight queries.
+    /// Throws <see cref="InvalidSmilesException"/> on any invalid token or value.
+    /// </summary>
+    public static RenderOptions Parse(string? styleText = null, string? highlightText = null)
     {
-        normalizedColor = "";
-        string? rawColor = null;
-        if (lowerToken.StartsWith("hl-color=", StringComparison.Ordinal))
-            rawColor = lowerToken.Substring("hl-color=".Length);
-        else if (lowerToken.StartsWith("highlight-color=", StringComparison.Ordinal))
-            rawColor = lowerToken.Substring("highlight-color=".Length);
-        else if (lowerToken.StartsWith("hlcolor=", StringComparison.Ordinal))
-            rawColor = lowerToken.Substring("hlcolor=".Length);
-
-        if (string.IsNullOrWhiteSpace(rawColor)) return false;
-        var norm = ColorHelper.Normalize(rawColor);
-        if (!string.IsNullOrWhiteSpace(norm) && ColorHelper.TryGetRgb(norm, out _, out _, out _))
+        if (!TryParse(styleText, highlightText, out var options, out var error))
         {
-            normalizedColor = norm!;
-            return true;
+            DiagnosticLog.Warn("RenderOptions", error ?? "Invalid render options.");
+            throw new InvalidSmilesException(error ?? "Invalid render options.");
         }
-        return false;
-    }
-
-    private static bool TryParseClampedDoubleArg(string lowerToken, string[] prefixes, double min, double max, out double value)
-    {
-        value = 0;
-        foreach (var prefix in prefixes)
-        {
-            if (lowerToken.StartsWith(prefix, StringComparison.Ordinal))
-            {
-                var raw = lowerToken.Substring(prefix.Length).Trim();
-                if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) &&
-                    !double.IsNaN(parsed) && !double.IsInfinity(parsed))
-                {
-                    value = Math.Max(min, Math.Min(max, parsed));
-                    return true;
-                }
-            }
-        }
-        return false;
+        return options;
     }
 
     internal static List<string> ExtractStyleTokens(string? styleText)
@@ -316,146 +290,16 @@ public sealed class RenderOptions
         var result = new List<string>();
         if (string.IsNullOrWhiteSpace(styleText)) return result;
 
-        var primaryTokens = SplitRespectingBrackets(styleText!, PrimaryStyleSeparators);
-        foreach (var primaryRaw in primaryTokens)
-        {
-            var trimmedPrimary = primaryRaw.Trim();
-            if (TryExtractHighlightQuery(trimmedPrimary, out _, out _) ||
-                TryExtractAlignScaffold(trimmedPrimary, out _))
-            {
-                result.Add(trimmedPrimary);
-                continue;
-            }
-
-            var subTokens = SplitRespectingBrackets(trimmedPrimary, SecondaryStyleSeparators, stopAtSpecialPrefix: true);
-            foreach (var rawToken in subTokens)
-            {
-                var trimmed = rawToken.Trim();
-                if (!string.IsNullOrEmpty(trimmed))
-                    result.Add(trimmed);
-            }
-        }
+        foreach (var token in styleText!.Split(WhitespaceSeparators, StringSplitOptions.RemoveEmptyEntries))
+            result.Add(token);
         return result;
     }
 
-    internal static bool IsColorOrInkToken(string token)
+    internal static bool IsThemeOrColorToken(string token)
     {
-        var lower = token.Trim().ToLowerInvariant();
-        return lower is "bw" or "mono" or "monochrome" or "black" or "gray" or "grayscale" or "false"
-            or "color" or "colour" or "cpk" or "true"
-            or "white" or "light"
-            || lower.StartsWith("ink=", StringComparison.Ordinal)
-            || lower.StartsWith("line=", StringComparison.Ordinal)
-            || lower.StartsWith("base=", StringComparison.Ordinal);
-    }
-
-    private static bool StartsWithSpecialPrefix(string token)
-    {
-        if (token.StartsWith("hl(", StringComparison.OrdinalIgnoreCase) ||
-            token.StartsWith("highlight(", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        foreach (var prefix in HighlightPrefixes)
-        {
-            if (token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        foreach (var prefix in AlignPrefixes)
-        {
-            if (token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
-    }
-
-    private static List<string> SplitRespectingBrackets(string input, char[] separators, bool stopAtSpecialPrefix = false)
-    {
-        var tokens = new List<string>();
-        var start = 0;
-        var depth = 0;
-        for (var i = 0; i < input.Length; i++)
-        {
-            var ch = input[i];
-            if (ch == '[') depth++;
-            else if (ch == ']' && depth > 0) depth--;
-            else if (depth == 0 && Array.IndexOf(separators, ch) >= 0)
-            {
-                var seg = input.Substring(start, i - start).Trim();
-                if (!string.IsNullOrEmpty(seg))
-                    tokens.Add(seg);
-                start = i + 1;
-                if (stopAtSpecialPrefix && StartsWithSpecialPrefix(input.Substring(start).TrimStart()))
-                    break;
-            }
-        }
-        var tail = input.Substring(start).Trim();
-        if (!string.IsNullOrEmpty(tail))
-            tokens.Add(tail);
-        return tokens;
-    }
-
-    private static bool TryExtractAlignScaffold(string token, out string scaffold)
-    {
-        scaffold = "";
-        foreach (var prefix in AlignPrefixes)
-        {
-            if (token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                var extracted = token.Substring(prefix.Length).Trim();
-                if (!string.IsNullOrEmpty(extracted))
-                {
-                    scaffold = extracted;
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private static bool TryExtractHighlightQuery(string token, out string query, out string? color)
-    {
-        query = "";
-        color = null;
-
-        // Support colored highlight syntax: hl(#2563EB):<SMARTS> or highlight(blue)=<SMARTS>
-        int openParen = -1;
-        if (token.StartsWith("hl(", StringComparison.OrdinalIgnoreCase))
-            openParen = 2;
-        else if (token.StartsWith("highlight(", StringComparison.OrdinalIgnoreCase))
-            openParen = 9;
-
-        if (openParen >= 0)
-        {
-            int closeParen = token.IndexOf(')', openParen + 1);
-            if (closeParen > openParen + 1 &&
-                closeParen + 1 < token.Length &&
-                (token[closeParen + 1] == ':' || token[closeParen + 1] == '='))
-            {
-                var rawColor = token.Substring(openParen + 1, closeParen - openParen - 1).Trim();
-                var extracted = token.Substring(closeParen + 2).Trim();
-                if (!string.IsNullOrEmpty(extracted))
-                {
-                    var normColor = ColorHelper.Normalize(rawColor);
-                    if (ColorHelper.TryGetRgb(normColor, out _, out _, out _))
-                        color = normColor;
-                    query = extracted;
-                    return true;
-                }
-            }
-        }
-
-        foreach (var prefix in HighlightPrefixes)
-        {
-            if (token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            {
-                var extracted = token.Substring(prefix.Length).Trim();
-                if (!string.IsNullOrEmpty(extracted))
-                {
-                    query = extracted;
-                    return true;
-                }
-            }
-        }
-        return false;
+        int eqIdx = token.IndexOf('=');
+        if (eqIdx <= 0) return false;
+        var key = token.Substring(0, eqIdx).Trim().ToLowerInvariant();
+        return key is "theme" or "bg" or "ink";
     }
 }

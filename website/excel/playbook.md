@@ -16,7 +16,7 @@ Practice all 33 Excel chemical formulas, physicochemical & 3D screening tables, 
 | :--- | :--- | :--- |
 | **1. First-Time Quickstart** | `0. Start Here` ➔ `1. Structure Rendering` | Edit a SMILES/Name cell, resize row height, and **double-click** a structure cell to edit in **Ketcher 2D** |
 | **2. Organic Synthesis Lab (ELN)** | `6. Reaction SMILES` ➔ `7. Real-World Workflows` | Double-click a `=SMILES2IMG` reaction scheme (`>>` / `>H+>`) to edit in Ketcher and auto-calculate reagent masses (`mg`) and `% yield` from `=SMILES2MW` |
-| **3. Medicinal Chemistry & SAR** | `2. Properties & 3D` ➔ `3. SAR & SMARTS` | Change the query SMARTS cell (`$B$3`) to watch `=SMILES.MATCH`, red substructure highlights (`hl:`), and `=INCHI.MATCH` parity update live |
+| **3. Medicinal Chemistry & SAR** | `2. Properties & 3D` ➔ `3. SAR & SMARTS` | Change the query SMARTS cell (`$B$3`) to watch `=SMILES.MATCH`, red substructure highlights (`[highlight]`), and `=INCHI.MATCH` parity update live |
 
 ## Sheet-by-Sheet Breakdown (10 Tabs)
 
@@ -25,10 +25,10 @@ Practice all 33 Excel chemical formulas, physicochemical & 3D screening tables, 
 | **`0. Start Here`** | Interactive sandbox & 10-tab learning roadmap | Top 10 live formulas & double-click editing |
 | **`1. Structure Rendering`** | Render 2D structures from common names, CAS numbers, SMILES, and IUPAC InChI | `=NAME2IMG`, `=SMILES2IMG`, `=INCHI2IMG`, `=NAME2SMILES` |
 | **`2. Properties & 3D`** | 15-column medicinal chemistry screening table + live `AVERAGE` / `COUNTIF` KPI row | `=SMILES2FORMULA`, `=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES2FSP3` |
-| **`3. SAR & SMARTS`** | Editable query SMARTS (`$B$3`), red scaffold highlighting, InChI parity & 12-group SMARTS dictionary | `=SMILES.MATCH`, `=INCHI.MATCH`, `=SMILES2IMG(..., "hl:...")` |
+| **`3. SAR & SMARTS`** | Editable query SMARTS (`$B$3`), red scaffold highlighting, InChI parity & 12-group SMARTS dictionary | `=SMILES.MATCH`, `=INCHI.MATCH`, `=SMILES2IMG(C5, , $B$3)` |
 | **`4. Notation Conversions`** | Cross-notation standardization & automatic duplicate detection via `InChIKey` | `=SMILES2INCHI`, `=SMILES2INCHIKEY`, `=INCHI2SMILES`, `=INCHI2MW` |
-| **`5. Styles & Transforms`** | 16 presets: ACS B&W, Dark Mode, custom ink, NMR numbers, stereo & rotations | `"bw"`, `"white"`, `"ink=#1E40AF"`, `"num"`, `"stereo"`, `"rot90"` |
-| **`6. Reaction SMILES`** | Aspirin, Paracetamol, Fischer esterification (`>H+>`), amide & Suzuki reaction SMILES + strict InChI parity | `=SMILES2IMG` (`>>`, `>agent>`, `hl:`, `bw`), `=INCHI2IMG`, double-click Ketcher editing |
+| **`5. Styles & Transforms`** | 20 `key=value` presets: ACS B&W, Dark Mode, custom ink, NMR numbers, stereo, alignment & rotations | `"theme=bw"`, `"theme=dark bg=#1E293B"`, `"ink=#1E40AF"`, `"label=num,stereo"`, `"align=..."`, `"rot=90"` |
+| **`6. Reaction SMILES`** | Aspirin, Paracetamol, Fischer esterification (`>H+>`), amide & Suzuki reaction SMILES + strict InChI parity | `=SMILES2IMG` (`>>`, `>agent>`, `theme=bw`, `[highlight]`), `=INCHI2IMG`, double-click Ketcher editing |
 | **`7. Real-World Workflows`** | Copy-ready Organic Stoichiometry Scale-Up calculator (`mg` & `% yield`) + Hit-to-Lead MPO Triage | Live `=SMILES2MW(C6)*H6` scaling & `IF(AND(...))` candidate scoring |
 | **`8. Legacy Excel (.FLOAT)`** | Cell-anchored floating picture shapes for Excel 2016, 2019, and 2021 compatibility | `=SMILES2IMG.FLOAT`, `=NAME2IMG.FLOAT` |
 | **`9. Ribbon & Reference`** | Complete `[SMILES]` Ribbon & 3-level context menu map, all 33 UDFs & error fixes | Full offline desktop reference (`#N/A`, `#VALUE!`, `#NAME?`) |

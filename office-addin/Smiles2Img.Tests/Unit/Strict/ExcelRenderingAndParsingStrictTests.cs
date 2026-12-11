@@ -56,16 +56,16 @@ internal static class ExcelRenderingAndParsingStrictTests
             ("Unbalanced product only", ">>CCO", RenderOptions.Default),
             ("Unbalanced reactant only", "CCO>>", RenderOptions.Default),
             ("Prefix SMILES: reaction", "SMILES:CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Default),
-            ("Reaction B&W ACS", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("trans", "bw", null)),
-            ("Reaction White BG", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("white", "color", null)),
-            ("Reaction Dark Mode", "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", RenderOptions.Parse("#0F172A", "white", null)),
-            ("Reaction Custom Ink", "Oc1ccccc1C(=O)O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("white", "ink=#1E40AF", null)),
-            ("Reaction with highlight", "Oc1ccccc1C(=O)O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("trans", "hl:c1ccccc1", null)),
-            ("Reaction unfold H", "CCO>>CC=O", RenderOptions.Parse("trans", "h", null)),
-            ("Reaction all-C", "CCO>>CC=O", RenderOptions.Parse("trans", "all-c", null)),
-            ("Reaction atom numbers", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("trans", "num", null)),
-            ("Reaction stereo labels", "C[C@H](O)C(=O)O>>C[C@H](O)C(=O)OC", RenderOptions.Parse("trans", "stereo", null)),
-            ("Reaction custom hex bg", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("#FEF3C7", "bw", null)),
+            ("Reaction B&W ACS", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("theme=bw")),
+            ("Reaction White BG", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("bg=white")),
+            ("Reaction Dark Mode", "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", RenderOptions.Parse("theme=dark bg=#0F172A")),
+            ("Reaction Custom Ink", "Oc1ccccc1C(=O)O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("bg=white ink=#1E40AF")),
+            ("Reaction with highlight", "Oc1ccccc1C(=O)O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse(null, "c1ccccc1")),
+            ("Reaction unfold H", "CCO>>CC=O", RenderOptions.Parse("label=h")),
+            ("Reaction all-C", "CCO>>CC=O", RenderOptions.Parse("label=all-c")),
+            ("Reaction atom numbers", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("label=num")),
+            ("Reaction stereo labels", "C[C@H](O)C(=O)O>>C[C@H](O)C(=O)OC", RenderOptions.Parse("label=stereo")),
+            ("Reaction custom hex bg", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("theme=bw bg=#FEF3C7")),
             ("Reaction TryRenderStructure", "CC(=O)O.OCC>[H+]>CC(=O)OCC.O", RenderOptions.Default)
         ];
 
@@ -96,128 +96,181 @@ internal static class ExcelRenderingAndParsingStrictTests
             cases++;
         }
 
-        // 5. RenderOptions.Parse & ColorHelper exhaustive matrix (100+ cases)
-        string[] transparentAliases = ["", " ", "trans", "TRANS", "transparent", "none", "clear", "nobg", "bg=trans", "bg=transparent", "bg=none"];
-        foreach (var alias in transparentAliases)
+        // 5. RenderOptions.TryParse & ColorHelper strict v2 matrix (100+ cases)
+        foreach (var transStyle in new[] { "", " ", "bg=trans", "bg=TRANS", "theme=color bg=trans" })
         {
-            var opt = RenderOptions.Parse(alias, null, null);
-            Check(opt.Background == "transparent", $"BG alias '{alias}' -> transparent, got '{opt.Background}'");
-            Check(!ColorHelper.TryGetRgb(alias, out _, out _, out _), $"ColorHelper.TryGetRgb('{alias}') should be false (transparent)");
+            Check(RenderOptions.TryParse(transStyle, null, out var opt, out _), $"Transparent style '{transStyle}' succeeds");
+            Check(opt.Background == "transparent", $"BG '{transStyle}' -> transparent, got '{opt.Background}'");
             cases++;
         }
 
-        (string Input, string ExpectedNorm, double R, double G, double B)[] validColors =
+        (string Input, string ExpectedNorm, double R, double G, double B)[] validStrictColors =
         [
             ("white", "white", 1.0, 1.0, 1.0),
             ("WHITE", "white", 1.0, 1.0, 1.0),
-            ("light", "light", 1.0, 1.0, 1.0),
             ("black", "black", 0.0, 0.0, 0.0),
             ("#FF0000", "#ff0000", 1.0, 0.0, 0.0),
-            ("00FF00", "#00ff00", 0.0, 1.0, 0.0),
+            ("#00FF00", "#00ff00", 0.0, 1.0, 0.0),
             ("#0000FF", "#0000ff", 0.0, 0.0, 1.0),
             ("#F0A", "#f0a", 1.0, 0.0, 170.0 / 255.0),
-            ("bg=#1E293B", "#1e293b", 30.0 / 255.0, 41.0 / 255.0, 59.0 / 255.0),
-            ("ink=#1E40AF", "#1e40af", 30.0 / 255.0, 64.0 / 255.0, 175.0 / 255.0),
-            ("line=#DC2626", "#dc2626", 220.0 / 255.0, 38.0 / 255.0, 38.0 / 255.0),
-            ("base=#0F766E", "#0f766e", 15.0 / 255.0, 118.0 / 255.0, 110.0 / 255.0),
+            ("#1E293B", "#1e293b", 30.0 / 255.0, 41.0 / 255.0, 59.0 / 255.0),
+            ("#1E40AF", "#1e40af", 30.0 / 255.0, 64.0 / 255.0, 175.0 / 255.0),
+            ("#DC2626", "#dc2626", 220.0 / 255.0, 38.0 / 255.0, 38.0 / 255.0),
+            ("#0F766E", "#0f766e", 15.0 / 255.0, 118.0 / 255.0, 110.0 / 255.0),
             ("aliceblue", "aliceblue", 240.0 / 255.0, 248.0 / 255.0, 1.0),
             ("navy", "navy", 0.0, 0.0, 128.0 / 255.0),
             ("gold", "gold", 1.0, 215.0 / 255.0, 0.0),
             ("teal", "teal", 0.0, 128.0 / 255.0, 128.0 / 255.0)
         ];
-        foreach (var (inp, norm, er, eg, eb) in validColors)
+        foreach (var (inp, norm, er, eg, eb) in validStrictColors)
         {
-            Check(ColorHelper.Normalize(inp) == norm, $"ColorHelper.Normalize('{inp}') == '{norm}'");
-            Check(ColorHelper.TryGetRgb(inp, out var r, out var g, out var b), $"ColorHelper.TryGetRgb('{inp}') succeeded");
+            Check(ColorHelper.TryNormalizeStrictColor(inp, out var actualNorm) && actualNorm == norm,
+                $"ColorHelper.TryNormalizeStrictColor('{inp}') == '{norm}', got '{actualNorm}'");
+            Check(ColorHelper.TryGetRgb(actualNorm, out var r, out var g, out var b), $"ColorHelper.TryGetRgb('{actualNorm}') succeeded");
             Check(Math.Abs(r - er) < 0.01 && Math.Abs(g - eg) < 0.01 && Math.Abs(b - eb) < 0.01,
                 $"ColorHelper RGB '{inp}': expected ({er:F2},{eg:F2},{eb:F2}), got ({r:F2},{g:F2},{b:F2})");
             cases++;
         }
 
-        // Style & transform parsing cases
-        (object? Bg, object? Style, object? Transform, bool Color, bool Num, bool Stereo, bool H, bool AllC, string? BaseColor, string? Hl, string? ExpectedTr)[] optionMatrix =
+        // Strict color rejection (no bare hex, no "light" pseudo-color, no transparent/unknown)
+        foreach (var badColor in new[] { "", " ", "00FF00", "FFFF00", "light", "trans", "transparent", "none", "notacolor", "#12", "#12345", "#1234567", "#GGGGGG" })
+        {
+            Check(!ColorHelper.TryNormalizeStrictColor(badColor, out _), $"ColorHelper.TryNormalizeStrictColor MUST reject '{badColor}'");
+            cases++;
+        }
+
+        // Style & highlight v2 key=value parsing matrix
+        (string? Style, string? Highlight, string Bg, bool Color, bool Num, bool Stereo, bool H, bool AllC, string? BaseColor, string? Hl, string? ExpectedTr)[] optionMatrix =
         [
-            (null, null, null, true, false, false, false, false, null, null, null),
-            (ExcelMissing.Value, ExcelEmpty.Value, ExcelMissing.Value, true, false, false, false, false, null, null, null),
-            ("bw", null, null, false, false, false, false, false, null, null, null),
-            (false, null, null, false, false, false, false, false, null, null, null),
-            (0.0, null, null, false, false, false, false, false, null, null, null),
-            (true, null, null, true, false, false, false, false, null, null, null),
-            ("trans", "bw", null, false, false, false, false, false, null, null, null),
-            ("trans", "mono", null, false, false, false, false, false, null, null, null),
-            ("trans", "monochrome", null, false, false, false, false, false, null, null, null),
-            ("trans", "black", null, false, false, false, false, false, null, null, null),
-            ("trans", "grayscale", null, false, false, false, false, false, null, null, null),
-            ("trans", "color", null, true, false, false, false, false, null, null, null),
-            ("trans", "cpk", null, true, false, false, false, false, null, null, null),
-            ("#0F172A", "white", null, true, false, false, false, false, "white", null, null),
-            ("#0F172A", "light", null, true, false, false, false, false, "white", null, null),
-            ("#0F172A", "bw white", null, false, false, false, false, false, "white", null, null),
-            ("white", "ink=#1E40AF", null, true, false, false, false, false, "#1e40af", null, null),
-            ("white", "line=#16A34A", null, true, false, false, false, false, "#16a34a", null, null),
-            ("white", "base=navy", null, true, false, false, false, false, "navy", null, null),
-            ("trans", "num", null, true, true, false, false, false, null, null, null),
-            ("trans", "idx", null, true, true, false, false, false, null, null, null),
-            ("trans", "stereo", null, true, false, true, false, false, null, null, null),
-            ("trans", "chiral", null, true, false, true, false, false, null, null, null),
-            ("trans", "h", null, true, false, false, true, false, null, null, null),
-            ("trans", "unfoldh", null, true, false, false, true, false, null, null, null),
-            ("trans", "all-c", null, true, false, false, false, true, null, null, null),
-            ("trans", "carbon", null, true, false, false, false, true, null, null, null),
-            ("trans", "bw num stereo h all-c", "rot90", false, true, true, true, true, null, null, "rot90"),
-            ("trans", "bw|num|stereo", "rot180", false, true, true, false, false, null, null, "rot180"),
-            ("trans", "bw,num;h", "rot270", false, true, false, true, false, null, null, "rot270"),
-            ("trans", "bw+num+stereo", null, false, true, true, false, false, null, null, null),
-            ("trans", "hl:c1ccccc1", null, true, false, false, false, false, null, "c1ccccc1", null),
-            ("trans", "bw hl:[CX3](=O)[OX2H1]", null, false, false, false, false, false, null, "[CX3](=O)[OX2H1]", null),
-            ("trans", "highlight:C(=O)O", null, true, false, false, false, false, null, "C(=O)O", null),
-            ("trans", "hl=[#7;a]", "rot90", true, false, false, false, false, null, "[#7;a]", "rot90"),
-            ("trans", "rot90", null, true, false, false, false, false, null, null, "rot90"),
-            ("trans", "rot180", null, true, false, false, false, false, null, null, "rot180"),
-            ("trans", "rot270", null, true, false, false, false, false, null, null, "rot270"),
-            ("trans", "flip", "flipy", true, false, false, false, false, null, null, null), // mirror flips ignored for stereo safety
-            ("trans", "bw", "rot90", false, false, false, false, false, null, null, "rot90"),
-            ("white", "color num hl:c1ccccc1", "rot270", true, true, false, false, false, null, "c1ccccc1", "rot270")
+            (null, null, "transparent", true, false, false, false, false, null, null, null),
+            ("", "", "transparent", true, false, false, false, false, null, null, null),
+            ("   ", "   ", "transparent", true, false, false, false, false, null, null, null),
+            ("theme=color", null, "transparent", true, false, false, false, false, null, null, null),
+            ("theme=bw", null, "transparent", false, false, false, false, false, null, null, null),
+            ("theme=dark", null, "transparent", true, false, false, false, false, "white", null, null),
+            ("theme=dark bg=#0F172A", null, "#0f172a", true, false, false, false, false, "white", null, null),
+            ("bg=#0F172A theme=dark", null, "#0f172a", true, false, false, false, false, "white", null, null),
+            ("theme=bw ink=white bg=#0F172A", null, "#0f172a", false, false, false, false, false, "white", null, null),
+            ("theme=dark ink=#38BDF8", null, "transparent", true, false, false, false, false, "#38bdf8", null, null),
+            ("ink=#38BDF8 theme=dark", null, "transparent", true, false, false, false, false, "white", null, null),
+            ("theme=bw theme=color", null, "transparent", true, false, false, false, false, null, null, null),
+            ("bg=white ink=#1E40AF", null, "white", true, false, false, false, false, "#1e40af", null, null),
+            ("bg=white ink=navy", null, "white", true, false, false, false, false, "navy", null, null),
+            ("bg=white bg=trans", null, "transparent", true, false, false, false, false, null, null, null),
+            ("label=num", null, "transparent", true, true, false, false, false, null, null, null),
+            ("label=stereo", null, "transparent", true, false, true, false, false, null, null, null),
+            ("label=h", null, "transparent", true, false, false, true, false, null, null, null),
+            ("label=all-c", null, "transparent", true, false, false, false, true, null, null, null),
+            ("label=num,stereo,h,all-c", null, "transparent", true, true, true, true, true, null, null, null),
+            ("label=num label=stereo label=h", null, "transparent", true, true, true, true, false, null, null, null),
+            ("theme=bw label=num,stereo,h,all-c rot=90", null, "transparent", false, true, true, true, true, null, null, "rot90"),
+            ("theme=bw label=num,stereo rot=180", null, "transparent", false, true, true, false, false, null, null, "rot180"),
+            ("theme=bw label=num,h rot=270", null, "transparent", false, true, false, true, false, null, null, "rot270"),
+            ("rot=0", null, "transparent", true, false, false, false, false, null, null, null),
+            ("rot=30 rot=90", null, "transparent", true, false, false, false, false, null, null, "rot90"),
+            (null, "c1ccccc1", "transparent", true, false, false, false, false, null, "c1ccccc1", null),
+            ("theme=bw", "[CX3](=O)[OX2H1]", "transparent", false, false, false, false, false, null, "[CX3](=O)[OX2H1]", null),
+            ("rot=90", "[#7;a]", "transparent", true, false, false, false, false, null, "[#7;a]", "rot90"),
+            ("bg=white theme=color label=num rot=270", "c1ccccc1", "white", true, true, false, false, false, null, "c1ccccc1", "rot270")
         ];
 
         foreach (var m in optionMatrix)
         {
-            var opt = RenderOptions.Parse(m.Bg, m.Style, m.Transform);
-            Check(opt.Color == m.Color, $"Opt.Color mismatch for ({m.Bg},{m.Style},{m.Transform})");
-            Check(opt.AtomNumbers == m.Num, $"Opt.Num mismatch for ({m.Bg},{m.Style},{m.Transform})");
-            Check(opt.StereoLabels == m.Stereo, $"Opt.Stereo mismatch for ({m.Bg},{m.Style},{m.Transform})");
-            Check(opt.UnfoldHydrogens == m.H, $"Opt.H mismatch for ({m.Bg},{m.Style},{m.Transform})");
-            Check(opt.AllCarbons == m.AllC, $"Opt.AllC mismatch for ({m.Bg},{m.Style},{m.Transform})");
+            Check(RenderOptions.TryParse(m.Style, m.Highlight, out var opt, out var err),
+                $"RenderOptions.TryParse('{m.Style}', '{m.Highlight}') failed: {err}");
+            Check(opt.Background == m.Bg, $"Opt.Background mismatch for '{m.Style}': expected '{m.Bg}', got '{opt.Background}'");
+            Check(opt.Color == m.Color, $"Opt.Color mismatch for '{m.Style}'");
+            Check(opt.AtomNumbers == m.Num, $"Opt.Num mismatch for '{m.Style}'");
+            Check(opt.StereoLabels == m.Stereo, $"Opt.Stereo mismatch for '{m.Style}'");
+            Check(opt.UnfoldHydrogens == m.H, $"Opt.H mismatch for '{m.Style}'");
+            Check(opt.AllCarbons == m.AllC, $"Opt.AllC mismatch for '{m.Style}'");
             Check(opt.BaseColor == m.BaseColor, $"Opt.BaseColor mismatch: expected '{m.BaseColor}', got '{opt.BaseColor}'");
             Check(opt.HighlightQuery == m.Hl, $"Opt.Hl mismatch: expected '{m.Hl}', got '{opt.HighlightQuery}'");
             Check(opt.Transform == m.ExpectedTr, $"Opt.Transform mismatch: expected '{m.ExpectedTr}', got '{opt.Transform}'");
             cases++;
         }
 
-        // Render key style permutations on Aspirin & Ibuprofen (20 cases)
-        string[] styleShowcase = ["color", "bw", "white", "ink=#1E40AF", "num", "stereo", "h", "all-c", "bw stereo", "bw num h", "hl:c1ccccc1", "bw hl:C(=O)O"];
-        foreach (var st in styleShowcase)
+        // Strict v2 rejection matrix: bare flags, legacy aliases, wrong delimiters, invalid values -> TryParse == false
+        string[] rejectedStyles =
+        [
+            "bw", "color", "dark", "white", "mono", "monochrome", "grayscale", "black", "cpk", "light",
+            "num", "idx", "stereo", "chiral", "h", "unfoldh", "all-c", "carbon",
+            "thin", "bold", "compact", "hd", "rot90", "rot180", "flip", "flipx", "flipy",
+            "hl:c1ccccc1", "highlight:c1ccccc1", "hl(#2563EB):c1ccccc1", "align:c1ccccc1",
+            "line=#16A34A", "base=navy", "dpi=300", "thickness=2.0", "bond=100",
+            "theme=mono", "theme=white", "theme=", "=bw",
+            "bg=FFFF00", "bg=transparent", "bg=none", "bg=clear", "bg=nobg", "bg=light", "bg=bogus",
+            "ink=trans", "ink=FFFFFF", "ink=bogus",
+            "hl-color=trans", "hl-color=2563EB", "hl-color=bogus",
+            "label=", "label=num,", "label=,stereo", "label=num,,h", "label=idx", "label=chiral",
+            "weight=heavy", "weight=2", "size=large", "size=120",
+            "rot=abc", "rot=NaN", "rot=Infinity", "rot=3601", "rot=-3601",
+            "align=", "unknown=1",
+            "theme=bw,label=num", "theme=bw;label=num", "theme=bw|label=num", "theme=bw+label=num"
+        ];
+        foreach (var badSt in rejectedStyles)
         {
-            var opt = RenderOptions.Parse(st == "white" ? "#0F172A" : "white", st, null);
-            AssertValidPng(MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", opt), $"StyleRender:{st}");
+            Check(!RenderOptions.TryParse(badSt, null, out _, out var errMsg) && !string.IsNullOrWhiteSpace(errMsg),
+                $"Strict v2 TryParse MUST reject '{badSt}'");
             cases++;
         }
-        foreach (var rot in new[] { "rot90", "rot180", "rot270" })
+
+        // Functions.TryParseOptions Excel type enforcement (reject bool/number, accept ExcelMissing/ExcelEmpty, propagate ExcelError)
+        Check(Functions.TryParseOptions("SMILES2IMG", ExcelMissing.Value, ExcelEmpty.Value, out var missingOpt, out _) &&
+              missingOpt.Background == "transparent" && missingOpt.Color && missingOpt.HighlightQueries.Count == 0,
+            "TryParseOptions accepts ExcelMissing & ExcelEmpty cleanly");
+        foreach (var nonStr in new object[] { false, true, 0.0, 1.0, 90.0 })
         {
-            var opt = RenderOptions.Parse("trans", "stereo", rot);
-            AssertValidPng(MoleculeRenderer.Render("CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1", opt), $"RotRender:{rot}");
+            Check(!Functions.TryParseOptions("SMILES2IMG", nonStr, null, out _, out var e1) && Equals(e1, ExcelError.ExcelErrorValue),
+                $"TryParseOptions rejects non-string style '{nonStr}' -> #VALUE!");
+            Check(!Functions.TryParseOptions("SMILES2IMG", null, nonStr, out _, out var e2) && Equals(e2, ExcelError.ExcelErrorValue),
+                $"TryParseOptions rejects non-string highlight '{nonStr}' -> #VALUE!");
+            cases += 2;
+        }
+        Check(!Functions.TryParseOptions("SMILES2IMG", ExcelError.ExcelErrorNA, null, out _, out var errP1) && Equals(errP1, ExcelError.ExcelErrorNA),
+            "TryParseOptions propagates ExcelError from style");
+        Check(!Functions.TryParseOptions("SMILES2IMG", null, ExcelError.ExcelErrorRef, out _, out var errP2) && Equals(errP2, ExcelError.ExcelErrorRef),
+            "TryParseOptions propagates ExcelError from highlight");
+        cases += 3;
+
+        // Render key style permutations on Aspirin & Ibuprofen
+        (string Style, string? Hl)[] styleShowcase =
+        [
+            ("bg=white theme=color", null),
+            ("bg=white theme=bw", null),
+            ("bg=#0F172A theme=dark", null),
+            ("bg=white ink=#1E40AF", null),
+            ("bg=white label=num", null),
+            ("bg=white label=stereo", null),
+            ("bg=white label=h", null),
+            ("bg=white label=all-c", null),
+            ("bg=white theme=bw label=stereo", null),
+            ("bg=white theme=bw label=num,h", null),
+            ("bg=white", "c1ccccc1"),
+            ("bg=white theme=bw", "C(=O)O")
+        ];
+        foreach (var (st, hl) in styleShowcase)
+        {
+            var opt = RenderOptions.Parse(st, hl);
+            AssertValidPng(MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", opt), $"StyleRender:{st}|{hl}");
+            cases++;
+        }
+        foreach (var rotDeg in new[] { "90", "180", "270" })
+        {
+            var opt = RenderOptions.Parse($"label=stereo rot={rotDeg}");
+            AssertValidPng(MoleculeRenderer.Render("CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1", opt), $"RotRender:{rotDeg}");
             cases++;
         }
 
         // 6. Pixel-level verification (transparent vs opaque white vs dark background vs highlighted ink)
         {
-            var transPng = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("trans", "color", null));
+            var transPng = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("bg=trans theme=color"));
             using (var ms = new MemoryStream(transPng))
             using (var bmp = new Bitmap(ms))
                 Check(bmp.GetPixel(0, 0).A == 0, "Transparent BG corner pixel must have Alpha == 0");
             cases++;
 
-            var whitePng = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("white", "color", null));
+            var whitePng = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("bg=white theme=color"));
             using (var ms = new MemoryStream(whitePng))
             using (var bmp = new Bitmap(ms))
             {
@@ -226,7 +279,7 @@ internal static class ExcelRenderingAndParsingStrictTests
             }
             cases++;
 
-            var darkPng = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("#0F172A", "white", null));
+            var darkPng = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("bg=#0F172A theme=dark"));
             using (var ms = new MemoryStream(darkPng))
             using (var bmp = new Bitmap(ms))
             {
@@ -235,8 +288,8 @@ internal static class ExcelRenderingAndParsingStrictTests
             }
             cases++;
 
-            var plainAspirin = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("white", "bw", null));
-            var hlAspirin = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("white", "bw hl:c1ccccc1", null));
+            var plainAspirin = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("bg=white theme=bw"));
+            var hlAspirin = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("bg=white theme=bw", "c1ccccc1"));
             Check(!plainAspirin.SequenceEqual(hlAspirin), "Highlighted PNG bytes must differ from unhighlighted B&W PNG");
             cases++;
         }
@@ -297,39 +350,37 @@ internal static class ExcelRenderingAndParsingStrictTests
             cases++;
         }
 
-        // 8. Phase 3 Feature Upgrades: SAR align:<SMARTS>, multi-query & custom-color hl:, arbitrary rot<deg>, thin/bold/hd/compact
+        // 8. v2.0.0 Feature Upgrades: SAR align=<SMARTS>, multi-query [highlight] + hl-color=, rot=<deg>, weight=/size=, strict diagnostics
         {
             // 8A. Multi-query highlight + custom highlight color
-            var optMultiHl = RenderOptions.Parse("white", "bw hl:c1ccccc1 hl:C(=O)O", null);
+            var optMultiHl = RenderOptions.Parse("bg=white theme=bw", "c1ccccc1 C(=O)O");
             Check(optMultiHl.HighlightQueries.Count == 2 &&
                   optMultiHl.HighlightQueries[0] == "c1ccccc1" &&
                   optMultiHl.HighlightQueries[1] == "C(=O)O",
-                "Multi-query hl: parses both queries cleanly");
-            var singleHlPng = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("white", "bw hl:c1ccccc1", null));
+                "Multi-query [highlight] parses both space-separated queries cleanly");
+            var singleHlPng = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("bg=white theme=bw", "c1ccccc1"));
             var multiHlPng = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", optMultiHl);
             AssertValidPng(multiHlPng, "MultiHlAspirin");
             Check(!singleHlPng.SequenceEqual(multiHlPng), "Multi-query highlight PNG differs from single-query highlight PNG");
             cases += 2;
 
-            var optBlueHl = RenderOptions.Parse("white", "bw hl(#2563EB):c1ccccc1", null);
+            var optBlueHl = RenderOptions.Parse("bg=white theme=bw hl-color=#2563EB", "c1ccccc1");
             Check(optBlueHl.HighlightColor == "#2563eb" && optBlueHl.HighlightQuery == "c1ccccc1",
-                $"hl(#2563EB):c1ccccc1 parsed color='{optBlueHl.HighlightColor}', query='{optBlueHl.HighlightQuery}'");
+                $"hl-color=#2563EB parsed color='{optBlueHl.HighlightColor}', query='{optBlueHl.HighlightQuery}'");
             var blueHlPng = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", optBlueHl);
             AssertValidPng(blueHlPng, "BlueHlAspirin");
             Check(!singleHlPng.SequenceEqual(blueHlPng), "Custom blue highlight color PNG differs from default red highlight");
 
-            var optNamedHl = RenderOptions.Parse("white", "bw hl:c1ccccc1 hl-color=green", null);
+            var optNamedHl = RenderOptions.Parse("bg=white theme=bw hl-color=green", "c1ccccc1");
             Check(optNamedHl.HighlightColor == "green", $"hl-color=green parsed: '{optNamedHl.HighlightColor}'");
             AssertValidPng(MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", optNamedHl), "GreenHlAspirin");
             cases += 2;
 
-            // 8B. SAR scaffold alignment (align:<SMARTS> in both style and transform args, plus unmatched no-op & stereo preservation)
-            var optAlignStyle = RenderOptions.Parse("white", "stereo align:c1ccccc1C(=O)O", null);
+            // 8B. SAR scaffold alignment (align=<SMARTS> preserving exact chemical case, unmatched no-op, stereo preservation)
+            var optAlignStyle = RenderOptions.Parse("bg=white label=stereo align=c1ccccc1C(=O)O");
             Check(optAlignStyle.AlignScaffold == "c1ccccc1C(=O)O", $"AlignScaffold in style: '{optAlignStyle.AlignScaffold}'");
-            var optAlignTransform = RenderOptions.Parse("white", "stereo", "align:c1ccccc1C(=O)O");
-            Check(optAlignTransform.AlignScaffold == "c1ccccc1C(=O)O", $"AlignScaffold in transform: '{optAlignTransform.AlignScaffold}'");
             var alignedAspirin = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", optAlignStyle);
-            var alignedIbuprofen = MoleculeRenderer.Render("CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1", RenderOptions.Parse("white", "stereo", "align:c1ccccc1"));
+            var alignedIbuprofen = MoleculeRenderer.Render("CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1", RenderOptions.Parse("bg=white label=stereo align=c1ccccc1"));
             var unmatchedAligned = MoleculeRenderer.Render("CCO", optAlignStyle);
             AssertValidPng(alignedAspirin, "AlignedAspirin");
             AssertValidPng(alignedIbuprofen, "AlignedIbuprofen");
@@ -337,29 +388,33 @@ internal static class ExcelRenderingAndParsingStrictTests
             Check(optAlignStyle.ToKeyString().Contains("ALN-"), $"ToKeyString includes ALN hash: {optAlignStyle.ToKeyString()}");
             cases += 4;
 
-            // 8C. Arbitrary planar rotation (rot30, rot-45, rot135, rot45.5) + exact composition (rot30 + rot60 == rot90)
-            foreach (var deg in new[] { "rot30", "rot-45", "rot135", "rot45.5" })
+            // 8C. Arbitrary planar rotation (rot=30, rot=-45, rot=135, rot=45.5) + last-wins rule
+            foreach (var (deg, expectedTr) in new[] { ("30", "rot30"), ("-45", "rot-45"), ("135", "rot135"), ("45.5", "rot45.5") })
             {
-                var rotOpt = RenderOptions.Parse("white", "stereo", deg);
-                Check(rotOpt.Transform == deg, $"Arbitrary rotation parsed: expected '{deg}', got '{rotOpt.Transform}'");
+                var rotOpt = RenderOptions.Parse($"bg=white label=stereo rot={deg}");
+                Check(rotOpt.Transform == expectedTr, $"Arbitrary rotation parsed: expected '{expectedTr}', got '{rotOpt.Transform}'");
                 AssertValidPng(MoleculeRenderer.Render("CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1", rotOpt), $"ArbRot:{deg}");
                 cases++;
             }
-            var rot30And60Png = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("white", "bw", "rot30 rot60"));
-            var rot90Png = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("white", "bw", "rot90"));
-            Check(rot30And60Png.SequenceEqual(rot90Png), "Combined rot30+rot60 matches exact rot90 fast path byte-for-byte");
+            var rotLastWins = RenderOptions.Parse("bg=white theme=bw rot=30 rot=90");
+            var rot90Opt = RenderOptions.Parse("bg=white theme=bw rot=90");
+            Check(rotLastWins.Transform == "rot90" && rotLastWins.ToKeyString() == rot90Opt.ToKeyString(),
+                "Duplicate rot= follows CSS last-wins semantics");
             cases++;
 
-            // 8D. Line thickness & resolution presets (thin, bold, hd/dpi=300, compact)
-            var optThin = RenderOptions.Parse("white", "thin", null);
-            var optBold = RenderOptions.Parse("white", "bold", null);
-            var optHd = RenderOptions.Parse("white", "hd", null);
-            var optDpi300 = RenderOptions.Parse("white", "dpi=300", null);
-            var optCompact = RenderOptions.Parse("white", "compact", null);
-            Check(optThin.RelativeThickness == 1.0 && optBold.RelativeThickness == 2.2, "thin/bold thicknesses parsed");
-            Check(optHd.BondLength == 120.0 && optDpi300.BondLength == 120.0 && optCompact.BondLength == 48.0, "hd/dpi=300/compact bond lengths parsed");
+            // 8D. Line weight & resolution size presets (weight=thin|normal|bold, size=compact|normal|hd)
+            var optThin = RenderOptions.Parse("bg=white weight=thin");
+            var optWeightNormal = RenderOptions.Parse("bg=white weight=normal");
+            var optBold = RenderOptions.Parse("bg=white weight=bold");
+            var optCompact = RenderOptions.Parse("bg=white size=compact");
+            var optSizeNormal = RenderOptions.Parse("bg=white size=normal");
+            var optHd = RenderOptions.Parse("bg=white size=hd");
+            Check(optThin.RelativeThickness == 1.0 && optWeightNormal.RelativeThickness == null && optBold.RelativeThickness == 2.2,
+                "weight=thin|normal|bold parsed accurately");
+            Check(optCompact.BondLength == 48.0 && optSizeNormal.BondLength == null && optHd.BondLength == 120.0,
+                "size=compact|normal|hd parsed accurately");
             var compactPng = MoleculeRenderer.Render("c1ccccc1", optCompact);
-            var defaultPng = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("white", "color", null));
+            var defaultPng = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("bg=white"));
             var hdPng = MoleculeRenderer.Render("c1ccccc1", optHd);
             AssertValidPng(MoleculeRenderer.Render("c1ccccc1", optThin), "ThinBenzene");
             AssertValidPng(MoleculeRenderer.Render("c1ccccc1", optBold), "BoldBenzene");
@@ -369,30 +424,41 @@ internal static class ExcelRenderingAndParsingStrictTests
             Check(compactW < defaultW && defaultW < hdW, $"Resolution scaling monotonic: compact({compactW}) < default({defaultW}) < hd({hdW})");
             cases += 4;
 
-            // 8E. Batch Style ExcelFormulaRewriter preserves Phase 3 tokens (bold, hd, hl(#2563EB):..., align:..., rot30)
+            // 8E. Batch Style ExcelFormulaRewriter preserves v2 tokens (weight=, size=, hl-color=, align=, rot=) and 3rd arg [highlight]
             var rwStatus = Smiles2Img.Excel.Formulas.ExcelFormulaRewriter.TryRewriteImageStyle(
-                "=SMILES2IMG(A2, \"white\", \"color bold hd hl(#2563EB):c1ccccc1 align:c1ccccc1\", \"rot30\")",
-                "trans", "bw", out var rwFormula);
+                "=SMILES2IMG(A2, \"bg=white theme=color weight=bold size=hd hl-color=#2563EB align=c1ccccc1 rot=30\", \"c1ccccc1\")",
+                "theme=bw", out var rwFormula);
             Check(rwStatus == Smiles2Img.Excel.Formulas.FormulaRewriteStatus.Updated &&
-                  rwFormula == "=SMILES2IMG(A2, \"trans\", \"bw bold hd hl(#2563EB):c1ccccc1 align:c1ccccc1\", \"rot30\")",
-                $"ExcelFormulaRewriter preserves Phase 3 tokens: {rwFormula}");
+                  rwFormula == "=SMILES2IMG(A2, \"theme=bw weight=bold size=hd hl-color=#2563EB align=c1ccccc1 rot=30\", \"c1ccccc1\")",
+                $"ExcelFormulaRewriter preserves v2 tokens and 3rd arg: {rwFormula}");
             cases++;
 
-            // 8F. DiagnosticLog ring buffer + ExternalSink receives invalid style/transform/hl:/align: warnings without throwing
+            // 8F. Strict validation & DiagnosticLog: bad style fails TryParse; bad highlight/align SMARTS throws InvalidSmilesException (#VALUE!) + logs
             var sinkLines = new List<string>();
             DiagnosticLog.Clear();
             var prevSink = DiagnosticLog.ExternalSink;
             try
             {
                 DiagnosticLog.ExternalSink = line => { lock (sinkLines) sinkLines.Add(line); };
-                _ = RenderOptions.Parse("white", "bww unknown_token", "badrot");
-                AssertValidPng(MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("white", "hl:[[[bad", "align:[[[bad")), "InvalidHlAlignSafeFallback");
+                Check(!Functions.TryParseOptions("SMILES2IMG", "bww unknown_token", null, out _, out var badStyleErr) &&
+                      Equals(badStyleErr, ExcelError.ExcelErrorValue),
+                    "Invalid style triggers #VALUE! and logs DiagnosticLog warning");
+
+                bool hlThrew = false;
+                try { _ = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("bg=white", "[[[bad")); }
+                catch (InvalidSmilesException) { hlThrew = true; }
+                Check(hlThrew, "Invalid [highlight] SMARTS throws InvalidSmilesException (#VALUE!)");
+
+                bool alnThrew = false;
+                try { _ = MoleculeRenderer.Render("c1ccccc1", RenderOptions.Parse("bg=white align=[[[bad")); }
+                catch (InvalidSmilesException) { alnThrew = true; }
+                Check(alnThrew, "Invalid align= SMARTS throws InvalidSmilesException (#VALUE!)");
+
                 var recent = DiagnosticLog.GetRecentEntries();
-                Check(recent.Any(l => l.Contains("[RenderOptions]") && l.Contains("bww")), "DiagnosticLog records unrecognized style token");
-                Check(recent.Any(l => l.Contains("[RenderOptions]") && l.Contains("badrot")), "DiagnosticLog records unrecognized transform token");
-                Check(recent.Any(l => l.Contains("[Highlight]") && l.Contains("[[[bad")), "DiagnosticLog records invalid hl: query");
-                Check(recent.Any(l => l.Contains("[Align]") && l.Contains("[[[bad")), "DiagnosticLog records invalid align: scaffold");
-                Check(sinkLines.Count >= 4, $"ExternalSink received {sinkLines.Count} diagnostic entries");
+                Check(recent.Any(l => l.Contains("[SMILES2IMG]") && l.Contains("bww")), "DiagnosticLog records unrecognized style token");
+                Check(recent.Any(l => l.Contains("[Highlight]") && l.Contains("[[[bad")), "DiagnosticLog records invalid highlight query");
+                Check(recent.Any(l => l.Contains("[Align]") && l.Contains("[[[bad")), "DiagnosticLog records invalid align= scaffold");
+                Check(sinkLines.Count >= 3, $"ExternalSink received {sinkLines.Count} diagnostic entries");
             }
             finally
             {

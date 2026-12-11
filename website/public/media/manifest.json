@@ -30,7 +30,7 @@
                            "vttEn":  "/media/excel-overview/captions.en.vtt",
                            "vttKo":  "/media/excel-overview/captions.ko.vtt",
                            "version":  "2.0.0-preview.4",
-                           "capturedAt":  "2026-12-09",
+                           "capturedAt":  "2026-12-12",
                            "width":  1920,
                            "height":  1280,
                            "durationSec":  3
@@ -48,7 +48,7 @@
                                 "vttEn":  "/media/excel-formula-table/captions.en.vtt",
                                 "vttKo":  "/media/excel-formula-table/captions.ko.vtt",
                                 "version":  "2.0.0-preview.4",
-                                "capturedAt":  "2026-12-09",
+                                "capturedAt":  "2026-12-12",
                                 "width":  1920,
                                 "height":  1280,
                                 "durationSec":  3.2
@@ -66,7 +66,7 @@
                            "vttEn":  "/media/excel-name-cas/captions.en.vtt",
                            "vttKo":  "/media/excel-name-cas/captions.ko.vtt",
                            "version":  "2.0.0-preview.4",
-                           "capturedAt":  "2026-12-09",
+                           "capturedAt":  "2026-12-12",
                            "width":  1920,
                            "height":  1280,
                            "durationSec":  3
@@ -79,12 +79,12 @@
                                "shot":  "/media/excel-style-matrix/shot.webp",
                                "webm":  "/media/excel-style-matrix/clip.webm",
                                "mp4":  "/media/excel-style-matrix/clip.mp4",
-                               "captionEn":  "Customize background [bg] and [style] tokens per cell.",
-                               "captionKo":  "2번째 [배경색]과 3번째 [스타일] 인수로 셀별 스타일을 지정합니다.",
+                               "captionEn":  "Customize key=value [style] options and SMARTS [highlight] per cell.",
+                               "captionKo":  "2번째 [style](key=value)과 3번째 [highlight](SMARTS) 인수로 셀별 스타일을 지정합니다.",
                                "vttEn":  "/media/excel-style-matrix/captions.en.vtt",
                                "vttKo":  "/media/excel-style-matrix/captions.ko.vtt",
                                "version":  "2.0.0-preview.4",
-                               "capturedAt":  "2026-12-09",
+                               "capturedAt":  "2026-12-12",
                                "width":  1920,
                                "height":  1280,
                                "durationSec":  3
@@ -102,10 +102,10 @@
                                 "vttEn":  "/media/excel-reactions-ket/captions.en.vtt",
                                 "vttKo":  "/media/excel-reactions-ket/captions.ko.vtt",
                                 "version":  "2.0.0-preview.4",
-                                "capturedAt":  "2026-12-09",
+                                "capturedAt":  "2026-12-12",
                                 "width":  1920,
                                 "height":  1280,
-                                "durationSec":  3.5
+                                "durationSec":  4.8
                             },
     "excel-ribbon-tools":  {
                                "id":  "excel-ribbon-tools",
@@ -120,10 +120,10 @@
                                "vttEn":  "/media/excel-ribbon-tools/captions.en.vtt",
                                "vttKo":  "/media/excel-ribbon-tools/captions.ko.vtt",
                                "version":  "2.0.0-preview.4",
-                               "capturedAt":  "2026-12-09",
+                               "capturedAt":  "2026-12-12",
                                "width":  1920,
                                "height":  1280,
-                               "durationSec":  6.3
+                               "durationSec":  7.1
                            },
     "excel-legacy-float":  {
                                "id":  "excel-legacy-float",
@@ -138,7 +138,7 @@
                                "vttEn":  "/media/excel-legacy-float/captions.en.vtt",
                                "vttKo":  "/media/excel-legacy-float/captions.ko.vtt",
                                "version":  "2.0.0-preview.4",
-                               "capturedAt":  "2026-12-09",
+                               "capturedAt":  "2026-12-12",
                                "width":  1920,
                                "height":  1280,
                                "durationSec":  3
@@ -156,7 +156,7 @@
                                   "vttEn":  "/media/excel-cheminformatics/captions.en.vtt",
                                   "vttKo":  "/media/excel-cheminformatics/captions.ko.vtt",
                                   "version":  "2.0.0-preview.4",
-                                  "capturedAt":  "2026-12-09",
+                                  "capturedAt":  "2026-12-12",
                                   "width":  1920,
                                   "height":  1280,
                                   "durationSec":  3
@@ -169,12 +169,12 @@
                                 "shot":  "/media/excel-sar-screening/shot.webp",
                                 "webm":  "/media/excel-sar-screening/clip.webm",
                                 "mp4":  "/media/excel-sar-screening/clip.mp4",
-                                "captionEn":  "Filter scaffolds with =SMILES.MATCH and highlight matching rings with hl:SMARTS.",
-                                "captionKo":  "=SMILES.MATCH로 골격 포함 여부를 판별하고 hl: 옵션으로 매칭 고리를 강조합니다.",
+                                "captionEn":  "Filter scaffolds with =SMILES.MATCH and highlight matching rings with the 3rd [highlight] argument.",
+                                "captionKo":  "=SMILES.MATCH로 골격 포함 여부를 판별하고 3번째 [highlight] 인수로 매칭 고리를 강조합니다.",
                                 "vttEn":  "/media/excel-sar-screening/captions.en.vtt",
                                 "vttKo":  "/media/excel-sar-screening/captions.ko.vtt",
                                 "version":  "2.0.0-preview.4",
-                                "capturedAt":  "2026-12-09",
+                                "capturedAt":  "2026-12-12",
                                 "width":  1920,
                                 "height":  1280,
                                 "durationSec":  3
@@ -192,7 +192,7 @@
                               "vttEn":  "/media/excel-conversions/captions.en.vtt",
                               "vttKo":  "/media/excel-conversions/captions.ko.vtt",
                               "version":  "2.0.0-preview.4",
-                              "capturedAt":  "2026-12-09",
+                              "capturedAt":  "2026-12-12",
                               "width":  1920,
                               "height":  1280,
                               "durationSec":  3
@@ -210,7 +210,7 @@
                                             "vttEn":  "/media/excel-usecase-eln-stoichiometry/captions.en.vtt",
                                             "vttKo":  "/media/excel-usecase-eln-stoichiometry/captions.ko.vtt",
                                             "version":  "2.0.0-preview.4",
-                                            "capturedAt":  "2026-12-09",
+                                            "capturedAt":  "2026-12-12",
                                             "width":  1920,
                                             "height":  1280,
                                             "durationSec":  3
@@ -228,7 +228,7 @@
                                         "vttEn":  "/media/excel-usecase-deduplication/captions.en.vtt",
                                         "vttKo":  "/media/excel-usecase-deduplication/captions.ko.vtt",
                                         "version":  "2.0.0-preview.4",
-                                        "capturedAt":  "2026-12-09",
+                                        "capturedAt":  "2026-12-12",
                                         "width":  1920,
                                         "height":  1280,
                                         "durationSec":  3
@@ -246,7 +246,7 @@
                                              "vttEn":  "/media/excel-usecase-rgroup-enumeration/captions.en.vtt",
                                              "vttKo":  "/media/excel-usecase-rgroup-enumeration/captions.ko.vtt",
                                              "version":  "2.0.0-preview.4",
-                                             "capturedAt":  "2026-12-09",
+                                             "capturedAt":  "2026-12-12",
                                              "width":  1920,
                                              "height":  1280,
                                              "durationSec":  3
@@ -264,7 +264,7 @@
                                          "vttEn":  "/media/excel-usecase-dynamic-filter/captions.en.vtt",
                                          "vttKo":  "/media/excel-usecase-dynamic-filter/captions.ko.vtt",
                                          "version":  "2.0.0-preview.4",
-                                         "capturedAt":  "2026-12-09",
+                                         "capturedAt":  "2026-12-12",
                                          "width":  1920,
                                          "height":  1280,
                                          "durationSec":  3
@@ -282,7 +282,7 @@
                                      "vttEn":  "/media/excel-diagnostics-dialog/captions.en.vtt",
                                      "vttKo":  "/media/excel-diagnostics-dialog/captions.ko.vtt",
                                      "version":  "2.0.0-preview.4",
-                                     "capturedAt":  "2026-12-09",
+                                     "capturedAt":  "2026-12-12",
                                      "width":  1920,
                                      "height":  1280,
                                      "durationSec":  3.1

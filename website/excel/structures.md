@@ -15,12 +15,12 @@ Render high-resolution 2D molecular structures directly inside Excel cells from 
 
 ## 1. Unified Image Syntax (`SMILES` & `InChI`)
 
-Both formulas share the exact same **4-argument signature `(input, [background], [style], [transform])`** and run locally offline:
+Both formulas share the exact same **3-argument signature `(input, [style], [highlight])`** and run locally offline:
 
 | Input Column | Modern Excel (365 / 2024+) | Legacy Excel (2016–2021) | Notes |
 | :--- | :--- | :--- | :--- |
-| **SMILES / Reaction (`>>`)** | `=SMILES2IMG(B2, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(...)` | Strictly accepts SMILES & single-arrow Reaction SMILES (`>>`, `>agent>`); returns `#VALUE!` on InChI, KET, or CDXML |
-| **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [bg], [style], [transform])` | `=INCHI2IMG.FLOAT(...)` | Strictly accepts standard PubChem/ChEMBL/NIST InChI strings directly |
+| **SMILES / Reaction (`>>`)** | `=SMILES2IMG(B2, [style], [highlight])` | `=SMILES2IMG.FLOAT(...)` | Strictly accepts SMILES & single-arrow Reaction SMILES (`>>`, `>agent>`); returns `#VALUE!` on InChI, KET, or CDXML |
+| **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [style], [highlight])` | `=INCHI2IMG.FLOAT(...)` | Strictly accepts standard PubChem/ChEMBL/NIST InChI strings directly |
 
 ## 2. Build a Multi-Row Structure Table
 
@@ -41,5 +41,5 @@ Both formulas share the exact same **4-argument signature `(input, [background],
 
 - [**Names, Solvents, CAS**](/excel/name-cas) — Render `Aspirin`, `THF`, `DMSO`, or `"50-78-2"` directly with `=NAME2IMG` (built-in offline dictionary + 30-day local PubChem cache; invalid CAS check digits rejected locally)
 - [**Reaction SMILES**](/excel/reactions) — Render single-arrow organic reaction schemes (`>>`, `>reagent>`) cleanly inside cells with `=SMILES2IMG`
-- [**Styles & Highlights**](/excel/styles-reactions) — Customize `[bg]`, `[style]` (`"bw"`, `"hl:..."`, `"num stereo"`), and `[transform]`
+- [**Styles & Highlights**](/excel/styles-reactions) — Customize `key=value` `[style]` (`"theme=bw"`, `"label=num,stereo"`, `"rot=90"`) and 3rd-arg `[highlight]` SMARTS
 - [**Legacy Excel (.FLOAT)**](/excel/legacy-float) — Cell-anchored shapes for Excel 2016, 2019, and 2021

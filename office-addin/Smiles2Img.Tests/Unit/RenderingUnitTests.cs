@@ -138,8 +138,11 @@ internal static class RenderingUnitTests
                         Check(!argDesc.Contains('\r') && !argDesc.Contains('\n'),
                             $"ExcelArgument {fnAttr.Name}.{param.Name} description is single-line");
                         if (param.Name == "style" && fnAttr.Name.Contains("2IMG"))
-                            Check(argDesc.Contains("hl:") && argDesc.Contains("ink="),
-                                $"ExcelArgument {fnAttr.Name}.style documents hl: and ink=");
+                            Check(argDesc.Contains("theme=") && argDesc.Contains("bg=") && argDesc.Contains("ink=") && argDesc.Contains("hl-color="),
+                                $"ExcelArgument {fnAttr.Name}.style documents key=value options (theme=, bg=, ink=, hl-color=)");
+                        if (param.Name == "highlight" && fnAttr.Name.Contains("2IMG"))
+                            Check(argDesc.Contains("SMARTS") && argDesc.Contains("#VALUE!"),
+                                $"ExcelArgument {fnAttr.Name}.highlight documents SMARTS and #VALUE!");
                     }
                 }
             }
@@ -173,79 +176,81 @@ internal static class RenderingUnitTests
 
     private static void RunParseOptionsAndDomainStyleTests()
     {
-        var opt1 = Functions.ParseOptions(null, null, null);
-        Check(opt1.Color == true && opt1.Transform == null && opt1.Background == "transparent", "ParseOptions default (transparent)");
-        var opt2 = Functions.ParseOptions("trans", null, null);
-        Check(opt2.Color == true && opt2.Transform == null && opt2.Background == "transparent", "ParseOptions trans 2nd arg");
-        var opt3 = Functions.ParseOptions("white", null, null);
-        Check(opt3.Color == true && opt3.Transform == null && opt3.Background == "white", "ParseOptions white 2nd arg");
-        var opt4 = Functions.ParseOptions("yellow", null, null);
-        Check(opt4.Color == true && opt4.Transform == null && opt4.Background == "yellow", "ParseOptions CSS color 'yellow'");
-        var opt5 = Functions.ParseOptions("#FFFF00", null, "rot90");
-        Check(opt5.Color == true && opt5.Transform == "rot90" && opt5.Background == "#ffff00", "ParseOptions hex bg + rot90");
-        var opt6 = Functions.ParseOptions("FFFF00", null, null);
-        Check(opt6.Color == true && opt6.Background == "#ffff00", "ParseOptions hex without hash");
-        var opt7 = Functions.ParseOptions(null, false, "rot90");
-        Check(opt7.Color == false && opt7.Transform == "rot90" && opt7.Background == "transparent", "ParseOptions default trans + B/W + rot90");
-        var optFlipIgnored = Functions.ParseOptions(null, "bw flip", "flipy rot180");
-        Check(optFlipIgnored.Color == false && optFlipIgnored.Transform == "rot180",
-            $"ParseOptions ignores mirror flip tokens while keeping rotations, got Transform='{optFlipIgnored.Transform}'");
-        var optFallback = Functions.ParseOptions(false, null, null);
-        Check(optFallback.Color == false && optFallback.Background == "transparent", "ParseOptions fallback bool in 2nd arg");
+        var opt1 = Functions.ParseOptions(null, null);
+        Check(opt1.Color == true && opt1.Transform == null && opt1.Background == "transparent" && opt1.BaseColor == null,
+            "ParseOptions default (transparent color)");
+        var opt2 = Functions.ParseOptions("bg=trans");
+        Check(opt2.Color == true && opt2.Transform == null && opt2.Background == "transparent", "ParseOptions bg=trans");
+        var opt3 = Functions.ParseOptions("bg=white");
+        Check(opt3.Color == true && opt3.Transform == null && opt3.Background == "white", "ParseOptions bg=white");
+        var opt4 = Functions.ParseOptions("bg=yellow");
+        Check(opt4.Color == true && opt4.Transform == null && opt4.Background == "yellow", "ParseOptions CSS color bg=yellow");
+        var opt5 = Functions.ParseOptions("bg=#FFFF00 rot=90");
+        Check(opt5.Color == true && opt5.Transform == "rot90" && opt5.Background == "#ffff00", "ParseOptions hex bg + rot=90");
+        var opt6 = Functions.ParseOptions("theme=bw rot=90");
+        Check(opt6.Color == false && opt6.Transform == "rot90" && opt6.Background == "transparent", "ParseOptions theme=bw + rot=90");
 
-        var optBwNum = Functions.ParseOptions(null, "bw,num", null);
-        Check(optBwNum.Color == false && optBwNum.AtomNumbers == true && optBwNum.StereoLabels == false, "ParseOptions bw,num");
-        var optStereoH = Functions.ParseOptions("white", "stereo+h", null);
-        Check(optStereoH.StereoLabels == true && optStereoH.UnfoldHydrogens == true && optStereoH.Background == "white", "ParseOptions stereo+h with white bg");
-        var optDarkWhite = Functions.ParseOptions("#1e1e1e", "white,stereo", null);
-        Check(optDarkWhite.BaseColor == "white" && optDarkWhite.StereoLabels == true && optDarkWhite.Background == "#1e1e1e", "ParseOptions dark mode white ink + stereo");
-        var optCustomInk = Functions.ParseOptions(null, "ink=#003366,num,stereo", "rot180");
-        Check(optCustomInk.BaseColor == "#003366" && optCustomInk.AtomNumbers == true && optCustomInk.StereoLabels == true && optCustomInk.Transform == "rot180", "ParseOptions custom ink + num + stereo + rot180");
-        var optCarb = Functions.ParseOptions(null, "all-c,num", null);
-        Check(optCarb.AllCarbons == true && optCarb.AtomNumbers == true, "ParseOptions all-c,num");
-        Check(Functions.ParseOptions(null, "mono", null).Color == false, "ParseOptions mono alias");
-        Check(Functions.ParseOptions(null, "black", null).Color == false, "ParseOptions black alias");
-        Check(Functions.ParseOptions(null, "idx", null).AtomNumbers == true, "ParseOptions idx alias");
-        Check(Functions.ParseOptions(null, "chiral", null).StereoLabels == true, "ParseOptions chiral alias");
-        Check(Functions.ParseOptions(null, 0.0, null).Color == false, "ParseOptions numeric 0 for B/W compatibility");
-        var optPipe = Functions.ParseOptions(null, "bw|num", null);
-        Check(optPipe.Color == false && optPipe.AtomNumbers == true, "ParseOptions bw|num pipe delimiter");
-        var optSpace = Functions.ParseOptions(null, "white stereo", null);
-        Check(optSpace.BaseColor == "white" && optSpace.StereoLabels == true, "ParseOptions white stereo space delimiter");
+        var optBwNum = Functions.ParseOptions("theme=bw label=num");
+        Check(optBwNum.Color == false && optBwNum.AtomNumbers == true && optBwNum.StereoLabels == false, "ParseOptions theme=bw label=num");
+        var optStereoH = Functions.ParseOptions("bg=white label=stereo,h");
+        Check(optStereoH.StereoLabels == true && optStereoH.UnfoldHydrogens == true && optStereoH.Background == "white", "ParseOptions bg=white label=stereo,h");
+        var optDarkWhite = Functions.ParseOptions("theme=dark bg=#1e1e1e label=stereo");
+        Check(optDarkWhite.Color == true && optDarkWhite.BaseColor == "white" && optDarkWhite.StereoLabels == true && optDarkWhite.Background == "#1e1e1e",
+            "ParseOptions theme=dark bg=#1e1e1e label=stereo");
+        var optDarkOrderFlipped = Functions.ParseOptions("bg=#1e1e1e theme=dark label=stereo");
+        Check(optDarkWhite.ToKeyString() == optDarkOrderFlipped.ToKeyString(),
+            "ParseOptions theme= and bg= are strictly orthogonal and order-independent");
+        var optCustomInk = Functions.ParseOptions("ink=#003366 label=num,stereo rot=180");
+        Check(optCustomInk.BaseColor == "#003366" && optCustomInk.AtomNumbers == true && optCustomInk.StereoLabels == true && optCustomInk.Transform == "rot180",
+            "ParseOptions custom ink + label=num,stereo + rot=180");
+        var optCarb = Functions.ParseOptions("label=all-c,num");
+        Check(optCarb.AllCarbons == true && optCarb.AtomNumbers == true, "ParseOptions label=all-c,num");
+        var optLabelUnion = Functions.ParseOptions("label=num label=stereo label=h");
+        Check(optLabelUnion.AtomNumbers && optLabelUnion.StereoLabels && optLabelUnion.UnfoldHydrogens,
+            "ParseOptions merges repeated label= tokens as a union");
 
-        // Regression: black background with white ink, bracket-aware SMARTS highlight parsing, and hashed ToKeyString
-        var optBlackBg = Functions.ParseOptions("black", "white", null);
+        // Regression: black background with theme=dark, bracket-aware SMARTS highlight arg, and hashed ToKeyString
+        var optBlackBg = Functions.ParseOptions("bg=black theme=dark");
         Check(optBlackBg.Background == "black" && optBlackBg.BaseColor == "white" && optBlackBg.Color == true,
-            "ParseOptions bg='black' renders black background with white ink");
-        var optHlOr = Functions.ParseOptions(null, "hl:[N,O],num", null);
+            "ParseOptions bg=black theme=dark renders black background with white ink + heteroatoms");
+        var optHlOr = Functions.ParseOptions("label=num", "[N,O]");
         Check(optHlOr.HighlightQuery == "[N,O]" && optHlOr.AtomNumbers == true,
             $"ParseOptions preserves comma inside SMARTS brackets: '{optHlOr.HighlightQuery}'");
-        var optHlSemi = Functions.ParseOptions(null, "hl:[#6;R] num", null);
+        var optHlSemi = Functions.ParseOptions("label=num", "[#6;R]");
         Check(optHlSemi.HighlightQuery == "[#6;R]" && optHlSemi.AtomNumbers == true,
             $"ParseOptions preserves semicolon inside SMARTS brackets: '{optHlSemi.HighlightQuery}'");
-        var optHlPlus = Functions.ParseOptions(null, "bw+hl:[N+](=O)[O-]", null);
+        var optHlPlus = Functions.ParseOptions("theme=bw", "[N+](=O)[O-]");
         Check(optHlPlus.Color == false && optHlPlus.HighlightQuery == "[N+](=O)[O-]",
-            $"ParseOptions preserves bw+hl:[N+](=O)[O-]: '{optHlPlus.HighlightQuery}'");
-        var optHlSlash = Functions.ParseOptions(null, "bw/hl:C/C=C/C", null);
+            $"ParseOptions preserves [N+](=O)[O-] in highlight arg: '{optHlPlus.HighlightQuery}'");
+        var optHlSlash = Functions.ParseOptions("theme=bw", "C/C=C/C");
         Check(optHlSlash.Color == false && optHlSlash.HighlightQuery == "C/C=C/C",
-            $"ParseOptions preserves bw/hl:C/C=C/C: '{optHlSlash.HighlightQuery}'");
-        var hlLowerKey = Functions.ParseOptions(null, "hl:c1ccccc1", null).ToKeyString();
-        var hlUpperKey = Functions.ParseOptions(null, "hl:C1CCCCC1", null).ToKeyString();
-        var hlWildcardKey = Functions.ParseOptions(null, "hl:c1ccccc1*", null).ToKeyString();
+            $"ParseOptions preserves C/C=C/C in highlight arg: '{optHlSlash.HighlightQuery}'");
+        var hlLowerKey = Functions.ParseOptions(null, "c1ccccc1").ToKeyString();
+        var hlUpperKey = Functions.ParseOptions(null, "C1CCCCC1").ToKeyString();
+        var hlWildcardKey = Functions.ParseOptions(null, "c1ccccc1*").ToKeyString();
         Check(hlLowerKey != hlUpperKey, "ToKeyString differentiates case-sensitive SMARTS highlights");
         Check(!hlWildcardKey.Contains("*"), "ToKeyString hashes highlight query without Excel wildcard characters");
 
-        var optUltimateSpace = Functions.ParseOptions("white", "bw num stereo h all-c", "rot90");
+        var optUltimateSpace = Functions.ParseOptions("bg=white theme=bw label=num,stereo,h,all-c rot=90");
         Check(optUltimateSpace.Color == false && optUltimateSpace.AtomNumbers == true &&
               optUltimateSpace.StereoLabels == true && optUltimateSpace.UnfoldHydrogens == true &&
               optUltimateSpace.AllCarbons == true && optUltimateSpace.Background == "white" &&
-              optUltimateSpace.Transform == "rot90", "ParseOptions ultimate full-option (spaces)");
+              optUltimateSpace.Transform == "rot90", "ParseOptions ultimate full-option (v2 key=value)");
 
-        var optUltimatePipe = Functions.ParseOptions("white", "bw|num|stereo|h|all-c", "rot90|rot180");
-        Check(optUltimatePipe.Color == false && optUltimatePipe.AtomNumbers == true &&
-              optUltimatePipe.StereoLabels == true && optUltimatePipe.UnfoldHydrogens == true &&
-              optUltimatePipe.AllCarbons == true && optUltimatePipe.Background == "white" &&
-              optUltimatePipe.Transform == "rot90,rot180", "ParseOptions ultimate full-option (pipes)");
+        // Strict v2 validation: bare flags, legacy syntax, non-string Excel types must fail cleanly -> #VALUE!
+        foreach (var badStyle in new[] { "bw", "white", "num", "rot90", "hl:c1ccccc1", "theme=bw,label=num", "theme=bw|label=num", "bg=FFFF00", "bg=light", "ink=trans", "thickness=2", "dpi=300", "flip=x", "label=num," })
+        {
+            Check(!RenderOptions.TryParse(badStyle, null, out _, out var err) && !string.IsNullOrWhiteSpace(err),
+                $"Strict TryParse rejects invalid/legacy style '{badStyle}'");
+        }
+        Check(!Functions.TryParseOptions("SMILES2IMG", false, null, out _, out var boolErr) && Equals(boolErr, ExcelError.ExcelErrorValue),
+            "TryParseOptions rejects legacy boolean style with #VALUE!");
+        Check(!Functions.TryParseOptions("SMILES2IMG", 0.0, null, out _, out var numErr) && Equals(numErr, ExcelError.ExcelErrorValue),
+            "TryParseOptions rejects legacy numeric style with #VALUE!");
+        Check(!Functions.TryParseOptions("SMILES2IMG", null, 123.0, out _, out var hlNumErr) && Equals(hlNumErr, ExcelError.ExcelErrorValue),
+            "TryParseOptions rejects non-string highlight with #VALUE!");
+        Check(!Functions.TryParseOptions("SMILES2IMG", ExcelError.ExcelErrorDiv0, null, out _, out var propErr) && Equals(propErr, ExcelError.ExcelErrorDiv0),
+            "TryParseOptions propagates ExcelError from style");
 
         var bwPng = MoleculeRenderer.Render("CCO", color: false);
         using (var bwStream = new MemoryStream(bwPng))
@@ -262,20 +267,20 @@ internal static class RenderingUnitTests
             Check(hasInk, "B/W image must contain visible ink");
         }
 
-        var numPng = MoleculeRenderer.Render("CCO", Functions.ParseOptions(null, "num", null));
+        var numPng = MoleculeRenderer.Render("CCO", Functions.ParseOptions("label=num"));
         Check(numPng.Length > 100, "Render with atom numbers");
-        var stereoPng = MoleculeRenderer.Render("C[C@H](O)C(=O)O", Functions.ParseOptions(null, "stereo", null));
+        var stereoPng = MoleculeRenderer.Render("C[C@H](O)C(=O)O", Functions.ParseOptions("label=stereo"));
         Check(stereoPng.Length > 100, "Render with stereo labels");
-        var hPng = MoleculeRenderer.Render("CCO", Functions.ParseOptions(null, "h", null));
+        var hPng = MoleculeRenderer.Render("CCO", Functions.ParseOptions("label=h"));
         Check(hPng.Length > 100, "Render with unfolded hydrogens");
-        var carbPng = MoleculeRenderer.Render("c1ccccc1", Functions.ParseOptions(null, "all-c", null));
+        var carbPng = MoleculeRenderer.Render("c1ccccc1", Functions.ParseOptions("label=all-c"));
         Check(carbPng.Length > 100, "Render with explicit carbons");
-        var comboPng = MoleculeRenderer.Render("C[C@H](O)C(=O)O", Functions.ParseOptions(null, "bw,num,stereo", null));
-        Check(comboPng.Length > 100, "Render with composite bw,num,stereo");
+        var comboPng = MoleculeRenderer.Render("C[C@H](O)C(=O)O", Functions.ParseOptions("theme=bw label=num,stereo"));
+        Check(comboPng.Length > 100, "Render with composite theme=bw label=num,stereo");
         var ultimatePng = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", optUltimateSpace);
         Check(ultimatePng.Length > 100, "Render with ultimate full-option");
 
-        var darkOptions = Functions.ParseOptions("#1e1e1e", "white,stereo", null);
+        var darkOptions = Functions.ParseOptions("theme=dark bg=#1e1e1e label=stereo");
         var darkPng = MoleculeRenderer.Render("C[C@H](O)C(=O)O", darkOptions);
         using (var darkStream = new MemoryStream(darkPng))
         using (var darkBmp = new Bitmap(darkStream))
@@ -396,9 +401,9 @@ internal static class RenderingUnitTests
             ala.layout();
             var realKet = ala.json();
             var ketDefaultPng = MoleculeRenderer.RenderKet(realKet, RenderOptions.Default)!;
-            foreach (var styleToken in new[] { "num", "stereo", "h", "all-c" })
+            foreach (var styleToken in new[] { "label=num", "label=stereo", "label=h", "label=all-c" })
             {
-                var styledPng = MoleculeRenderer.RenderKet(realKet, Functions.ParseOptions(null, styleToken, null));
+                var styledPng = MoleculeRenderer.RenderKet(realKet, Functions.ParseOptions(styleToken));
                 Check(styledPng != null && styledPng.Length > 100 && !ketDefaultPng.SequenceEqual(styledPng),
                     $"RenderKet honors '{styleToken}' style option");
             }

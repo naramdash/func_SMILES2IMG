@@ -177,47 +177,59 @@ internal static class UiAndRibbonUnitTests
 
     private static void RunBatchStyleFormulaRewriterTests()
     {
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2)", "trans", "bw", out var r1) == FormulaRewriteStatus.Updated &&
-              r1 == "=SMILES2IMG(A2, \"trans\", \"bw\")",
-            "Rewrites basic SMILES2IMG formula cleanly: " + r1);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2)", "theme=bw", out var r1) == FormulaRewriteStatus.Updated &&
+              r1 == "=SMILES2IMG(A2, \"theme=bw\")",
+            "Rewrites basic SMILES2IMG formula to theme=bw cleanly: " + r1);
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2, \"white\", \"color\", \"rot90\")", "trans", "bw", out var r2) == FormulaRewriteStatus.Updated &&
-              r2 == "=SMILES2IMG(A2, \"trans\", \"bw\", \"rot90\")",
-            "Preserves 4th transform argument: " + r2);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2, \"theme=bw\")", "", out var r1Default) == FormulaRewriteStatus.Updated &&
+              r1Default == "=SMILES2IMG(A2)",
+            "Standard Color omits default style argument cleanly: " + r1Default);
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2, \"white\", \"bw num stereo hl:[N,O]\", \"rot180\")", "trans", "white", out var r3) == FormulaRewriteStatus.Updated &&
-              r3 == "=SMILES2IMG(A2, \"trans\", \"white num stereo hl:[N,O]\", \"rot180\")",
-            "Preserves structural style tokens (num, stereo, hl:[N,O]) and replaces only color/ink: " + r3);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2, \"bg=white rot=90\")", "theme=bw", out var r2) == FormulaRewriteStatus.Updated &&
+              r2 == "=SMILES2IMG(A2, \"theme=bw rot=90\")",
+            "Preserves rot=90 token inside style: " + r2);
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(C5, , \"hl:\" & $B$3)", "trans", "bw", out var r4) == FormulaRewriteStatus.Updated &&
-              r4 == "=SMILES2IMG(C5, \"trans\", \"bw \" & (\"hl:\" & $B$3))",
-            "Preserves dynamic highlight expression in arg 3: " + r4);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2, \"bg=white theme=bw label=num,stereo rot=180\", \"[N,O]\")", "theme=dark", out var r3) == FormulaRewriteStatus.Updated &&
+              r3 == "=SMILES2IMG(A2, \"theme=dark label=num,stereo rot=180\", \"[N,O]\")",
+            "Preserves structural style tokens (label=, rot=) and 3rd arg [highlight], replacing only theme/bg/ink: " + r3);
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle(r4, "trans", "white", out var r4Second) == FormulaRewriteStatus.Updated &&
-              r4Second == "=SMILES2IMG(C5, \"trans\", \"white \" & (\"hl:\" & $B$3))",
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2, \"theme=bw\", $B$3)", "", out var r3DefaultHl) == FormulaRewriteStatus.Updated &&
+              r3DefaultHl == "=SMILES2IMG(A2, , $B$3)",
+            "Standard Color preserves 3rd arg [highlight] with omitted 2nd arg: " + r3DefaultHl);
+
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(C5, D5, $B$3)", "theme=bw", out var r4) == FormulaRewriteStatus.Updated &&
+              r4 == "=SMILES2IMG(C5, \"theme=bw \" & (D5), $B$3)",
+            "Preserves dynamic style expression in arg 2 and highlight ref in arg 3: " + r4);
+
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle(r4, "theme=dark", out var r4Second) == FormulaRewriteStatus.Updated &&
+              r4Second == "=SMILES2IMG(C5, \"theme=dark \" & (D5), $B$3)",
             "Repeated Batch Style unwraps previous batch prefix instead of nesting: " + r4Second);
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(TRIM(A2), \"white\", \"h\")", "trans", "color", out var r5) == FormulaRewriteStatus.Updated &&
-              r5 == "=SMILES2IMG(TRIM(A2), \"trans\", \"color h\")",
-            "Preserves nested call in arg 1 and h flag: " + r5);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle(r4Second, "", out var r4Default) == FormulaRewriteStatus.Updated &&
+              r4Default == "=SMILES2IMG(C5, D5, $B$3)",
+            "Standard Color unwraps dynamic style batch prefix back to bare expression: " + r4Default);
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=INCHI2IMG(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\")", "white", "color", out var r6) == FormulaRewriteStatus.Updated &&
-              r6 == "=INCHI2IMG(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\", \"white\", \"color\")",
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(TRIM(A2), \"bg=white label=h\")", "", out var r5) == FormulaRewriteStatus.Updated &&
+              r5 == "=SMILES2IMG(TRIM(A2), \"label=h\")",
+            "Preserves nested call in arg 1 and label=h while stripping bg=white for Standard Color: " + r5);
+
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=INCHI2IMG(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\")", "bg=white", out var r6) == FormulaRewriteStatus.Updated &&
+              r6 == "=INCHI2IMG(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\", \"bg=white\")",
             "Preserves InChI literal in arg 1: " + r6);
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=KET2IMG(A2)", "white", "color", out _) == FormulaRewriteStatus.NotApplicable,
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=KET2IMG(A2)", "bg=white", out _) == FormulaRewriteStatus.NotApplicable,
             "Legacy removed KET2IMG is not rewritten by ExcelFormulaRewriter");
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=@_xll.INCHI2IMG.FLOAT('Sheet 1'!A2, , \"num\")", "trans", "bw", out var r7) == FormulaRewriteStatus.Updated &&
-              r7 == "=@_xll.INCHI2IMG.FLOAT('Sheet 1'!A2, \"trans\", \"bw num\")",
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=@_xll.INCHI2IMG.FLOAT('Sheet 1'!A2, \"label=num\")", "theme=bw", out var r7) == FormulaRewriteStatus.Updated &&
+              r7 == "=@_xll.INCHI2IMG.FLOAT('Sheet 1'!A2, \"theme=bw label=num\")",
             "Preserves @ and _xll. prefixes, quoted sheet ref, and .FLOAT suffix: " + r7);
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=IF(A2=\"\", \"\", SMILES2IMG(A2))", "trans", "bw", out _) == FormulaRewriteStatus.SkippedComposite,
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=IF(A2=\"\", \"\", SMILES2IMG(A2))", "theme=bw", out _) == FormulaRewriteStatus.SkippedComposite,
             "Skips composite IF(..., SMILES2IMG(...)) formulas without corrupting them");
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2) & \"\"", "trans", "bw", out _) == FormulaRewriteStatus.SkippedComposite,
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2) & \"\"", "theme=bw", out _) == FormulaRewriteStatus.SkippedComposite,
             "Skips image formula with trailing expression");
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SUM(A1:A10)", "trans", "bw", out _) == FormulaRewriteStatus.NotApplicable,
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SUM(A1:A10)", "theme=bw", out _) == FormulaRewriteStatus.NotApplicable,
             "Ignores unrelated formulas");
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=IF(A1=\"SMILES2IMG(\", 1, 2)", "trans", "bw", out _) == FormulaRewriteStatus.NotApplicable,
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=IF(A1=\"SMILES2IMG(\", 1, 2)", "theme=bw", out _) == FormulaRewriteStatus.NotApplicable,
             "Does not confuse string literals mentioning SMILES2IMG( for composite formulas");
 
         PassSuite("Unit: Lossless ExcelFormulaRewriter for Batch Style");

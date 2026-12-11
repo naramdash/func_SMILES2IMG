@@ -48,9 +48,33 @@ public static class ColorHelper
         ["slategray"] = 0x708090, ["slategrey"] = 0x708090, ["snow"] = 0xFFFAFA, ["springgreen"] = 0x00FF7F,
         ["steelblue"] = 0x4682B4, ["tan"] = 0xD2B48C, ["teal"] = 0x008080, ["thistle"] = 0xD8BFD8,
         ["tomato"] = 0xFF6347, ["turquoise"] = 0x40E0D0, ["violet"] = 0xEE82EE, ["wheat"] = 0xF5DEB3,
-        ["white"] = 0xFFFFFF, ["whitesmoke"] = 0xF5F5F5, ["yellow"] = 0xFFFF00, ["yellowgreen"] = 0x9ACD32,
-        ["light"] = 0xFFFFFF
+        ["white"] = 0xFFFFFF, ["whitesmoke"] = 0xF5F5F5, ["yellow"] = 0xFFFF00, ["yellowgreen"] = 0x9ACD32
     };
+
+    /// <summary>
+    /// Strictly validates and normalizes a CSS color name or explicit hex color (#RGB / #RRGGBB).
+    /// Rejects bare hex digits without '#', unknown color names, and transparency keywords.
+    /// </summary>
+    public static bool TryNormalizeStrictColor(string? raw, out string normalized)
+    {
+        normalized = "";
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+
+        var token = raw!.Trim().ToLowerInvariant();
+        if (NamedColors.ContainsKey(token))
+        {
+            normalized = token;
+            return true;
+        }
+
+        if (token.Length > 1 && token[0] == '#' && HexRegex.IsMatch(token.Substring(1)))
+        {
+            normalized = token;
+            return true;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Normalizes a color or background token (e.g. "bg=#FFFF00", "FFFF00", "trans", "white").

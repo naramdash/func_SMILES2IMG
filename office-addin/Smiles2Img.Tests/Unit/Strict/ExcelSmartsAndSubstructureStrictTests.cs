@@ -252,9 +252,9 @@ internal static class ExcelSmartsAndSubstructureStrictTests
         foreach (var (name, mSmarts, nmSmarts) in hlChecks)
         {
             var sm = byName[name];
-            var basePng = MoleculeRenderer.Render(sm, RenderOptions.Parse("white", "bw", null));
-            var hitPng = MoleculeRenderer.Render(sm, RenderOptions.Parse("white", $"bw hl:{mSmarts}", null));
-            var missPng = MoleculeRenderer.Render(sm, RenderOptions.Parse("white", $"bw hl:{nmSmarts}", null));
+            var basePng = MoleculeRenderer.Render(sm, RenderOptions.Parse("bg=white theme=bw"));
+            var hitPng = MoleculeRenderer.Render(sm, RenderOptions.Parse("bg=white theme=bw", mSmarts));
+            var missPng = MoleculeRenderer.Render(sm, RenderOptions.Parse("bg=white theme=bw", nmSmarts));
             Check(!basePng.SequenceEqual(hitPng), $"Highlight hit MUST alter PNG for {name} ({mSmarts})");
             Check(basePng.SequenceEqual(missPng), $"Highlight miss MUST NOT alter PNG for {name} ({nmSmarts})");
             cases += 2;

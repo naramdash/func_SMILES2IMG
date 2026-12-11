@@ -15,9 +15,9 @@ public enum FormulaRewriteStatus
 }
 
 /// <summary>
-/// Lossless Excel formula argument parser and style rewriter for SMILES/INCHI/NAME image UDFs.
-/// Preserves argument 1 (including nested calls/references), non-color style tokens (num, stereo, h, all-c, hl:*),
-/// dynamic style expressions, and argument 4+ (rot90/rot180/rot270).
+/// Lossless Excel formula argument parser and v2 key=value style rewriter for 3-arg SMILES/INCHI/NAME image UDFs.
+/// Preserves argument 1 (including nested calls/references), non-theme style tokens (label=, weight=, size=, rot=, align=, hl-color=),
+/// dynamic style expressions, and argument 3 ([highlight]). Omits default Standard Color style cleanly.
 /// </summary>
 public static class ExcelFormulaRewriter
 {
@@ -40,7 +40,7 @@ public static class ExcelFormulaRewriter
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex BatchPrefixExprRegex = new(
-        @"^""(?:color|bw|white)\s+""\s*&\s*\((?<inner>[\s\S]*)\)$",
+        @"^""(?:theme=bw|theme=dark|theme=color|bg=white)\s+""\s*&\s*\((?<inner>[\s\S]*)\)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     /// <summary>
@@ -57,8 +57,7 @@ public static class ExcelFormulaRewriter
 
     public static FormulaRewriteStatus TryRewriteImageStyle(
         string? formula,
-        string background,
-        string style,
+        string targetStyle,
         out string rewrittenFormula)
     {
         rewrittenFormula = formula ?? "";
@@ -93,31 +92,38 @@ public static class ExcelFormulaRewriter
             return FormulaRewriteStatus.SkippedComposite;
 
         var arg1 = args[0].Trim();
-        var arg2 = QuoteExcelString(background ?? "trans");
-        var arg3Raw = args.Count >= 3 ? args[2].Trim() : "";
-        var arg3 = RewriteStyleArgument(arg3Raw, style ?? "color");
+        var arg2Raw = args.Count >= 2 ? args[1].Trim() : "";
+        var arg2Rewritten = RewriteStyleArgument(arg2Raw, targetStyle ?? "");
 
-        var rebuilt = new StringBuilder();
-        rebuilt.Append('=').Append(prefix).Append(funcName).Append('(');
-        rebuilt.Append(arg1);
-        rebuilt.Append(", ").Append(arg2);
-        rebuilt.Append(", ").Append(arg3);
-
-        // Find last non-whitespace trailing argument at index >= 3 so empty placeholders aren't left dangling,
-        // while preserving any transform (or extra positional argument) verbatim.
+        // Preserve argument 3 ([highlight]) and any trailing non-empty arguments verbatim.
         int lastNonEmptyExtra = -1;
-        for (int i = 3; i < args.Count; i++)
+        for (int i = 2; i < args.Count; i++)
         {
             if (!string.IsNullOrWhiteSpace(args[i]))
                 lastNonEmptyExtra = i;
         }
 
-        for (int i = 3; i <= lastNonEmptyExtra; i++)
+        var rebuilt = new StringBuilder();
+        rebuilt.Append('=').Append(prefix).Append(funcName).Append('(');
+        rebuilt.Append(arg1);
+
+        if (lastNonEmptyExtra >= 2)
         {
             rebuilt.Append(", ");
-            var extra = args[i].Trim();
-            if (!string.IsNullOrEmpty(extra))
-                rebuilt.Append(extra);
+            if (!string.IsNullOrEmpty(arg2Rewritten))
+                rebuilt.Append(arg2Rewritten);
+
+            for (int i = 2; i <= lastNonEmptyExtra; i++)
+            {
+                rebuilt.Append(", ");
+                var extra = args[i].Trim();
+                if (!string.IsNullOrEmpty(extra))
+                    rebuilt.Append(extra);
+            }
+        }
+        else if (!string.IsNullOrEmpty(arg2Rewritten))
+        {
+            rebuilt.Append(", ").Append(arg2Rewritten);
         }
 
         rebuilt.Append(')');
@@ -318,32 +324,35 @@ public static class ExcelFormulaRewriter
         return stripped.ToString();
     }
 
-    private static string RewriteStyleArgument(string rawArg3, string targetStyle)
+    private static string RewriteStyleArgument(string rawArg2, string targetStyle)
     {
-        var styleNorm = string.IsNullOrWhiteSpace(targetStyle) ? "color" : targetStyle.Trim();
+        var styleNorm = (targetStyle ?? "").Trim();
 
-        // 1. Missing, boolean, numeric, or pure Excel string literal -> preserve structural tokens in string.
-        if (string.IsNullOrWhiteSpace(rawArg3) ||
-            rawArg3.Equals("TRUE", StringComparison.OrdinalIgnoreCase) ||
-            rawArg3.Equals("FALSE", StringComparison.OrdinalIgnoreCase) ||
-            double.TryParse(rawArg3, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
-        {
-            return QuoteExcelString(styleNorm);
-        }
+        // 1. Missing or empty -> emit targetStyle directly (or omit for Standard Color default).
+        if (string.IsNullOrWhiteSpace(rawArg2))
+            return string.IsNullOrEmpty(styleNorm) ? "" : QuoteExcelString(styleNorm);
 
-        if (TryUnquoteExcelString(rawArg3, out var unquoted))
+        // 2. Pure Excel string literal -> strip theme=/bg=/ink= tokens, preserve structural tokens (label=, weight=, size=, rot=, align=, hl-color=).
+        if (TryUnquoteExcelString(rawArg2, out var unquoted))
         {
-            var kept = new List<string> { styleNorm };
+            var kept = new List<string>();
+            if (!string.IsNullOrEmpty(styleNorm))
+                kept.AddRange(RenderOptions.ExtractStyleTokens(styleNorm));
+
             foreach (var token in RenderOptions.ExtractStyleTokens(unquoted))
             {
-                if (!RenderOptions.IsColorOrInkToken(token))
+                if (!RenderOptions.IsThemeOrColorToken(token))
                     kept.Add(token);
             }
-            return QuoteExcelString(string.Join(" ", kept));
+
+            return kept.Count == 0 ? "" : QuoteExcelString(string.Join(" ", kept));
         }
 
-        // 2. Dynamic expression (e.g., "hl:" & $B$3 or cell reference C2) -> unwrap any prior Batch Style prefix.
-        var expr = UnwrapPriorBatchPrefix(rawArg3);
+        // 3. Dynamic expression (e.g. $B$1 or "label=num " & $C$1) -> unwrap any prior Batch Style prefix.
+        var expr = UnwrapPriorBatchPrefix(rawArg2);
+        if (string.IsNullOrEmpty(styleNorm))
+            return expr;
+
         return $"{QuoteExcelString(styleNorm + " ")} & ({expr})";
     }
 

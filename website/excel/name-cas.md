@@ -8,7 +8,7 @@ Render 2D chemical structures directly from **English chemical names**, **common
   :rows='[
     { input: "Aspirin", formula: "=NAME2IMG(A2)", desc: "Resolve common English drug/reagent name", out: "2D Aspirin" },
     { input: "50-78-2", formula: "=NAME2IMG(A3)", desc: "Resolve CAS Registry Number cleanly", out: "2D Aspirin" },
-    { input: "", formula: "=NAME2IMG(\"THF\", \"\", \"bw\")", desc: "Standalone solvent acronym in ACS B&W", out: "B&W THF" }
+    { input: "", formula: "=NAME2IMG(\"THF\", \"theme=bw\")", desc: "Standalone solvent acronym in ACS B&W", out: "B&W THF" }
   ]'
 />
 
@@ -16,7 +16,7 @@ Render 2D chemical structures directly from **English chemical names**, **common
 
 ## 1. Built-In Offline Dictionary + Opt-In PubChem Cache (`Online Lookup`)
 
-`=NAME2IMG(name_or_cas, [background], [style], [transform])` (and `=NAME2IMG.FLOAT` on Excel 2016–2021) checks the **built-in 115-compound offline catalog** and any **30-day local disk cache** (`%LOCALAPPDATA%\Smiles2Img`) first—so common drugs, solvents, amino acids, and CAS numbers render **100% offline** with zero network traffic.
+`=NAME2IMG(name_or_cas, [style], [highlight])` (and `=NAME2IMG.FLOAT` on Excel 2016–2021) checks the **built-in 115-compound offline catalog** and any **30-day local disk cache** (`%LOCALAPPDATA%\Smiles2Img`) first—so common drugs, solvents, amino acids, and CAS numbers render **100% offline** with zero network traffic.
 
 ::: info Offline-by-Default (`Online Lookup: OFF`), Per-Workbook Storage & Automatic `#N/A` Recalculation
 To protect proprietary research, **`[SMILES]` ➔ `[Online Lookup]` defaults to `OFF`** for every new or untagged workbook:
@@ -32,13 +32,13 @@ To protect proprietary research, **`[SMILES]` ➔ `[Online Lookup]` defaults to 
 | **Pharmaceuticals** | `Aspirin` (`50-78-2`), `Caffeine` (`58-08-2`), `Acetaminophen` (`Paracetamol`, `103-90-2`), `Ibuprofen` (`15687-27-1`), `Naproxen`, `Penicillin G`, `Amoxicillin`, `Artemisinin`, `Paclitaxel` | `=NAME2IMG("50-78-2")` |
 | **Biomolecules & Amino Acids** | `Glucose`, `Vitamin C`, `Citric Acid`, `Glycine`, `Alanine`, `Dopamine`, `Serotonin`, `Epinephrine`, `Cholesterol` | `=NAME2IMG("Caffeine")` |
 
-::: tip Works with Every Shared `[bg]` and `[style]` Keyword
-`=NAME2IMG` passes `[background]`, `[style]`, and `[transform]` into the exact same renderer as `=SMILES2IMG`:
-* Journal monochrome: `=NAME2IMG(A2, "", "bw")`
-* Dark Mode white ink: `=NAME2IMG(A2, "#1E293B", "white")`
-* Highlighting carboxylic acids: `=NAME2IMG(A2, "", "hl:C(=O)[OH]")`
+::: tip Works with Every Shared `[style]` & `[highlight]` Option
+`=NAME2IMG` passes `[style]` and `[highlight]` into the exact same renderer as `=SMILES2IMG`:
+* Journal monochrome: `=NAME2IMG(A2, "theme=bw")`
+* Dark Mode white ink: `=NAME2IMG(A2, "theme=dark bg=#1E293B")`
+* Highlighting carboxylic acids: `=NAME2IMG(A2, , "C(=O)[OH]")`
 
-See [**Styles & Highlights**](/excel/styles-reactions) for the complete token table.
+See [**Styles & Highlights**](/excel/styles-reactions) for the complete 9-key table.
 :::
 
 ## 2. Pair `=NAME2IMG` with `=NAME2SMILES` & Stoichiometry Columns
@@ -53,6 +53,6 @@ In organic synthesis ELNs and reagent inventory sheets, type the chemical name o
 
 ## Related Guides
 
-- [**SMILES, InChI**](/excel/structures) — Unified 4-argument architecture and multi-row SMILES/InChI tables
+- [**SMILES, InChI**](/excel/structures) — Unified 3-argument architecture and multi-row SMILES/InChI tables
 - [**Styles & Highlights**](/excel/styles-reactions) — Customize colors, ACS B&W, SMARTS highlighting, and rotation
 - [**Identifier Conversion**](/excel/data-sdf) — Convert Names & CAS # to canonical SMILES (`=NAME2SMILES`) and `InChIKey` (`=SMILES2INCHIKEY`)

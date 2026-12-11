@@ -17,14 +17,14 @@ Native in-cell picture formulas (`=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`) requi
 
 | Modern Excel (365 / 2024+) | Legacy Excel (2016 / 2019 / 2021) | Example |
 | :--- | :--- | :--- |
-| `=SMILES2IMG(A2, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(A2, [bg], [style], [transform])` | `=SMILES2IMG.FLOAT(A2)` |
-| `=NAME2IMG(name, [bg], [style], [transform])` | `=NAME2IMG.FLOAT(name, [bg], [style], [transform])` | `=NAME2IMG.FLOAT("Caffeine")` |
-| `=INCHI2IMG(A2, [bg], [style], [transform])` | `=INCHI2IMG.FLOAT(A2, [bg], [style], [transform])` | `=INCHI2IMG.FLOAT(A2)` |
+| `=SMILES2IMG(A2, [style], [highlight])` | `=SMILES2IMG.FLOAT(A2, [style], [highlight])` | `=SMILES2IMG.FLOAT(A2)` |
+| `=NAME2IMG(name, [style], [highlight])` | `=NAME2IMG.FLOAT(name, [style], [highlight])` | `=NAME2IMG.FLOAT("Caffeine")` |
+| `=INCHI2IMG(A2, [style], [highlight])` | `=INCHI2IMG.FLOAT(A2, [style], [highlight])` | `=INCHI2IMG.FLOAT(A2)` |
 
 ## 2. How `.FLOAT` Shapes Behave
 
 * Shapes are anchored to their host cell (`xlMoveAndSize`), so resizing row height or column width scales the structure cleanly while keeping aspect ratio locked.
-* All shared `[background]`, `[style]`, and `[transform]` keywords (`"bw"`, `"white"`, `"hl:..."`, `"num stereo"`, `"ink=#HEX"`, `"rot90"`) work identically to the in-cell formulas.
+* All shared `key=value` `[style]` tokens (`"theme=bw"`, `"theme=dark bg=#1E293B"`, `"label=num,stereo"`, `"ink=#1E40AF"`, `"rot=90"`) and the 3rd `[highlight]` SMARTS argument work identically to the in-cell formulas.
 * All 27 scalar property, substructure search, and conversion formulas (`=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES.MATCH`, `=NAME2SMILES`, etc.) return standard Excel numbers/text and work on **every Excel version (2016–365)** without `.FLOAT`.
 
 ## Related Guides

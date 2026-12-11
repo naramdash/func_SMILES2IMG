@@ -670,9 +670,9 @@ public static partial class KetcherEditor
         => ApplyBatchStyle(BatchStylePresets.Dark);
 
     public static int ApplyBatchStyle(BatchStylePreset preset)
-        => ApplyBatchStyle(preset.Background, preset.Style, preset.Label);
+        => ApplyBatchStyle(preset.Style, preset.Label);
 
-    public static int ApplyBatchStyle(string background, string style, string presetLabel = "Preset")
+    public static int ApplyBatchStyle(string style, string presetLabel = "Preset")
     {
         int updated = 0;
         int formulasUpdated = 0;
@@ -682,7 +682,7 @@ public static partial class KetcherEditor
             var app = (MSExcel.Application)ExcelDnaUtil.Application;
             if (app.ActiveSheet is not MSExcel.Worksheet sheet) return 0;
 
-            var options = RenderOptions.Parse(background, style, null);
+            var options = RenderOptions.Parse(style);
             var selectedShape = GetSelectedShape(app);
             bool hasMultiCellSelection = false;
 
@@ -726,7 +726,7 @@ public static partial class KetcherEditor
                             if (string.IsNullOrEmpty(formula) || !formula.StartsWith("=", StringComparison.Ordinal))
                                 return;
 
-                            var status = ExcelFormulaRewriter.TryRewriteImageStyle(formula, background, style, out var rewritten);
+                            var status = ExcelFormulaRewriter.TryRewriteImageStyle(formula, style, out var rewritten);
                             if (status == FormulaRewriteStatus.Updated)
                             {
                                 cell.Formula = rewritten;
@@ -773,7 +773,7 @@ public static partial class KetcherEditor
                                                 {
                                                     if (grid[r, c] is string f && f.StartsWith("=", StringComparison.Ordinal))
                                                     {
-                                                        var status = ExcelFormulaRewriter.TryRewriteImageStyle(f, background, style, out var rewritten);
+                                                        var status = ExcelFormulaRewriter.TryRewriteImageStyle(f, style, out var rewritten);
                                                         if (status == FormulaRewriteStatus.Updated)
                                                         {
                                                             grid[r, c] = rewritten;

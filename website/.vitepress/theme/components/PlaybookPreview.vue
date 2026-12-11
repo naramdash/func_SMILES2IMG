@@ -57,8 +57,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/excel-04.webp',
-        captionEn: 'Tab 3 · SAR & SMARTS — SMARTS alerts, hl: highlights & InChI parity',
-        captionKo: '탭 3 · SAR & SMARTS — 부분구조 하이라이트 및 InChI 동등 검색'
+        captionEn: 'Tab 3 · SAR & SMARTS — SMARTS alerts, [highlight] arg & InChI parity',
+        captionKo: '탭 3 · SAR & SMARTS — 부분구조 하이라이트([highlight]) 및 InChI 동등 검색'
       },
       {
         img: '/examples/previews/excel-05.webp',
@@ -67,8 +67,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/excel-06.webp',
-        captionEn: 'Tab 5 · Styles & Transforms — ACS B&W, dark mode & 16 presets',
-        captionKo: '탭 5 · 스타일 & 변환 — 학술지 흑백·다크모드 등 16종 프리셋'
+        captionEn: 'Tab 5 · Styles & Transforms — ACS B&W, dark mode & 20 key=value presets',
+        captionKo: '탭 5 · 스타일 & 변환 — 학술지 흑백·다크모드 등 20종 key=value 프리셋'
       },
       {
         img: '/examples/previews/excel-07.webp',

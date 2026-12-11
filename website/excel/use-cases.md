@@ -5,7 +5,7 @@ Explore 6 practical ways **`func_SMILES2IMG`** turns Microsoft Excel into a self
 | Use Case | What You Can Do | Key Tool |
 | :--- | :--- | :--- |
 | [**1. Synthesis ELN & Stoichiometry**](#synthesis-eln) | Auto-fill SMILES, structures, MW, and mg weights from names or CAS | `=NAME2SMILES`, `=SMILES2MW` |
-| [**2. Hit-to-Lead SAR Triage**](#sar-triage) | Highlight query scaffolds and screen transparent ADME thresholds live | `=SMILES.MATCH`, `"hl:"` |
+| [**2. Hit-to-Lead SAR Triage**](#sar-triage) | Highlight query scaffolds and screen transparent ADME thresholds live | `=SMILES.MATCH`, `[highlight]` |
 | [**3. Reagent & Library Deduplication**](#deduplication) | Normalize vendor SMILES variations into `InChIKey` for `COUNTIF` & `XLOOKUP` | `=SMILES2INCHIKEY` |
 | [**4. Batch Style & Office Handoff**](#office-handoff) | Restyle screened tables in one click and reuse structures in Word/PPT | `[Batch Style]`, `[Copy SVG ∨]` |
 | [**5. R-Group Analog Enumeration**](#rgroup-enumeration) | Swap R-groups with `SUBSTITUTE` and preview analog structures & properties offline | `=SUBSTITUTE`, `=SMILES2IMG` |
@@ -51,8 +51,8 @@ Point every analog row to a single query scaffold cell (`$B$2`) so editing one S
   title="Dynamic Query SAR Triage Sheet"
   :columns='["Target SMILES", "Query ($B$2)", "Match", "Highlighted 2D", "Priority Tier"]'
   :rows='[
-    { cells: ["CC(=O)Oc1ccccc1C(=O)O", "c1ccncc1", "=SMILES.MATCH(A2, $B$2)", "=SMILES2IMG(A2, \"\", \"hl:\"&$B$2)", "=IF(AND(SMILES2MW(A2)<=500, SMILES2LOGP(A2)<=4, SMILES.MATCH(A2, $B$2)), \"Priority\", \"Monitor\")"], desc: "Aspirin vs. pyridine query", out: "Monitor" },
-    { cells: ["CN1CCCC1c2cccnc2", "", "=SMILES.MATCH(A3, $B$2)", "=SMILES2IMG(A3, \"\", \"hl:\"&$B$2)", "=IF(AND(SMILES2MW(A3)<=500, SMILES2LOGP(A3)<=4, SMILES.MATCH(A3, $B$2)), \"Priority\", \"Monitor\")"], desc: "Nicotine matches $B$2 scaffold", out: "Priority" }
+    { cells: ["CC(=O)Oc1ccccc1C(=O)O", "c1ccncc1", "=SMILES.MATCH(A2, $B$2)", "=SMILES2IMG(A2, , $B$2)", "=IF(AND(SMILES2MW(A2)<=500, SMILES2LOGP(A2)<=4, SMILES.MATCH(A2, $B$2)), \"Priority\", \"Monitor\")"], desc: "Aspirin vs. pyridine query", out: "Monitor" },
+    { cells: ["CN1CCCC1c2cccnc2", "", "=SMILES.MATCH(A3, $B$2)", "=SMILES2IMG(A3, , $B$2)", "=IF(AND(SMILES2MW(A3)<=500, SMILES2LOGP(A3)<=4, SMILES.MATCH(A3, $B$2)), \"Priority\", \"Monitor\")"], desc: "Nicotine matches $B$2 scaffold", out: "Priority" }
   ]'
 />
 
@@ -90,7 +90,7 @@ Normalize screened compound sheets to journal or dark-mode themes in one click, 
 
 <FeatureMedia id="excel-ribbon-tools" />
 
-1. **Batch Restyle:** Filter down to top hits and run **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** (or `Dark Mode`) while preserving `hl:`, `num`, `stereo`, and rotations.
+1. **Batch Restyle:** Filter down to top hits and run **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** (or `Dark Mode`) while preserving `label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=`, and the 3rd `[highlight]` argument.
 2. **Copy Properties, SVG, CDXML & KET:** Right-click any molecule cell ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** for a 12-column TSV/Markdown summary, or use **`Copy SVG ∨`** for Illustrator/Inkscape SVG, ChemDraw CDXML, or Ketcher KET.
 3. **Hand Off Without Redrawing:**
    - **To Word:** Copy filtered table rows into Word, or click **`[Copy SMILES]`** / **`[Copy SVG ∨]` ➔ `[Copy KET]`** and run **`[Paste Structure]`** ([Word Use Cases](/word/use-cases)).

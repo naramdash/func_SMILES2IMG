@@ -15,7 +15,7 @@ Microsoft Excel 상단 **`[SMILES]`** 리본 탭의 전체 명령, 4가지 대�
 | **Structure Tools** | `Copy SMILES` / `Copy InChI` | 선택한 수식 셀이나 그림에서 표준 SMILES 또는 IUPAC InChI 추출 복사 |
 | | `Copy SVG ∨` *(분할 버튼)* | 상단 클릭 시 Illustrator, Inkscape, Office 포스터용 무손실 벡터 SVG 그래픽 + XML 코드 복사; **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 및 **`Copy KET (Ketcher)`** 선택 |
 | | `Molecule Info` | 개별 물성, 12열 TSV·요약·목록·Markdown 복사 또는 즉시 열리는 로컬 상세 물성 창 (`[Lookup Name on PubChem]` 명시적 Opt-In, 2D SVG/PNG 미리보기 복사, 다성분 염 안내 포함) |
-| | `Batch Style` | 기존 `hl:`, `align:`, `thin`/`bold`/`hd`, `num`, `stereo`, 회전 옵션을 보존한 채 `Standard Color`, `Publication B&W`, `White Background`, `Dark Mode` 로 무손실 전환 |
+| | `Batch Style` | 기존 `label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=` 및 3번째 `[highlight]` 인수를 보존한 채 `Standard Color`, `Publication B&W`, `White Background`, `Dark Mode` 로 무손실 전환 |
 | **Diagnostics** | `Diagnostics` *(드롭다운 메뉴)* | **`Show Diagnostics Log`** 로 `#VALUE!` 파서·오프라인 차단 진단 로그 창을 열거나, **`Reset & Rebuild Image Cache`** 로 현재 통합 문서의 셀 내장 이미지 캐시를 초기화·재생성 |
 | **Network** | `Online Lookup` *(토글, 기본 `OFF`)* | PubChem 조회, Mol\* 원격 PDB/AlphaFold 다운로드, GitHub 업데이트 확인을 **통합 문서(파일) 단위**로 온/오프합니다(`Workbook.CustomXMLParts` 저장, `ON` 파일 열기 시 `func_SMILES2IMG` 토스트 알림). `OFF ➔ ON` 전환 시 네거티브 캐시를 비우고 해당 통합 문서의 `#N/A` 이름 수식을 자동 재계산합니다 *(GPO/`SMILES2IMG_OFFLINE=1` 시 잠금 — [설정 방법](/ko/guide/enterprise-policy))* |
 | **About** | `Online Docs` | 웹 브라우저에서 Excel 공식 문서 카테고리 인트로(`/excel/`) 즉시 열기 |

@@ -18,12 +18,12 @@ Excel 시트, Word 논문, PowerPoint 발표 자료 전체의 구조식을 **학
 | `Batch Style` 프리셋 메뉴 | 배경 및 결합선 스타일 | 추천 활용처 | 대응하는 엑셀 수식 |
 | :--- | :--- | :--- | :--- |
 | **🎨 `Standard Color (Transparent)`** | 투명 배경 + 원소별 표준 컬러 | 일반 보고서, 컬러 슬라이드 | `=SMILES2IMG(A2)` |
-| **✒️ `Publication B&W (ACS Monochrome)`** | 투명 배경 + 순수 흑백 선화 | 학술지 논문 투고 (ACS 스타일), 흑백 인쇄 | `=SMILES2IMG(A2, "", "bw")` |
-| **⬜ `White Background (Color)`** | 불투명 흰색 사각형 배경 + 표준 컬러 | 회색/색상 표 셀 위에서도 구조식을 뚜렷하게 분리 | `=SMILES2IMG(A2, "white")` |
-| **⬛ `Dark Mode (White Ink)`** | 투명 배경 + 흰색 결합선 | 어두운 배경의 학회 발표용 PPT 슬라이드 | `=SMILES2IMG(A2, "trans", "white")` |
+| **✒️ `Publication B&W (ACS Monochrome)`** | 투명 배경 + 순수 흑백 선화 | 학술지 논문 투고 (ACS 스타일), 흑백 인쇄 | `=SMILES2IMG(A2, "theme=bw")` |
+| **⬜ `White Background (Color)`** | 불투명 흰색 사각형 배경 + 표준 컬러 | 회색/색상 표 셀 위에서도 구조식을 뚜렷하게 분리 | `=SMILES2IMG(A2, "bg=white")` |
+| **⬛ `Dark Mode (White Ink)`** | 투명 배경 + 흰색 결합선 + 헤테로원자 | 어두운 배경의 학회 발표용 PPT 슬라이드 | `=SMILES2IMG(A2, "theme=dark")` |
 
 ### 프로그램별 적용 범위
-* **📗 Excel:** 현재 마우스로 드래그해 선택한 셀 영역의 구조식만 변환하거나, 단일 셀만 선택된 경우 **현재 시트 전체**의 구조식 수식을 일괄 변환합니다 (`hl:`, `align:`, `thin`/`bold`/`hd`/`compact`, `num`, `stereo`, 회전 변환 및 사용자 정의 동적 표현식은 손실 없이 유지).
+* **📗 Excel:** 현재 마우스로 드래그해 선택한 셀 영역의 구조식만 변환하거나, 단일 셀만 선택된 경우 **현재 시트 전체**의 구조식 수식을 일괄 변환합니다 (`label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=`, 동적 표현식 및 3번째 `[highlight]` 인수는 손실 없이 유지).
 * **📘 Word:** 드래그해 선택한 문단/표 안의 구조식만 변환하거나, 선택 영역이 없으면 **워드 문서 전체**의 구조식을 일괄 변환합니다.
 * **📙 PowerPoint:** 선택한 슬라이드 도형들만 변환하거나, 선택된 도형이 없으면 **프레젠테이션 전체 슬라이드**의 구조식을 일괄 변환합니다.
 

@@ -53,7 +53,7 @@ $v='v2.0.0-preview.4'; irm https://raw.githubusercontent.com/naramdash/func_SMIL
 
 ## ✨ Key Features
 
-* ⚡ **Real-Time In-Cell Chemical Rendering:** `=SMILES2IMG(A2)` (molecules & `>>` reactions), `=INCHI2IMG(A2)`, and `=NAME2IMG(A2)` render native cell pictures in Microsoft Excel that scale with row/column sizing and recalculate dynamically, with strict notation isolation and substructure highlighting (`"hl:c1ccccc1"`).
+* ⚡ **Real-Time In-Cell Chemical Rendering:** `=SMILES2IMG(A2)` (molecules & `>>` reactions), `=INCHI2IMG(A2)`, and `=NAME2IMG(A2)` render native cell pictures in Microsoft Excel that scale with row/column sizing and recalculate dynamically, with unified 3-argument `key=value` styling (`"theme=bw label=stereo"`) and a dedicated 3rd `[highlight]` SMARTS argument (`=SMILES2IMG(A2, , "c1ccccc1")`).
 * 🔬 **Comprehensive Offline Cheminformatics (Native Clang RDKit `2026.09.3` — 33 Strict Excel UDFs):** Direct cell formulas `=SMILES2NAME`, `=NAME2SMILES`, `=INCHI2SMILES`, `*2MW`, `*2EXACTMASS`, `*2FORMULA`, `*2INCHI`, `*2INCHIKEY`, `*2LOGP`, `*2TPSA`, `*2HEAVY`, `*2RINGS`, `*2AROMATIC`, `*2FSP3`, `=SMILES.MATCH`, and `=INCHI.MATCH` (stereochemistry-aware *R/S* & *E/Z* SMARTS, IUPAC InChI `1.07.3`, bit-for-bit parity with official Python RDKit).
 * 📋 **Molecule Info, Vector SVG / ChemDraw CDXML / KET Copy & Lossless Batch Style:** Right-click context submenu and Ribbon tools across Excel, Word, and PowerPoint to copy Substance Name, Formula, MW, SMILES, InChI, InChIKey, or **Vector SVG (`Copy SVG ∨` → `Copy CDXML (ChemDraw)` / `Copy KET (Ketcher)`)**, paste ChemDraw **CDXML** directly via `Paste Structure`, and normalize structure styles losslessly while keeping highlights and rotations (**`Batch Style`**).
 * ✏️ **Embedded Ketcher 2D Visual Sketcher:** Offline molecular editor with warm WebView2 instance reuse supporting atoms, bonds, rings, charges, and multi-step reaction schemes.
@@ -76,7 +76,7 @@ sequenceDiagram
     participant U as CellImageUpdates.cs (Async Macro)
 
     User->>F: Enter formula =SMILES2IMG(A2, ...)
-    F->>F: Parse arguments (Background, Color, Transform)
+    F->>F: Parse arguments (key=value [style], SMARTS [highlight])
     F->>C: Query cell image reference
     C->>Cache: Lookup hash key via Excel MATCH
     alt Cache Hit
@@ -199,7 +199,7 @@ npm --prefix website run preview
 ## 🧪 Automated Testing & Verification
 
 ### 1. Category 1 Unit + Strict Tests (43 Suites) + Category 2 WebView2 / WinForms UI E2E (6 Suites)
-Runs **49 test suites** (no Microsoft Office installation required; **4,349 strict unit cases**): verifies native Clang RDKit `2026.09.3` parity, stereo-aware *R/S* & *E/Z* SMARTS, 16-thread concurrency (`RdkitEngineUnitTests`), 2D PNG/SVG/CDXML rendering & round-trip, strict 33-UDF Excel SMILES/InChI notation isolation & Ketcher non-SMILES canvas guard, transforms, molecule properties and complexity descriptors (`Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`), a 57-compound real-substance benchmark (`RealSubstanceEdgeCaseTests`), `NetworkPolicyManager` offline-by-default / per-file `CustomXMLParts` persistence & multi-document isolation / Env·GPO lock / 4 req/s PubChem throttling & `503`/`429` backoff / WebView2 `403` firewall (`NetworkPolicyUnitTests`), Excel/Word/PowerPoint Ribbon `<splitButton>` / `<toggleButton>` & ContextMenu XML (`ValidateRibbonXml` + `VerifiedValidOfficeImageMsos`), `ExcelFormulaRewriter`, `ThreadMouseDoubleClickHook` filtering, WinForms dialogs (`MoleculeInfoDialog` Opt-In PubChem, `AboutDialog` 4 tabs incl. `Network & Privacy`, `func_SMILES2IMG`-branded `CopiedToast`), and live WebView2 Ketcher v3.21.0 + Mol\* v5.13.1 (offline `403` firewall + online `1CRN`) round-trip UI capture:
+Runs **49 test suites** (no Microsoft Office installation required; **4,494 strict unit cases**): verifies native Clang RDKit `2026.09.3` parity, stereo-aware *R/S* & *E/Z* SMARTS, 16-thread concurrency (`RdkitEngineUnitTests`), 2D PNG/SVG/CDXML rendering & round-trip, strict 33-UDF Excel SMILES/InChI notation isolation & Ketcher non-SMILES canvas guard, transforms, molecule properties and complexity descriptors (`Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`), a 57-compound real-substance benchmark (`RealSubstanceEdgeCaseTests`), `NetworkPolicyManager` offline-by-default / per-file `CustomXMLParts` persistence & multi-document isolation / Env·GPO lock / 4 req/s PubChem throttling & `503`/`429` backoff / WebView2 `403` firewall (`NetworkPolicyUnitTests`), Excel/Word/PowerPoint Ribbon `<splitButton>` / `<toggleButton>` & ContextMenu XML (`ValidateRibbonXml` + `VerifiedValidOfficeImageMsos`), `ExcelFormulaRewriter`, `ThreadMouseDoubleClickHook` filtering, WinForms dialogs (`MoleculeInfoDialog` Opt-In PubChem, `AboutDialog` 4 tabs incl. `Network & Privacy`, `func_SMILES2IMG`-branded `CopiedToast`), and live WebView2 Ketcher v3.21.0 + Mol\* v5.13.1 (offline `403` firewall + online `1CRN`) round-trip UI capture:
 
 ```powershell
 dotnet run --project office-addin/Smiles2Img.Tests -c Release
