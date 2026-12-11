@@ -54,8 +54,8 @@ public class SmilesRibbon : ExcelRibbon
                         DarkBtnId = "btnBatchStyleDark"
                     }
                 }),
-                RibbonXmlBuilder.BuildExcelDiagnosticsGroup(),
                 RibbonXmlBuilder.BuildRibbonNetworkGroup("grpExcelNetwork"),
+                RibbonXmlBuilder.BuildExcelDiagnosticsGroup(),
                 RibbonXmlBuilder.BuildRibbonAboutGroup("grpAbout", "btnOpenDocs", "btnAbout", "Excel")
             ],
             contextMenus:

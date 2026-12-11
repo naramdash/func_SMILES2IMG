@@ -172,6 +172,16 @@ internal static class UiAndRibbonUnitTests
             }
         }
 
+        var excelGroups = excelDoc.Descendants().Where(e => e.Name.LocalName == "group").Select(e => (string?)e.Attribute("label")).ToList();
+        Check(excelGroups.SequenceEqual(new[] { "Insert Structure", "Structure Tools", "Network", "Diagnostics", "About" }),
+            "Excel ribbon group order must be Insert Structure -> Structure Tools -> Network -> Diagnostics -> About, got: " + string.Join(" -> ", excelGroups));
+        var wordGroups = wordDoc.Descendants().Where(e => e.Name.LocalName == "group").Select(e => (string?)e.Attribute("label")).ToList();
+        Check(wordGroups.SequenceEqual(new[] { "Insert Structure", "Structure Tools", "Network", "About" }),
+            "Word ribbon group order must be Insert Structure -> Structure Tools -> Network -> About, got: " + string.Join(" -> ", wordGroups));
+        var pptGroups = pptDoc.Descendants().Where(e => e.Name.LocalName == "group").Select(e => (string?)e.Attribute("label")).ToList();
+        Check(pptGroups.SequenceEqual(new[] { "Insert Structure", "Structure Tools", "Network", "About" }),
+            "PowerPoint ribbon group order must be Insert Structure -> Structure Tools -> Network -> About, got: " + string.Join(" -> ", pptGroups));
+
         PassSuite("Unit: Excel, Word & PowerPoint Ribbon/ContextMenu XML & VerifiedValidOfficeImageMsos");
     }
 
