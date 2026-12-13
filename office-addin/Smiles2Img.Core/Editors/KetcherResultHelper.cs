@@ -41,9 +41,29 @@ public static class KetcherResultHelper
         return null;
     }
 
+    internal static string? MergeResultBackgroundIntoStyle(string? existingStyle, string? existingHighlight, string? resultBackground)
+    {
+        var effectiveStyle = string.IsNullOrWhiteSpace(existingStyle) ? null : existingStyle!.Trim();
+        if (!string.Equals(resultBackground, "white", StringComparison.OrdinalIgnoreCase))
+            return effectiveStyle;
+
+        if (effectiveStyle == null && string.IsNullOrWhiteSpace(existingHighlight))
+            return "bg=white";
+
+        if (RenderOptions.TryParse(effectiveStyle, existingHighlight, out var bgCheck, out _))
+        {
+            bgCheck.Background = "white";
+            var minimal = bgCheck.ToMinimalStyleString();
+            return string.IsNullOrWhiteSpace(minimal) ? null : minimal;
+        }
+
+        return effectiveStyle;
+    }
+
     /// <summary>
     /// Resolves PNG bytes after a Ketcher edit while preserving previously applied STYLE:/HL: metadata.
-    /// When neither style nor highlight was applied, preserves form.ResultPngBytes verbatim (zero regression).
+    /// When neither style nor highlight was applied, preserves form.ResultPngBytes verbatim (zero regression)
+    /// while recording "bg=white" if the user toggled white background in Ketcher.
     /// </summary>
     public static byte[]? ResolvePngBytesWithPreservedStyle(
         KetcherForm form,
@@ -53,21 +73,12 @@ public static class KetcherResultHelper
         string? existingHighlight,
         out string? effectiveStyle)
     {
-        effectiveStyle = string.IsNullOrWhiteSpace(existingStyle) ? null : existingStyle!.Trim();
+        var trimmedStyle = string.IsNullOrWhiteSpace(existingStyle) ? null : existingStyle!.Trim();
         var trimmedHl = string.IsNullOrWhiteSpace(existingHighlight) ? null : existingHighlight!.Trim();
+        effectiveStyle = MergeResultBackgroundIntoStyle(trimmedStyle, trimmedHl, form.ResultBackground);
 
-        if (effectiveStyle == null && trimmedHl == null)
+        if (trimmedStyle == null && trimmedHl == null)
             return ResolvePngBytes(form, ket, smiles);
-
-        if (string.Equals(form.ResultBackground, "white", StringComparison.OrdinalIgnoreCase))
-        {
-            if (RenderOptions.TryParse(effectiveStyle, trimmedHl, out var bgCheck, out _))
-            {
-                bgCheck.Background = "white";
-                effectiveStyle = bgCheck.ToMinimalStyleString();
-                if (string.IsNullOrWhiteSpace(effectiveStyle)) effectiveStyle = null;
-            }
-        }
 
         if (RenderOptions.TryParse(effectiveStyle, trimmedHl, out var opts, out _))
         {

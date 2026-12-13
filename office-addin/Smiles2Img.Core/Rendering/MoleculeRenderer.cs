@@ -424,6 +424,9 @@ public static partial class MoleculeRenderer
         => StructureConverter.TryConvertCdxmlToKetAndSmiles(cdxmlInput, out ket, out smiles);
     public static bool HasNonSmilesKetFeatures(string? ketJson, out string? reason)
         => StructureConverter.HasNonSmilesKetFeatures(ketJson, out reason);
+    public static bool HasRenderableKetContent(string? ket)
+        => StructureConverter.HasRenderableKetContent(ket);
+
     public static bool TryValidateExcelFormulaStructure(string? smiles, string? ket, out string? validatedData, out string? warningMessage)
         => StructureConverter.TryValidateExcelFormulaStructure(smiles, ket, out validatedData, out warningMessage);
     public static MoleculeInfo? TryGetMoleculeInfo(string? structureOrSmiles)

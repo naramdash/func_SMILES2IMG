@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Windows.Forms;
 using ExcelDna.Integration;
 using ExcelDna.Logging;
 using Smiles2Img.Excel.Formulas;
@@ -62,9 +63,20 @@ public static partial class ExcelStructureManager
             if (!MoleculeRenderer.TryValidateExcelFormulaStructure(smiles, ket, out var validatedSmiles, out var blockWarning) ||
                 string.IsNullOrEmpty(validatedSmiles))
             {
-                DialogHelper.ShowWarning(
-                    blockWarning ?? "Only structures convertible to SMILES can be pasted into Excel cells.",
-                    ExcelDnaUtil.WindowHandle);
+                var anchorCell = app.ActiveCell as MSExcel.Range;
+                bool hasExistingFormula = false;
+                if (anchorCell != null)
+                {
+                    try { hasExistingFormula = (Convert.ToString((object?)anchorCell.Formula) ?? "").StartsWith("=", StringComparison.Ordinal); }
+                    catch { }
+                }
+
+                var fallbackPrompt = BuildFloatingFallbackPrompt(blockWarning, hasExistingFormula, fromPaste: true);
+                if (DialogHelper.ConfirmYesNo(fallbackPrompt, ExcelDnaUtil.WindowHandle, MessageBoxIcon.Warning) == DialogResult.Yes)
+                {
+                    InsertFloating2DShape(sheet, anchorCell, ket, smiles, resolution.PngBytes, selectNew: true);
+                    MoleculeNotification.NotifyInfo("Freeform 2D Picture (KET)", "Inserted standalone 2D picture on worksheet");
+                }
                 return;
             }
 

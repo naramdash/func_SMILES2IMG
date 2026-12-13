@@ -747,6 +747,50 @@ try {
     }
     Write-Host "  [PASS] Excel Cross-Host Parity: Copy CDXML/KET on 'Aspirin', PasteStructure on InChI ('$fA6') & CDXML ('$fA7') verified" -ForegroundColor Green
 
+    # Test 3G-2: Excel Freeform 2D Picture (KET) Live xlFreeFloating Shape, Copy KET/SMILES & Style Preset Restyle (In-Process XLL)
+    $ketPng = [Smiles2Img.Rendering.MoleculeRenderer]::RenderKet($sampleKet, [Smiles2Img.Rendering.RenderOptions]::Default)
+    if (-not $ketPng -or $ketPng.Length -lt 100) { throw "RenderKet returned empty PNG for Excel Freeform 2D test!" }
+    $tmpKetPng = Join-Path ([System.IO.Path]::GetTempPath()) ("s2i_free2d_" + [guid]::NewGuid().ToString("N") + ".png")
+    try {
+        [System.IO.File]::WriteAllBytes($tmpKetPng, $ketPng)
+        $anchorCell = Invoke-ComRetry { $ws.Range("F2") }
+        $freeShape = Invoke-ComRetry { $ws.Shapes.AddPicture($tmpKetPng, 0, -1, [float]$anchorCell.Left, [float]$anchorCell.Top, 180.0, 120.0) }
+        Invoke-ComRetry { $freeShape.AlternativeText = [Smiles2Img.Office.StructureMetadata]::FormatAlternativeText($sampleKet, "CO") }
+        Invoke-ComRetry { $freeShape.Title = [Smiles2Img.Office.StructureMetadata]::FormatTitle("CO") }
+        Invoke-ComRetry { $freeShape.Placement = 3 } # xlFreeFloating
+        Invoke-ComRetry { $freeShape.LockAspectRatio = -1 } # msoTrue
+        Invoke-ComRetry { [void]$freeShape.Select() }
+    } finally {
+        if (Test-Path $tmpKetPng) { Remove-Item -LiteralPath $tmpKetPng -Force -ErrorAction SilentlyContinue }
+    }
+    try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
+    Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeKetCommand") }
+    Start-Sleep -Milliseconds 300
+    $copiedFreeKet = [Smiles2Img.Office.SafeClipboard]::GetText()
+    if (-not $copiedFreeKet -or -not $copiedFreeKet.Contains('"mol0"')) { throw "CopySelectedMoleculeKetCommand on Excel Freeform 2D Picture failed! Got: $copiedFreeKet" }
+    try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
+    Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeSmilesCommand") }
+    Start-Sleep -Milliseconds 300
+    $copiedFreeSmiles = [Smiles2Img.Office.SafeClipboard]::GetText()
+    if ($copiedFreeSmiles -ne "CO") { throw "CopySelectedMoleculeSmilesCommand on Excel Freeform 2D Picture expected 'CO', got: '$copiedFreeSmiles'" }
+    Invoke-ComRetry { [void]$excel.Run("StylePresetAcsCommand") }
+    Start-Sleep -Milliseconds 500
+    $restyleFound = $false
+    foreach ($shItem in (Invoke-ComRetry { $ws.Shapes })) {
+        $shTitle = ""
+        try { $shTitle = [string]$shItem.Title } catch {}
+        $shAlt = ""
+        try { $shAlt = [string]$shItem.AlternativeText } catch {}
+        if ($shAlt.Contains("KET:") -and $shTitle.Contains("STYLE:preset=acs")) {
+            $restyleFound = $true
+            $restylePlacement = [int]$shItem.Placement
+            if ($restylePlacement -ne 3) { throw "Restyled Freeform 2D Picture lost xlFreeFloating placement ($restylePlacement)" }
+            break
+        }
+    }
+    if (-not $restyleFound) { throw "StylePresetAcsCommand did not restyle Excel Freeform 2D Picture with STYLE:preset=acs!" }
+    Write-Host "  [PASS] Excel Freeform 2D Picture (KET): xlFreeFloating shape, Copy KET/SMILES & StylePresetAcs (placement preserved) verified" -ForegroundColor Green
+
     # Test 3H: Excel Per-File Online Lookup (CustomXMLParts Save/Reopen, Multi-Workbook Isolation & Auto-Recalc!)
     $policyNs = [Smiles2Img.Network.NetworkPolicyManager]::CustomXmlNamespace
     [Smiles2Img.Network.PubChemResolver]::ClearLocalDiskCache()

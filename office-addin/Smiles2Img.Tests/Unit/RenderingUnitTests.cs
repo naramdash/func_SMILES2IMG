@@ -10,6 +10,7 @@ using Smiles2Img.Rendering;
 using Smiles2Img.Network;
 using Smiles2Img.Editors;
 using Smiles2Img.Office;
+using Smiles2Img.Excel.Editors;
 using Smiles2Img.Excel.Formulas;
 using Smiles2Img.Excel.Images;
 
@@ -585,6 +586,41 @@ internal static class RenderingUnitTests
 
         Check(!MoleculeRenderer.TryValidateExcelFormulaStructure("", SampleKet, out _, out _),
             "Excel canvas validator blocks empty SMILES");
+
+        // Freeform 2D Picture (KET) renderable-content detection, fallback prompt & bounds helpers
+        const string emptyKetcherKet = "{\"root\":{\"nodes\":[]}}";
+        Check(!MoleculeRenderer.HasRenderableKetContent(null), "HasRenderableKetContent rejects null");
+        Check(!MoleculeRenderer.HasRenderableKetContent(""), "HasRenderableKetContent rejects empty string");
+        Check(!MoleculeRenderer.HasRenderableKetContent(emptyKetcherKet), "HasRenderableKetContent rejects empty Ketcher canvas JSON");
+        Check(MoleculeRenderer.HasRenderableKetContent(SampleKet), "HasRenderableKetContent accepts molecule KET");
+        Check(MoleculeRenderer.HasRenderableKetContent(ketWithText), "HasRenderableKetContent accepts KET with text annotations");
+        Check(MoleculeRenderer.HasRenderableKetContent(ketWithTwoArrows), "HasRenderableKetContent accepts KET with multi-step arrows");
+
+        var fallbackExisting = ExcelStructureManager.BuildFloatingFallbackPrompt(textWarn, hasExistingFormula: true);
+        Check(fallbackExisting.Contains("Freeform 2D Picture (KET)") &&
+              fallbackExisting.Contains("existing cell formula will remain unchanged") &&
+              fallbackExisting.Contains("Return to Ketcher"),
+            "BuildFloatingFallbackPrompt preserves existing cell formula notice for Ketcher fallback");
+        var fallbackPaste = ExcelStructureManager.BuildFloatingFallbackPrompt(textWarn, hasExistingFormula: false, fromPaste: true);
+        Check(fallbackPaste.Contains("Freeform 2D Picture (KET)") &&
+              fallbackPaste.Contains("active cell will remain unchanged") &&
+              fallbackPaste.Contains("Cancel paste"),
+            "BuildFloatingFallbackPrompt adapts No-action wording for Paste Structure fallback");
+
+        var samplePng = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Default);
+        var (fW, fH) = ExcelStructureManager.ComputeFloating2DSize(samplePng!);
+        Check(fW >= 140f && fW <= 460.1f && fH > 0f && fH <= 340.1f,
+            $"ComputeFloating2DSize bounds Aspirin PNG cleanly (got {fW:F1}x{fH:F1})");
+        var (emptyW, emptyH) = ExcelStructureManager.ComputeFloating2DSize(Array.Empty<byte>());
+        Check(emptyW == 240f && emptyH == 160f,
+            $"ComputeFloating2DSize falls back to 240x160 on empty PNG (got {emptyW:F1}x{emptyH:F1})");
+
+        Check(KetcherResultHelper.MergeResultBackgroundIntoStyle(null, null, "transparent") == null,
+            "MergeResultBackgroundIntoStyle keeps null style on default transparent background");
+        Check(KetcherResultHelper.MergeResultBackgroundIntoStyle(null, null, "white") == "bg=white",
+            "MergeResultBackgroundIntoStyle records bg=white when toggling transparent -> white in Ketcher");
+        Check(KetcherResultHelper.MergeResultBackgroundIntoStyle("theme=bw", null, "white") == "theme=bw bg=white",
+            "MergeResultBackgroundIntoStyle merges bg=white cleanly with existing theme=bw style");
 
         Check(KetcherResultHelper.ExtractPreloadForKetcher("CCO") == "CCO", "ExtractPreloadForKetcher preloads valid SMILES");
         Check(KetcherResultHelper.ExtractPreloadForKetcher("Aspirin") == "CC(=O)Oc1ccccc1C(=O)O", "ExtractPreloadForKetcher preloads built-in offline name");

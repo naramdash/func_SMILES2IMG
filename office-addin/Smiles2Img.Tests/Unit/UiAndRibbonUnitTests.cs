@@ -103,6 +103,37 @@ internal static class UiAndRibbonUnitTests
                                                (string?)e.Attribute("id") == "btnExportSdf" ||
                                                (string?)e.Attribute("onAction") == "OnExportSdf"),
             "Excel ribbon no longer exposes Import/Export SDF actions");
+        Check(excelDoc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
+                                              (string?)e.Attribute("id") == "splitExcelInsertStructure" &&
+                                              (string?)e.Attribute("size") == "large" &&
+                                              e.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                                    (string?)b.Attribute("id") == "btnInsertMolecule" &&
+                                                                    (string?)b.Attribute("label") == "Insert / Edit Structure" &&
+                                                                    (string?)b.Attribute("onAction") == "OnInsertMolecule" &&
+                                                                    (string?)b.Attribute("imageMso") == "PensGallery") &&
+                                              e.Elements().Any(m => m.Name.LocalName == "menu" &&
+                                                                    m.Elements().Any(c => (string?)c.Attribute("id") == "btnInsertCellFormula" &&
+                                                                                          (string?)c.Attribute("onAction") == "OnInsertCellFormula" &&
+                                                                                          (string?)c.Attribute("imageMso") == "EquationInsertNew") &&
+                                                                    m.Elements().Any(f => (string?)f.Attribute("id") == "btnInsertFloating2D" &&
+                                                                                          (string?)f.Attribute("label") == "Insert Freeform 2D Picture (KET)" &&
+                                                                                          (string?)f.Attribute("onAction") == "OnInsertFloating2D" &&
+                                                                                          (string?)f.Attribute("imageMso") == "SmartArtInsert"))),
+            "Excel Insert Structure exposes Insert / Edit Structure <splitButton> with Cell Formula and Freeform 2D Picture (KET) items");
+        Check(excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "menuContextExcelCell" &&
+                                              e.Elements().Any(b => (string?)b.Attribute("onAction") == "OnInsertFloating2D" &&
+                                                                    (string?)b.Attribute("imageMso") == "SmartArtInsert")),
+            "Excel ContextMenuCell exposes Insert Freeform 2D Picture (KET) action");
+        Check(excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "menuContextExcelList" &&
+                                              e.Elements().Any(b => (string?)b.Attribute("onAction") == "OnInsertFloating2D" &&
+                                                                    (string?)b.Attribute("imageMso") == "SmartArtInsert")),
+            "Excel ContextMenuListRange exposes Insert Freeform 2D Picture (KET) action");
+        var cellFormulaCmd = typeof(ExcelStructureManager).GetMethod(nameof(ExcelStructureManager.OpenCellFormulaKetcherCommand), BindingFlags.Public | BindingFlags.Static);
+        Check(cellFormulaCmd != null && cellFormulaCmd.GetCustomAttribute<ExcelDna.Integration.ExcelCommandAttribute>() != null,
+            "ExcelStructureManager.OpenCellFormulaKetcherCommand is registered with [ExcelCommand]");
+        var floatingCmd = typeof(ExcelStructureManager).GetMethod(nameof(ExcelStructureManager.OpenFloating2DKetcherCommand), BindingFlags.Public | BindingFlags.Static);
+        Check(floatingCmd != null && floatingCmd.GetCustomAttribute<ExcelDna.Integration.ExcelCommandAttribute>() != null,
+            "ExcelStructureManager.OpenFloating2DKetcherCommand is registered with [ExcelCommand]");
         Check(excelDoc.Descendants().Any(e => e.Name.LocalName == "menu" &&
                                               (string?)e.Attribute("id") == "menuDiagnostics" &&
                                               e.Elements().Any(b => (string?)b.Attribute("onAction") == "OnShowDiagnostics") &&
@@ -139,12 +170,20 @@ internal static class UiAndRibbonUnitTests
         foreach (var (hostName, doc) in new[] { ("Excel", excelDoc), ("Word", wordDoc), ("PowerPoint", pptDoc) })
         {
             var insertGroup = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "group" && (string?)e.Attribute("id") == "grpInsertMolecules");
+            bool hasInsertMain = insertGroup != null &&
+                (insertGroup.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                 (string?)b.Attribute("label") == "Insert / Edit Structure" &&
+                                                 (string?)b.Attribute("onAction") == "OnInsertMolecule") ||
+                 insertGroup.Elements().Any(sb => sb.Name.LocalName == "splitButton" &&
+                                                  sb.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                                         (string?)b.Attribute("label") == "Insert / Edit Structure" &&
+                                                                         (string?)b.Attribute("onAction") == "OnInsertMolecule")));
             Check(insertGroup != null &&
                   insertGroup.Elements().Count() == 3 &&
-                  insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "Insert / Edit Structure" && (string?)b.Attribute("onAction") == "OnInsertMolecule") &&
+                  hasInsertMain &&
                   insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "3D Structure (Mol*)" && (string?)b.Attribute("onAction") == "OnInsertMolstar") &&
                   insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "Paste Structure" && (string?)b.Attribute("onAction") == "OnPasteStructure"),
-                $"{hostName}: Insert Structure group is unified to exact 3 buttons (Insert / Edit Structure, 3D Structure (Mol*), Paste Structure)");
+                $"{hostName}: Insert Structure group is unified to exact 3 controls (Insert / Edit Structure, 3D Structure (Mol*), Paste Structure)");
             Check(doc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
                                              (string?)e.Attribute("size") == "large" &&
                                              e.Elements().Any(b => b.Name.LocalName == "button" &&

@@ -23,7 +23,21 @@ public static partial class ExcelStructureManager
                 return;
             }
 
-            var selectedShape = GetSelectedShape(app);
+            var selectedShapes = GetSelectedShapes(app);
+            var selected2DShapes = new List<MSExcel.Shape>();
+            foreach (var sh in selectedShapes)
+            {
+                string? st = null, alt = null;
+                try { st = sh.Title; } catch { }
+                try { alt = sh.AlternativeText; } catch { }
+                if (!string.IsNullOrEmpty(st) && FloatingPictures.TryParseTitle(st, out _, out _))
+                    continue;
+                if (StructureMetadata.IsMolstar(alt, st))
+                    continue;
+                if (!string.IsNullOrEmpty(ExtractStructure(sh)))
+                    selected2DShapes.Add(sh);
+            }
+
             bool hasMultiCellSelection = false;
             int selectedFormulaCount = 0;
             string? previewStructure = null;
@@ -31,19 +45,16 @@ public static partial class ExcelStructureManager
             string? initialHl = null;
             bool hasSelectionTarget = false;
 
-            if (selectedShape != null && !StructureMetadata.IsMolstar(selectedShape.AlternativeText, selectedShape.Title))
+            if (selected2DShapes.Count > 0)
             {
-                var raw = ExtractStructure(selectedShape);
-                if (!string.IsNullOrEmpty(raw))
-                {
-                    hasSelectionTarget = true;
-                    previewStructure = raw;
-                    string? st = null, alt = null;
-                    try { st = selectedShape.Title; } catch { }
-                    try { alt = selectedShape.AlternativeText; } catch { }
-                    initialStyle = StructureMetadata.ExtractStyle(st, alt);
-                    initialHl = StructureMetadata.ExtractHighlight(st, alt);
-                }
+                var firstShape = selected2DShapes[0];
+                hasSelectionTarget = true;
+                previewStructure = ExtractStructure(firstShape);
+                string? st = null, alt = null;
+                try { st = firstShape.Title; } catch { }
+                try { alt = firstShape.AlternativeText; } catch { }
+                initialStyle = StructureMetadata.ExtractStyle(st, alt);
+                initialHl = StructureMetadata.ExtractHighlight(st, alt);
             }
             else if (app.Selection is MSExcel.Range selRange)
             {
@@ -126,8 +137,35 @@ public static partial class ExcelStructureManager
                 catch { }
             }
 
-            string selLabel = selectedShape != null
-                ? "Selected shape (1)"
+            if (previewStructure == null)
+            {
+                try
+                {
+                    foreach (MSExcel.Shape shapeItem in sheet.Shapes)
+                    {
+                        string? st = null, alt = null;
+                        try { st = shapeItem.Title; } catch { }
+                        try { alt = shapeItem.AlternativeText; } catch { }
+                        if (!string.IsNullOrEmpty(st) && FloatingPictures.TryParseTitle(st, out _, out _))
+                            continue;
+                        if (StructureMetadata.IsMolstar(alt, st))
+                            continue;
+
+                        var raw = ExtractStructure(shapeItem);
+                        if (!string.IsNullOrEmpty(raw))
+                        {
+                            previewStructure = raw;
+                            initialStyle = StructureMetadata.ExtractStyle(st, alt);
+                            initialHl = StructureMetadata.ExtractHighlight(st, alt);
+                            break;
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            string selLabel = selected2DShapes.Count > 0
+                ? (selected2DShapes.Count > 1 ? $"Selected shapes ({selected2DShapes.Count})" : "Selected shape (1)")
                 : (selectedFormulaCount > 1 ? $"Selected cells ({selectedFormulaCount} formulas)" : "Selected formula cell (1)");
 
             var req = new StyleEditorRequest
@@ -137,7 +175,7 @@ public static partial class ExcelStructureManager
                 InitialStyle = initialStyle,
                 InitialHighlight = initialHl,
                 HasSelection = hasSelectionTarget,
-                IsMultiSelection = selectedShape == null && (hasMultiCellSelection || selectedFormulaCount > 1),
+                IsMultiSelection = selected2DShapes.Count > 1 || (selected2DShapes.Count == 0 && (hasMultiCellSelection || selectedFormulaCount > 1)),
                 SelectionScopeLabel = selLabel,
                 AllScopeLabel = $"Entire active sheet ({sheet.Name})",
                 DefaultApplyToAll = !hasSelectionTarget
@@ -234,7 +272,8 @@ public static partial class ExcelStructureManager
         {
             if (app.ActiveSheet is not MSExcel.Worksheet sheet) return 0;
 
-            var selectedShape = forceAll ? null : GetSelectedShape(app);
+            var selectedShapes = forceAll ? new List<MSExcel.Shape>() : GetSelectedShapes(app);
+            bool hasSelectedShapes = selectedShapes.Count > 0;
             bool hasMultiCellSelection = false;
 
             var prevScreen = app.ScreenUpdating;
@@ -252,18 +291,18 @@ public static partial class ExcelStructureManager
                     try { app.Calculation = MSExcel.XlCalculation.xlCalculationManual; } catch { }
                 }
 
-                if (selectedShape == null)
+                if (!hasSelectedShapes)
                 {
                     var scanRange = ResolveFormulaScanRange(app, sheet, forceAll, mergeMode, out hasMultiCellSelection);
                     if (scanRange != null)
                         RewriteFormulaRange(scanRange, rewriteFormula, ref updated, ref formulasUpdated, ref skippedComposite);
                 }
 
-                bool shouldUpdateShapes = selectedShape != null || forceAll || (mergeMode == StyleMergeMode.QuickPreset && !hasMultiCellSelection);
+                bool shouldUpdateShapes = hasSelectedShapes || forceAll || (mergeMode == StyleMergeMode.QuickPreset && !hasMultiCellSelection);
                 if (shouldUpdateShapes)
                 {
                     var batch = new StyleBatchRenderer(targetStyle, highlightOverride, mergeMode);
-                    RestyleWorksheetShapes(sheet, selectedShape, batch, ref updated);
+                    RestyleWorksheetShapes(sheet, selectedShapes, batch, ref updated);
                 }
             }
             finally
@@ -430,7 +469,7 @@ public static partial class ExcelStructureManager
 
     private static void RestyleWorksheetShapes(
         MSExcel.Worksheet sheet,
-        MSExcel.Shape? selectedShape,
+        List<MSExcel.Shape> selectedShapes,
         StyleBatchRenderer batch,
         ref int updated)
     {
@@ -438,8 +477,8 @@ public static partial class ExcelStructureManager
         {
             var shapesToUpdate = new List<(MSExcel.Shape Shape, string RawStructure, string? ExistingStyle, string? ExistingHl)>();
             var candidates = new List<MSExcel.Shape>();
-            if (selectedShape != null)
-                candidates.Add(selectedShape);
+            if (selectedShapes.Count > 0)
+                candidates.AddRange(selectedShapes);
             else
                 foreach (MSExcel.Shape shapeItem in sheet.Shapes) candidates.Add(shapeItem);
 

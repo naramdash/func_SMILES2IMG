@@ -21,6 +21,12 @@ public sealed class KetcherForm : PooledWebView2DialogForm
     public byte[]? ResultUiViewportPngBytes { get; private set; }
     public string ResultBackground { get; private set; } = "transparent";
     public Func<string?, string?, string?>? BeforeAcceptValidator { get; set; }
+    /// <summary>
+    /// Optional interactive confirmation callback invoked before accepting the Ketcher canvas.
+    /// Receives (smiles, ket, ownerHandle) and returns true to accept and close Ketcher,
+    /// or false to remain open in Ketcher without discarding the user's drawing.
+    /// </summary>
+    public Func<string?, string?, IntPtr, bool>? BeforeAcceptConfirm { get; set; }
     public bool AutoApplyAfterLoadForTest { get; set; }
     public bool ToggleWhiteBackgroundForTest { get; set; }
 
@@ -61,6 +67,7 @@ public sealed class KetcherForm : PooledWebView2DialogForm
         cellAddress = newCellAddress ?? "";
         initialStructure = newInitialStructure ?? "";
         BeforeAcceptValidator = null;
+        BeforeAcceptConfirm = null;
         ClearResultBuffers();
         DialogResult = DialogResult.None;
         UpdateWindowTitle();
@@ -89,6 +96,7 @@ public sealed class KetcherForm : PooledWebView2DialogForm
         {
             "Word" => "Word Document",
             "PowerPoint" => "PowerPoint Slide",
+            "Canvas" => "Excel Freeform 2D Picture",
             "" => "Chemical Structure",
             _ => $"Excel [{cellAddress}]"
         };
@@ -110,7 +118,7 @@ public sealed class KetcherForm : PooledWebView2DialogForm
         {
             "Word" => "Word Document (Cursor)",
             "PowerPoint" => "PowerPoint (Active Slide)",
-            "Canvas" => "Excel Sheet (Canvas)",
+            "Canvas" => "Excel Sheet (Freeform 2D KET)",
             _ => string.IsNullOrEmpty(cellAddress) ? "Chemical Structure" : $"Cell: {cellAddress}"
         };
 
@@ -190,6 +198,11 @@ public sealed class KetcherForm : PooledWebView2DialogForm
                             try { ResultPngBytes = Convert.FromBase64String(imgBase64); } catch { }
                         }
                     }
+                    if (BeforeAcceptConfirm != null && !BeforeAcceptConfirm(ResultSmiles, ResultKet, Handle))
+                    {
+                        ClearResultBuffers();
+                        return;
+                    }
                     if (BeforeAcceptValidator != null)
                     {
                         var validationWarning = BeforeAcceptValidator(ResultSmiles, ResultKet);
@@ -216,6 +229,11 @@ public sealed class KetcherForm : PooledWebView2DialogForm
             else if (msg.StartsWith("apply:", StringComparison.Ordinal))
             {
                 ResultSmiles = msg.Substring("apply:".Length);
+                if (BeforeAcceptConfirm != null && !BeforeAcceptConfirm(ResultSmiles, ResultKet, Handle))
+                {
+                    ClearResultBuffers();
+                    return;
+                }
                 if (BeforeAcceptValidator != null)
                 {
                     var validationWarning = BeforeAcceptValidator(ResultSmiles, ResultKet);

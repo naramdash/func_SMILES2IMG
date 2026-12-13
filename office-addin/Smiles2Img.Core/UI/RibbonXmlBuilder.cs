@@ -146,12 +146,27 @@ public static class RibbonXmlBuilder
         string molstarSupertip,
         string pasteStructureScreentip,
         string pasteStructureSupertip,
-        string insertScreentip = "EPAM Ketcher Molecule Editor") =>
+        string insertScreentip = "EPAM Ketcher Molecule Editor",
+        bool includeExcelFloating2DSplit = false) =>
         Elem("group",
             new XAttribute("id", "grpInsertMolecules"),
             new XAttribute("label", "Insert Structure"),
-            Button("btnInsertMolecule", "Insert / Edit Structure", "PensGallery", "OnInsertMolecule", "large",
-                insertScreentip, insertSupertip),
+            includeExcelFloating2DSplit
+                ? Elem("splitButton",
+                    new XAttribute("id", "splitExcelInsertStructure"),
+                    new XAttribute("size", "large"),
+                    Button("btnInsertMolecule", "Insert / Edit Structure", "PensGallery", "OnInsertMolecule",
+                        screentip: insertScreentip, supertip: insertSupertip),
+                    Elem("menu",
+                        new XAttribute("id", "menuExcelInsertStructureMore"),
+                        Button("btnInsertCellFormula", "Insert / Edit Cell Formula (=SMILES2IMG)", "EquationInsertNew", "OnInsertCellFormula",
+                            screentip: "Insert / Edit Cell Formula (=SMILES2IMG)",
+                            supertip: "Opens Ketcher to sketch a SMILES molecule or simple reaction and insert it into the active cell as a formula (=SMILES2IMG)."),
+                        Button("btnInsertFloating2D", "Insert Freeform 2D Picture (KET)", "SmartArtInsert", "OnInsertFloating2D",
+                            screentip: "Insert Freeform 2D Picture (KET)",
+                            supertip: "Opens Ketcher to insert a standalone 2D picture floating over the sheet (not bound to a cell formula) — ideal for reaction schemes, R-group scaffolds, and annotated diagrams.")))
+                : Button("btnInsertMolecule", "Insert / Edit Structure", "PensGallery", "OnInsertMolecule", "large",
+                    insertScreentip, insertSupertip),
             Button("btnInsertMolstar", "3D Structure (Mol*)", "Insert3DModelFromFile", "OnInsertMolstar", "large",
                 molstarScreentip, molstarSupertip),
             Button("btnPasteStructure", "Paste Structure", "Paste", "OnPasteStructure", "large",
@@ -413,6 +428,7 @@ public static class RibbonXmlBuilder
             new XAttribute("imageMso", "EquationInsertNew"),
             new XAttribute(anchor),
             Button($"{spec.InsertBtnPrefix}InsertMolecule", "Insert / Edit Structure...", "EquationInsertNew", "OnInsertMolecule"),
+            Button($"{spec.InsertBtnPrefix}InsertFloating2D", "Insert Freeform 2D Picture (KET)...", "SmartArtInsert", "OnInsertFloating2D"),
             Button(spec.InsertMolstarBtnId, "3D Structure (Mol*)...", "Insert3DModelFromFile", "OnInsertMolstar"),
             Button(spec.PasteStructureBtnId, "Paste Structure", "Paste", "OnPasteStructure"),
             Separator($"{spec.SepPrefix}SubCopy")

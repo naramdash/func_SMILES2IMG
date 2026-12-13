@@ -32,12 +32,13 @@ public class SmilesRibbon : ExcelRibbon
             tabGroups:
             [
                 RibbonXmlBuilder.BuildOfficeInsertGroup(
-                    insertScreentip: "Insert / Edit Structure (SMILES2IMG)",
-                    insertSupertip: "Opens Ketcher editor to sketch chemical structures or simple reactions and insert them into the active cell as formulas (=SMILES2IMG).",
+                    insertScreentip: "Insert / Edit Structure (Cell Formula or Selected Shape)",
+                    insertSupertip: "Opens Ketcher to insert/edit a cell formula (=SMILES2IMG) or edit a selected floating 2D picture. Click the arrow to insert a standalone Freeform 2D Picture (KET).",
                     molstarScreentip: "Mol* 3D Macromolecular Viewer",
                     molstarSupertip: "Opens Mol* 3D viewer to download PDB structures, visualize macromolecules, and insert interactive 3D models (.glb) or 2D images onto the worksheet.",
                     pasteStructureScreentip: "Paste Structure from Clipboard or Cell",
-                    pasteStructureSupertip: "Converts active-cell, multi-cell column, or clipboard SMILES, InChI, CDXML, or chemical names/CAS (e.g. Aspirin) into structure formulas without opening the editor."),
+                    pasteStructureSupertip: "Converts active-cell, multi-cell column, or clipboard SMILES, InChI, CDXML, or chemical names/CAS (e.g. Aspirin) into structure formulas (or offers Freeform 2D Picture fallback for complex KET/CDXML diagrams).",
+                    includeExcelFloating2DSplit: true),
                 RibbonXmlBuilder.BuildStandardStructureToolsGroup(
                     appTag: "Excel",
                     copySvgBtnId: "btnCopySvg",
@@ -132,6 +133,12 @@ public class SmilesRibbon : ExcelRibbon
 
     public void OnInsertMolecule(IRibbonControl control)
         => RunMacroSafe(() => ExcelStructureManager.OpenKetcherCommand());
+
+    public void OnInsertCellFormula(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.OpenCellFormulaKetcherCommand());
+
+    public void OnInsertFloating2D(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.OpenFloating2DKetcherCommand());
 
     public void OnPasteStructure(IRibbonControl control)
         => RunMacroSafe(() => ExcelStructureManager.PasteStructureCommand());

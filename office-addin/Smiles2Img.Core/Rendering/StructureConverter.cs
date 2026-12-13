@@ -813,6 +813,42 @@ public static class StructureConverter
     }
 
     /// <summary>
+    /// Returns true if the supplied Ketcher KET JSON contains at least one canvas node
+    /// (molecule, reaction arrow, text annotation, shape, etc.) rather than an empty canvas.
+    /// </summary>
+    public static bool HasRenderableKetContent(string? ket)
+    {
+        if (string.IsNullOrWhiteSpace(ket) || !MoleculeRenderer.IsKet(ket))
+            return false;
+
+        try
+        {
+            var serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            if (serializer.DeserializeObject(ket!) is not Dictionary<string, object> doc)
+                return false;
+
+            if (doc.TryGetValue("root", out var rootObj) && rootObj is Dictionary<string, object> root &&
+                root.TryGetValue("nodes", out var nodesObj) && nodesObj is IEnumerable nodes)
+            {
+                foreach (var _ in nodes)
+                    return true;
+            }
+
+            foreach (var kv in doc)
+            {
+                if (string.Equals(kv.Key, "root", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(kv.Key, "header", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (kv.Value is Dictionary<string, object>)
+                    return true;
+            }
+        }
+        catch { }
+
+        return false;
+    }
+
+    /// <summary>
     /// Strictly validates structure data destined for an Excel SMILES2IMG cell formula.
     /// Rejects non-SMILES canvas elements (text, shapes, multi-step arrows, polymer brackets, query features)
     /// and structures that cannot be converted cleanly to SMILES or single-arrow reaction SMILES.
@@ -830,8 +866,7 @@ public static class StructureConverter
         {
             warningMessage =
                 $"Excel cell formulas only support structures convertible to SMILES (single molecules and simple '>>' reactions).\n\n" +
-                $"Blocked because the structure contains {nonSmilesReason}, which cannot be stored in a SMILES formula.\n\n" +
-                "Remove unsupported canvas elements to insert into Excel, or use Word / PowerPoint for rich reaction diagrams.";
+                $"This drawing contains {nonSmilesReason}, which cannot be stored in a SMILES cell formula.";
             return false;
         }
 
@@ -839,8 +874,7 @@ public static class StructureConverter
         if (string.IsNullOrWhiteSpace(trimmedSmiles) || !MoleculeRenderer.IsStrictSmilesFormulaInput(trimmedSmiles))
         {
             warningMessage =
-                "This structure cannot be converted to a valid SMILES string for Excel.\n\n" +
-                "Please edit the drawing into a SMILES-compatible molecule or simple '>>' reaction, or use Word / PowerPoint for complex canvases.";
+                "This structure cannot be converted to a valid SMILES string for an Excel cell formula.";
             return false;
         }
 
@@ -856,8 +890,7 @@ public static class StructureConverter
             catch
             {
                 warningMessage =
-                    "This reaction cannot be represented as a valid reaction SMILES ('>>') for Excel.\n\n" +
-                    "Please simplify the reaction or use Word / PowerPoint for multi-step reaction diagrams.";
+                    "This reaction cannot be represented as a single-arrow reaction SMILES ('>>') for an Excel cell formula.";
                 return false;
             }
         }
@@ -865,8 +898,7 @@ public static class StructureConverter
         if (!NativeRdkit.Validate(trimmedSmiles, NativeRdkit.FormatSmiles))
         {
             warningMessage =
-                "The drawn structure could not be validated as a standard SMILES string.\n\n" +
-                "Please check atom valences or remove non-SMILES query features before applying to Excel.";
+                "The drawn structure could not be validated as a standard SMILES string for an Excel cell formula.";
             return false;
         }
 

@@ -3,6 +3,7 @@ using ExcelDna.Integration;
 using ExcelDna.Logging;
 using Smiles2Img.Network;
 using Smiles2Img.Office;
+using Smiles2Img.UI;
 using MSExcel = Microsoft.Office.Interop.Excel;
 
 namespace Smiles2Img.Excel.Editors;
@@ -95,6 +96,46 @@ public static partial class ExcelStructureManager
         catch (Exception ex)
         {
             LogDisplay.WriteLine("ExcelStructureManager command error: " + ex.Message);
+        }
+    }
+
+    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Insert / Edit Cell Formula (=SMILES2IMG)")]
+    public static void OpenCellFormulaKetcherCommand()
+    {
+        try
+        {
+            var app = (MSExcel.Application)ExcelDnaUtil.Application;
+            if (app.ActiveCell is not MSExcel.Range activeCell || app.ActiveSheet is not MSExcel.Worksheet sheet)
+            {
+                DialogHelper.ShowInfo("No active Excel worksheet cell found.", ExcelDnaUtil.WindowHandle);
+                return;
+            }
+
+            OpenEditor(sheet, activeCell.Address);
+        }
+        catch (Exception ex)
+        {
+            LogDisplay.WriteLine("ExcelStructureManager cell formula command error: " + ex.Message);
+        }
+    }
+
+    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Insert Freeform 2D Picture (KET)")]
+    public static void OpenFloating2DKetcherCommand()
+    {
+        try
+        {
+            var app = (MSExcel.Application)ExcelDnaUtil.Application;
+            if (app.ActiveSheet is not MSExcel.Worksheet sheet)
+            {
+                DialogHelper.ShowInfo("No active Excel worksheet found.", ExcelDnaUtil.WindowHandle);
+                return;
+            }
+
+            OpenFloating2DEditor(app, sheet);
+        }
+        catch (Exception ex)
+        {
+            LogDisplay.WriteLine("ExcelStructureManager floating 2D command error: " + ex.Message);
         }
     }
 

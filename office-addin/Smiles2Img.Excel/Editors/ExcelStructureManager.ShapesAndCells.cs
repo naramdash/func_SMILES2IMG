@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using ExcelDna.Integration;
@@ -106,6 +107,161 @@ public static partial class ExcelStructureManager
         catch (Exception ex)
         {
             DialogHelper.ShowWarning("An error occurred while editing structure:\n" + ex.Message, ExcelDnaUtil.WindowHandle);
+        }
+    }
+
+    internal static (float Width, float Height) ComputeFloating2DSize(byte[] pngBytes)
+    {
+        var (width, height) = ImageBoundsHelper.GetScaledDimensions(
+            pngBytes,
+            defaultWidth: 240f,
+            defaultHeight: 160f,
+            scale: 0.45f,
+            minWidth: 140f,
+            maxWidth: 460f);
+
+        const float maxHeight = 340f;
+        if (height > maxHeight && height > 0f)
+        {
+            width *= maxHeight / height;
+            height = maxHeight;
+        }
+
+        return (width, height);
+    }
+
+    internal static string BuildFloatingFallbackPrompt(
+        string? validationWarning,
+        bool hasExistingFormula,
+        bool fromPaste = false)
+    {
+        var baseReason = string.IsNullOrWhiteSpace(validationWarning)
+            ? "Excel cell formulas only support structures convertible to SMILES (single molecules and simple '>>' reactions)."
+            : validationWarning!.Trim();
+
+        var cellNote = hasExistingFormula
+            ? "Your existing cell formula will remain unchanged."
+            : "The active cell will remain unchanged.";
+
+        var noChoice = fromPaste
+            ? "• No — Cancel paste"
+            : "• No — Return to Ketcher editor to adjust the structure";
+
+        return $"{baseReason}\n\n" +
+               "Insert as a Freeform 2D Picture (KET) floating on the worksheet instead?\n" +
+               $"• Yes — Insert as a standalone 2D picture (preserves full KET layout, arrows, text, and R-groups). {cellNote}\n" +
+               noChoice;
+    }
+
+    public static MSExcel.Shape? InsertFloating2DShape(
+        MSExcel.Worksheet sheet,
+        MSExcel.Range? anchorCell,
+        string? ket,
+        string? smiles,
+        byte[] pngBytes,
+        bool selectNew = true,
+        string? style = null,
+        string? highlight = null,
+        float? overrideLeft = null,
+        float? overrideTop = null)
+    {
+        float left = overrideLeft ?? 48f;
+        float top = overrideTop ?? 48f;
+        if (!overrideLeft.HasValue && !overrideTop.HasValue && anchorCell != null)
+        {
+            try
+            {
+                left = Math.Max(0f, Convert.ToSingle(anchorCell.Left));
+                top = Math.Max(0f, Convert.ToSingle(anchorCell.Top));
+            }
+            catch { }
+        }
+
+        var (width, height) = ComputeFloating2DSize(pngBytes);
+        var compactKet = !string.IsNullOrWhiteSpace(ket) ? StructureMetadata.CompactKet(ket) : null;
+        var cleanSmiles = smiles?.Trim() ?? "";
+
+        return TempFileScope.WithTempFile(pngBytes, "structure", "png", tempFile =>
+        {
+            var newShape = sheet.Shapes.AddPicture(
+                Filename: tempFile,
+                LinkToFile: MsoTriState.msoFalse,
+                SaveWithDocument: MsoTriState.msoTrue,
+                Left: left,
+                Top: top,
+                Width: width,
+                Height: height);
+
+            newShape.AlternativeText = StructureMetadata.FormatAlternativeText(compactKet, cleanSmiles);
+            newShape.Title = StructureMetadata.FormatTitleWithStyle(cleanSmiles, style, highlight);
+            try { newShape.Placement = MSExcel.XlPlacement.xlFreeFloating; } catch { }
+            try { newShape.LockAspectRatio = MsoTriState.msoTrue; } catch { }
+            if (selectNew)
+                try { newShape.Select(); } catch { }
+            return newShape;
+        });
+    }
+
+    internal static void OpenFloating2DEditor(MSExcel.Application app, MSExcel.Worksheet sheet)
+    {
+        try
+        {
+            MSExcel.Range? anchorCell = null;
+            float? overrideLeft = null;
+            float? overrideTop = null;
+            string initialStructure = "";
+
+            var selectedShape = GetSelectedShape(app);
+            if (selectedShape != null)
+            {
+                try
+                {
+                    overrideLeft = Math.Max(0f, Convert.ToSingle(selectedShape.Left));
+                    overrideTop = Math.Max(0f, Convert.ToSingle(selectedShape.Top) + Convert.ToSingle(selectedShape.Height) + 16f);
+                }
+                catch { }
+            }
+            else
+            {
+                try
+                {
+                    if (app.ActiveCell is MSExcel.Range cell)
+                    {
+                        anchorCell = cell;
+                        string cellFormula = Convert.ToString((object?)cell.Formula) ?? "";
+                        if (!cellFormula.StartsWith("=", StringComparison.Ordinal))
+                        {
+                            var val = Convert.ToString((object?)cell.Value2);
+                            initialStructure = KetcherResultHelper.ExtractPreloadForKetcher(val);
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            using var form = KetcherForm.Rent("Canvas", initialStructure);
+            var result = DialogHelper.ShowModalDialog(form, ExcelDnaUtil.WindowHandle);
+
+            if (result == DialogResult.OK && (!string.IsNullOrWhiteSpace(form.ResultKet) || !string.IsNullOrWhiteSpace(form.ResultSmiles)))
+            {
+                var ket = form.ResultKet?.Trim();
+                var smiles = form.ResultSmiles?.Trim() ?? "";
+                if (string.IsNullOrWhiteSpace(smiles) && !MoleculeRenderer.HasRenderableKetContent(ket))
+                    return;
+
+                var pngBytes = KetcherResultHelper.ResolvePngBytes(form, ket, smiles);
+                if (pngBytes == null || pngBytes.Length == 0) return;
+
+                string? initialStyle = string.Equals(form.ResultBackground, "white", StringComparison.OrdinalIgnoreCase)
+                    ? "bg=white"
+                    : null;
+
+                InsertFloating2DShape(sheet, anchorCell, ket, smiles, pngBytes, selectNew: true, style: initialStyle, overrideLeft: overrideLeft, overrideTop: overrideTop);
+            }
+        }
+        catch (Exception ex)
+        {
+            DialogHelper.ShowWarning("An error occurred while inserting freeform 2D structure:\n" + ex.Message, ExcelDnaUtil.WindowHandle);
         }
     }
 
@@ -300,21 +456,35 @@ public static partial class ExcelStructureManager
         return null;
     }
 
-    internal static MSExcel.Shape? GetSelectedShape(MSExcel.Application app)
+    internal static List<MSExcel.Shape> GetSelectedShapes(MSExcel.Application app)
     {
+        var shapes = new List<MSExcel.Shape>();
         try
         {
             var sel = app.Selection;
-            if (sel == null || sel is MSExcel.Range) return null;
+            if (sel == null || sel is MSExcel.Range) return shapes;
 
-            if (sel is MSExcel.ShapeRange sr && sr.Count > 0) return sr.Item(1);
-            if (sel is MSExcel.Shape s) return s;
+            if (sel is MSExcel.ShapeRange sr && sr.Count > 0)
+            {
+                for (int i = 1; i <= sr.Count; i++)
+                    shapes.Add(sr.Item(i));
+                return shapes;
+            }
+            if (sel is MSExcel.Shape s)
+            {
+                shapes.Add(s);
+                return shapes;
+            }
 
             try
             {
                 var shapeRangeProp = sel!.GetType().InvokeMember("ShapeRange", System.Reflection.BindingFlags.GetProperty, null, sel, null) as MSExcel.ShapeRange;
                 if (shapeRangeProp != null && shapeRangeProp.Count > 0)
-                    return shapeRangeProp.Item(1);
+                {
+                    for (int i = 1; i <= shapeRangeProp.Count; i++)
+                        shapes.Add(shapeRangeProp.Item(i));
+                    return shapes;
+                }
             }
             catch { }
 
@@ -323,12 +493,18 @@ public static partial class ExcelStructureManager
                 var nameVal = sel!.GetType().InvokeMember("Name", System.Reflection.BindingFlags.GetProperty, null, sel, null);
                 string? name = Convert.ToString(nameVal);
                 if (!string.IsNullOrEmpty(name) && app.ActiveSheet is MSExcel.Worksheet ws)
-                    return ws.Shapes.Item(name!);
+                    shapes.Add(ws.Shapes.Item(name!));
             }
             catch { }
         }
         catch { }
-        return null;
+        return shapes;
+    }
+
+    internal static MSExcel.Shape? GetSelectedShape(MSExcel.Application app)
+    {
+        var selected = GetSelectedShapes(app);
+        return selected.Count > 0 ? selected[0] : null;
     }
 
     private static void OnSheetBeforeDoubleClick(object sh, MSExcel.Range target, ref bool cancel)
@@ -386,11 +562,32 @@ public static partial class ExcelStructureManager
                 initialSmiles = val;
             }
 
+            bool hasExistingFormula = formula.StartsWith("=", StringComparison.Ordinal);
+            bool fallbackToFloatingShape = false;
+
             using var form = KetcherForm.Rent(targetCellToWrite.Address, initialSmiles);
-            form.BeforeAcceptValidator = (smilesCandidate, ketCandidate) =>
-                MoleculeRenderer.TryValidateExcelFormulaStructure(smilesCandidate, ketCandidate, out _, out var warning)
-                    ? null
-                    : warning;
+            form.BeforeAcceptConfirm = (smilesCandidate, ketCandidate, ownerHandle) =>
+            {
+                fallbackToFloatingShape = false;
+                bool hasContent = !string.IsNullOrWhiteSpace(smilesCandidate) || MoleculeRenderer.HasRenderableKetContent(ketCandidate);
+                if (!hasContent)
+                {
+                    DialogHelper.ShowWarning("The Ketcher canvas is empty. Please draw a structure first.", ownerHandle);
+                    return false;
+                }
+
+                if (MoleculeRenderer.TryValidateExcelFormulaStructure(smilesCandidate, ketCandidate, out _, out var warning))
+                    return true;
+
+                var prompt = BuildFloatingFallbackPrompt(warning, hasExistingFormula);
+                if (DialogHelper.ConfirmYesNo(prompt, ownerHandle, MessageBoxIcon.Warning) == DialogResult.Yes)
+                {
+                    fallbackToFloatingShape = true;
+                    return true;
+                }
+
+                return false;
+            };
             var result = DialogHelper.ShowModalDialog(form, ExcelDnaUtil.WindowHandle);
 
             if (result == DialogResult.OK && (!string.IsNullOrWhiteSpace(form.ResultSmiles) || !string.IsNullOrWhiteSpace(form.ResultKet)))
@@ -400,6 +597,24 @@ public static partial class ExcelStructureManager
                 if (!string.IsNullOrEmpty(newKet))
                 {
                     newKet = StructureMetadata.CompactKet(newKet);
+                }
+
+                if (fallbackToFloatingShape)
+                {
+                    var pngBytes = KetcherResultHelper.ResolvePngBytes(form, newKet, newSmiles);
+                    if (pngBytes == null || pngBytes.Length == 0)
+                    {
+                        DialogHelper.ShowWarning("Could not render the drawn diagram as a 2D picture.", ExcelDnaUtil.WindowHandle);
+                        return;
+                    }
+
+                    string? initialStyle = string.Equals(form.ResultBackground, "white", StringComparison.OrdinalIgnoreCase)
+                        ? "bg=white"
+                        : null;
+
+                    InsertFloating2DShape(sheet, cell, newKet, newSmiles, pngBytes, selectNew: true, style: initialStyle);
+                    MoleculeNotification.NotifyInfo("Freeform 2D Picture (KET)", "Inserted standalone 2D picture on worksheet");
+                    return;
                 }
 
                 if (!MoleculeRenderer.TryValidateExcelFormulaStructure(newSmiles, newKet, out var dataToWrite, out var validationWarning) ||

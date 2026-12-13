@@ -348,15 +348,18 @@ public static class DialogHelper
     public static void ShowError(string message, IWin32Window? owner = null) =>
         ShowMessage(message, owner, MessageBoxIcon.Error);
 
-    public static DialogResult ConfirmYesNo(string message, IWin32Window? owner = null)
+    public static DialogResult ConfirmYesNo(string message, IWin32Window? owner = null, MessageBoxIcon icon = MessageBoxIcon.Information)
     {
         if (owner != null && owner.Handle != IntPtr.Zero)
         {
-            try { return MessageBox.Show(owner, message, AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Information); }
+            try { return MessageBox.Show(owner, message, AppTitle, MessageBoxButtons.YesNo, icon); }
             catch { }
         }
-        return MessageBox.Show(message, AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+        return MessageBox.Show(message, AppTitle, MessageBoxButtons.YesNo, icon);
     }
+
+    public static DialogResult ConfirmYesNo(string message, IntPtr ownerHwnd, MessageBoxIcon icon = MessageBoxIcon.Information) =>
+        ConfirmYesNo(message, ToOwner(ownerHwnd), icon);
 
     private static void ShowMessage(string message, IWin32Window? owner, MessageBoxIcon icon)
     {
