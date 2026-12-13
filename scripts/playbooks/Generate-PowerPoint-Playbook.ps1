@@ -202,12 +202,12 @@ function Insert-LivePptStructure {
     try { $pptApp.ActiveWindow.Selection.Unselect() } catch {}
     [void][Smiles2Img.Office.SafeClipboard]::SetText($payload)
     Start-Sleep -Milliseconds 120
-    [void]$pptAddInObj.ExecuteRibbonAction('OnQuickInsert')
+    [void]$pptAddInObj.ExecuteRibbonAction('OnPasteStructure')
     Start-Sleep -Milliseconds 350
     $pic = $slide.Shapes.Item($slide.Shapes.Count)
     $pic.Select()
     if ($darkMode) {
-        [void]$pptAddInObj.ExecuteRibbonAction('OnBatchStyleDark')
+        [void]$pptAddInObj.ExecuteRibbonAction('OnStylePresetDark')
         Start-Sleep -Milliseconds 300
         $pic = $slide.Shapes.Item($slide.Shapes.Count)
     }
@@ -260,7 +260,7 @@ try {
 
     Add-Text $s1 48 48 420 26 "func_SMILES2IMG v$addinVersion  ·  INTERACTIVE PLAYBOOK" 11 $true $C_TEAL | Out-Null
     Add-Text $s1 48 80 560 94 "Chemical Structures & 3D Proteins`rfor Microsoft PowerPoint" 32 $true $C_WHITE | Out-Null
-    Add-Text $s1 48 184 540 60 "Self-contained hands-on slide deck — no external docs required. Every molecule, reaction, and 3D figure carries embedded metadata so you can double-click to edit, convert textboxes in-place, and switch slide themes together with Batch Style." 12.5 $false $C_TEXT_MUTED | Out-Null
+    Add-Text $s1 48 184 540 60 "Self-contained hands-on slide deck — no external docs required. Every molecule, reaction, and 3D figure carries embedded metadata so you can double-click to edit, convert textboxes in-place, and switch slide themes together with Style Presets." 12.5 $false $C_TEXT_MUTED | Out-Null
 
     # Hero live Dark-Mode Caffeine preview on right side of Slide 1
     [void](Add-Card $s1 620 56 296 226 $C_CARD_DARK $C_TEAL_DARK)
@@ -272,7 +272,7 @@ try {
     $roadCards = @(
         @{ Title = 'Slides 2–3 · Core Skills';      Body = 'Complete [SMILES] Ribbon & Right-Click Menu map + live TextBox-to-Structure conversion lab.' },
         @{ Title = 'Slides 4–6 · Real-World Deck';  Body = '4-Card Dark Mode candidate grid, multi-step Ketcher KET synthesis slide, and Mol* 3D protein target (1CRN).' },
-        @{ Title = 'Slides 7–8 · Q&A & Delivery';   Body = 'Live conference Q&A via Molecule Info, deck-wide Batch Style, A0 Poster Vector SVG & sharing.' }
+        @{ Title = 'Slides 7–8 · Q&A & Delivery';   Body = 'Live conference Q&A via Molecule Info, deck-wide Style Presets, A0 Poster Vector SVG & sharing.' }
     )
     for ($i = 0; $i -lt 3; $i++) {
         $cx = 48 + $i * 296
@@ -301,10 +301,10 @@ try {
         @('Insert Structure',  'Insert / Edit Structure',    'Ribbon / Double-Click',      'Open Ketcher 2D to sketch or re-edit selected molecule/reaction in place'),
         @('Insert Structure',  '3D Structure (Mol*)',        'Ribbon -> [SMILES]',         'Open local .pdb/.cif offline, or toggle [Online Lookup] ON for 1CRN/4HHB/6LU7'),
         @('Insert Structure',  'Paste Structure',            'Ribbon / Right-Click',       'Convert selected TextBox (SMILES/InChI/CDXML/KET/Name) or clipboard in-place'),
-        @('Structure Tools',   'Copy SMILES / InChI',        'Ribbon / Right-Click',       'Extract canonical SMILES or IUPAC InChI identifier from any slide shape'),
-        @('Structure Tools',   'Copy SVG v (CDXML · KET)',   'Ribbon SplitButton / Menu', 'Click top for Vector SVG (Illustrator/A0 posters); click v dropdown for ChemDraw CDXML or Ketcher KET'),
+        @('Structure Tools',   'Copy SMILES v (InChI · Key)', 'Ribbon SplitButton / Menu',  'Click top for Canonical SMILES; click v for IUPAC InChI or 27-char InChIKey'),
+        @('Structure Tools',   'Copy SVG v (CDXML · KET)',   'Ribbon SplitButton / Menu', 'Click top for WYSIWYG Vector SVG (with style/highlight); click v for CDXML or KET'),
         @('Structure Tools',   'Molecule Info',              'Ribbon / Right-Click',       'Instant local 12 descriptors + opt-in PubChem lookup; TSV/List/Markdown/JSON'),
-        @('Structure Tools',   'Batch Style',                'Ribbon -> Batch Style',      'Restyle selection or deck: Dark Mode (White Ink), Color, ACS B&W, or White BG'),
+        @('Structure Tools',   'Style Presets v (Editor)',   'Ribbon / Right-Click',       'Click top for Live-Preview Style Editor (13 keys); click v for 6 presets (ACS, Patent, Slide, Dark)'),
         @('Network',           'Online Lookup (Default OFF)','Ribbon -> Toggle',           'Gates PubChem, Mol* remote fetch & updates per presentation via CustomXMLParts (Env/GPO lockable)'),
         @('Right-Click/About', 'Context Menu · About',       'Right-Click / About Tab',    '3-level Chemical Structure menu; About -> Network & Privacy & Clear Cache')
     )
@@ -326,7 +326,7 @@ try {
     # SLIDE 3: Hands-On Lab — TextBox-to-Structure Conversion
     # =========================================================================
     Write-Host '[3/8] Building Slide 3: Hands-On TextBox Conversion Lab...' -ForegroundColor Yellow
-    $s3 = New-DarkSlide $pres 'Slide 3 · Hands-On Exercise' 'Convert Slide TextBoxes to Structures In-Place' 'Select any amber TextBox on the left -> click [SMILES] -> [Paste Structure] (then [Batch Style] -> [Dark Mode])' `
+    $s3 = New-DarkSlide $pres 'Slide 3 · Hands-On Exercise' 'Convert Slide TextBoxes to Structures In-Place' 'Select any amber TextBox on the left -> click [SMILES] -> [Paste Structure] (then [Style Presets] -> [Dark Mode])' `
         'Exercise: Click one of the 3 plain-text boxes on the left so its border is selected, then click [Paste Structure] on the [SMILES] Ribbon tab to replace it in-place with an aspect-ratio-locked structure.'
 
     [void](Add-Card $s3 36 112 456 382 $C_CARD_DARK $C_CARD_LINE)
@@ -359,7 +359,7 @@ try {
     # =========================================================================
     Write-Host '[4/8] Building Slide 4: 4-Card Lead Candidate Grid...' -ForegroundColor Yellow
     $s4 = New-DarkSlide $pres 'Slide 4 · Real-World Use Case' 'Lead Compound Candidates — Dark Slide Screening Grid' 'Transparent white-ink structures aligned cleanly across 4 comparison cards (zero white boxes)' `
-        'All 4 structures on Slide 4 are live PowerPoint shapes inserted via func_SMILES2IMG and styled with [Batch Style] -> [Dark Mode]. Double-click any molecule to edit substituents in place without disturbing card alignment!'
+        'All 4 structures on Slide 4 are live PowerPoint shapes inserted via func_SMILES2IMG and styled with [Style Presets] -> [Dark Mode]. Double-click any molecule to edit substituents in place without disturbing card alignment!'
 
     $cards = @(
         @{ Name = 'Aspirin';     Meta = 'C9H8O4  ·  MW 180.16';   Sub = 'LogP 1.31  ·  TPSA 63.6'; Smiles = $aspirinSmiles },
@@ -428,11 +428,11 @@ try {
     Add-Text $s6 572 400 320 60 "2D Picture (BG: Transparent)`rCrisp high-DPI transparent PNG for lightweight decks, PDFs & older PowerPoint versions." 9.8 $false $C_TEXT_MUTED | Out-Null
 
     # =========================================================================
-    # SLIDE 7: Live Conference Q&A (Molecule Info) & Deck Batch Style
+    # SLIDE 7: Live Conference Q&A (Molecule Info) & Deck Style Presets
     # =========================================================================
-    Write-Host '[7/8] Building Slide 7: Live Q&A Molecule Info & Batch Style Lab...' -ForegroundColor Yellow
-    $s7 = New-DarkSlide $pres 'Slide 7 · Hands-On Lab' 'Live Conference Q&A (Molecule Info) & Batch Style' 'Inspect exact descriptors mid-talk or switch your entire presentation theme together' `
-        'Exercise 1: Select the Ibuprofen structure on the left and click [Molecule Info] to inspect MW, Exact Mass, LogP, TPSA, and Fsp3 live. Exercise 2: Unselect all shapes and click [Batch Style] -> [White Background] or [Publication B&W], then switch back to [Dark Mode]!'
+    Write-Host '[7/8] Building Slide 7: Live Q&A Molecule Info & Style Presets Lab...' -ForegroundColor Yellow
+    $s7 = New-DarkSlide $pres 'Slide 7 · Hands-On Lab' 'Live Conference Q&A (Molecule Info) & Style Presets' 'Inspect exact descriptors mid-talk or customize your entire presentation theme with live preview' `
+        'Exercise 1: Select Ibuprofen on the left and click [Molecule Info] to inspect MW, Exact Mass, LogP, TPSA, and Fsp3 live. Exercise 2: Click [Style Presets] (or Right-Click -> Edit Style...) to open the live-preview Style Editor, or use [Style Presets v] to switch the deck between Dark Slide (Pastel/White), ACS 1996, Patent, and Presentation Bold!'
 
     [void](Add-Card $s7 36 114 448 374 $C_CARD_DARK $C_CARD_LINE)
     Add-Text $s7 56 128 408 26 '1. LIVE Q&A — SELECT IBUPROFEN -> CLICK [MOLECULE INFO]' 10.5 $true $C_SKY | Out-Null
@@ -441,14 +441,14 @@ try {
     Add-Text $s7 68 356 384 108 "Sample Output of [Copy as Multi-Line List]:`r• Formula: C13H18O2   |   MW: 206.29 g/mol`r• Exact Mass: 206.1307 Da   |   LogP: 3.21   |   TPSA: 37.3 A²`r• Heavy Atoms: 15   |   Rings: 1 (1 Aromatic)`r• Fraction Csp3 (Fsp3): 0.46" 9.8 $false $C_TEXT_MUTED 'Consolas' | Out-Null
 
     [void](Add-Card $s7 508 114 416 374 $C_CARD_DARK $C_TEAL_DARK)
-    Add-Text $s7 528 128 376 26 '2. DECK-WIDE [BATCH STYLE] — TRY IT RIGHT NOW!' 10.5 $true $C_TEAL | Out-Null
-    Add-Text $s7 528 160 376 62 'Click empty background (no shape selected), then click [SMILES] -> [Batch Style] to convert EVERY 2D structure across your slide deck:' 10.5 $false $C_WHITE | Out-Null
+    Add-Text $s7 528 128 376 26 '2. DECK-WIDE [STYLE PRESETS] — TRY IT RIGHT NOW!' 10.5 $true $C_TEAL | Out-Null
+    Add-Text $s7 528 160 376 62 'Click empty background (no shape selected), then click [SMILES] -> [Style Presets] to convert EVERY 2D structure across your slide deck:' 10.5 $false $C_WHITE | Out-Null
 
     $presets = @(
-        @{ Name = 'Dark Mode (White Ink)'; Desc = 'Transparent canvas + crisp white carbon bonds — ideal for dark decks.' },
-        @{ Name = 'Standard Color';        Desc = 'Transparent canvas + IUPAC CPK element colors for light templates.' },
-        @{ Name = 'Publication B&W';       Desc = 'Pure black ACS/Nature monochrome line art for handouts & papers.' },
-        @{ Name = 'White Background';      Desc = 'Opaque white box behind color structures for busy photo/gradient slides.' }
+        @{ Name = 'Dark Slide (Pastel Color / Pure White)'; Desc = 'Transparent + white carbon bonds with pastel CPK or pure white bold ink for dark decks.' },
+        @{ Name = 'Presentation (Bold Color) / Standard';   Desc = 'Transparent + bold (2.0) or standard CPK element colors for bright slides & posters.' },
+        @{ Name = 'ACS Journal (1996 B&W) / Patent';        Desc = 'Publication monochrome (thin 1.0) or bold patent filing B&W (1.8 + terminal CH3).' },
+        @{ Name = 'Live-Preview Style Editor (Click Top)';  Desc = 'Open 13-key visual editor (Wiley, weight, CIP stereo, SMARTS highlight) with live preview.' }
     )
     for ($p = 0; $p -lt 4; $p++) {
         $py = 232 + $p * 60
@@ -478,7 +478,7 @@ try {
         @{
             Title = '3. Built-In Quick Troubleshooting'
             Color = $C_CORAL
-            Body  = "• White box on dark slide?`r  Run [Batch Style] -> [Dark Mode], or pick [Background: Transparent] in Ketcher / Mol*.`r`r• Mol* Fetch button disabled?`r  Toggle [SMILES] -> [Online Lookup] ON, or use [Open File...] for local .pdb/.cif offline.`r`r• Missing [SMILES] tab / 3D GLB?`r  Check COM Add-ins; GLB needs PPT 2019+/365."
+            Body  = "• White box on dark slide?`r  Run [Style Presets v] -> [Dark Slide (Pastel Color)] or [Dark Slide (Pure White)].`r`r• Mol* Fetch button disabled?`r  Toggle [SMILES] -> [Online Lookup] ON, or use [Open File...] for local .pdb/.cif offline.`r`r• Missing [SMILES] tab / 3D GLB?`r  Check COM Add-ins; GLB needs PPT 2019+/365."
         }
     )
     for ($i = 0; $i -lt 3; $i++) {

@@ -276,7 +276,7 @@ function Insert-LiveWordStructure {
     $wordApp.Selection.Collapse(1) # wdCollapseStart
     [void][Smiles2Img.Office.SafeClipboard]::SetText($clipboardPayload)
     Start-Sleep -Milliseconds 120
-    [void]$wordAddInObj.ExecuteRibbonAction('OnQuickInsert')
+    [void]$wordAddInObj.ExecuteRibbonAction('OnPasteStructure')
     Start-Sleep -Milliseconds 350
     $doc = $wordApp.ActiveDocument
     if ($doc.InlineShapes.Count -gt 0) {
@@ -297,7 +297,7 @@ $ketAspirinRxn     = [Smiles2Img.Rendering.MoleculeRenderer]::TryConvertToKet('O
 $ketParacetamolRxn = [Smiles2Img.Rendering.MoleculeRenderer]::TryConvertToKet('Nc1ccc(O)cc1.CC(=O)OC(=O)C>>CC(=O)Nc1ccc(O)cc1')
 
 function Get-CompoundProps([string]$name, [string]$smiles) {
-    $info = [Smiles2Img.Rendering.MoleculeRenderer]::TryGetMoleculeInfo($smiles, $false)
+    $info = [Smiles2Img.Rendering.MoleculeRenderer]::TryGetMoleculeInfo($smiles)
     return @{
         Name     = $name
         Smiles   = $smiles
@@ -367,7 +367,7 @@ try {
     Add-CalloutBox $doc 'How to Use This Playbook (Interactive Inside Word)' @(
         '• Every chemical structure, reaction scheme, and 3D protein figure in this document was inserted using the real func_SMILES2IMG Word Add-in with live embedded metadata (Alt Text + CustomXMLParts).',
         '• Double-click ANY 2D structure or reaction scheme to reopen EPAM Ketcher 2D in place — edit bonds/arrows and press Ctrl+Enter without breaking paragraph layout or table column widths.',
-        '• Try the hands-on exercise boxes in Chapters 1-5 to practice Paste Structure, Molecule Info table export, Mol* 3D proteins, Batch Style ACS B&W, and vector SVG copy.',
+        '• Try the hands-on exercise boxes in Chapters 1-5 to practice Paste Structure, Molecule Info table export, Mol* 3D proteins, Style Presets (ACS B&W), and vector SVG copy.',
         '• Offline-by-Default (Online Lookup: OFF): RDKit 2026.09.3 descriptors, Indigo 2D rendering, Ketcher 2D, KET, SVG, 115-compound catalog, and local .pdb/.cif run offline (WebView2 403 firewall). Toggle [Online Lookup] ON for PubChem / RCSB.'
     ) 0x6E760F 0xF4FBF9
 
@@ -379,10 +379,10 @@ try {
         @('Insert Structure', 'Insert / Edit Structure',   'Ribbon / Dbl-Click',     'Opens EPAM Ketcher 2D to draw molecules or reactions, or re-edit selected figure in place.'),
         @('Insert Structure', '3D Structure (Mol*)',       'Ribbon -> [SMILES]',     'Opens Mol* 3D viewer (local .pdb/.cif offline; toggle [Online Lookup] ON for 1CRN/4HHB/6LU7).'),
         @('Insert Structure', 'Paste Structure',           'Ribbon / Right-Click',   'Converts selected text (SMILES, InChI, CDXML, KET, or name) or clipboard into an inline figure.'),
-        @('Structure Tools',  'Copy SMILES / InChI',       'Ribbon / Right-Click',   'Extracts canonical SMILES or IUPAC InChI from any selected structure picture.'),
-        @('Structure Tools',  'Copy SVG v (CDXML · KET)',  'Ribbon SplitButton / Menu', 'Click top for Vector SVG (Illustrator/Inkscape); click v dropdown for ChemDraw CDXML or Ketcher KET.'),
+        @('Structure Tools',  'Copy SMILES v (InChI · Key)','Ribbon SplitButton / Menu', 'Click top for Canonical SMILES; click v for IUPAC InChI or 27-char InChIKey.'),
+        @('Structure Tools',  'Copy SVG v (CDXML · KET)',  'Ribbon SplitButton / Menu', 'Click top for WYSIWYG Vector SVG (with style/highlight); click v for CDXML or KET.'),
         @('Structure Tools',  'Molecule Info',             'Ribbon / Right-Click',   'Instant local 12 descriptors + 2D preview; opt-in [Lookup Name on PubChem]; TSV/MD/JSON copy.'),
-        @('Structure Tools',  'Batch Style',               'Ribbon -> Batch Style',  'Document-wide restyle: Standard Color, Publication B&W (ACS), White Background, or Dark Mode.'),
+        @('Structure Tools',  'Style Presets v (Editor)',  'Ribbon / Right-Click',   'Click top for Live-Preview Style Editor (13 keys); click v for 6 presets (ACS, Patent, Slide, Dark).'),
         @('Network',          'Online Lookup (Default OFF)','Ribbon -> Toggle',      'Gates PubChem, Mol* remote PDB fetch & Update Check per document via CustomXMLParts (Env/GPO lockable).'),
         @('Right-Click Menu', 'Chemical Structure > ...',  'Right-Click Selection',  '3-level cascading menu exposing Insert/Edit, Mol* 3D, Paste Structure, Copy SVG, and Molecule Info.'),
         @('About',            'Online Docs · About',       'Ribbon -> [SMILES]',     'Online Docs opens /word/ guides; About includes Network & Privacy settings + Clear PubChem Cache.')
@@ -516,13 +516,13 @@ try {
     # PAGE 6: Chapter 5 — Pre-Submission ACS B&W Polish, Vector SVG & Troubleshooting
     # =========================================================================
     Write-Host '[6/6] Building Page 6: Chapter 5 — Pre-Submission Polish, SVG & Troubleshooting...' -ForegroundColor Yellow
-    Add-ChapterHeading $doc '5.' 'Pre-Submission Polish: ACS B&W Batch Style, Vector SVG & Troubleshooting' $true
+    Add-ChapterHeading $doc '5.' 'Pre-Submission Polish: ACS B&W Style Presets, Vector SVG & Troubleshooting' $true
 
     Add-CalloutBox $doc 'Hands-On Exercise 4 — Convert This Entire Playbook to ACS Monochrome!' @(
-        '1. Make sure NO single structure is selected (click empty paragraph text), then click [SMILES] -> [Batch Style] -> [Publication B&W].',
-        '2. Scroll back through Chapters 1-3: every 2D molecule and reaction scheme across the entire manuscript is now crisp ACS / Nature black-and-white line art!',
-        '3. Click [SMILES] -> [Batch Style] -> [Standard Color] anytime to restore IUPAC element colors.',
-        '4. For Adobe Illustrator / Inkscape artwork: select ANY figure -> click [SMILES] -> [Copy SVG] (or Right-Click -> Chemical Structure -> Copy Vector SVG) -> press Ctrl+V in your vector editor.'
+        '1. Click empty paragraph text (no selection), then click [SMILES] -> [Style Presets v] -> [ACS Journal (1996 B&W)].',
+        '2. Scroll back through Chapters 1-3: every 2D molecule and reaction scheme is now crisp ACS 1996 black-and-white line art (with STYLE: metadata kept across double-click edits)!',
+        '3. Click [Style Presets] top button (or Right-Click -> Edit Style...) to fine-tune Wiley/Patent/Dark presets, weight, CIP stereo, or SMARTS highlights with live preview.',
+        '4. For Adobe Illustrator / Inkscape artwork: select ANY styled figure -> click [Copy SVG] -> press Ctrl+V for WYSIWYG vector artwork matching your applied style.'
     ) 0x6E760F 0xF4FBF9
 
     Add-Para $doc 'Quick Troubleshooting Reference (Built-In Offline Guide)' 11 $true $false 0x1E293B 8 5 | Out-Null
