@@ -15,16 +15,16 @@ Compute standard Hill chemical formulas, average molecular weights (`MW`), HRMS 
 
 <FeatureMedia id="excel-cheminformatics" />
 
-## 1. Core Identity & Mass Functions (`8` Total Across SMILES & InChI)
+## 1. Core Identity & Mass Functions (`4` SMILES Functions)
 
-All four descriptors work with strict SMILES (`=SMILES2*`) and strict InChI (`=INCHI2*`) cells via a single `(input)` argument:
+All four descriptors accept strict SMILES (`=SMILES2*`) via a single `(smiles)` argument (bridge external InChI columns first via `=INCHI2SMILES(A2)`):
 
-| Property Output | SMILES Input | InChI Input | Aspirin (`A2`) | Execution & Output Type |
-| :--- | :--- | :--- | :---: | :--- |
-| **Chemical Formula** | `=SMILES2FORMULA(A2)` | `=INCHI2FORMULA(A2)` | `C9H8O4` | **Offline** · Standard Hill notation (`String`) |
-| **Molecular Weight (MW)** | `=SMILES2MW(A2)` | `=INCHI2MW(A2)` | `180.16` | **Offline** · Numeric `Double` in g/mol (2 decimals) |
-| **Exact Mass (HRMS)** | `=SMILES2EXACTMASS(A2)` | `=INCHI2EXACTMASS(A2)` | `180.0423` | **Offline** · Monoisotopic mass in Da (4 decimals) |
-| **Substance Name** | `=SMILES2NAME(A2)` | `=INCHI2NAME(A2)` | `Aspirin` | Built-in 115-compound catalog + 30-day local cache offline; PubChem when `Online Lookup` is `ON` (`String`) |
+| Property Output | SMILES Formula | Aspirin (`A2`) | Execution & Output Type |
+| :--- | :--- | :---: | :--- |
+| **Chemical Formula** | `=SMILES2FORMULA(A2)` | `C9H8O4` | **Offline** · Standard Hill notation (`String`) |
+| **Molecular Weight (MW)** | `=SMILES2MW(A2)` | `180.16` | **Offline** · Numeric `Double` in g/mol (2 decimals) |
+| **Exact Mass (HRMS)** | `=SMILES2EXACTMASS(A2)` | `180.0423` | **Offline** · Monoisotopic mass in Da (4 decimals) |
+| **Substance Name** | `=SMILES2NAME(A2)` | `Aspirin` | Built-in 115-compound catalog + 30-day local cache offline; PubChem when `Online Lookup` is `ON` (`String`) |
 
 ## 2. Template 1: Organic Synthesis Stoichiometry Calculator (ELN)
 

@@ -12,7 +12,7 @@ const cards = computed(() => [
     name: 'Excel',
     icon: '/icons/excel.svg',
     href: isKo.value ? '/ko/excel/playbook' : '/excel/playbook',
-    meta: isKo.value ? '10개 탭 · .xlsx · 33개 함수' : '10 tabs · .xlsx · 33 formulas'
+    meta: isKo.value ? '10개 탭 · .xlsx · 20개 함수' : '10 tabs · .xlsx · 20 formulas'
   },
   {
     id: 'word',

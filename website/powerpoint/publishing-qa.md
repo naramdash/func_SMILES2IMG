@@ -28,10 +28,10 @@ In full-screen Slide Show mode, PowerPoint hides the Ribbon and right-click add-
 * **Podium PC / macOS Playback:** Both 2D PNGs and 3D `.glb` models (including **Morph** camera transitions) are native PowerPoint shapes embedded inside `.pptx`, so they run cleanly on conference podium PCs or **macOS** machines without `func_SMILES2IMG` installed.
 * **Lightweight PDF / Legacy PowerPoint Handouts:**
   * Converting `.pptx` to PDF flattens 3D `.glb` shapes at their resting camera angle—make sure each 3D slide rests at a clear view before exporting.
-  * For printed monochrome handouts, save a duplicate copy and run **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`**.
+  * For printed monochrome handouts, save a duplicate copy and run **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** (or **`[Patent (Bold B&W)]`**).
 
 ## Related Guides
 
-- [**2. Dark Mode, Cards, Deck Restyle**](/powerpoint/dark-mode) — Restyle your entire deck theme via Batch Style
+- [**2. Dark Mode, Cards, Deck Restyle**](/powerpoint/dark-mode) — Restyle your entire deck theme via Style Presets
 - [**3. 360° 3D Protein Slides (`Mol*` & Morph)**](/powerpoint/3d-proteins) — Configure 3D `.glb` models and Morph transitions
 - [**Ribbon & Context Menus**](/powerpoint/reference) · [**Troubleshooting**](/powerpoint/troubleshooting/dark-slides) — Command map and quick fixes for dark slides, groups, and `.glb` models

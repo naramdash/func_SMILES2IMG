@@ -4,9 +4,9 @@
 
 | 시나리오 | 해결하는 작업 | 핵심 기능 |
 | :--- | :--- | :--- |
-| [**1. 학회 발표 · 다크 모드 & 3D 모션**](#conference-talk) | 흰 사각형 없는 다크 모드 적용 및 `모핑(Morph)` 기반 3D 단백질 줌인 연출 | `[Batch Style]`, `[3D Structure (Mol*)]` |
+| [**1. 학회 발표 · 다크 모드 & 3D 모션**](#conference-talk) | 흰 사각형 없는 다크 모드 적용 및 `모핑(Morph)` 기반 3D 단백질 줌인 연출 | `[Style Presets]`, `[3D Structure (Mol*)]` |
 | [**2. 주간 랩미팅 4-카드 SAR 비교**](#sar-review) | 텍스트 상자를 구조식으로 바꾸고 카드 정렬 유지한 채 치환기 수정 | `[Paste Structure]`, 더블클릭 |
-| [**3. 대형 A0 포스터 · 흑백 유인물**](#a0-posters) | 인쇄 시 깨지지 않는 벡터 `SVG` 복사 및 발표 덱 사본의 흑백 유인물 변환 | `[Copy SVG ∨]`, `[Publication B&W]` |
+| [**3. 대형 A0 포스터 · 흑백 유인물**](#a0-posters) | 인쇄 시 깨지지 않는 벡터 `SVG` 복사 및 발표 덱 사본의 흑백 유인물 변환 | `[Copy SVG ∨]`, `[ACS Journal (1996 B&W)]` |
 | [**4. 합성 메커니즘 세미나 · Q&A 대비**](#qa-seminar) | Word·Excel 반응식 재활용 및 발표자 노트 Q&A 물성 요약 세팅 | `[Copy SVG ∨ ➔ Copy KET]`, `Multi-Line List` |
 | [**5. 단계별 반응식 SVG 애니메이션**](#svg-step-animation) | SVG를 개별 PowerPoint 도형으로 분해해 반응 부위 강조 및 클릭별 순차 전개 | `[Copy SVG ∨]` ➔ `도형으로 변환` |
 
@@ -18,7 +18,7 @@
 
 <FeatureMedia id="powerpoint-slide-molstar-3d" />
 
-1. **덱 전체 다크 모드 통일:** 구조식을 넣은 뒤 빈 슬라이드 배경을 클릭하고 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Dark Mode (White Ink)]`** 를 실행합니다.
+1. **덱 전체 다크 모드 통일:** 구조식을 넣은 뒤 빈 슬라이드 배경을 클릭하고 **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[Dark Slide (Pastel Color)]`** 또는 **`[Dark Slide (Pure White)]`** 를 실행합니다.
 2. **네이티브 3D `.glb` 단백질 삽입:** **`[SMILES]` ➔ `[3D Structure (Mol*)]`** 에서 로컬 `.pdb`/`.cif` 파일을 오프라인으로 열거나, **`[Online Lookup]`**을 **`ON`**으로 켠 뒤 공개 PDB ID(`1CRN`, `6LU7`)를 불러와 **`3D Model (GLB)`** 로 삽입합니다.
 3. **PowerPoint 자체 3D 애니메이션 적용:**
    - **한 슬라이드 내 3D 모션 (`애니메이션`):** `.glb` 모델을 선택해 **`회전판(Turntable)`** (360° 자전), **`스윙(Swing)`** (결합 포켓 중심 좌우 흔들기), **`도착(Arrive)`** 효과를 줍니다.
@@ -36,7 +36,7 @@
 <FeatureMedia id="powerpoint-slide-candidate-grid" />
 
 1. **텍스트 상자 제자리 변환:** 4개 카드에 SMILES나 화합물명(`Aspirin`, `Caffeine`)이 적힌 텍스트 상자를 배치하고 테두리를 선택해 **`[SMILES]` ➔ `[Paste Structure]`** 를 누릅니다.
-2. **스타일 일괄 통일:** **`[SMILES]` ➔ `[Batch Style]`** 로 모든 카드의 선 굵기와 투명 배경을 통일합니다 *(`Ctrl+G` 그룹 도형은 먼저 해제 후 실행)*.
+2. **스타일 일괄 통일:** **`[SMILES]` ➔ `[Style Presets]`** 로 모든 카드의 선 굵기와 투명 배경을 통일합니다 *(`Ctrl+G` 그룹 도형은 먼저 해제 후 실행)*.
 3. **계산된 물성 불릿 붙이기:** 각 후보를 선택해 **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** 를 눌러 화학식·MW·LogP·TPSA·`Fsp3` 지표를 카드 하단에 붙입니다.
 4. **더블클릭 제자리 수정:** 수정할 구조식만 **더블클릭**해 Ketcher에서 고치면 카드 중앙 위치와 크기 그대로 교체됩니다.
 
@@ -51,7 +51,7 @@
 <FeatureMedia id="powerpoint-slide-batch-style" />
 
 1. **A0 캔버스에 벡터 `SVG` 복사:** 2D 구조식이나 반응식(또는 텍스트 상자의 SMILES·화합물명 문자열)을 선택하고 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭한 뒤, 대형 PowerPoint 포스터(Office 2019+/365) 또는 **Adobe Illustrator / Inkscape**에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣습니다.
-2. **흑백 PDF 유인물 변환:** 다크 모드 발표 파일 사본을 열어 아무 도형도 선택하지 않은 채 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W (ACS Monochrome)]`** 를 실행한 뒤 PDF로 내보냅니다.
+2. **흑백 PDF 유인물 변환:** 다크 모드 발표 파일 사본을 열어 아무 도형도 선택하지 않은 채 **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** 를 실행한 뒤 PDF로 내보냅니다.
 
 * **관련 가이드:** [**4. A0 포스터(SVG) · Q&A · 발표장 공유**](/ko/powerpoint/publishing-qa) · [**2. 다크 모드 · 후보 카드 · 덱 테마 전환**](/ko/powerpoint/dark-mode) · Playbook **Slide 7 & 8**
 
@@ -63,7 +63,7 @@ Word 논문이나 Excel 시트에 이미 만들어 둔 `KET` 반응식을 다시
 
 <FeatureMedia id="powerpoint-slide-reaction" />
 
-1. **논문 반응식 재활용:** Word의 `KET` 반응식(또는 Excel의 반응식 SMILES 셀)을 선택해 **`[SMILES]` ➔ `[Copy SVG ∨]` ➔ `[Copy KET]`** 를 누른 뒤 PowerPoint에서 **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`** 를 적용합니다 *(PowerPoint 애니메이션은 화학 편집이 끝난 뒤 마지막에 지정)*.
+1. **논문 반응식 재활용:** Word의 `KET` 반응식(또는 Excel의 반응식 SMILES 셀)을 선택해 **`[SMILES]` ➔ `[Copy SVG ∨]` ➔ `[Copy KET]`** 를 누른 뒤 PowerPoint에서 **`[Paste Structure]`** ➔ **`[Style Presets]` ➔ `[Dark Mode]`** 를 적용합니다 *(PowerPoint 애니메이션은 화학 편집이 끝난 뒤 마지막에 지정)*.
 2. **발표자 노트 Q&A 세팅:** 발표 전 주요 물질을 선택해 **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** 를 눌러 **발표자 노트**에 붙여두면 발표자 보기에서 청중에게 보이지 않게 수치를 읽을 수 있습니다.
 3. **12종 전체 물성 창 띄우기:** 세미나 Q&A 중에는 <kbd>Esc</kbd>로 쇼를 나와 구조식을 클릭하고 **`[Molecule Info]` ➔ `[Detailed Molecule Info Window...]`** 로 전체 물성을 함께 확인합니다.
 

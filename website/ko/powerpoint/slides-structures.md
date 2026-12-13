@@ -25,7 +25,7 @@
 
 1. 상단 **`[SMILES]` ➔ `[Insert / Edit Structure]`** 를 클릭합니다 (단축키는 [Ketcher 2D 상세 매뉴얼](/ko/editor/) 참고).
 2. **Ketcher 2D**에서 반응물, 화살표(`➔`), `+` 기호, 시약·촉매 텍스트(`T` 도구)를 그립니다.
-3. 어두운 슬라이드나 카드 위에 올릴 때는 상단 바를 **`[Background: Transparent]`** 로 맞춘 뒤 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (**`Apply to Slide`**)를 누릅니다. *(흰 배경으로 넣었더라도 나중에 `[Batch Style] ➔ [Dark Mode]`로 한 번에 바꿀 수 있습니다.)*
+3. 어두운 슬라이드나 카드 위에 올릴 때는 상단 바를 **`[Background: Transparent]`** 로 맞춘 뒤 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (**`Apply to Slide`**)를 누릅니다. *(흰 배경으로 넣었더라도 나중에 `[Style Presets] ➔ [Dark Mode]`로 한 번에 바꿀 수 있습니다.)*
 4. **`.pptx` 무손실 보존:** 반응식 전체 KET JSON 좌표가 도형의 `Shape.Tags["KET"]`와 `AlternativeText`에, 표준 SMILES가 `Shape.Tags["SMILES"]`와 `Title`에 함께 저장되어 저장·슬라이드 복사·재오픈 후에도 화살표와 텍스트 배치가 그대로 유지됩니다.
 
 ## 3. 더블클릭 제자리 수정 · 애니메이션 팁 · 크로스 앱 재활용
@@ -34,8 +34,8 @@
 * **기본 오프라인 물질명/CAS 확인 & 30일 로컬 캐시:** SMILES·InChI·CDXML·KET·내장 115종·로컬 캐시 물질은 오프라인으로 즉시 변환되며, 일반 영문 물질명이나 모호한 짧은 문자열은 **`Paste Structure`** 실행 시 확인 창이 표시됩니다. 프레젠테이션별 **`[Online Lookup]` 기본값은 `OFF`**이므로 미등록 물질명은 원클릭 전환 안내 후 `Online Lookup`을 켜고 PubChem에서 조회(결과는 `%LOCALAPPDATA%\Smiles2Img`에 **30일간** 캐시)하며, 잘못된 체크 디지트 CAS는 네트워크 요청 없이 즉시 거부됩니다.
 * **애니메이션 적용 순서 팁:** 재편집 시 기존 도형 개체를 교체(`Delete` + `AddPicture`)하므로, **나타내기/페이드 애니메이션은 화학 구조 수정을 마친 마지막 단계에 추가**하는 것이 좋습니다.
 * **Word 논문 · Excel 시트에서 발표 슬라이드로 가져오기:**
-  * **Word ➔ PowerPoint:** 논문 원고의 반응식을 클릭해 **`[Copy SVG ∨]` ➔ `[Copy KET]`**(단일 분자는 **`[Copy SMILES]`**) 복사 ➔ PowerPoint에서 **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`** 실행.
-  * **Excel ➔ PowerPoint:** Excel SAR 시트 셀에서 **`[Copy SMILES]`** 또는 **`[Copy SVG ∨]` ➔ `[Copy KET]`** 복사 ➔ PowerPoint에서 **`[Paste Structure]`** 실행.
+  * **Word ➔ PowerPoint:** 논문 원고의 반응식을 클릭해 **`[Copy SVG ∨]` ➔ `[Copy KET]`**(단일 분자는 **`[Copy SMILES ∨]`**) 복사 ➔ PowerPoint에서 **`[Paste Structure]`** ➔ **`[Style Presets]` ➔ `[Dark Mode]`** 실행.
+  * **Excel ➔ PowerPoint:** Excel SAR 시트 셀에서 **`[Copy SMILES ∨]`** 또는 **`[Copy SVG ∨]` ➔ `[Copy KET]`** 복사 ➔ PowerPoint에서 **`[Paste Structure]`** 실행.
 
 ## 관련 가이드
 

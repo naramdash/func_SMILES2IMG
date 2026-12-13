@@ -31,7 +31,7 @@ For standard white journal pages and PDF figure plates, **`BG: White`** or **`BG
 
 * **Exact View Preservation:** `func_SMILES2IMG` compresses and embeds the complete Mol\* viewer state (PDB target, camera coordinates, zoom, representation, and colors) inside Word's native **`CustomXMLParts`**, linked via the shape's `MOLSTAR:` Alt Text tag.
 * **Refinement in Place:** **Double-click** any inserted Mol\* 2D figure or 3D model in Word to reopen Mol\* at the exact camera orientation you left off—tweak rotation slightly or toggle ligand surfaces and apply in place without rebuilding the view from scratch.
-* **Protected From `Batch Style`:** Document-wide **`[Batch Style]`** (such as switching all 2D schemes to `Publication B&W`) automatically skips Mol\* 3D figures so your colored protein ribbons and surfaces stay intact.
+* **Protected From `Style Presets`:** Document-wide **`[Style Presets]`** (such as switching all 2D schemes to `ACS Journal (1996 B&W)`) automatically skips Mol\* 3D figures so your colored protein ribbons and surfaces stay intact.
 
 ## Related Guides
 

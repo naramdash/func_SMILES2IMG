@@ -11,10 +11,10 @@ Complete command reference for the Microsoft Word **`[SMILES]`** ribbon tab and 
 | **Insert Structure** | `Insert / Edit Structure` | Opens Ketcher 2D to insert at cursor (preloads highlighted chemical text if selected), or re-edits the selected 2D picture |
 | | `3D Structure (Mol*)` | Opens Mol\* 3D to insert a `2D Picture` (`.png`) or interactive `3D Model (GLB)` (local `.pdb`/`.cif` offline; fetches highlighted PDB ID when `Online Lookup` is `ON`), or re-edits a selected 3D figure |
 | | `Paste Structure` | Converts highlighted SMILES, InChI, CDXML, KET, or compound name/CAS in place (or clipboard when nothing is highlighted); offers a 1-click prompt to enable `Online Lookup` for unlisted names while offline |
-| **Structure Tools** | `Copy SMILES` / `Copy InChI` | Extracts canonical SMILES or IUPAC InChI from the selected structure picture or highlighted chemical text |
-| | `Copy SVG ∨` *(Split Button)* | Primary click copies lossless vector SVG graphics + `<svg>` XML text for TOC graphics, Illustrator, or Inkscape; click **`∨`** for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`** |
+| **Structure Tools** | `Copy SMILES ∨` *(Split Button)* | Primary click copies canonical SMILES from the selected structure picture or highlighted chemical text; click **`∨`** for **`Copy InChI`** or **`Copy InChIKey`** |
+| | `Copy SVG ∨` *(Split Button)* | Primary click copies **WYSIWYG vector SVG** honoring saved `STYLE:`/`HL:` metadata for TOC graphics, Illustrator, or Inkscape; click **`∨`** for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`** |
 | | `Molecule Info` | Copies individual properties, 12-column tables, multi-line SI lists, Markdown, or opens the instant local property dialog (with opt-in `[Lookup Name on PubChem]`) |
-| | `Batch Style` | Restyles structures inside the highlighted selection—or across the **entire Word document** when nothing is highlighted (`Mol*` figures skipped) |
+| | `Style Presets ∨` *(Split Button)* | Primary click opens the live-preview **Style Editor** (also via Right-Click ➔ **`Edit Style...`**); click **`∨`** for 6 quick presets across your selection or **entire Word document** (`STYLE:`/`HL:` preserved across Ketcher edits; `Mol*` skipped) |
 | **Network** | `Online Lookup` *(Toggle, default `OFF`)* | Enables or blocks external PubChem, Mol\* remote PDB/AlphaFold, and GitHub update requests **per document** (saved inside `Document.CustomXMLParts`; opening an `ON` document shows a `func_SMILES2IMG` toast notice; locked `OFF` under `SMILES2IMG_OFFLINE=1` or GPO — [setup](/guide/enterprise-policy)) |
 | **About** | `Online Docs` | Opens the official Word documentation portal (`/word/`) in your web browser |
 | | `About func_SMILES2IMG` | Displays installed version, embedded engine versions, open-source licenses, **`Network & Privacy`** granular settings + `[Clear Local PubChem Cache]`, and update check |
@@ -28,6 +28,6 @@ Right-clicking an **inline picture** (`InlinePicture`), a **floating picture** (
 ## Related Guides
 
 - [**Double-Click & Editing Troubleshooting**](/word/troubleshooting/double-click) — Restore double-click editing and check Alt Text tags on shared `.docx` files
-- [**Table Clipping & Batch Style Troubleshooting**](/word/troubleshooting/table-layout) — Fix top-clipped inline structures, table column shifts, and selection scopes
+- [**Table Clipping & Style Presets Troubleshooting**](/word/troubleshooting/table-layout) — Fix top-clipped inline structures, table column shifts, and selection scopes
 - [**1. 2D Structures & Reaction Schemes**](/word/structures) · [**2. SAR Tables & Experimental Properties**](/word/tables-properties) — Input modes and layout-safe compound tables
 - [**Missing Ribbon Tab**](/guide/troubleshooting/ribbon-tab) — Re-enable disabled COM add-ins in Word

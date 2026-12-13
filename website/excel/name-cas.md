@@ -21,7 +21,7 @@ Render 2D chemical structures directly from **English chemical names**, **common
 ::: info Offline-by-Default (`Online Lookup: OFF`), Per-Workbook Storage & Automatic `#N/A` Recalculation
 To protect proprietary research, **`[SMILES]` ➔ `[Online Lookup]` defaults to `OFF`** for every new or untagged workbook:
 * Any compound outside the built-in catalog/cache returns **`#N/A`** without sending requests (accompanied by a single non-intrusive `func_SMILES2IMG` toast and a `Diagnostics Log` entry).
-* Click **`[SMILES]` ➔ `[Online Lookup]`** to turn it **`ON`** for the active workbook (`Workbook.CustomXMLParts`): `func_SMILES2IMG` clears negative caches and **automatically recalculates `#N/A` name-lookup cells** (`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`) in that workbook—while keeping other open `OFF` workbooks strictly isolated—using built-in **4 req/s throttling** and **`503`/`429` retry backoff**, caching resolved names locally for **30 days**. Opening a workbook saved with `ON` shows a non-blocking `func_SMILES2IMG` toast notice.
+* Click **`[SMILES]` ➔ `[Online Lookup]`** to turn it **`ON`** for the active workbook (`Workbook.CustomXMLParts`): `func_SMILES2IMG` clears negative caches and **automatically recalculates `#N/A` name-lookup cells** (`=NAME2IMG`, `=NAME2SMILES`, `=SMILES2NAME`) in that workbook—while keeping other open `OFF` workbooks strictly isolated—using built-in **4 req/s throttling** and **`503`/`429` retry backoff**, caching resolved names locally for **30 days**. Opening a workbook saved with `ON` shows a non-blocking `func_SMILES2IMG` toast notice.
 * Numeric CAS strings always validate check digits locally—invalid CAS numbers (such as `"50-78-3"`) return `#N/A` directly without a network request.
 :::
 
@@ -34,11 +34,11 @@ To protect proprietary research, **`[SMILES]` ➔ `[Online Lookup]` defaults to 
 
 ::: tip Works with Every Shared `[style]` & `[highlight]` Option
 `=NAME2IMG` passes `[style]` and `[highlight]` into the exact same renderer as `=SMILES2IMG`:
-* Journal monochrome: `=NAME2IMG(A2, "theme=bw")`
-* Dark Mode white ink: `=NAME2IMG(A2, "theme=dark bg=#1E293B")`
+* ACS 1996 monochrome: `=NAME2IMG(A2, "preset=acs")`
+* Dark Slide pastel CPK: `=NAME2IMG(A2, "preset=dark bg=#1E293B")`
 * Highlighting carboxylic acids: `=NAME2IMG(A2, , "C(=O)[OH]")`
 
-See [**Styles & Highlights**](/excel/styles-reactions) for the complete 9-key table.
+See [**Styles & Highlights**](/excel/styles-reactions) for the complete 13-key table.
 :::
 
 ## 2. Pair `=NAME2IMG` with `=NAME2SMILES` & Stoichiometry Columns

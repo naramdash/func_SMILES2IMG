@@ -51,7 +51,7 @@
 ## 4. 더블클릭 제자리 수정 & 다른 앱에서 가져오기
 
 * **크기·줄 배치 유지:** 인라인 그림이든 부동 그림이든 **더블클릭**하면 Ketcher 2D가 열리며, 수정 후 적용 시 기존 너비와 문단 배치를 유지한 채 교체됩니다.
-* **Excel ➔ Word 옮기기:** Excel 시트의 구조식 셀(`=SMILES2IMG(...)` 또는 `=INCHI2IMG(...)`)에서 **`[Copy SMILES]`** 또는 **`[Copy SVG ∨]` ➔ `[Copy KET]`** 를 누른 뒤, Word에서 **`[Paste Structure]`** 를 클릭하면 곧바로 동일한 구조식이 들어갑니다.
+* **Excel ➔ Word 옮기기:** Excel 시트의 구조식 셀(`=SMILES2IMG(...)`, `=SMILES2IMG(INCHI2SMILES(...))` 포함)에서 **`[Copy SMILES ∨]`** 또는 **`[Copy SVG ∨]` ➔ `[Copy KET]`** 를 누른 뒤, Word에서 **`[Paste Structure]`** 를 클릭하면 곧바로 동일한 구조식이 들어갑니다.
 * **ChemDraw ➔ Word 전환:** 기존 ChemDraw 파일의 구조나 반응식을 선택해 **CDXML** 또는 **SMILES**로 복사한 뒤 Word에서 **`[Paste Structure]`** 를 실행하면 2D 좌표를 보존한 더블클릭 편집 가능 개체로 전환됩니다.
 
 ## 관련 가이드

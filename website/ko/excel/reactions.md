@@ -15,7 +15,7 @@
 
 ## 1. Excel에서 반응식 SMILES 그리기 및 편집하기
 
-1. 대상 셀을 선택하고 상단 리본에서 **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`** 를 클릭합니다(또는 `A2` 셀에 `CC(=O)O.OCC>[H+]>CC(=O)OCC.O`를 적고 `B2`에 `=SMILES2IMG(A2)` 입력).
+1. 대상 셀을 선택하고 상단 리본에서 **`[SMILES]` ➔ `[Insert / Edit Structure]`** 를 클릭합니다(또는 `A2` 셀에 `CC(=O)O.OCC>[H+]>CC(=O)OCC.O`를 적고 `B2`에 `=SMILES2IMG(A2)` 입력).
 2. 오프라인 **Ketcher 2D 편집기**에서 반응물, `+`, 단일 반응 화살표(`➔`), 생성물을 그립니다.
 3. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 를 누르면 깔끔한 반응식 SMILES가 `=SMILES2IMG("...")` (Excel 2016~2021은 `=SMILES2IMG.FLOAT("...")`) 수식으로 삽입됩니다.
 4. 추후 해당 셀을 **더블클릭**하면 Ketcher 2D가 다시 열려 반응물·생성물을 바로 수정할 수 있습니다.
@@ -48,6 +48,6 @@ Excel 셀 수식은 **SMILES로 변환 가능한 구조**(단일 분자 및 단�
 
 ## 관련 가이드
 
-- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — 6개 이미지 함수 공용 9종 `[style]` 키 및 `[highlight]` 전체 정리
+- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — 4개 이미지 함수 공용 13종 `[style]` 키 및 `[highlight]` 전체 정리
 - [**SMILES · InChI**](/ko/excel/structures) — 대량 SMILES/InChI 구조식 표 및 엄격 표기법 분리 안내
 - [**Ketcher 2D 편집기 상세 매뉴얼**](/ko/editor/) — 반응 화살표, 원자 매핑, 입체 중심 그리기 단축키 안내

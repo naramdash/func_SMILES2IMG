@@ -4,15 +4,15 @@
 
 ## 1. 논문용 스타일 · 벡터(SVG)
 
-### Q. 논문 투고용 흑백(ACS 스타일), 다크 모드, 또는 원하는 선 색상으로 바꿀 수 있나요?
-* **문서 전체 일괄 변환:** Excel, Word, PowerPoint 상단 리본에서 **`[SMILES]` ➔ `[Batch Style]`** 메뉴를 클릭하면 선택한 영역이나 문서 전체의 구조식을 **논문용 흑백**(`Publication B&W`), **다크 모드**(`Dark Mode`), **표준 컬러**(`Standard Color`), **흰색 배경**(`White Background`)으로 통일합니다.
+### Q. 논문 투고용 흑백(ACS 스타일), 특허 흑백, 다크 모드, 또는 원하는 선 색상으로 바꿀 수 있나요?
+* **라이브 Style Editor & 6종 퀵 프리셋:** Excel, Word, PowerPoint 상단 리본에서 **`[SMILES]` ➔ `[Style Presets]`** (또는 우클릭 ➔ **`Edit Style...`**)를 클릭하면 13종 키와 SMARTS 하이라이트를 실시간 미리보기로 조정하는 **Style Editor**가 열립니다. 아래 **`∨`** 드롭다운에서 **Standard Color**, **ACS Journal (1996 B&W)**, **Patent (Bold B&W)**, **Presentation (Bold Color)**, **Dark Slide (Pure White)**, **Dark Slide (Pastel Color)** 6종 프리셋을 선택 영역이나 문서 전체에 즉시 적용할 수 있습니다.
 * **엑셀 수식에서 개별 지정 (커스텀 선 색상 포함):**
-  - 흑백 선화: `=SMILES2IMG(A2, "theme=bw")`
-  - 다크 모드 (투명 배경 + 흰색 선): `=SMILES2IMG(A2, "theme=dark")`
-  - 원하는 브랜드/테마 선 색상 지정: `=SMILES2IMG(A2, "ink=#1E40AF")`
+  - ACS 1996 흑백 / 특허 흑백: `=SMILES2IMG(A2, "preset=acs")` · `=SMILES2IMG(A2, "preset=patent")`
+  - 다크 슬라이드 (파스텔 CPK / 순백): `=SMILES2IMG(A2, "preset=dark")` · `=SMILES2IMG(A2, "preset=dark-mono")`
+  - 원하는 배경·선 색상 지정: `=SMILES2IMG(A2, "bg=white ink=#1E40AF")`
 
 ### Q. Adobe Illustrator/Inkscape용 벡터(`.svg`)나 ChemDraw용 CDXML로 복사할 수 있나요?
-네! 분자 셀이나 그림을 선택하고 상단 리본 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭하면 깨지지 않는 벡터 SVG로 복사되며, 아래 **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`** 도 선택할 수 있습니다(우클릭 ➔ **`Chemical Structure`** 메뉴에서도 동일 지원).
+네! 분자 셀이나 그림을 선택하고 상단 리본 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭하면 현재 스타일과 하이라이트가 그대로 반영된 **WYSIWYG 벡터 SVG**로 복사되며, 아래 **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`** 도 선택할 수 있습니다(우클릭 ➔ **`Chemical Structure`** 메뉴에서도 동일 지원).
 
 ## 2. 분자 물성 표 복사
 
@@ -47,4 +47,4 @@
 ## 관련 가이드
 
 - [**설치 가이드**](/ko/guide/install) — PowerShell 1줄 자동 설치, 오프라인 기업망 수동 설치 및 업데이트/제거 방법
-- [**33개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 전체 33종 함수 규격, 반환 데이터 형식 및 공용 스타일 키워드 사전
+- [**20개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 전체 20종 함수 규격, 반환 데이터 형식 및 공용 스타일 키워드 사전

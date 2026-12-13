@@ -22,7 +22,7 @@ Draw molecules and multi-step reaction schemes from scratch from the **`[SMILES]
 ## 1. Draw & Edit in 3 Steps
 
 ### Step 1. Open the Sketcher
-* **Draw a New Structure:** Click **`[SMILES]`** ➔ **`[Insert / Edit (SMILES)]`** in Excel (or **`[Insert / Edit Structure]`** in Word & PowerPoint) on the top ribbon.
+* **Draw a New Structure:** Click **`[SMILES]`** ➔ **`[Insert / Edit Structure]`** on the top ribbon across Excel, Word, and PowerPoint.
 * **Edit an Existing Structure:** Simply **double-click** any chemical cell in Excel or structure picture in Word / PowerPoint.
 
 ### Step 2. Sketch Molecules or Reaction Schemes
@@ -42,7 +42,7 @@ Ketcher adapts automatically to the Office host so spreadsheets stay lightweight
 
 | Feature | Single Molecule or Simple `>>` Reaction | Multi-Step / Annotated Reaction Canvas (Text · Shapes · Multi-Arrows) |
 | :--- | :--- | :--- |
-| **Excel (`Insert / Edit`)** | Writes `=SMILES2IMG("...")` (or `=INCHI2IMG("...")` for single molecules) | **Warns and blocks** while keeping Ketcher open so you never lose your drawing—use Word or PowerPoint for rich multi-step diagrams |
+| **Excel (`Insert / Edit Structure`)** | Writes `=SMILES2IMG("...")` | **Warns and blocks** while keeping Ketcher open so you never lose your drawing—use Word or PowerPoint for rich multi-step diagrams |
 | **Word / PowerPoint Picture** | High-DPI image + embedded SMILES/KET metadata | High-DPI image + lossless embedded KET JSON metadata (preserves every arrow angle, catalyst label, and coordinate) |
 | **Double-Click Re-Edit** | Restores the exact molecule or `>>` reaction | Restores every arrow angle, reagent label, and coordinate in Word & PowerPoint |
 

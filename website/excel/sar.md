@@ -1,13 +1,13 @@
 # Substructure Search (SAR & SMARTS)
 
-Output native Excel **`TRUE` / `FALSE` filter flags** across both SMILES and InChI notations (**`=SMILES.MATCH`**, **`=INCHI.MATCH`**), and visually highlight matching atoms and bonds inside rendered structures via the dedicated 3rd **`[highlight]`** argument.
+Output native Excel **`TRUE` / `FALSE` filter flags** on SMILES targets (**`=SMILES.MATCH`**), and visually highlight matching atoms and bonds inside rendered structures via the dedicated 3rd **`[highlight]`** argument.
 
 <FormulaTable
   title="SAR Substructure & Highlight Sheet"
   :columns='["Target", "Query", "Formula"]'
   :rows='[
     { cells: ["CC(=O)Oc1ccccc1C(=O)O", "c1ccccc1", "=SMILES.MATCH(A2, $B$2)"], desc: "Boolean SMARTS substructure match (benzene)", out: "TRUE" },
-    { cells: ["InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)", "", "=INCHI.MATCH(A3, $B$2)"], desc: "Direct InChI substructure match", out: "TRUE" },
+    { cells: ["InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)", "", "=SMILES.MATCH(INCHI2SMILES(A3), $B$2)"], desc: "Bridge IUPAC InChI via INCHI2SMILES before SMARTS screening", out: "TRUE" },
     { cells: ["CC(=O)Oc1ccccc1C(=O)O", "", "=SMILES2IMG(A4, , $B$2)"], desc: "Visually highlight matching substructure atoms (3rd arg)", out: "Highlighted 2D" }
   ]'
 />
@@ -21,7 +21,7 @@ Instead of hardcoding a SMARTS pattern in every row, place your query motif in a
 | Column Purpose | Formula Referencing `$B$3` | What Happens When You Edit `$B$3` |
 | :--- | :--- | :--- |
 | **SMILES Substructure Match (`TRUE`/`FALSE`)** | `=SMILES.MATCH(A6, $B$3)` | Flags every SMILES row containing the new query motif |
-| **InChI Parity Match (`TRUE`/`FALSE`)** | `=INCHI.MATCH(A6, $B$3)` | Screens strict IUPAC InChI columns directly |
+| **InChI Bridge Match (`TRUE`/`FALSE`)** | `=SMILES.MATCH(INCHI2SMILES(A6), $B$3)` | Converts an InChI column via `=INCHI2SMILES()` before SMARTS screening *(note: `InChI=1S` mobile-H may shift secondary amides to imidic acid tautomers)* |
 | **Highlighted Structure Image** | `=SMILES2IMG(A6, , $B$3)` | Colors the matching substructure atoms and bonds inside every cell image *(blank `$B$3` renders with no highlight)* |
 
 Combine `=SMILES.MATCH` with exact physicochemical thresholds to prioritize drug-like hits containing your required pharmacophore:
@@ -31,12 +31,12 @@ Combine `=SMILES.MATCH` with exact physicochemical thresholds to prioritize drug
 ```
 
 ::: info SMARTS Matching Convention (RDKit `2026.09.3`, Stereochemistry-Aware)
-`*.MATCH` evaluates standard Daylight/RDKit **SMARTS** (including recursive `$(...)` patterns, heteroatom neighbor primitives `Z`/`z`, tetrahedral *R/S* chirality, and alkene *E/Z* double-bond geometry with `useChirality=true`) across strict `SMILES` and `InChI` targets. Uppercase `C` / `N` match aliphatic atoms and lowercase `c` / `n` match aromatic atoms; use atomic numbers (`[#6]`, `[#7]`) when matching either. Target aromaticity is sanitized under RDKit's standard model so Kekule and lowercase aromatic SMILES match identically. *(Visual `[highlight]` rendering inside `...2IMG` runs via EPAM Indigo, supports space-separated multi-query unions, custom `hl-color=` in `[style]`, and returns `#VALUE!` on malformed SMARTS.)*
+`=SMILES.MATCH` evaluates standard Daylight/RDKit **SMARTS** (including recursive `$(...)` patterns, heteroatom neighbor primitives `Z`/`z`, tetrahedral *R/S* chirality, and alkene *E/Z* double-bond geometry with `useChirality=true`) on strict `SMILES` targets. Uppercase `C` / `N` match aliphatic atoms and lowercase `c` / `n` match aromatic atoms; use atomic numbers (`[#6]`, `[#7]`) when matching either. Target aromaticity is sanitized under RDKit's standard model so Kekule and lowercase aromatic SMILES match identically. *(Visual `[highlight]` rendering inside `...2IMG` runs via EPAM Indigo, supports space-separated multi-query unions, custom `hl-color=` in `[style]`, and returns `#VALUE!` on malformed SMARTS.)*
 :::
 
 ## 2. Copy-Ready Dictionary: 12 Common Functional Group SMARTS
 
-Use these standard SMILES/SMARTS patterns with `=SMILES.MATCH` (`=INCHI.MATCH`) or as the 3rd `[highlight]` argument across your spreadsheets:
+Use these standard SMILES/SMARTS patterns with `=SMILES.MATCH` or as the 3rd `[highlight]` argument across your spreadsheets:
 
 | Functional Group / Ring | SMARTS Pattern | Substructure Match (`TRUE` / `FALSE`) | Highlighted Structure Formula |
 | :--- | :--- | :--- | :--- |

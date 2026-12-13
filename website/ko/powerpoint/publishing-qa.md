@@ -28,7 +28,7 @@ PowerPoint 전체 화면 **슬라이드 쇼 진행 중에는 상단 리본과 �
 * **학회장 PC · macOS 호환:** 삽입된 2D PNG와 3D `.glb` 모델(모핑 포함)은 PowerPoint 표준 개체이므로 `func_SMILES2IMG`가 설치되지 않은 **발표장 Windows PC와 macOS**에서도 동일하게 재생됩니다.
 * **PDF 유인물 · 흑백 배포본 생성:**
   * `.pptx`를 PDF로 저장하면 3D `.glb` 모델은 현재 정지된 카메라 각도로 고정되므로, 저장 전 각 3D 슬라이드의 기본 각도가 잘 잡혀 있는지 확인하세요.
-  * 배포용 흑백 유인물이 필요할 때는 사본을 저장한 뒤 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** 로 일괄 변환해 PDF로 내보내세요.
+  * 배포용 흑백 유인물이 필요할 때는 사본을 저장한 뒤 **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** (또는 **`[Patent (Bold B&W)]`**)로 일괄 변환해 PDF로 내보내세요.
 
 ## 관련 가이드
 

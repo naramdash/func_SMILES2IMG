@@ -44,7 +44,7 @@ features:
       width: '28'
       height: '28'
     title: "Microsoft Excel"
-    details: "In-cell formulas, 33 chemical functions with strict SMILES/InChI isolation, double-click 2D editing, and Excel 2016–365 support."
+    details: "In-cell formulas, 20 strict SMILES, Name & InChI bridge functions, double-click 2D editing, and Excel 2016–365 support."
     link: /excel/
   - icon:
       src: /icons/word.svg
@@ -52,7 +52,7 @@ features:
       width: '28'
       height: '28'
     title: "Microsoft Word"
-    details: "Insert inline structures into prose and compound tables, apply ACS B&W batch styles, and copy lossless SVG, CDXML, and KET."
+    details: "Insert inline structures into prose and compound tables, apply ACS B&W style presets, and copy lossless SVG, CDXML, and KET."
     link: /word/
   - icon:
       src: /icons/powerpoint.svg

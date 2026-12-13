@@ -10,7 +10,7 @@ Word 기본 표 설정에서는 구조식을 넣을 때 열이 찌그러지거�
 
 1. **열 너비 고정:** **표 우클릭 ➔ 자동 맞춤 ➔ 열 너비 고정**을 설정합니다. 이후 구조식을 더블클릭해 작용기를 늘려도 옆의 물성·IC₅₀ 열 너비가 임의로 좁아지지 않습니다.
 2. **문단 줄 간격을 `배수` 또는 `1줄`로 유지 (그림 위쪽 잘림 방지!):** 표 셀의 줄 간격이 **`고정값`(예: *고정값 12 pt*)** 으로 되어 있으면 인라인 구조식 상단이 칼로 자른 듯 잘려 보입니다. 구조식이 들어갈 열을 선택하고 **홈 ➔ 줄 및 단락 간격 ➔ 줄 간격 옵션**에서 **`1줄`** 또는 **`배수`(예: `1.15`)** 로 변경하세요.
-3. **음영 셀 배경 맞춤:** 표 행에 회색이나 컬러 음영이 들어가 있다면 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Standard Color (Transparent)]`** 로 투명하게 녹이거나 **`[White Background (Color)]`** 로 흰 배경 프레임을 씌워 시인성을 높입니다.
+3. **음영 셀 배경 맞춤:** 표 행에 회색이나 컬러 음영이 들어가 있다면 **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[Standard Color]`** 로 투명하게 녹이거나, 상단 **`[Style Presets]`** (라이브 Style Editor)에서 **`Transparent`** 를 해제(`bg=white`)해 흰 배경 프레임을 씌워 시인성을 높입니다.
 
 ::: tip 꿀팁: SMILES/물질명이 적힌 표 열을 한 행씩 빠르게 구조식으로 바꾸기
 이미 Word 표에 `Aspirin`, `Caffeine`, `50-78-2` 또는 SMILES가 적힌 열이 있다면 텍스트를 드래그하고 **`[SMILES]` ➔ `[Paste Structure]`** (또는 우클릭 ➔ **`Chemical Structure` ➔ `Paste Structure`**)를 클릭해 비율 고정 구조식으로 치환할 수 있습니다.
@@ -44,4 +44,4 @@ Word의 구조식 그림을 선택하거나—**본문에 적힌 SMILES/화합�
 
 - [**스타일 & 출력 상세 매뉴얼**](/ko/editor/publishing) — `Molecule Info` 5가지 클립보드 복사 서식(Summary, TSV, Multi-Line, Markdown, JSON) 실제 출력 예시
 - [**4. 투고 마감 · 벡터 SVG · 공동저자 공유**](/ko/word/publishing) — 투고 전 표와 본문의 구조식을 ACS 흑백으로 일괄 통일하기
-- [**표 잘림 · 일괄 스타일 문제 해결**](/ko/word/troubleshooting/table-layout) — 표 셀 상단 그림 잘림, 줄 간격 `고정값` 해제, `Batch Style` 범위 문제 해결
+- [**표 잘림 · 스타일 프리셋 문제 해결**](/ko/word/troubleshooting/table-layout) — 표 셀 상단 그림 잘림, 줄 간격 `고정값` 해제, `Style Presets` 범위 문제 해결

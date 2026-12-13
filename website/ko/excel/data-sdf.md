@@ -17,15 +17,16 @@
 
 ## 1. 화학 표기법 상호 변환 함수 목록
 
-모든 변환 함수는 엑셀 텍스트(`String`)를 반환합니다(SMILES · InChI · InChIKey 구조 변환은 **100% 오프라인** 계산, `NAME2SMILES` · `*2NAME`은 내장 115종 사전 + 30일 로컬 캐시 오프라인 조회 후 **`[SMILES]` ➔ `[Online Lookup]`** `ON` 시 PubChem 조회):
+모든 변환 함수는 엑셀 텍스트(`String`)를 반환합니다(SMILES · InChI · InChIKey 구조 변환은 **100% 오프라인** 계산, `NAME2SMILES` · `SMILES2NAME`은 내장 115종 사전 + 30일 로컬 캐시 오프라인 조회 후 **`[SMILES]` ➔ `[Online Lookup]`** `ON` 시 PubChem 조회):
 
 | 변환 방향 | 엑셀 수식 | 결과 예시 (`Aspirin`) |
 | :--- | :--- | :--- |
 | **시약 이름 / CAS 번호 ➔ 표준 SMILES** | `=NAME2SMILES("50-78-2")` / `=NAME2SMILES("Aspirin")` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **SMILES / InChI ➔ 물질명** | `=SMILES2NAME(A2)` · `=INCHI2NAME(A2)` | `Aspirin` |
+| **SMILES ➔ 물질명** | `=SMILES2NAME(A2)` | `Aspirin` |
 | **SMILES ➔ IUPAC InChI** | `=SMILES2INCHI(A2)` | `InChI=1S/C9H8O4/c1-6(10)...` |
 | **InChI ➔ 표준 SMILES** | `=INCHI2SMILES(A2)` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **SMILES / InChI ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` · `=INCHI2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
+| **SMILES ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
+| **InChI ➔ InChIKey (직접)** | `=INCHI2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
 
 ## 2. `InChIKey` 로 서로 다른 DB 간 중복 화합물 정리하기
 
@@ -41,5 +42,5 @@
 
 ## 관련 가이드
 
-- [**부분구조 검색 (SAR)**](/ko/excel/sar) — `=SMILES.MATCH`, `=INCHI.MATCH` 골격 필터링
-- [**33개 함수 전체 개요**](/ko/excel/formulas) — 전체 33개 엑셀 수식 규격 및 반환 타입 한눈에 보기
+- [**부분구조 검색 (SAR)**](/ko/excel/sar) — `=SMILES.MATCH` 골격 필터링
+- [**20개 함수 전체 개요**](/ko/excel/formulas) — 전체 20개 엑셀 수식 규격 및 반환 타입 한눈에 보기

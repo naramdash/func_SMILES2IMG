@@ -25,7 +25,7 @@ Build synthetic schemes complete with reaction arrows (`➔`), `+` signs, cataly
 
 1. Click **`[SMILES]` ➔ `[Insert / Edit Structure]`** on the PowerPoint ribbon (see [Ketcher 2D Manual](/editor/) for drawing shortcuts).
 2. Draw reactants, reaction arrows (`➔`), `+` symbols, and text labels (`T` tool for conditions like `H₂SO₄, 55 °C, 92%`).
-3. If placing onto a dark or colored slide card, toggle Ketcher's top bar to **`[Background: Transparent]`** before pressing <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (**`Apply to Slide`**). *(Or convert all shapes later via `[Batch Style] ➔ [Dark Mode]`.)*
+3. If placing onto a dark or colored slide card, toggle Ketcher's top bar to **`[Background: Transparent]`** before pressing <kbd>Ctrl</kbd> + <kbd>Enter</kbd> (**`Apply to Slide`**). *(Or convert all shapes later via `[Style Presets] ➔ [Dark Mode]`.)*
 4. **Lossless `.pptx` Persistence:** Full KET JSON coordinates are written into `Shape.Tags["KET"]` and `AlternativeText`, while canonical SMILES goes into `Shape.Tags["SMILES"]` and `Title`. Arrows and labels survive every save, copy-paste across slides, and email share.
 
 ## 3. Double-Click In-Place Re-Editing & Cross-App Reuse
@@ -34,8 +34,8 @@ Build synthetic schemes complete with reaction arrows (`➔`), `+` signs, cataly
 * **Offline-by-Default Name/CAS Confirmation & 30-Day Cache:** SMILES, InChI, CDXML, KET, built-in 115 compounds, and locally cached entries convert offline; compound names or ambiguous short English words prompt briefly on **`[Paste Structure]`**. Because **`[Online Lookup]` defaults to `OFF`** per presentation, unlisted names offer a 1-click prompt to enable `Online Lookup` before querying PubChem (caching resolved names locally for **30 days** in `%LOCALAPPDATA%\Smiles2Img`), and malformed CAS check digits are rejected offline before lookup.
 * **Animation Tip:** Because updating a shape replaces the underlying picture object, add PowerPoint **Appear / Fade** animations **after** finalizing your chemical edits (or re-apply them afterward).
 * **From Excel or Word to PowerPoint:**
-  * **From Word manuscripts:** Select a reaction scheme in Word ➔ **`[Copy SVG ∨]` ➔ `[Copy KET]`** (or **`[Copy SMILES]`** for a single molecule) ➔ switch to PowerPoint ➔ **`[Paste Structure]`** ➔ **`[Batch Style]` ➔ `[Dark Mode]`**.
-  * **From Excel SAR sheets:** Select any `=SMILES2IMG(...)` or `=INCHI2IMG(...)` cell ➔ **`[Copy SMILES]`** or **`[Copy SVG ∨]` ➔ `[Copy KET]`** ➔ paste directly onto your slide with **`[Paste Structure]`**.
+  * **From Word manuscripts:** Select a reaction scheme in Word ➔ **`[Copy SVG ∨]` ➔ `[Copy KET]`** (or **`[Copy SMILES ∨]`** for a single molecule) ➔ switch to PowerPoint ➔ **`[Paste Structure]`** ➔ **`[Style Presets]` ➔ `[Dark Mode]`**.
+  * **From Excel SAR sheets:** Select any `=SMILES2IMG(...)` cell (including `=SMILES2IMG(INCHI2SMILES(...))`) ➔ **`[Copy SMILES ∨]`** or **`[Copy SVG ∨]` ➔ `[Copy KET]`** ➔ paste directly onto your slide with **`[Paste Structure]`**.
 
 ## Related Guides
 

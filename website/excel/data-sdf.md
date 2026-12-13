@@ -17,15 +17,16 @@ Standardize and deduplicate chemical identifiers across **Name**, **CAS Registry
 
 ## 1. Cross-Notation Conversion Functions
 
-Every identifier conversion returns a native Excel text `String` (structural conversions between SMILES, InChI, and InChIKey run **100% offline**; `NAME2SMILES` and `*2NAME` resolve the built-in 115-compound catalog + 30-day local cache offline, and query PubChem when **`[SMILES]` ➔ `[Online Lookup]`** is `ON`):
+Every identifier conversion returns a native Excel text `String` (structural conversions between SMILES, InChI, and InChIKey run **100% offline**; `NAME2SMILES` and `SMILES2NAME` resolve the built-in 115-compound catalog + 30-day local cache offline, and query PubChem when **`[SMILES]` ➔ `[Online Lookup]`** is `ON`):
 
 | Conversion Direction | Excel Formula | Example Output (`Aspirin`) |
 | :--- | :--- | :--- |
 | **Name or CAS # ➔ Canonical SMILES** | `=NAME2SMILES("50-78-2")` / `=NAME2SMILES("Aspirin")` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **SMILES / InChI ➔ Name** | `=SMILES2NAME(A2)` · `=INCHI2NAME(A2)` | `Aspirin` |
+| **SMILES ➔ Name** | `=SMILES2NAME(A2)` | `Aspirin` |
 | **SMILES ➔ IUPAC InChI** | `=SMILES2INCHI(A2)` | `InChI=1S/C9H8O4/c1-6(10)...` |
 | **InChI ➔ Canonical SMILES** | `=INCHI2SMILES(A2)` | `CC(=O)Oc1ccccc1C(=O)O` |
-| **SMILES / InChI ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` · `=INCHI2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
+| **SMILES ➔ InChIKey** | `=SMILES2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
+| **InChI ➔ InChIKey (Direct)** | `=INCHI2INCHIKEY(A2)` | `BSYNRYMUTXBXSQ-UHFFFAOYSA-N` |
 
 ## 2. Deduplicating Multi-Vendor Tables with `InChIKey`
 
@@ -41,5 +42,5 @@ Add a canonical helper column using `=SMILES2INCHIKEY(B2)`—because the 27-char
 
 ## Related Guides
 
-- [**Substructure Search**](/excel/sar) — Screen scaffolds with `=SMILES.MATCH` and `=INCHI.MATCH` (`TRUE`/`FALSE`)
-- [**All 33 Functions**](/excel/formulas) — Full parameter catalog across all 33 Excel functions
+- [**Substructure Search**](/excel/sar) — Screen scaffolds with `=SMILES.MATCH` (`TRUE`/`FALSE`)
+- [**All 20 Functions**](/excel/formulas) — Full parameter catalog across all 20 Excel functions

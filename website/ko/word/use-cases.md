@@ -4,11 +4,11 @@
 
 | 시나리오 | 해결하는 작업 | 핵심 기능 |
 | :--- | :--- | :--- |
-| [**1. 학술지 투고 · 흑백 통일**](#journal-manuscript) | 컬러 초안 전체를 순수 흑백 선화로 일괄 변환하고 TOC 벡터 SVG 추출 | `[Batch Style]`, `[Copy SVG ∨]` |
+| [**1. 학술지 투고 · 흑백 통일**](#journal-manuscript) | 컬러 초안 전체를 순수 흑백 선화로 일괄 변환하고 TOC 벡터 SVG 추출 | `[Style Presets]`, `[Copy SVG ∨]` |
 | [**2. 특허 명세서 · SAR 화합물 표**](#patent-sar) | 열 너비 고정 상태에서 구조식 변환 및 계산된 물성 표 채움 | `[Paste Structure]`, `[Molecule Info]` |
 | [**3. 합성 실험 보고서 · SI 작성**](#lab-report-si) | 무손실 편집 가능한 `KET` 반응식 저장 및 SI 특성 요약 목록 복사 | `[Insert / Edit Structure]`, `Multi-Line List` |
 | [**4. 3D 단백질 · 결합 포켓 보고서**](#structural-reports) | PDB·로컬 `.pdb` 결합 포켓(`PNG` / 3D `.glb`) 삽입 및 카메라 각도 재편집 | `[3D Structure (Mol*)]` |
-| [**5. 장문 학위논문 · 인쇄본 분기**](#thesis-dissertation) | Word 캡션·상호 참조를 유지한 채 심사본(컬러)과 제본본(흑백) 생성 | 더블클릭 편집 + `[Batch Style]` |
+| [**5. 장문 학위논문 · 인쇄본 분기**](#thesis-dissertation) | Word 캡션·상호 참조를 유지한 채 심사본(컬러)과 제본본(흑백) 생성 | 더블클릭 편집 + `[Style Presets]` |
 
 ---
 
@@ -19,7 +19,7 @@
 <FeatureMedia id="word-ch6-publication-finish" />
 
 1. **초안은 컬러로 작성:** 본문과 표에 기본 IUPAC 컬러로 인라인 구조식과 `KET` 반응식을 넣습니다.
-2. **투고 전 흑백 일괄 통일:** 그림 선택 없이 본문에 커서를 둔 채 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W (ACS Monochrome)]`** 를 클릭하면 모든 2D 구조식·반응식이 열 너비 변경 없이 순수 흑백으로 바뀝니다(`Mol*` 3D 그림은 컬러 유지).
+2. **투고 전 흑백 일괄 통일:** 그림 선택 없이 본문에 커서를 둔 채 **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** (또는 **`Patent (Bold B&W)`**)를 클릭하면 모든 2D 구조식·반응식이 열 너비 변경 없이 순수 흑백으로 바뀝니다(`Mol*` 3D 그림은 컬러 유지).
 3. **Illustrator용 TOC 벡터 추출:** 대표 반응식을 선택하고 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단 클릭(ChemDraw 전달 시 **`∨`** 드롭다운에서 **`Copy CDXML`**) ➔ Illustrator/Inkscape에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣어 선 굵기까지 자유롭게 편집합니다.
 4. **Mac 공동저자 · 심사 포털 공유:** 표준 고해상도 PNG로 저장되므로 애드인 없는 Mac·웹 Word에서도 그대로 보이며, 대체 텍스트(Alt Text) 태그 덕분에 다음 교정 시 Windows에서 다시 더블클릭 편집이 가능합니다.
 
@@ -50,7 +50,7 @@
 
 1. **무손실 `KET` 반응식 삽입:** **`[SMILES]` ➔ `[Insert / Edit Structure]`** 에서 반응물, 화살표(`➔`), `+`, 조건 텍스트(`T` 도구: `H₂SO₄, 85 °C, 92%`)를 그려 넣습니다. 대체 텍스트(`KET:...`)에 전체 좌표가 보존되어 수주 뒤 수율 수정 시에도 더블클릭으로 원래 배치가 복원됩니다.
 2. **SI 특성 블록 생성:** 화합물 그림이나 본문의 SMILES 텍스트를 선택하고 **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** 를 눌러 화학식, MW, 정밀질량(`Da`), LogP, TPSA, SMILES, InChI, InChIKey를 붙여넣습니다.
-3. **투고 시스템 식별자 추출:** 학술지 포털 제출용 문자열은 **`[Copy SMILES]`** · **`[Copy InChI]`** 로 즉시 복사합니다.
+3. **투고 시스템 식별자 추출:** 학술지 포털 제출용 문자열은 **`[Copy SMILES ∨]`** (`Copy SMILES` · `Copy InChI` · `Copy InChIKey`)로 즉시 복사합니다.
 
 * **관련 가이드:** [**1. 2D 구조식 · 반응식 작성**](/ko/word/structures) · Playbook **2쪽 & 4쪽**
 
@@ -67,7 +67,7 @@
 3. **카메라 각도 유지 재편집:** 삽입된 그림을 **더블클릭**하면 `CustomXMLParts`에 저장된 카메라 각도와 배색 그대로 Mol\*이 다시 열립니다.
 
 ::: tip 3종 앱 연계 워크플로우
-[**Excel 활용 사례**](/ko/excel/use-cases)에서 후보를 선별하고 ➔ Word 논문 표·반응식을 작성한 뒤 ➔ **`[Copy SVG ∨]` ➔ `[Copy KET]`** 또는 **`[Copy SMILES]`** 로 [**PowerPoint 활용 사례**](/ko/powerpoint/use-cases)의 다크모드 슬라이드로 바로 옮길 수 있습니다.
+[**Excel 활용 사례**](/ko/excel/use-cases)에서 후보를 선별하고 ➔ Word 논문 표·반응식을 작성한 뒤 ➔ **`[Copy SVG ∨]` ➔ `[Copy KET]`** 또는 **`[Copy SMILES ∨]`** 로 [**PowerPoint 활용 사례**](/ko/powerpoint/use-cases)의 다크모드 슬라이드로 바로 옮길 수 있습니다.
 :::
 
 * **관련 가이드:** [**3. 3D 단백질 Figure (`Mol*`)**](/ko/word/3d-figures) · Playbook **5쪽**
@@ -80,8 +80,8 @@
 
 <FeatureMedia id="word-usecase-thesis-captions" />
 
-1. **캡션 · 상호 참조 무결성 유지:** 인라인 구조식 아래 Word 기본 **캡션 삽입**을 붙여 두세요. **더블클릭** 재편집이나 **`[Batch Style]`** 은 문단 내 그림 위치만 제자리 교체하므로 자동 번호와 목차가 유지됩니다.
-2. **컬러 심사본 ↔ 흑백 제본본 일괄 전환:** 컬러 마스터 `.docx`로 심사본 PDF를 출력하고, 제본용 사본에서 **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W (ACS Monochrome)]`** 를 실행해 전체 흑백본을 만듭니다.
+1. **캡션 · 상호 참조 무결성 유지:** 인라인 구조식 아래 Word 기본 **캡션 삽입**을 붙여 두세요. **더블클릭** 재편집이나 **`[Style Presets]`** 는 문단 내 그림 위치만 제자리 교체하므로 자동 번호와 목차가 유지됩니다.
+2. **컬러 심사본 ↔ 흑백 제본본 일괄 전환:** 컬러 마스터 `.docx`로 심사본 PDF를 출력하고, 제본용 사본에서 **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** 를 실행해 전체 흑백본을 만듭니다.
 3. **수개월 뒤에도 원본 파일 찾기 불필요:** `SMILES` · `KET` 원본 좌표가 `.docx` 내부에 저장되어 있어 예전 PC의 `.cdx` 파일 없이도 더블클릭만으로 바로 수정합니다.
 
 * **관련 가이드:** [**1. 2D 구조식 · 반응식 작성**](/ko/word/structures) · [**4. 투고 마감 · 벡터 SVG · 공동저자 공유**](/ko/word/publishing)

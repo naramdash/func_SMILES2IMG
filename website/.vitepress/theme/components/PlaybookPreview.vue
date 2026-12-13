@@ -57,8 +57,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/excel-04.webp',
-        captionEn: 'Tab 3 · SAR & SMARTS — SMARTS alerts, [highlight] arg & InChI parity',
-        captionKo: '탭 3 · SAR & SMARTS — 부분구조 하이라이트([highlight]) 및 InChI 동등 검색'
+        captionEn: 'Tab 3 · SAR & SMARTS — SMARTS alerts, [highlight] arg & LogP/TPSA triage',
+        captionKo: '탭 3 · SAR & SMARTS — 부분구조 하이라이트([highlight]) 및 LogP·TPSA 선별'
       },
       {
         img: '/examples/previews/excel-05.webp',
@@ -72,8 +72,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/excel-07.webp',
-        captionEn: 'Tab 6 · Reaction SMILES — >> / >reagent> schemes & strict InChI parity',
-        captionKo: '탭 6 · 반응식 (Reaction SMILES) — >> / >촉매> 반응식 및 엄격 InChI 비교'
+        captionEn: 'Tab 6 · Reaction SMILES — >> / >reagent> schemes & InChI bridge',
+        captionKo: '탭 6 · 반응식 (Reaction SMILES) — >> / >촉매> 반응식 및 InChI 브리지'
       },
       {
         img: '/examples/previews/excel-08.webp',
@@ -87,8 +87,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/excel-10.webp',
-        captionEn: 'Tab 9 · Ribbon & Reference — Complete 33-function offline reference',
-        captionKo: '탭 9 · 리본 · 레퍼런스 — 33종 전체 함수 및 오프라인 해결 가이드'
+        captionEn: 'Tab 9 · Ribbon & Reference — Complete 20-function offline reference',
+        captionKo: '탭 9 · 리본 · 레퍼런스 — 20종 전체 함수 및 오프라인 해결 가이드'
       }
     ]
   },
@@ -130,8 +130,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/word-06.webp',
-        captionEn: 'Page 6 of 6 · Ch. 5 ACS B&W Batch Style, Vector SVG / CDXML & Troubleshooting',
-        captionKo: '6 / 6쪽 · 5장 학술지 흑백 일괄 변환(Batch Style), 벡터 SVG·CDXML 및 문제 해결'
+        captionEn: 'Page 6 of 6 · Ch. 5 ACS B&W Style Presets, Vector SVG / CDXML & Troubleshooting',
+        captionKo: '6 / 6쪽 · 5장 학술지 흑백 스타일 프리셋(Style Presets), 벡터 SVG·CDXML 및 문제 해결'
       }
     ]
   },
@@ -178,7 +178,7 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/ppt-07.webp',
-        captionEn: 'Slide 7 · Q&A Molecule Info & Batch Style Switching',
+        captionEn: 'Slide 7 · Q&A Molecule Info & Style Presets Switching',
         captionKo: '슬라이드 7 · 발표 Q&A용 분자 물성 조회 및 스타일 일괄 변환 실습'
       },
       {

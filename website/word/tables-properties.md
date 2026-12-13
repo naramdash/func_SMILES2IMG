@@ -10,7 +10,7 @@ Word automatically resizes columns and clips tall inline graphics unless you con
 
 1. **Lock Column Widths:** Right-click the table ➔ **AutoFit** ➔ **Fixed Column Width**. Even when you double-click a cell structure and add bulky substituents, Word keeps adjacent data columns aligned.
 2. **Keep Paragraph Line Spacing on `Multiple` or `Single` (Prevent Top Clipping!):** If your table or body style uses `Exactly` (e.g., *Exactly 12 pt*) line spacing, Word slices off the top half of tall inline structures. Highlight the structure cells ➔ **Home ➔ Line and Paragraph Spacing ➔ Line Spacing Options** ➔ choose **Single** or **Multiple** (e.g., `1.15`), and click OK.
-3. **Match Shaded Row Backgrounds:** If your SAR table has gray headers or alternating row shading, click **`[SMILES]` ➔ `[Batch Style]` ➔ `[Standard Color (Transparent)]`** so structures sit cleanly over the cell fill, or choose **`[White Background (Color)]`** for crisp white framing.
+3. **Match Shaded Row Backgrounds:** If your SAR table has gray headers or alternating row shading, click **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[Standard Color]`** so structures sit cleanly over the cell fill, or open **`[Style Presets]`** (live Style Editor) and uncheck **`Transparent`** (`bg=white`) for crisp white framing.
 
 ::: tip Power Tip: Convert Pre-Typed Name or SMILES Columns Row by Row
 If you already drafted a Word table with a `SMILES` or `Compound` column (`Aspirin`, `Caffeine`, `50-78-2`), highlight the text in a cell and click **`[SMILES]` ➔ `[Paste Structure]`** (or right-click ➔ **`Chemical Structure` ➔ `Paste Structure`**) to swap each cell into an aspect-ratio-locked structure.
@@ -44,4 +44,4 @@ Already calculated your library's MW, LogP, TPSA, `Fsp3`, and substructure match
 
 - [**Style & Export Reference**](/editor/publishing) — Exact clipboard output samples for all 5 `Molecule Info` formats (Summary, TSV, Multi-Line, Markdown, JSON)
 - [**4. Journal Finish, SVG, Sharing**](/word/publishing) — Restyle table and prose structures to ACS monochrome B&W before submission
-- [**Table Clipping & Batch Style Troubleshooting**](/word/troubleshooting/table-layout) — Fixes for clipped table images, shading contrast, and `Batch Style` selection scope
+- [**Table Clipping & Style Presets Troubleshooting**](/word/troubleshooting/table-layout) — Fixes for clipped table images, shading contrast, and `Style Presets` selection scope

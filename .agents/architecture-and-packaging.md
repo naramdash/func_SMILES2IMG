@@ -7,8 +7,34 @@
 ## 1. 아키텍처 공통화 원칙
 
 - **WebView2 폼**: `KetcherForm`과 `MolstarForm`의 DPI 창 크기 조정, WebView2 초기화/락 폴백, 뷰포트 PNG 캡처, JS 이스케이프는 [EmbeddedAssetExtractor.cs](../office-addin/Smiles2Img.Core/Editors/EmbeddedAssetExtractor.cs)의 `WebView2HostHelper`를 사용합니다.
-- **크로스 호스트 액션 / 세션**: Excel, Word, PowerPoint의 클립보드·SVG·CDXML·물성 복사·Mol\* 메타데이터 영속화는 `MoleculeActionHelper` 및 `MolstarSessionManager.BuildAndPersistMetadata`를 공통 호출합니다.
-- **Word / PowerPoint 구조 관리자**: 2D 로직(`.cs`)과 3D Mol\* 로직(`.Molstar.cs`)을 `partial class`로 분리해 유지합니다.
+- **크로스 호스트 액션 / 정책 동기화 / 종료**: Excel, Word, PowerPoint의 클립보드·SVG·CDXML·물성 복사·Mol\* 메타데이터 영속화는 `MoleculeActionHelper` 및 `MolstarSessionManager.BuildAndPersistMetadata`를, 문서별 정책 동기화와 공통 종료 정리는 [HostRuntimeHelpers.cs](../office-addin/Smiles2Img.Core/Office/HostRuntimeHelpers.cs)의 `DocumentPolicySyncHelper` 및 `OfficeRuntimeShutdown.CleanupCommon()`을 공통 호출합니다.
+- **호스트 구조 관리자 & UI 모듈 분리**:
+  - Word / PowerPoint: 2D 로직(`.cs`)과 3D Mol\* 로직(`.Molstar.cs`)을 `partial class`로 분리 유지합니다.
+  - Excel: `ExcelStructureManager`는 책임별 `partial` 파일(`.cs`, `.CopyAndInfo.cs`, `.Paste.cs`, `.StylePresets.cs`, `.ShapesAndCells.cs`)로, 비동기 이미지 갱신은 `ExcelCallerResolver` + 셀 단위 coalescing(`CellImageUpdates`, `FloatingPictureUpdates`)으로 유지합니다.
+  - `StyleEditorDialog`: `Smiles2Img.Core/UI/StyleEditor/` 하위 4개 파일(`StyleEditorModels.cs`, `StyleEditorControls.cs`, `StyleEditorDialog.Layout.cs`, `StyleEditorDialog.Interaction.cs`)로 분리 유지합니다.
+
+### 1.1 Excel UDF 1함수-1파일 구조 유지 규칙 (Mandatory)
+
+사람과 에이전트가 파일 트리만 보고 등록된 전체 Excel 수식 목록을 즉시 파악하고 함수 단위로 독립 유지보수할 수 있도록, **`office-addin/Smiles2Img.Excel/Formulas/Functions/` 아래 4개 목적 폴더 + 1함수 1파일 구조**를 영구 유지합니다:
+
+```text
+office-addin/Smiles2Img.Excel/Formulas/
+├── ExcelFormulaRewriter.cs
+└── Functions/
+    ├── _Common/
+    │   ├── UdfDescriptions.cs     # Arg*Desc 상수, ShowDiagnostics, RefitFloatingImages
+    │   ├── UdfOptionParser.cs     # TryParseOptions, ParseOptions, TryParseIncludeSp
+    │   └── UdfRuntime.cs          # IsWizard, 워크북 키, Evaluate* 코어, TryResolveNameToSmilesAsyncAware
+    ├── Rendering/                 # 2D 구조식 렌더링 (SMILES2IMG, SMILES2IMG.FLOAT, NAME2IMG, NAME2IMG.FLOAT)
+    ├── Properties/                # RDKit 스칼라 물성 (SMILES2FORMULA, MW, EXACTMASS, LOGP, TPSA, HEAVY, RINGS, AROMATIC, FSP3)
+    ├── Conversions/               # 식별자·이름 변환 & 브리지 (NAME2SMILES, SMILES2NAME, SMILES2INCHI, SMILES2INCHIKEY, INCHI2SMILES, INCHI2INCHIKEY)
+    └── Search/                    # 부분구조 검색 (SMILES.MATCH)
+```
+
+- **파일명 규약**: 파일명은 Excel에 노출되는 `[ExcelFunction(Name = "...")]` 이름과 **1:1 동일**하게 대문자로 작성합니다(예: `SMILES2IMG.cs`, `SMILES2IMG.FLOAT.cs`, `SMILES.MATCH.cs`).
+- **클래스 규약**: 기존 호출부·테스트 호환을 위해 `namespace Smiles2Img.Excel.Formulas` 아래 `public static partial class Functions`(일반/인셀/스칼라 UDF) 또는 `public static partial class FloatFunctions`(`.FLOAT` UDF)를 사용합니다.
+- **재병합 금지**: 여러 Excel UDF를 다시 하나의 거대 `Functions.cs` / `FloatFunctions.cs`로 합치지 마십시오. 공통 실행·파싱·비동기 조회 헬퍼만 `_Common/`에 두고, 각 함수 파일은 `[ExcelFunction]` 선언과 해당 함수 고유 검증만 간결하게 유지합니다.
+- **신규 수식 추가 시**: 위 4개 목적 폴더 중 해당하는 폴더(또는 새 도메인 폴더)에 `{UDF이름}.cs` 파일을 새로 추가하고, `AGENTS.md` 규칙 3에 따라 `website/`(EN/KO)와 Excel Playbook을 함께 갱신합니다.
 
 ---
 
@@ -23,7 +49,7 @@
 
 ## 3. 기능 추가·변경 시 문서 및 Office 예제 파일(Playbook) 필수 동기화 규칙
 
-기능(Excel 수식, 리본/우클릭 메뉴, Ketcher 2D / Mol\* 3D 옵션, Batch Style 프리셋, Molecule Info 복사 서식 등)을 추가하거나 변경할 때는 **코드만 수정하고 끝내지 말고, 웹 문서와 3종 공식 오피스 예제 파일(Playbook)을 반드시 함께 동기화**하십시오.
+기능(Excel 수식, 리본/우클릭 메뉴, Ketcher 2D / Mol\* 3D 옵션, Style Presets, Molecule Info 복사 서식 등)을 추가하거나 변경할 때는 **코드만 수정하고 끝내지 말고, 웹 문서와 3종 공식 오피스 예제 파일(Playbook)을 반드시 함께 동기화**하십시오.
 
 ### 필수 동기화 대상
 1. **웹 문서 (영문·한국어 쌍)**: `website/` 및 `website/ko/` 하위 해당 가이드 페이지, `README.md`
@@ -41,4 +67,4 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/playbooks/Generate-A
 
 ### 검증 기준
 - **Excel Playbook**: 전체 10개 시트 셀 전수 검사 기준 수식 오류(`#REF!`, `#NAME?`, `#VALUE!`, `#N/A`, `#DIV/0!`) **0건**, `.FLOAT` 도형 및 임베드 PNG 포함.
-- **Word / PowerPoint Playbook**: 실제 COM 애드인으로 삽입된 `SMILES:` / `KET:` / `MOLSTAR:` 메타데이터(`AlternativeText`, `Shape.Tags`, `CustomXMLParts`)가 포함되어 더블클릭 편집과 `Batch Style`이 즉시 동작해야 함.
+- **Word / PowerPoint Playbook**: 실제 COM 애드인으로 삽입된 `SMILES:` / `KET:` / `MOLSTAR:` 메타데이터(`AlternativeText`, `Shape.Tags`, `CustomXMLParts`)가 포함되어 더블클릭 편집과 `Style Presets`가 즉시 동작해야 함.

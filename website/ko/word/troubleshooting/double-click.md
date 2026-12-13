@@ -28,6 +28,6 @@ Microsoft Word에서 구조식을 더블클릭했을 때 **Ketcher 2D**나 **Mol
 
 ## 관련 가이드
 
-- [**표 잘림 · 일괄 스타일**](/ko/word/troubleshooting/table-layout) — 표 셀 상단 그림 잘림, 열 너비 밀림, `Batch Style` 적용 범위 해결
+- [**표 잘림 · 스타일 프리셋**](/ko/word/troubleshooting/table-layout) — 표 셀 상단 그림 잘림, 열 너비 밀림, `Style Presets` 적용 범위 해결
 - [**리본 · 우클릭 메뉴**](/ko/word/reference) — Word `[SMILES]` 리본 전체 명령표 및 5종 우클릭 메뉴 지도
 - [**리본 탭 미표시**](/ko/guide/troubleshooting/ribbon-tab) · [**문서 공유**](/ko/guide/troubleshooting/document-sharing) — 비활성화된 Word 추가 기능 복구 및 공동저자 호환성 안내

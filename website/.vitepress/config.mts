@@ -147,7 +147,7 @@ export default defineConfig({
                 { text: 'Overview', link: '/excel/' },
                 { text: 'Playbook (.xlsx)', link: '/excel/playbook' },
                 { text: 'Use Cases', link: '/excel/use-cases' },
-                { text: 'All 33 Functions', link: '/excel/formulas' }
+                { text: 'All 20 Functions', link: '/excel/formulas' }
               ]
             },
             {
@@ -181,7 +181,7 @@ export default defineConfig({
               text: 'Sheet Tools & 3D',
               collapsed: false,
               items: [
-                { text: 'Batch Style, TSV, 3D', link: '/excel/tools-export' },
+                { text: 'Style Presets, TSV, 3D', link: '/excel/tools-export' },
                 { text: 'Ribbon & Context Menus', link: '/excel/ribbon' }
               ]
             },
@@ -227,7 +227,7 @@ export default defineConfig({
               collapsed: true,
               items: [
                 { text: 'Double-Click & Editing', link: '/word/troubleshooting/double-click' },
-                { text: 'Table Clipping & Batch Style', link: '/word/troubleshooting/table-layout' }
+                { text: 'Table Clipping & Style Presets', link: '/word/troubleshooting/table-layout' }
               ]
             }
           ],
@@ -294,7 +294,7 @@ export default defineConfig({
               text: 'Style & Export',
               collapsed: false,
               items: [
-                { text: 'ACS B&W Batch Style, SVG, Property Tables', link: '/editor/publishing' }
+                { text: 'ACS B&W Style Presets, SVG, Property Tables', link: '/editor/publishing' }
               ]
             },
             {
@@ -401,7 +401,7 @@ export default defineConfig({
                 { text: '개요', link: '/ko/excel/' },
                 { text: '예제 파일 (.xlsx)', link: '/ko/excel/playbook' },
                 { text: '활용 사례', link: '/ko/excel/use-cases' },
-                { text: '33개 함수 전체 개요', link: '/ko/excel/formulas' }
+                { text: '20개 함수 전체 개요', link: '/ko/excel/formulas' }
               ]
             },
             {
@@ -435,7 +435,7 @@ export default defineConfig({
               text: '시트 도구 · 3D',
               collapsed: false,
               items: [
-                { text: '일괄 스타일 · TSV · 3D', link: '/ko/excel/tools-export' },
+                { text: '스타일 프리셋 · TSV · 3D', link: '/ko/excel/tools-export' },
                 { text: '리본 · 우클릭 메뉴', link: '/ko/excel/ribbon' }
               ]
             },
@@ -481,7 +481,7 @@ export default defineConfig({
               collapsed: true,
               items: [
                 { text: '더블클릭 · 재편집', link: '/ko/word/troubleshooting/double-click' },
-                { text: '표 잘림 · 일괄 스타일', link: '/ko/word/troubleshooting/table-layout' }
+                { text: '표 잘림 · 스타일 프리셋', link: '/ko/word/troubleshooting/table-layout' }
               ]
             }
           ],

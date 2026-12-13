@@ -21,7 +21,7 @@ SMILES 문자열을 따로 찾지 않아도 **영문 화합물 이름**, **실�
 ::: info 기본 오프라인(`Online Lookup: OFF`), 파일 단위 저장 및 `#N/A` 자동 재계산
 기밀 연구 보호를 위해 모든 새 파일·미설정 파일의 **`[SMILES]` ➔ `[Online Lookup]`은 기본 `OFF`** 상태입니다:
 * 내장 사전·로컬 캐시에 없는 화합물을 입력하면 외부 요청 없이 **`#N/A`**를 반환하고(비침해 `func_SMILES2IMG` 토스트 1회 + `Diagnostics Log` 기록), 네거티브 캐시를 오염시키지 않습니다.
-* 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 클릭해 현재 통합 문서를 **`ON`**으로 켜면(`Workbook.CustomXMLParts`에 저장), 해당 통합 문서의 `#N/A` 이름 조회 수식(`=NAME2IMG`, `=NAME2SMILES`, `*2NAME`)이 **자동으로 재계산**되며(동시에 열린 다른 `OFF` 통합 문서는 엄격히 격리), 내장 **초당 4회 스로틀링**과 **`503`/`429` 재시도 백오프**로 대량 행을 안정적으로 조회한 뒤 **30일간 로컬 캐시**합니다. `ON`이 저장된 파일을 다시 열 때는 `func_SMILES2IMG` 플로팅 토스트로 즉시 안내합니다.
+* 리본 **`[SMILES]` ➔ `[Online Lookup]`**을 클릭해 현재 통합 문서를 **`ON`**으로 켜면(`Workbook.CustomXMLParts`에 저장), 해당 통합 문서의 `#N/A` 이름 조회 수식(`=NAME2IMG`, `=NAME2SMILES`, `=SMILES2NAME`)이 **자동으로 재계산**되며(동시에 열린 다른 `OFF` 통합 문서는 엄격히 격리), 내장 **초당 4회 스로틀링**과 **`503`/`429` 재시도 백오프**로 대량 행을 안정적으로 조회한 뒤 **30일간 로컬 캐시**합니다. `ON`이 저장된 파일을 다시 열 때는 `func_SMILES2IMG` 플로팅 토스트로 즉시 안내합니다.
 * CAS 번호는 로컬에서 체크 디지트를 먼저 검증해 잘못된 번호(`"50-78-3"` 등)는 네트워크 요청 없이 `#N/A`를 반환합니다.
 :::
 
@@ -34,11 +34,11 @@ SMILES 문자열을 따로 찾지 않아도 **영문 화합물 이름**, **실�
 
 ::: tip 공용 `[style]` · `[highlight]` 옵션을 그대로 지원합니다
 `=NAME2IMG` 역시 `=SMILES2IMG`와 동일한 `key=value` 스타일 파서 및 3번째 `[highlight]` 인수를 사용합니다:
-* 논문 투고용 ACS 흑백: `=NAME2IMG(A2, "theme=bw")`
-* 다크 모드 흰색 선화: `=NAME2IMG(A2, "theme=dark bg=#1E293B")`
+* ACS 1996 흑백 선화: `=NAME2IMG(A2, "preset=acs")`
+* 다크 슬라이드 파스텔 CPK: `=NAME2IMG(A2, "preset=dark bg=#1E293B")`
 * 카복실산 작용기 강조: `=NAME2IMG(A2, , "C(=O)[OH]")`
 
-표준 9종 키 전체 규격은 [**스타일 · 하이라이트**](/ko/excel/styles-reactions) 페이지에서 확인하세요.
+표준 13종 키 전체 규격은 [**스타일 · 하이라이트**](/ko/excel/styles-reactions) 페이지에서 확인하세요.
 :::
 
 ## 2. `=NAME2SMILES` 및 분자량(`MW`) 열과 함께 쓰기

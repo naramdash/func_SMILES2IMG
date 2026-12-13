@@ -1,33 +1,37 @@
-# 일괄 스타일 · 12열 TSV · 3D (`Mol*`)
+# 스타일 프리셋 · 12열 TSV · 3D (`Mol*`)
 
 선택 범위 또는 활성 엑셀 시트 전체의 구조식 수식을 무손실로 일괄 재작성하고, 분자 1개를 인접 12개 열의 물성 데이터(TSV)로 펼치며, 셀에 적힌 4자리 PDB 코드를 인식해 360° 회전 3D 단백질(`Mol*`)을 시트 위에 배치합니다.
 
-## 1. 무손실 수식 일괄 스타일 변환 (`Batch Style`)
+## 1. 라이브 Style Editor & 무손실 수식 스타일 전환 (`Style Presets ∨`)
 
-상단 **`[SMILES]`** ➔ **`[Batch Style]`** 을 클릭하면 선택한 범위나 시트 전체 구조식의 배경과 결합선 색상을 한 번에 통일할 수 있습니다:
+상단 **`[SMILES]` ➔ `[Style Presets ∨]`** 상단 버튼(또는 우클릭 ➔ **`Chemical Structure ➔ Edit Style...`**)을 클릭하면 13종 `[style]` 키와 `[highlight]`를 실시간 미리보기로 편집하는 **Style Editor**가 열리며, **`∨`** 드롭다운에서 6종 퀵 프리셋을 원클릭 적용할 수 있습니다:
 
 <FeatureMedia id="excel-ribbon-tools" />
 
-* **무손실 수식 인자 재작성:** 모든 단독 `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG` 및 `.FLOAT` 수식에서 첫 번째 입력 인수(중첩 수식 포함)와 **구조 옵션(`label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=`) 및 3번째 `[highlight]` 인수를 손실 없이 그대로 보존**한 채 `theme=`·`bg=`·`ink=`만 새 프리셋으로 교체합니다. `Standard Color`를 적용하면 기본 스타일 인수를 생략한 축약형(`=SMILES2IMG(A2)` 또는 `=SMILES2IMG(A2, , $B$3)`)으로 깔끔하게 정리됩니다.
-* **동적 수식 연동 & 복합 수식 보호:** `=SMILES2IMG(C5, $D$1, $B$3)` 같은 동적 수식도 여러 번 `Batch Style`을 바꿔도 중첩 없이 `$D$1`·`$B$3` 참조를 유지하며, `=IF(..., SMILES2IMG(...))` 같은 복합 수식은 임의로 덮어쓰지 않고 안전하게 건너뜁니다.
-* **적용 범위 선택:** 특정 표 범위만 변환하려면 2개 이상의 셀을 드래그하고, 단일 셀만 선택한 상태에서는 **현재 시트의 모든 수식 셀**(`SpecialCells`)이, 2D 그림 도형을 선택한 상태에서는 해당 도형만 변환됩니다.
+* **무손실 수식 인자 재작성:** 퀵 프리셋은 모든 단독 `=SMILES2IMG`, `=NAME2IMG` 및 `.FLOAT` 수식(`=SMILES2IMG(INCHI2SMILES(A2))` 같은 중첩 브릿지 수식 포함)에서 첫 번째 입력 인수와 **셀별 구조 옵션(`label=`, `size=`, `margin=`, `rot=`, `align=`, `hl-color=`) 및 3번째 `[highlight]` 인수를 보존**한 채 프리셋 시각 토큰(`preset=`, `theme=`, `bg=`, `ink=`, `weight=`, `spacing=`, `carbon=`)만 교체합니다. `Standard Color`를 적용하면 기본 스타일 인수를 생략한 축약형(`=SMILES2IMG(A2)` 또는 `=SMILES2IMG(A2, , $B$3)`)으로 깔끔하게 정리됩니다.
+* **라이브 프리뷰 Style Editor (`Customize Style...`):** 7종 프리셋(`Standard`, `ACS 1996`, `Wiley`, `Patent`, `Slide Bold`, `Dark Pastel`, `Dark White`), 커스텀 색상, 선 굵기·간격·크기·여백·회전, CIP 입체 라벨, SMARTS 하이라이트를 양방향 `key=value` 동기화로 편집하며, 다중 셀 일괄 적용 시 **`Keep per-item rot / align / highlight`** 보호 옵션을 제공합니다.
+* **동적 수식 연동 & 복합 수식 보호:** `=SMILES2IMG(C5, $D$1, $B$3)` 같은 동적 수식도 여러 번 `Style Presets`를 바꿔도 중첩 없이 `$D$1`·`$B$3` 참조를 유지하며, `=IF(..., SMILES2IMG(...))` 같은 복합 수식은 임의로 덮어쓰지 않고 안전하게 건너뜁니다.
+* **적용 범위 선택:** 특정 표 범위만 변환하려면 2개 이상의 셀을 드래그하고, 단일 셀만 선택한 상태에서는 **현재 시트의 모든 수식 셀**(`SpecialCells`)이, 2D 그림 도형을 선택한 상태에서는 해당 도형만 변환됩니다(`STYLE:`/`HL:` 메타데이터 저장).
 
-| `Batch Style` 프리셋 | 자동 기록되는 Excel 수식 | 추천 시트 활용처 |
+| `Style Presets ∨` 항목 | 자동 기록되는 Excel 수식 | 추천 시트 활용처 |
 | :--- | :--- | :--- |
-| **`Standard Color (Transparent)`** | `=SMILES2IMG(A2)` *(하이라이트 시 `=SMILES2IMG(A2, , $B$3)`)* | 투명 배경 + IUPAC 표준 원소 컬러 기본 표 |
-| **`Publication B&W (ACS Monochrome)`** | `=SMILES2IMG(A2, "theme=bw")` | 학술지 투고 요약표, 특허 명세서, 흑백 인쇄 |
-| **`White Background (Color)`** | `=SMILES2IMG(A2, "bg=white")` | 음영·조건부 서식이 칠해진 행 위 구조식 분리 |
-| **`Dark Mode (White Ink)`** | `=SMILES2IMG(A2, "theme=dark")` | 어두운 배경의 대시보드 시트 위 흰색 결합선 + 헤테로원자 |
+| **`Standard Color`** | `=SMILES2IMG(A2)` *(하이라이트 시 `=SMILES2IMG(A2, , $B$3)`)* | 투명 배경 + IUPAC 표준 원소 컬러 기본 표 |
+| **`ACS Journal (1996 B&W)`** | `=SMILES2IMG(A2, "preset=acs")` | ACS · RSC · Nature 학술지 투고 요약표 및 흑백 인쇄 |
+| **`Patent (Bold B&W)`** | `=SMILES2IMG(A2, "preset=patent")` | USPTO · EPO · KIPO 특허 명세서 (굵은 선 + 말단 `CH3`) |
+| **`Presentation (Bold Color)`** | `=SMILES2IMG(A2, "preset=slide")` | 밝은 발표 슬라이드 및 학회 포스터용 굵은 컬러 |
+| **`Dark Slide (Pure White)`** | `=SMILES2IMG(A2, "preset=dark-mono")` | 어두운 대시보드·프로젝터용 순백 단색 굵은 결합선 |
+| **`Dark Slide (Pastel Color)`** | `=SMILES2IMG(A2, "preset=dark")` | 어두운 셀·슬라이드 위 고대비 파스텔 CPK + 흰색 탄소 |
+| **`Customize Style... (Preview)`** | 최소 정규화된 13종 `[style]` + `[highlight]` | 라이브 프리뷰로 `Wiley`, `bg=white`, `ink=`, `label=`, `rot=`, `align=` 세부 조정 |
 
-## 2. 12열 TSV 행 확장 & 수식 식별자 역추출
+## 2. 12열 TSV 행 확장 & WYSIWYG 식별자 · SVG 내보내기
 
-수식 구조식 셀(`=NAME2IMG`, `=SMILES2IMG`, `=INCHI2IMG`) 또는 삽입된 그림 도형을 선택한 상태에서 **`[SMILES]`** 리본(또는 우클릭 ➔ **`Chemical Structure`**)으로 물성 표를 확장하거나 원본 데이터를 추출합니다:
+수식 구조식 셀(`=NAME2IMG`, `=SMILES2IMG`, `=SMILES2IMG(INCHI2SMILES(A2))` 포함) 또는 삽입된 그림 도형을 선택한 상태에서 **`[SMILES]`** 리본(또는 우클릭 ➔ **`Chemical Structure`**)으로 물성 표를 확장하거나 원본 데이터를 추출합니다:
 
 <FeatureMedia id="common-molecule-info" />
 
 * **`Copy as Excel Row (TSV Columns)` (`Molecule Info`):** `Name`, `Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`, `Canonical SMILES`, `InChIKey`까지 **12개 지표를 탭으로 구분해 복사**합니다. 수식 12개를 일일이 쓰지 않고 <kbd>Ctrl</kbd> + <kbd>V</kbd> 한 번으로 옆 열에 고정값으로 채울 때 유용합니다 ([5종 복사 서식 규격 →](/ko/editor/publishing)).
-* **`Copy SMILES` / `Copy InChI`:** `=NAME2IMG("Aspirin")` 이나 CAS 번호 수식 셀, `.FLOAT` 도형에서도 해석된 표준 SMILES·InChI를 즉시 추출합니다.
-* **`Copy SVG ∨` (`Copy SVG`, `Copy CDXML`, `Copy KET`):** 상단 클릭 시 벡터 그래픽(`image/svg+xml` 및 `<svg>` XML)으로 복사해 Adobe Illustrator · Inkscape로 깨짐 없이 옮기며, **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`** 를 선택해 ChemDraw나 Word/PowerPoint 캔버스와 구조를 주고받을 수 있습니다.
+* **`Copy SMILES ∨` (`Copy SMILES`, `Copy InChI`, `Copy InChIKey`):** 상단 클릭 시 `=NAME2IMG("Aspirin")`, `=SMILES2IMG(INCHI2SMILES(A2))`, CAS 번호 수식 셀, `.FLOAT` 도형에서도 해석된 표준 SMILES를 즉시 복사하며, **`∨`** 드롭다운에서 **`Copy InChI`** 또는 **`Copy InChIKey`**를 선택할 수 있습니다.
+* **`Copy SVG ∨` (`Copy SVG`, `Copy CDXML`, `Copy KET`):** 상단 클릭 시 현재 셀의 `[style]`·`[highlight]`(셀 참조 `$D$1`·`$B$3` 포함)가 그대로 반영된 **WYSIWYG 벡터 그래픽(`image/svg+xml` 및 `<svg>` XML)**을 복사해 Adobe Illustrator · Inkscape로 깨짐 없이 옮기며, **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`**를 선택할 수 있습니다.
 
 ## 3. 셀 PDB 코드 연동 3D 단백질 (`Mol*`)
 

@@ -8,14 +8,13 @@ Microsoft Excel 상단 **`[SMILES]`** 리본 탭의 전체 명령, 4가지 대�
 
 | 리본 그룹 | 버튼 / 드롭다운 메뉴 | Excel에서의 동작 |
 | :--- | :--- | :--- |
-| **Insert Structure** | `Insert / Edit (SMILES)` | 선택한 셀에 대해 Ketcher 2D를 열고 `=SMILES2IMG("...")` 수식을 삽입 (단일 분자 및 단일 화살표 `>>` 반응식 지원; SMILES로 변환할 수 없는 텍스트·도형·다중 화살표 캔버스는 경고 후 Ketcher를 유지한 채 차단) |
-| | `Insert / Edit (InChI)` | 선택한 셀에 대해 Ketcher 2D를 열고 `=INCHI2IMG("...")` 수식을 삽입 (단일 분자 전용; 반응식이나 비-InChI 요소는 경고 후 차단) |
+| **Insert Structure** | `Insert / Edit Structure` | 선택한 셀에 대해 Ketcher 2D를 열고 `=SMILES2IMG("...")` 수식을 삽입 (단일 분자 및 단일 화살표 `>>` 반응식 지원; SMILES로 변환할 수 없는 텍스트·도형·다중 화살표 캔버스는 경고 후 Ketcher를 유지한 채 차단) |
 | | `3D Structure (Mol*)` | Mol\* 3D 뷰어 실행 (기본 오프라인에서 로컬 `.pdb`/`.cif` 열기; `Online Lookup`이 `ON`이면 활성 셀의 4자리 PDB 코드 자동 로드) |
-| | `Paste Structure` | 활성 셀 텍스트를 우선 변환하고(비어 있으면 클립보드 폴백 — SMILES, InChI, CDXML, Molfile 및 SMILES 호환 KET 지원), 1열 다중 행 선택 시 오른쪽 빈 열에 수식을 일괄 생성하며, SMILES로 변환 불가한 캔버스 데이터는 경고 후 차단하고 오프라인에서 미등록 시약명 붙여넣기 시 원클릭 `Online Lookup` 전환 안내 제공 |
-| **Structure Tools** | `Copy SMILES` / `Copy InChI` | 선택한 수식 셀이나 그림에서 표준 SMILES 또는 IUPAC InChI 추출 복사 |
-| | `Copy SVG ∨` *(분할 버튼)* | 상단 클릭 시 Illustrator, Inkscape, Office 포스터용 무손실 벡터 SVG 그래픽 + XML 코드 복사; **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 및 **`Copy KET (Ketcher)`** 선택 |
+| | `Paste Structure` | 활성 셀 텍스트를 우선 변환하고(비어 있으면 클립보드 폴백 — SMILES, InChI, CDXML, Molfile 및 SMILES 호환 KET 지원), 1열 다중 행 선택 시 오른쪽 빈 열에 수식(`=SMILES2IMG`, `=NAME2IMG`, `=SMILES2IMG(INCHI2SMILES(...))`)을 일괄 생성하며, SMILES로 변환 불가한 캔버스 데이터는 경고 후 차단하고 오프라인에서 미등록 시약명 붙여넣기 시 원클릭 `Online Lookup` 전환 안내 제공 |
+| **Structure Tools** | `Copy SMILES ∨` *(분할 버튼)* | 상단 클릭 시 선택한 수식 셀·그림의 표준 SMILES 복사; **`∨`** 드롭다운에서 **`Copy InChI`** 및 **`Copy InChIKey`**(27자리 중복 제거 키) 선택 |
+| | `Copy SVG ∨` *(분할 버튼)* | 상단 클릭 시 셀의 `[style]`·`[highlight]`가 그대로 반영된 WYSIWYG 벡터 SVG + XML 복사; **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 및 **`Copy KET (Ketcher)`** 선택 |
 | | `Molecule Info` | 개별 물성, 12열 TSV·요약·목록·Markdown 복사 또는 즉시 열리는 로컬 상세 물성 창 (`[Lookup Name on PubChem]` 명시적 Opt-In, 2D SVG/PNG 미리보기 복사, 다성분 염 안내 포함) |
-| | `Batch Style` | 기존 `label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=` 및 3번째 `[highlight]` 인수를 보존한 채 `Standard Color`, `Publication B&W`, `White Background`, `Dark Mode` 로 무손실 전환 |
+| | `Style Presets ∨` *(분할 버튼)* | 상단 클릭 시 실시간 프리뷰 **Style Editor** 열기 (13종 `[style]` 키 + `[highlight]`; 우클릭 ➔ **`Edit Style...`** 동일); **`∨`** 드롭다운에서 6종 무손실 프리셋(`Standard Color`, `ACS Journal (1996 B&W)`, `Patent (Bold B&W)`, `Presentation (Bold Color)`, `Dark Slide (Pure White)`, `Dark Slide (Pastel Color)`) + `Customize Style... (Preview)` 선택 |
 | **Network** | `Online Lookup` *(토글, 기본 `OFF`)* | PubChem 조회, Mol\* 원격 PDB/AlphaFold 다운로드, GitHub 업데이트 확인을 **통합 문서(파일) 단위**로 온/오프합니다(`Workbook.CustomXMLParts` 저장, `ON` 파일 열기 시 `func_SMILES2IMG` 토스트 알림). `OFF ➔ ON` 전환 시 네거티브 캐시를 비우고 해당 통합 문서의 `#N/A` 이름 수식을 자동 재계산합니다 *(GPO/`SMILES2IMG_OFFLINE=1` 시 잠금 — [설정 방법](/ko/guide/enterprise-policy))* |
 | **Diagnostics** | `Diagnostics` *(드롭다운 메뉴)* | **`Show Diagnostics Log`** 로 `#VALUE!` 파서·오프라인 차단 진단 로그 창을 열거나, **`Reset & Rebuild Image Cache`** 로 현재 통합 문서의 셀 내장 이미지 캐시를 초기화·재생성 |
 | **About** | `Online Docs` | 웹 브라우저에서 Excel 공식 문서 카테고리 인트로(`/excel/`) 즉시 열기 |
@@ -35,5 +34,5 @@ Microsoft Excel 상단 **`[SMILES]`** 리본 탭의 전체 명령, 4가지 대�
 
 ## 관련 가이드
 
-- [**일괄 스타일 · TSV · 3D**](/ko/excel/tools-export) — 무손실 시트 일괄 스타일 변환, 12열 TSV 복사 및 셀 PDB 기반 3D 단백질 삽입 활용법
+- [**스타일 프리셋 · TSV · 3D**](/ko/excel/tools-export) — 무손실 시트 스타일 프리셋 변환, 12열 TSV 복사 및 셀 PDB 기반 3D 단백질 삽입 활용법
 - [**수식 오류**](/ko/excel/troubleshooting/formula-errors) — `#NAME?`, `#VALUE!`, `#N/A` 오류 코드별 원인 및 해결 방법

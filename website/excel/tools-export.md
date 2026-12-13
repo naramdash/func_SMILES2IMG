@@ -1,33 +1,37 @@
-# Batch Style, 12-Column TSV, 3D (`Mol*`)
+# Style Presets, 12-Column TSV, 3D (`Mol*`)
 
-Losslessly restyle formula-backed chemical tables across an entire Excel worksheet or selection with Batch Style, expand a molecule cell into a 12-column TSV descriptor row, and place interactive 3D protein models (`Mol*`) from PDB codes in cells.
+Losslessly restyle formula-backed chemical tables across an entire Excel worksheet or selection with Style Presets, expand a molecule cell into a 12-column TSV descriptor row, and place interactive 3D protein models (`Mol*`) from PDB codes in cells.
 
-## 1. Lossless Formula-Rewriting `Batch Style` Across Ranges or Sheets
+## 1. Live Style Editor & Lossless Formula-Rewriting `Style Presets ∨`
 
-Click **`[SMILES]` ➔ `[Batch Style]`** on the Excel ribbon to standardize the background and bond palette of your chemical structures in one step:
+Click the top of **`[SMILES]` ➔ `[Style Presets ∨]`** (or right-click ➔ **`Chemical Structure ➔ Edit Style...`**) to open the **Live-Preview Style Editor** for all 13 `[style]` keys and `[highlight]`, or click the **`∨`** dropdown arrow to apply 6 instant presets across your selection or entire worksheet:
 
 <FeatureMedia id="excel-ribbon-tools" />
 
-* **Lossless Formula Rewriting:** Rewrites standalone `=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG` (and `.FLOAT`) formulas by keeping the first argument (including nested calls), replacing only `theme=`/`bg=`/`ink=` in `[style]`, and **preserving structural tokens (`label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=`) as well as the 3rd `[highlight]` argument**. Applying `Standard Color` omits the default style argument cleanly (`=SMILES2IMG(A2)` or `=SMILES2IMG(A2, , $B$3)`).
-* **Dynamic Expression Compatibility & Composite Protection:** Formulas with dynamic expressions like `=SMILES2IMG(C5, $D$1, $B$3)` keep both `$D$1` and `$B$3` live without nesting bloat across repeated Batch Style runs, while composite wrapper formulas (such as `=IF(..., SMILES2IMG(...))`) are safely skipped without corruption.
-* **Scope:** Select a multi-cell range to restyle only that selection, select a single cell to scan all formula cells on the **entire active worksheet**, or click an inserted 2D shape to restyle only that shape.
+* **Lossless Formula Rewriting:** Quick presets rewrite standalone `=SMILES2IMG`, `=NAME2IMG` (and `.FLOAT`) formulas—including composed InChI bridge calls like `=SMILES2IMG(INCHI2SMILES(A2))`—by keeping the first argument intact, replacing only preset-owned visual tokens (`preset=`, `theme=`, `bg=`, `ink=`, `weight=`, `spacing=`, `carbon=`), and **preserving per-cell structural tokens (`label=`, `size=`, `margin=`, `rot=`, `align=`, `hl-color=`) as well as the 3rd `[highlight]` argument**. Applying `Standard Color` omits the default style argument cleanly (`=SMILES2IMG(A2)` or `=SMILES2IMG(A2, , $B$3)`).
+* **Live-Preview Style Editor (`Customize Style...`):** Visually tune presets (`Standard`, `ACS 1996`, `Wiley`, `Patent`, `Slide Bold`, `Dark Pastel`, `Dark White`), custom colors, weight/spacing/size/margin/rotation, CIP stereo, and SMARTS highlight with two-way `key=value` editing and a **`Keep per-item rot / align / highlight`** safeguard for multi-cell batch updates.
+* **Dynamic Expression Compatibility & Composite Protection:** Formulas with dynamic expressions like `=SMILES2IMG(C5, $D$1, $B$3)` keep both `$D$1` and `$B$3` live without nesting bloat across repeated Style Presets runs, while composite wrapper formulas (such as `=IF(..., SMILES2IMG(...))`) are safely skipped without corruption.
+* **Scope:** Select a multi-cell range to restyle only that selection, select a single cell to scan all formula cells on the **entire active worksheet**, or click an inserted 2D shape to restyle only that shape (with `STYLE:`/`HL:` persisted on shapes).
 
-| `Batch Style` Preset | Formula Written in Excel | Typical Spreadsheet Use Case |
+| `Style Presets ∨` Item | Formula Written in Excel | Typical Spreadsheet Use Case |
 | :--- | :--- | :--- |
-| **`Standard Color (Transparent)`** | `=SMILES2IMG(A2)` *(or `=SMILES2IMG(A2, , $B$3)`)* | Default IUPAC element colors over clean worksheet cells |
-| **`Publication B&W (ACS Monochrome)`** | `=SMILES2IMG(A2, "theme=bw")` | Journal submission tables, patent filings, and B&W printouts |
-| **`White Background (Color)`** | `=SMILES2IMG(A2, "bg=white")` | Crisp opaque card over shaded or conditionally formatted rows |
-| **`Dark Mode (White Ink)`** | `=SMILES2IMG(A2, "theme=dark")` | High-contrast white carbon bonds + heteroatoms over dark dashboard tables |
+| **`Standard Color`** | `=SMILES2IMG(A2)` *(or `=SMILES2IMG(A2, , $B$3)`)* | Default IUPAC element colors over clean worksheet cells |
+| **`ACS Journal (1996 B&W)`** | `=SMILES2IMG(A2, "preset=acs")` | ACS/RSC/Nature journal tables and clean monochrome printouts |
+| **`Patent (Bold B&W)`** | `=SMILES2IMG(A2, "preset=patent")` | Bold USPTO/EPO/KIPO patent filings with terminal `CH3` labels |
+| **`Presentation (Bold Color)`** | `=SMILES2IMG(A2, "preset=slide")` | Bold CPK strokes for bright lecture slides and conference posters |
+| **`Dark Slide (Pure White)`** | `=SMILES2IMG(A2, "preset=dark-mono")` | Crisp pure white monochrome over dark dashboards & projectors |
+| **`Dark Slide (Pastel Color)`** | `=SMILES2IMG(A2, "preset=dark")` | High-contrast pastel CPK + white carbon bonds over dark cells |
+| **`Customize Style... (Preview)`** | Any minimal 13-key `[style]` + `[highlight]` | Interactive live-preview tuning (`Wiley`, `bg=white`, `ink=`, `label=`, `rot=`, `align=`) |
 
-## 2. 12-Column TSV Row Expansion & Formula Identifier Extraction
+## 2. 12-Column TSV Row Expansion & WYSIWYG Identifier / SVG Export
 
-Select any formula structure cell (`=NAME2IMG`, `=SMILES2IMG`, `=INCHI2IMG`) or inserted picture shape and use **`[SMILES]`** (or right-click ➔ **`Chemical Structure`**) to pull underlying data back into Excel columns or graphics tools:
+Select any formula structure cell (`=NAME2IMG`, `=SMILES2IMG`, including `=SMILES2IMG(INCHI2SMILES(A2))`) or inserted picture shape and use **`[SMILES]`** (or right-click ➔ **`Chemical Structure`**) to pull underlying data back into Excel columns or graphics tools:
 
 <FeatureMedia id="common-molecule-info" />
 
 * **`Copy as Excel Row (TSV Columns)` (`Molecule Info`):** Pastes all **12 calculated descriptors** (`Name`, `Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`, `Canonical SMILES`, `InChIKey`) across adjacent columns in a single <kbd>Ctrl</kbd> + <kbd>V</kbd>—ideal when you want static values without writing 12 separate UDF columns ([full 5-format specification →](/editor/publishing)).
-* **`Copy SMILES` / `Copy InChI`:** Extracts resolved canonical identifiers even from `=NAME2IMG("Aspirin")`, CAS lookup cells, or legacy `.FLOAT` shapes.
-* **`Copy SVG ∨` (`Copy SVG`, `Copy CDXML`, `Copy KET`):** Primary click copies vector graphics (`image/svg+xml` and raw `<svg>` XML text) for Adobe Illustrator or Inkscape without pixelation; click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`** to exchange structures with ChemDraw or Word/PowerPoint canvases.
+* **`Copy SMILES ∨` (`Copy SMILES`, `Copy InChI`, `Copy InChIKey`):** Primary click copies the resolved canonical SMILES (even from `=NAME2IMG("Aspirin")`, `=SMILES2IMG(INCHI2SMILES(A2))`, CAS lookup cells, or legacy `.FLOAT` shapes); click the **`∨`** dropdown for **`Copy InChI`** or **`Copy InChIKey`**.
+* **`Copy SVG ∨` (`Copy SVG`, `Copy CDXML`, `Copy KET`):** Primary click copies **WYSIWYG vector graphics** (`image/svg+xml` and raw `<svg>` XML text) honoring your cell's active `[style]` and `[highlight]` (even dynamic references like `$D$1` or `$B$3`) for Adobe Illustrator or Inkscape; click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`**.
 
 ## 3. Cell-Driven 3D Proteins via `Mol*`
 

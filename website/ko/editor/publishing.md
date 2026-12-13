@@ -7,32 +7,38 @@ next:
   link: /ko/editor/troubleshooting/webview2-loading
 ---
 
-# 논문 투고용 ACS 흑백 일괄 변환 & 일러스트레이터(SVG) 내보내기
+# 라이브 스타일 편집기 · 논문/특허/다크 프리셋 · WYSIWYG SVG 내보내기
 
-Excel 시트, Word 논문, PowerPoint 발표 자료 전체의 구조식을 **학술지 흑백(ACS 스타일)** 또는 **다크 모드**로 일괄 변환하고, **Adobe Illustrator용 무손실 SVG 벡터 · ChemDraw CDXML · Ketcher KET** 및 **12열 물성 표**를 복사하는 방법입니다.
+Excel 시트, Word 논문, PowerPoint 발표 자료 전체의 구조식을 **실시간 프리뷰 Style Editor**로 미세 조정하거나 **ACS 1996 흑백 · 특허 굵은 흑백 · 발표 굵은 컬러 · 다크 슬라이드** 프리셋으로 일괄 변환하고, **스타일이 그대로 반영된 WYSIWYG SVG 벡터 · ChemDraw CDXML · Ketcher KET** 및 **12열 물성 표**를 복사하는 방법입니다.
 
-## 1. 🎨 문서 전체 스타일 일괄 통일 (`Batch Style`)
+## 1. 🎨 라이브 프리뷰 Style Editor & 6종 퀵 프리셋 (`Style Presets ∨`)
 
-논문을 투고하거나 발표 슬라이드 테마를 바꿀 때, 문서 안에 들어있는 분자 구조식을 하나씩 다시 그릴 필요가 없습니다. 상단 리본 메뉴의 **`[SMILES]`** ➔ **`[Batch Style]`** 버튼을 클릭하면 선택한 영역(또는 문서/시트/슬라이드 전체)의 구조식이 일괄 변환됩니다:
+논문 투고, 특허 출원 도면 작성, 다크 테마 발표 전환 시 분자 구조식을 하나씩 다시 그릴 필요가 없습니다. Excel · Word · PowerPoint 공통 리본의 **`[SMILES]` ➔ `[Style Presets ∨]`**는 **스플릿 버튼**으로 동작합니다:
 
-| `Batch Style` 프리셋 메뉴 | 배경 및 결합선 스타일 | 추천 활용처 | 대응하는 엑셀 수식 |
+* **상단 버튼(`Style Presets`) 클릭** 또는 **우클릭 ➔ `Chemical Structure ➔ Edit Style...`:** 실시간 EPAM Indigo 미리보기, 7종 프리셋 버튼(`Standard`, `ACS 1996`, `Wiley`, `Patent`, `Slide Bold`, `Dark Pastel`, `Dark White`), 선 굵기·이중결합 간격·여백·회전 슬라이더, CIP 입체 라벨, SMARTS 하이라이트, 양방향 `key=value` 동기화를 제공하는 **Style Editor** 창을 엽니다.
+* **아래 `∨` 드롭다운 클릭:** 선택 영역(또는 시트/문서/발표 전체)에 6종 퀵 프리셋을 원클릭 적용합니다:
+
+| `Style Presets ∨` 퀵 프리셋 | 시각 규격 & 스타일 | 추천 활용처 | 대응하는 엑셀 수식 |
 | :--- | :--- | :--- | :--- |
-| **🎨 `Standard Color (Transparent)`** | 투명 배경 + 원소별 표준 컬러 | 일반 보고서, 컬러 슬라이드 | `=SMILES2IMG(A2)` |
-| **✒️ `Publication B&W (ACS Monochrome)`** | 투명 배경 + 순수 흑백 선화 | 학술지 논문 투고 (ACS 스타일), 흑백 인쇄 | `=SMILES2IMG(A2, "theme=bw")` |
-| **⬜ `White Background (Color)`** | 불투명 흰색 사각형 배경 + 표준 컬러 | 회색/색상 표 셀 위에서도 구조식을 뚜렷하게 분리 | `=SMILES2IMG(A2, "bg=white")` |
-| **⬛ `Dark Mode (White Ink)`** | 투명 배경 + 흰색 결합선 + 헤테로원자 | 어두운 배경의 학회 발표용 PPT 슬라이드 | `=SMILES2IMG(A2, "theme=dark")` |
+| **🎨 `Standard Color`** | 투명 배경 + IUPAC 표준 CPK (`weight=1.5`) | 일반 보고서, 밝은 슬라이드 | `=SMILES2IMG(A2)` |
+| **✒️ `ACS Journal (1996 B&W)`** | 투명 배경 + 순수 흑백 (`weight=1.0`, `spacing=18`) | ACS · RSC · Nature 논문 투고 및 흑백 인쇄 | `=SMILES2IMG(A2, "preset=acs")` |
+| **⚖️ `Patent (Bold B&W)`** | 투명 배경 + 굵은 흑백 (`weight=1.8`, `spacing=20`, `carbon=methyl`) | USPTO · EPO · KIPO 특허 명세서 및 스캔 도면 | `=SMILES2IMG(A2, "preset=patent")` |
+| **📊 `Presentation (Bold Color)`** | 투명 배경 + 굵은 CPK 컬러 (`weight=2.0`) | 밝은 발표 슬라이드, 학회 포스터 | `=SMILES2IMG(A2, "preset=slide")` |
+| **⬜ `Dark Slide (Pure White)`** | 투명 배경 + 순백 단색 굵은 선 (`weight=2.0`) | 다크 슬라이드, 저대비 빔프로젝터 발표 | `=SMILES2IMG(A2, "preset=dark-mono")` |
+| **🌙 `Dark Slide (Pastel Color)`** | 투명 배경 + 고대비 파스텔 CPK + 흰색 탄소 (`weight=2.0`) | 어두운 학회 발표 슬라이드 (`#0F172A` / `#1E293B`) | `=SMILES2IMG(A2, "preset=dark")` |
+| **⚙️ `Customize Style... (Preview)`** | 라이브 프리뷰 **Style Editor** 열기 (`Wiley`, 커스텀 `bg=`/`ink=`/`label=`/`rot=`/`align=`/`[highlight]`) | 저널 맞춤 세부 스타일링 & 실시간 확인 | 13종 `[style]` 키 + `[highlight]` 전체 |
 
-### 프로그램별 적용 범위
-* **📗 Excel:** 현재 마우스로 드래그해 선택한 셀 영역의 구조식만 변환하거나, 단일 셀만 선택된 경우 **현재 시트 전체**의 구조식 수식을 일괄 변환합니다 (`label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=`, 동적 표현식 및 3번째 `[highlight]` 인수는 손실 없이 유지).
-* **📘 Word:** 드래그해 선택한 문단/표 안의 구조식만 변환하거나, 선택 영역이 없으면 **워드 문서 전체**의 구조식을 일괄 변환합니다.
-* **📙 PowerPoint:** 선택한 슬라이드 도형들만 변환하거나, 선택된 도형이 없으면 **프레젠테이션 전체 슬라이드**의 구조식을 일괄 변환합니다.
+### 프로그램별 적용 범위 & 메타데이터 보존
+* **📗 Excel:** 선택한 수식 셀 영역(또는 **현재 시트 전체**)의 2번째 `[style]` 인수(Style Editor에서는 3번째 `[highlight]` 포함)를 갱신하며, 기존 `label=`, `rot=`, `align=`, 동적 표현식, `[highlight]`를 무손실 보존합니다.
+* **📘 Word:** 선택한 영역(또는 **워드 문서 전체**)의 2D 구조식을 일괄 재렌더링하고 `Title`에 `STYLE:` / `HL:` 메타데이터를 함께 저장합니다. 이후 더블클릭으로 Ketcher에서 분자를 수정해도 적용해 둔 스타일과 하이라이트가 자동 유지됩니다.
+* **📙 PowerPoint:** 선택한 도형(또는 **프레젠테이션 전체 슬라이드**)의 2D 구조식을 일괄 재렌더링하고 `Shape.Tags`와 `Title`에 `STYLE` / `HL`을 영구 보존해 Ketcher 재편집 시에도 슬라이드 테마가 유지됩니다.
 
 <FeatureMedia id="word-ch6-publication-finish" />
 
-## 2. 🖼️ Illustrator SVG · ChemDraw CDXML · Ketcher KET 복사 (`Copy SVG ∨`)
+## 2. 🖼️ WYSIWYG 벡터 SVG · ChemDraw CDXML · Ketcher KET 복사 (`Copy SVG ∨`)
 
 일반 화면 캡처(PNG/JPG 비트맵)는 학회 포스터처럼 크게 확대하거나 인쇄할 때 가장자리가 흐려지거나 픽셀이 깨집니다.  
-**`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭하면 **무손실 벡터 그래픽(`SVG`)**이 복사되며, 아래 **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`** 를 선택할 수 있습니다 (우클릭 ➔ **`Chemical Structure`** 메뉴에서도 동일 지원):
+**`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭하면(또는 우클릭 ➔ **`Chemical Structure ➔ Copy Vector SVG`**) 현재 엑셀 셀의 `[style]`·`[highlight]`(셀 참조 `$D$1` 포함) 또는 Word·PowerPoint 도형에 저장된 `STYLE:`·`HL:` 스타일이 **화면 그대로 반영된 WYSIWYG 무손실 벡터(`SVG`)**가 복사됩니다. 아래 **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`**를 선택할 수 있습니다:
 
 | 출력 포맷 & 대상 프로그램 | 활용 방법 및 장점 |
 | :--- | :--- |
@@ -143,5 +149,5 @@ InChIKey: BSYNRYMUTXBXSQ-UHFFFAOYSA-N
 
 ## 🚀 다음 단계로 이어서 보기
 
-- [**33개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 33종 전체 엑셀 화학 함수의 입력·출력 규격 및 공용 렌더링 옵션 레퍼런스
+- [**20개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 20종 전체 엑셀 화학 함수의 입력·출력 규격 및 공용 렌더링 옵션 레퍼런스
 - [**자주 묻는 질문 (FAQ)**](/ko/guide/faq) — 설치·실행, 엑셀 수식, 스타일·벡터 연동, 로컬 실행 및 네트워크 보안 관련 핵심 Q&A

@@ -25,6 +25,6 @@ Troubleshooting for Mol\* `.glb` 3D protein insertion, `.pptx` file size limits,
 
 ## Related Guides
 
-- [**Dark Slides & Grouped Shapes**](/powerpoint/troubleshooting/dark-slides) — Fix white rectangles, invisible dark bonds, and grouped SAR cards skipped by `Batch Style`
+- [**Dark Slides & Grouped Shapes**](/powerpoint/troubleshooting/dark-slides) — Fix white rectangles, invisible dark bonds, and grouped SAR cards skipped by `Style Presets`
 - [**3. 360° 3D Protein Slides (`Mol*` & Morph)**](/powerpoint/3d-proteins) — Live 3D Morph zoom-ins and lightweight `.glb` tips
 - [**Offline PDB Files**](/editor/troubleshooting/offline-pdb) · [**Document Sharing**](/guide/troubleshooting/document-sharing) — Offline crystal structures and cross-platform presentation checks

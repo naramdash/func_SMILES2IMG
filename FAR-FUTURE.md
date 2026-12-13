@@ -120,12 +120,14 @@
 
 ## 4. 영구 비복원 결정 항목 (Do Not Restore)
 
-과거 `v1.9.0`(`c959be4`)에서 제거된 아래 2개 기능은 엔진과 무관한 구조적·화학적 이유로 **향후에도 복원하지 않습니다**:
+과거 `v1.9.0`(`c959be4`) 및 `v2.0.0` 리팩터링에서 제거된 아래 3개 항목은 엔진과 무관한 구조적·화학적 이유로 **향후에도 복원하지 않습니다**:
 
 1. **`flip` / `flipy` (2D 거울상 좌우·상하 반전 — `4852c5b` 도입 → `c959be4` 제거)**
    - 2D 좌표만 반전하면 쐐기(wedge)/점선(hash) 결합의 입체화학(*R* ↔ *S*)이 반전되어 **전혀 다른 거울상 이성질체(enantiomer)를 잘못 표시하는 치명적 화학 오류**를 유발합니다. 입체화학이 보존되는 평면 회전(`rot90`, `rot180`, `rot270`)만 유지합니다.
 2. **`SMILES2LIPINSKI` (블랙박스 `"PASS"`/`"FAIL"` 판정 — `8b8e6cc` 도입 → `c959be4` 제거)**
    - Lipinski 1997 원논문은 *"4개 중 2개 이상 위반 시 위험"*이나 과거 구현은 0-위반(`&&`)을 하드코딩했고, 기관별 기준(Ro5 / Ro3 / Veber / CNS MPO)이 모두 다릅니다. 개별 디스크립터를 Excel 기본 수식(`=IF(AND(MW<=500, LogP<=5, ...), "PASS", "FAIL")`)으로 투명하게 조합하는 편이 훨씬 정확합니다.
+3. **중복 `INCHI2*` 직접 렌더링·물성·매칭 13종 (`INCHI2IMG`, `INCHI2IMG.FLOAT`, `INCHI2NAME`, `INCHI2FORMULA`, `INCHI2MW`, `INCHI2EXACTMASS`, `INCHI2LOGP`, `INCHI2TPSA`, `INCHI2HEAVY`, `INCHI2RINGS`, `INCHI2AROMATIC`, `INCHI2FSP3`, `INCHI.MATCH`)**
+   - 표준 `InChI=1S`는 고정 수소층(`/f`)을 생략해 `InchiToMol` 복원 시 2차 아마이드(Paracetamol, Penicillin G, Atorvastatin 등)가 이미드산(imidic acid) 호변이성질체로 복원되어 `LogP`·`TPSA` 등 물성이 왜곡되며, `libinchi` 전역 뮤텍스 직렬화 병목도 유발합니다. 따라서 Excel UDF는 **2개 브리지 함수(`INCHI2SMILES`, `INCHI2INCHIKEY`)만 유지**하고, InChI 기반 렌더링·물성·매칭은 명시적 SMILES 변환(`=SMILES2IMG(INCHI2SMILES(A2))`) 후 투명하게 검증·계산합니다.
 
 ---
 
@@ -137,8 +139,8 @@
 ### 5.2 RDKit ↔ Indigo 경계에서 장기적으로 관리할 사항
 두 엔진을 함께 운용하므로 아래 두 경계 지점은 의식적으로 일관성을 관리해야 합니다:
 1. **SMARTS 파서 경계 (계산 = RDKit vs 2D 하이라이트/정렬 = Indigo)**:
-   - `SMILES.MATCH`, `INCHI.MATCH`, `KET.MATCH`는 **RDKit Daylight SMARTS**(`Z`/`z` 이종원자 결합 수, 정밀 입체 SMARTS 등 지원)를 사용합니다.
-   - 반면 `*2IMG` / `.FLOAT`의 `hl:<SMARTS>` 강조 및 `align:<SMARTS>` 정렬은 현재 [MoleculeRenderer.Properties.cs](office-addin/Smiles2Img.Core/Rendering/MoleculeRenderer.Properties.cs)의 **Indigo `loadSmarts`**를 사용합니다.
+   - `SMILES.MATCH`는 **RDKit Daylight SMARTS**(`Z`/`z` 이종원자 결합 수, 정밀 입체 SMARTS 등 지원)를 사용합니다.
+   - 반면 `*2IMG` / `.FLOAT`의 `[highlight]` 강조 및 `align=` 정렬은 현재 [MoleculeRenderer.cs](office-addin/Smiles2Img.Core/Rendering/MoleculeRenderer.cs)의 **Indigo `loadSmarts`**를 사용합니다.
    - 향후 고도화 아이디어: RDKit `SubstructMatch`로 구한 매칭 원자·결합 인덱스를 Indigo 2D 렌더러의 `highlight()` API로 직접 전달하면, **Daylight SMARTS 매칭 일관성(RDKit) + 출판 품질 2D 강조 렌더링(Indigo)**을 100% 일치시킬 수 있습니다.
 2. **배위 결합(`->`, `<-`) 및 유기금속 표기 호환성**:
    - RDKit은 확장 SMILES의 배위 화살표(`->`, `<-`)를 지원하지만, **2D 렌더링을 담당하는 Indigo 및 외부 표준 SMILES 호환성**까지 함께 만족하려면 `[Fe]([C-]#[O+])5`, `[NH3+][Pt-2]([NH3+])(Cl)Cl` 같은 전하 분리 SMILES 표기가 양쪽 엔진 모두에서 가장 안전하게 일치합니다.
@@ -157,3 +159,12 @@ SDF 기능은 **RDKit과 Indigo를 함께 쓸 때 가장 큰 시너지**가 나�
 2. **Indigo 2D 렌더러 & v2.0 배치 엔진 담당**:
    - SDF에 이미 들어있는 **원본 2D 좌표(Molblock coordinates)를 존중한 2D 구조식 렌더링** 및 `v2.0` 배치 렌더링 엔진 연계
    - 필요 시 Ketcher 편집용 **KET JSON 변환** 및 Word/PowerPoint/Excel 시트 내 즉시 시각화
+
+---
+
+## 6. 장기 출판 렌더링 고도화 (후속 마일스톤)
+
+1. **Word / PowerPoint 균일 결합 길이 (`Normalize Bond Scale`)**:
+   - 서로 크기가 다른 여러 분자 그림을 논문/슬라이드에 나란히 배치할 때 물리적 결합 길이가 일정하도록 $\text{TargetWidth}_{\text{pt}} = \text{ImgWidth}_{\text{px}} \times (B_{\text{pt}} / L_{\text{px}})$ 공식으로 자동 크기 정규화(ACS `14.4 pt` · Wiley `17.0 pt` · Slide `30 pt` + Word 표 셀 너비 클램프).
+2. **Word / PowerPoint 네이티브 벡터 SVG 삽입 모드 PoC**:
+   - PNG 대신 Office 네이티브 SVG 도형으로 직접 삽입하는 옵션의 Office 2019+/365 호환성 및 `AlternativeText`/`Title`/`Tags` 메타데이터 영속성 검증.

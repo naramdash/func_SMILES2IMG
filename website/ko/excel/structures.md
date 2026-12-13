@@ -1,31 +1,31 @@
-# SMILES · InChI 구조식 렌더링
+# SMILES · InChI 브리지 구조식 렌더링
 
-**SMILES 문자열(`=SMILES2IMG`)** 또는 **IUPAC InChI 문자열(`=INCHI2IMG`)** 열을 엑셀 셀 안에서 선명한 2D 화학 구조식 표로 자동 변환합니다. 행 높이에 맞춰 비율이 깨지지 않고 확대되며 표 정렬·필터와도 그대로 연동됩니다.
+**SMILES 문자열(`=SMILES2IMG`)** 또는 **`=SMILES2IMG(INCHI2SMILES(...))` 브리지**로 엑셀 셀 안에서 선명한 2D 화학 구조식 표를 자동 변환합니다. 행 높이에 맞춰 비율이 깨지지 않고 확대되며 표 정렬·필터와도 그대로 연동됩니다.
 
 <FormulaTable
-  title="SMILES · InChI 구조식 렌더링 시트"
+  title="SMILES · InChI 브리지 구조식 렌더링 시트"
   :columns='["화합물명", "SMILES / InChI", "수식"]'
   :rows='[
     { cells: ["Ethanol", "CCO", "=SMILES2IMG(B2)"], desc: "B열 SMILES 문자열로 인셀 2D 구조식 렌더링", out: "에탄올 2D" },
-    { cells: ["Ethanol", "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3", "=INCHI2IMG(B3)"], desc: "B열 IUPAC InChI 문자열로 인셀 2D 구조식 렌더링", out: "에탄올 2D" }
+    { cells: ["Ethanol", "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3", "=SMILES2IMG(INCHI2SMILES(B3))"], desc: "B열 IUPAC InChI 문자열을 INCHI2SMILES로 연결해 2D 렌더링", out: "에탄올 2D" }
   ]'
 />
 
 <FeatureMedia id="excel-formula-table" />
 
-## 1. SMILES · InChI 공통 3인수 문법
+## 1. SMILES · InChI 브리지 3인수 문법
 
-두 수식 모두 동일한 **3개 인수 규격 `(입력, [style], [highlight])`** 을 사용하며 오프라인으로 동작합니다:
+`=SMILES2IMG`는 **3개 인수 규격 `(smiles, [style], [highlight])`** 을 사용하며 100% 로컬 오프라인으로 동작합니다:
 
 | 입력 데이터 | Microsoft 365 / Excel 2024+ | Excel 2016~2021용 | 특징 |
 | :--- | :--- | :--- | :--- |
-| **SMILES / 반응식 (`>>`)** | `=SMILES2IMG(B2, [style], [highlight])` | `=SMILES2IMG.FLOAT(...)` | 단일 분자 및 단일 화살표 반응식 SMILES(`>>`, `>시약>`) 전용 (InChI·KET·CDXML 입력 시 `#VALUE!`) |
-| **IUPAC InChI** (`InChI=1S/...`) | `=INCHI2IMG(C2, [style], [highlight])` | `=INCHI2IMG.FLOAT(...)` | PubChem·ChEMBL·NIST 표준 InChI 전용 직접 렌더링 |
+| **SMILES / 반응식 (`>>`)** | `=SMILES2IMG(B2, [style], [highlight])` | `=SMILES2IMG.FLOAT(...)` | 단일 분자 및 단일 화살표 반응식 SMILES(`>>`, `>시약>`) 전용 (InChI·KET·CDXML 직접 입력 시 `#VALUE!`) |
+| **IUPAC InChI** (`InChI=1S/...`) | `=SMILES2IMG(INCHI2SMILES(C2), [style], [highlight])` | `=SMILES2IMG.FLOAT(INCHI2SMILES(C2), ...)` | PubChem·ChEMBL·NIST 표준 InChI를 `=INCHI2SMILES()`로 변환해 통합 SMILES 파이프라인에 연결 |
 
 ## 2. 수백 행 구조식 표 만들기
 
 1. `A`열에 화합물 이름, `B`열에 SMILES 문자열(예: 아스피린 `CC(=O)Oc1ccccc1C(=O)O`)을 입력합니다.
-2. `C2` 셀에 `=SMILES2IMG(B2)` (또는 `=INCHI2IMG(B2)`)를 입력하고 <kbd>Enter</kbd> 를 누릅니다 (Excel 2016~2021은 뒤에 **`.FLOAT`** 추가).
+2. `C2` 셀에 `=SMILES2IMG(B2)` (InChI 열이면 `=SMILES2IMG(INCHI2SMILES(B2))`)를 입력하고 <kbd>Enter</kbd> 를 누릅니다 (Excel 2016~2021은 뒤에 **`.FLOAT`** 추가).
 3. **행 높이**(`62~80 pt` 권장)와 열 너비를 넓히면 결합 비율이 유지된 채 확대되며, 표 정렬·필터 시 이미지도 행과 함께 정확히 이동합니다.
 4. 채우기 핸들을 아래로 드래그해 전체 열을 일괄 렌더링합니다.
 
@@ -33,8 +33,8 @@
 
 | 작업 | 조작 방법 | 동작 결과 |
 | :--- | :--- | :--- |
-| **새 분자 그리기** | 셀 선택 ➔ **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`** (또는 `InChI`) ➔ Ketcher 작성 후 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 활성 셀에 `=SMILES2IMG("...")` (또는 `=INCHI2IMG(...)`) 자동 입력 (SMILES 변환 불가 요소는 경고 후 Ketcher 유지) |
-| **텍스트/클립보드 변환** | SMILES/InChI/CDXML/Molfile/이름/CAS 복사 또는 텍스트 셀 선택 ➔ **`[SMILES]` ➔ `[Paste Structure]`** 클릭 | `=SMILES2IMG(...)`, `=INCHI2IMG(...)`, `=NAME2IMG(...)` 수식으로 변환 (비-SMILES 캔버스는 경고 차단, 모호한 영단어는 확인 후 삽입) |
+| **새 분자 그리기** | 셀 선택 ➔ **`[SMILES]` ➔ `[Insert / Edit Structure]`** ➔ Ketcher 작성 후 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 활성 셀에 `=SMILES2IMG("...")` 자동 입력 (SMILES 변환 불가 요소는 경고 후 Ketcher 유지) |
+| **텍스트/클립보드 변환** | SMILES/InChI/CDXML/Molfile/이름/CAS 복사 또는 텍스트 셀/열 선택 ➔ **`[SMILES]` ➔ `[Paste Structure]`** 클릭 | `=SMILES2IMG(...)`, `=NAME2IMG(...)`, `=SMILES2IMG(INCHI2SMILES(...))` 수식으로 자동 변환 (비-SMILES 캔버스는 경고 차단, 모호한 영단어는 확인 후 삽입) |
 | **더블클릭 재편집** | 렌더링된 구조식 셀 또는 `.FLOAT` 그림 **더블클릭** | 기존 분자가 로드된 채 **Ketcher 2D** 실행 (모호한 일반 단어 셀에서는 빈 캔버스로 열림) |
 
 ## 관련 가이드

@@ -15,16 +15,16 @@
 
 <FeatureMedia id="excel-cheminformatics" />
 
-## 1. 화학식 · 분자량 · 정밀질량 · 물질명 함수 (`8종`)
+## 1. 화학식 · 분자량 · 정밀질량 · 물질명 함수 (`4종`)
 
-모든 함수는 단일 인수 `(셀)` 문법으로 동작하며, SMILES 전용(`=SMILES2*`)과 InChI 전용(`=INCHI2*`) 입력을 엄격히 구분해 처리합니다:
+4종 함수는 단일 인수 `(smiles)` 문법으로 엄격한 SMILES 입력을 처리합니다(외부 InChI 열은 `=INCHI2SMILES(A2)`로 변환해 연결):
 
-| 출력 항목 | SMILES 입력 | InChI 입력 시 | 아스피린 (`A2`) | 처리 방식 및 반환 타입 |
-| :--- | :--- | :--- | :---: | :--- |
-| **화학식 (Hill Formula)** | `=SMILES2FORMULA(A2)` | `=INCHI2FORMULA(A2)` | `C9H8O4` | **오프라인** · 표준 힐 표기법 (`String`) |
-| **분자량 (MW)** | `=SMILES2MW(A2)` | `=INCHI2MW(A2)` | `180.16` | **오프라인** · 사칙연산 가능한 실수 `Double` (g/mol) |
-| **정밀 질량 (Exact Mass)** | `=SMILES2EXACTMASS(A2)` | `=INCHI2EXACTMASS(A2)` | `180.0423` | **오프라인** · 단일동위원소 질량 `Double` (Da, 소수 4자리) |
-| **물질 일반명 (Name)** | `=SMILES2NAME(A2)` | `=INCHI2NAME(A2)` | `Aspirin` | 내장 115종 사전 + 30일 로컬 캐시 오프라인; `Online Lookup: ON` 시 PubChem 조회 (`String`) |
+| 출력 항목 | SMILES 수식 | 아스피린 (`A2`) | 처리 방식 및 반환 타입 |
+| :--- | :--- | :---: | :--- |
+| **화학식 (Hill Formula)** | `=SMILES2FORMULA(A2)` | `C9H8O4` | **오프라인** · 표준 힐 표기법 (`String`) |
+| **분자량 (MW)** | `=SMILES2MW(A2)` | `180.16` | **오프라인** · 사칙연산 가능한 실수 `Double` (g/mol) |
+| **정밀 질량 (Exact Mass)** | `=SMILES2EXACTMASS(A2)` | `180.0423` | **오프라인** · 단일동위원소 질량 `Double` (Da, 소수 4자리) |
+| **물질 일반명 (Name)** | `=SMILES2NAME(A2)` | `Aspirin` | 내장 115종 사전 + 30일 로컬 캐시 오프라인; `Online Lookup: ON` 시 PubChem 조회 (`String`) |
 
 ## 2. 실전 템플릿 ①: 유기 합성 당량(ELN) 시약 칭량 계산기
 

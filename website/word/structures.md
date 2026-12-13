@@ -51,7 +51,7 @@ Draw complete synthesis schemes with reaction arrows (`➔`), `+` signs, reagent
 ## 4. Double-Click Re-Editing & Cross-App Migration
 
 * **Layout-Safe Replacement:** Double-clicking any inline or floating 2D picture reopens Ketcher 2D. Pressing <kbd>Ctrl</kbd> + <kbd>Enter</kbd> swaps the updated image at the exact original width and wrapping mode without disrupting surrounding text.
-* **From Excel to Word:** Select a formula cell in Excel (`=SMILES2IMG(...)` or `=INCHI2IMG(...)`), click **`[Copy SMILES]`** or **`[Copy SVG ∨]` ➔ `[Copy KET]`**, then place your cursor in Word and click **`[Paste Structure]`**.
+* **From Excel to Word:** Select a formula cell in Excel (`=SMILES2IMG(...)`, including `=SMILES2IMG(INCHI2SMILES(...))`), click **`[Copy SMILES ∨]`** or **`[Copy SVG ∨]` ➔ `[Copy KET]`**, then place your cursor in Word and click **`[Paste Structure]`**.
 * **From ChemDraw to Word:** Select your structure or reaction in ChemDraw, copy as **CDXML** or **SMILES**, and click **`[Paste Structure]`** in Word to turn legacy figures into double-click-editable Word objects (preserving 2D coordinates from CDXML).
 
 ## Related Guides

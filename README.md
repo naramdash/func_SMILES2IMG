@@ -23,7 +23,7 @@
 
 * 🇰🇷 **[한국어 공식 가이드 및 빠른 시작](https://naramdash.github.io/func_SMILES2IMG/ko/)**
 * 🇺🇸 **[English Documentation & Quickstart](https://naramdash.github.io/func_SMILES2IMG/)**
-* 📊 **[📥 Download Self-Contained Excel Playbook (.xlsx)](https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/examples/func_SMILES2IMG_Excel_Playbook.xlsx)** — 10-tab interactive workbook with live formulas, physicochemical & 3D complexity KPIs, SMARTS dictionary, stoichiometry & hit-to-lead workflows, Reaction SMILES, `.FLOAT`, and all 33 strict functions.
+* 📊 **[📥 Download Self-Contained Excel Playbook (.xlsx)](https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/examples/func_SMILES2IMG_Excel_Playbook.xlsx)** — 10-tab interactive workbook with live formulas, physicochemical & 3D complexity KPIs, SMARTS dictionary, stoichiometry & hit-to-lead workflows, Reaction SMILES, `.FLOAT`, and all 20 strict functions.
 * 📝 **[📥 Download Self-Contained Word Playbook (.docx)](https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/examples/func_SMILES2IMG_Word_Playbook.docx)** — 6-page hands-on manuscript with double-click-editable structures, journal SAR table, KET synthesis schemes, Mol\* 3D `1CRN` figure, and ACS B&W exercise.
 * 🎨 **[📥 Download Self-Contained PowerPoint Playbook (.pptx)](https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/examples/func_SMILES2IMG_PowerPoint_Playbook.pptx)** — 8-slide dark-mode interactive deck with TextBox conversion lab, 4-card screening grid, KET mechanism slide, Mol\* 3D target, Q&A `Molecule Info`, and speaker notes.
 
@@ -53,9 +53,9 @@ $v='v2.0.0-preview.4'; irm https://raw.githubusercontent.com/naramdash/func_SMIL
 
 ## ✨ Key Features
 
-* ⚡ **Real-Time In-Cell Chemical Rendering:** `=SMILES2IMG(A2)` (molecules & `>>` reactions), `=INCHI2IMG(A2)`, and `=NAME2IMG(A2)` render native cell pictures in Microsoft Excel that scale with row/column sizing and recalculate dynamically, with unified 3-argument `key=value` styling (`"theme=bw label=stereo"`) and a dedicated 3rd `[highlight]` SMARTS argument (`=SMILES2IMG(A2, , "c1ccccc1")`).
-* 🔬 **Comprehensive Offline Cheminformatics (Native Clang RDKit `2026.09.3` — 33 Strict Excel UDFs):** Direct cell formulas `=SMILES2NAME`, `=NAME2SMILES`, `=INCHI2SMILES`, `*2MW`, `*2EXACTMASS`, `*2FORMULA`, `*2INCHI`, `*2INCHIKEY`, `*2LOGP`, `*2TPSA`, `*2HEAVY`, `*2RINGS`, `*2AROMATIC`, `*2FSP3`, `=SMILES.MATCH`, and `=INCHI.MATCH` (stereochemistry-aware *R/S* & *E/Z* SMARTS, IUPAC InChI `1.07.3`, bit-for-bit parity with official Python RDKit).
-* 📋 **Molecule Info, Vector SVG / ChemDraw CDXML / KET Copy & Lossless Batch Style:** Right-click context submenu and Ribbon tools across Excel, Word, and PowerPoint to copy Substance Name, Formula, MW, SMILES, InChI, InChIKey, or **Vector SVG (`Copy SVG ∨` → `Copy CDXML (ChemDraw)` / `Copy KET (Ketcher)`)**, paste ChemDraw **CDXML** directly via `Paste Structure`, and normalize structure styles losslessly while keeping highlights and rotations (**`Batch Style`**).
+* ⚡ **Real-Time In-Cell Chemical Rendering:** `=SMILES2IMG(A2)` (molecules & `>>` reactions) and `=NAME2IMG(A2)` render native cell pictures in Microsoft Excel that scale with row/column sizing and recalculate dynamically, with 13 orthogonal `key=value` style keys (`preset=acs|wiley|patent|slide|dark|dark-mono`, `theme=`, `bg=`, `ink=`, `hl-color=`, `weight=`, `size=`, `spacing=`, `margin=`, `carbon=`, `label=` with CIP *(R)/(S)* & *(E)/(Z)*, `rot=`, `align=`) and a dedicated 3rd `[highlight]` SMARTS argument (`=SMILES2IMG(A2, , "c1ccccc1")`). External IUPAC InChI columns bridge cleanly via `=SMILES2IMG(INCHI2SMILES(A2))`.
+* 🔬 **Comprehensive Offline Cheminformatics (Native Clang RDKit `2026.09.3` — 20 Strict Excel UDFs):** Direct cell formulas `=SMILES2NAME`, `=NAME2SMILES`, `=INCHI2SMILES`, `=INCHI2INCHIKEY`, `=SMILES2MW`, `=SMILES2EXACTMASS`, `=SMILES2FORMULA`, `=SMILES2INCHI`, `=SMILES2INCHIKEY`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES2HEAVY`, `=SMILES2RINGS`, `=SMILES2AROMATIC`, `=SMILES2FSP3`, and `=SMILES.MATCH` (stereochemistry-aware *R/S* & *E/Z* SMARTS, IUPAC InChI `1.07.3`, bit-for-bit parity with official Python RDKit).
+* 🎨 **Live-Preview Style Editor, 6 Quick Presets & WYSIWYG Vector SVG / CDXML / KET Copy:** Click **`Style Presets`** (or right-click → **`Edit Style...`**) across Excel, Word, and PowerPoint to open the DPI-aware native WinForms **Style Editor** with real-time Indigo preview, 7 presets (`ACS 1996`, `Wiley`, `Patent`, `Slide Bold`, `Dark Pastel`, `Dark White`, `Standard`), two-way `key=value` editing, and SMARTS highlight tuning — or use the `Style Presets ∨` dropdown for 1-click lossless styling (`STYLE:`/`HL:` metadata preserved across Ketcher double-click edits and WYSIWYG `Copy SVG`). Also copy canonical identifiers via **`Copy SMILES ∨` → `Copy InChI` / `Copy InChIKey`**, Substance Name, Formula, MW, **`Copy SVG ∨` → `Copy CDXML` / `Copy KET`**, and paste ChemDraw **CDXML** directly via `Paste Structure`.
 * ✏️ **Embedded Ketcher 2D Visual Sketcher:** Offline molecular editor with warm WebView2 instance reuse supporting atoms, bonds, rings, charges, and multi-step reaction schemes.
 * 🧬 **Embedded Mol\* 3D Macromolecular Viewer:** Visualize proteins, nucleic acids, and complexes directly across Excel, PowerPoint, and Word. Download PDB structures by ID, insert rotatable 3D GLB models or 2D publication images, and re-edit anytime with double-click.
 * 🔄 **Lossless Document Persistence:** KET coordinates, chemical annotations, Mol* 3D session recipes (`.molj`), and per-file `Online Lookup` preferences are stored losslessly inside document XML metadata (`CustomXMLParts`) across Excel, Word, and PowerPoint, allowing seamless re-editing when sharing files with collaborators.
@@ -112,21 +112,21 @@ func_SMILES2IMG/
 │   │   ├── Rendering/                  # NativeRdkit (RDKit 2026.09.3) & Indigo 1.49.0 (2D PNG/SVG/CDXML & KET bridge)
 │   │   ├── Network/                    # NetworkPolicyManager (Offline-by-Default/GPO) & PubChemResolver
 │   │   ├── Editors/                    # Ketcher v3.21.0 & Mol* v5.13.1 WebView2 forms, asset & session managers
-│   │   ├── UI/                         # AboutDialog, MoleculeInfoDialog, RibbonXmlBuilder, DialogHelper, UiIcons, MoleculeNotification
-│   │   └── Office/                     # StructureMetadata, MoleculeActionHelper, BatchStylePresets, SafeClipboard, SvgClipboardHelper, Com/
+│   │   ├── UI/                         # StyleEditorDialog, AboutDialog, MoleculeInfoDialog, RibbonXmlBuilder, DialogHelper, UiIcons, FloatingToast, MoleculeNotification
+│   │   └── Office/                     # StructureMetadata, MoleculeActionHelper, StylePresets, SafeClipboard, SvgClipboardHelper, Com/
 │   ├── Smiles2Img.Excel/               # Excel-DNA standalone XLL add-in (net48; Smiles2Img.Excel.*)
 │   │   ├── AddIn.cs                    # Excel-DNA lifecycle & auto-open/close hooks
-│   │   ├── Formulas/                   # Functions.cs (30 UDFs), FloatFunctions.cs (3 .FLOAT UDFs) & ExcelFormulaRewriter.cs
+│   │   ├── Formulas/                   # Functions.cs (18 UDFs), FloatFunctions.cs (2 .FLOAT UDFs) & ExcelFormulaRewriter.cs
 │   │   ├── Images/                     # CellImages*, FloatingPictures* & NativeImageWorkbook.cs
-│   │   ├── Editors/                    # KetcherEditor(.ShapesAndCells).cs & ExcelMolstarManager.cs
+│   │   ├── Editors/                    # ExcelStructureManager(.ShapesAndCells).cs & ExcelMolstarManager.cs
 │   │   └── Ribbon/                     # SmilesRibbon.cs ([SMILES] tab & 3-tier context menu callbacks)
 │   ├── Smiles2Img.Word/                # Word COM add-in DLL (net48; Smiles2Img.Word)
 │   │   ├── WordAddIn.cs                # IDTExtensibility2 + IRibbonExtensibility + context menu callbacks
-│   │   ├── WordStructureManager.cs     # 2D inline/floating structure images, Batch Style, quick paste & double-click
+│   │   ├── WordStructureManager.cs     # 2D inline/floating structure images, Style Presets, quick paste & double-click
 │   │   └── WordStructureManager.Molstar.cs # Partial class handling Word Mol* 3D models & CustomXMLParts persistence
 │   ├── Smiles2Img.PowerPoint/          # PowerPoint COM add-in DLL (net48; Smiles2Img.PowerPoint)
 │   │   ├── PowerPointAddIn.cs          # IDTExtensibility2 + IRibbonExtensibility + context menu + double-click hook
-│   │   ├── PowerPointStructureManager.cs # 2D slide structure shape insertion, Batch Style, quick paste & metadata
+│   │   ├── PowerPointStructureManager.cs # 2D slide structure shape insertion, Style Presets, quick paste & metadata
 │   │   └── PowerPointStructureManager.Molstar.cs # Partial class handling slide Mol* 3D models & persistence
 │   ├── Smiles2Img.Tests/               # Categorized Unit, Strict, WebView2 UI & Live Office E2E suites (Unit/, E2E/, Scripts/)
 │   ├── native/                         # LLVM clang-cl static C-ABI bridge for official RDKit 2026.09.3 + InChI 1.07.3
@@ -198,15 +198,15 @@ npm --prefix website run preview
 
 ## 🧪 Automated Testing & Verification
 
-### 1. Category 1 Unit + Strict Tests (43 Suites) + Category 2 WebView2 / WinForms UI E2E (6 Suites)
-Runs **49 test suites** (no Microsoft Office installation required; **4,494 strict unit cases**): verifies native Clang RDKit `2026.09.3` parity, stereo-aware *R/S* & *E/Z* SMARTS, 16-thread concurrency (`RdkitEngineUnitTests`), 2D PNG/SVG/CDXML rendering & round-trip, strict 33-UDF Excel SMILES/InChI notation isolation & Ketcher non-SMILES canvas guard, transforms, molecule properties and complexity descriptors (`Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`), a 57-compound real-substance benchmark (`RealSubstanceEdgeCaseTests`), `NetworkPolicyManager` offline-by-default / per-file `CustomXMLParts` persistence & multi-document isolation / Env·GPO lock / 4 req/s PubChem throttling & `503`/`429` backoff / WebView2 `403` firewall (`NetworkPolicyUnitTests`), Excel/Word/PowerPoint Ribbon `<splitButton>` / `<toggleButton>` & ContextMenu XML (`ValidateRibbonXml` + `VerifiedValidOfficeImageMsos`), `ExcelFormulaRewriter`, `ThreadMouseDoubleClickHook` filtering, WinForms dialogs (`MoleculeInfoDialog` Opt-In PubChem, `AboutDialog` 4 tabs incl. `Network & Privacy`, `func_SMILES2IMG`-branded `CopiedToast`), and live WebView2 Ketcher v3.21.0 + Mol\* v5.13.1 (offline `403` firewall + online `1CRN`) round-trip UI capture:
+### 1. Category 1 Unit + Strict Tests (44 Suites) + Category 2 WebView2 / WinForms UI E2E (7 Suites)
+Runs **51 test suites** (no Microsoft Office installation required; **4,488 strict unit cases**): verifies native Clang RDKit `2026.09.3` parity, stereo-aware *R/S* & *E/Z* SMARTS, 16-thread concurrency (`RdkitEngineUnitTests`), 13-key rendering & CIP *(R)/(S)* / *(E)/(Z)* + Dark Pastel CPK, 2D PNG/SVG/CDXML rendering & round-trip, strict 20-UDF Excel SMILES + Name/InChI bridge isolation & Ketcher non-SMILES canvas guard, transforms, molecule properties and complexity descriptors (`Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`), a 57-compound real-substance benchmark (`RealSubstanceEdgeCaseTests`), `NetworkPolicyManager` offline-by-default / per-file `CustomXMLParts` persistence & multi-document isolation / Env·GPO lock / 4 req/s PubChem throttling & `503`/`429` backoff / WebView2 `403` firewall (`NetworkPolicyUnitTests`), Excel/Word/PowerPoint Ribbon `<splitButton>` (`Copy SMILES ∨`, `Copy SVG ∨`, `Style Presets ∨`) / `<toggleButton>` & ContextMenu XML (`ValidateRibbonXml` + `VerifiedValidOfficeImageMsos`), lossless `ExcelFormulaRewriter` & `STYLE:`/`HL:` metadata persistence, `ThreadMouseDoubleClickHook` filtering, WinForms dialogs (`StyleEditorDialog` live preview worker, `MoleculeInfoDialog` Opt-In PubChem, `AboutDialog` 4 tabs incl. `Network & Privacy`, `func_SMILES2IMG`-branded `FloatingToast`), and live WebView2 Ketcher v3.21.0 + Mol\* v5.13.1 (offline `403` firewall + online `1CRN`) round-trip UI capture:
 
 ```powershell
 dotnet run --project office-addin/Smiles2Img.Tests -c Release
 ```
 
-### 2. Full End-to-End Test Suite Including Live Office COM/XLL Automation (50 Suites)
-Executes all 49 Unit & WebView2 UI suites plus live Microsoft **Word (COM)**, **PowerPoint (COM)**, and **Excel (Live `.xll` UDFs, Reaction SMILES, Batch Style, Per-File `CustomXMLParts` `Online Lookup` Persistence & Isolation, `OFF → ON` `#N/A` auto-recalculation & Modal UI popups)** automation:
+### 2. Full End-to-End Test Suite Including Live Office COM/XLL Automation (52 Suites)
+Executes all 51 Unit & WebView2/WinForms UI suites plus live Microsoft **Word (COM)**, **PowerPoint (COM)**, and **Excel (Live `.xll` UDFs, Reaction SMILES, Style Presets + `StyleEditorDialog`, Per-File `CustomXMLParts` `Online Lookup` Persistence & Isolation, `OFF → ON` `#N/A` auto-recalculation & Modal UI popups)** automation:
 
 ```powershell
 dotnet run --project office-addin/Smiles2Img.Tests -c Release -- --full

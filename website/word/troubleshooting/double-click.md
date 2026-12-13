@@ -28,6 +28,6 @@ Even when double-click is overridden by another add-in or Picture Format habit, 
 
 ## Related Guides
 
-- [**Table Clipping & Batch Style**](/word/troubleshooting/table-layout) — Fix top-clipped inline structures, shifting table widths, and `Batch Style` selection scope
+- [**Table Clipping & Style Presets**](/word/troubleshooting/table-layout) — Fix top-clipped inline structures, shifting table widths, and `Style Presets` selection scope
 - [**Ribbon & Context Menus**](/word/reference) — Complete Word `[SMILES]` ribbon map and 5 right-click context menus
 - [**Missing Ribbon Tab**](/guide/troubleshooting/ribbon-tab) · [**Document Sharing**](/guide/troubleshooting/document-sharing) — Re-enable disabled Word COM add-ins and verify cross-platform files

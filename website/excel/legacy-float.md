@@ -1,6 +1,6 @@
 # Legacy Excel (`.FLOAT`)
 
-Native in-cell picture formulas (`=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`) require **Microsoft 365 or Excel 2024+**. On **Excel 2016, 2019, and 2021**, append **`.FLOAT`** to render cell-anchored floating picture shapes instead.
+Native in-cell picture formulas (`=SMILES2IMG`, `=NAME2IMG`) require **Microsoft 365 or Excel 2024+**. On **Excel 2016, 2019, and 2021**, append **`.FLOAT`** to render cell-anchored floating picture shapes instead.
 
 <FormulaTable
   title="Excel 2016–2021 (.FLOAT) Sheet"
@@ -19,13 +19,13 @@ Native in-cell picture formulas (`=SMILES2IMG`, `=NAME2IMG`, `=INCHI2IMG`) requi
 | :--- | :--- | :--- |
 | `=SMILES2IMG(A2, [style], [highlight])` | `=SMILES2IMG.FLOAT(A2, [style], [highlight])` | `=SMILES2IMG.FLOAT(A2)` |
 | `=NAME2IMG(name, [style], [highlight])` | `=NAME2IMG.FLOAT(name, [style], [highlight])` | `=NAME2IMG.FLOAT("Caffeine")` |
-| `=INCHI2IMG(A2, [style], [highlight])` | `=INCHI2IMG.FLOAT(A2, [style], [highlight])` | `=INCHI2IMG.FLOAT(A2)` |
+| `=SMILES2IMG(INCHI2SMILES(A2), ...)` | `=SMILES2IMG.FLOAT(INCHI2SMILES(A2), ...)` | `=SMILES2IMG.FLOAT(INCHI2SMILES(A2))` |
 
 ## 2. How `.FLOAT` Shapes Behave
 
 * Shapes are anchored to their host cell (`xlMoveAndSize`), so resizing row height or column width scales the structure cleanly while keeping aspect ratio locked.
 * All shared `key=value` `[style]` tokens (`"theme=bw"`, `"theme=dark bg=#1E293B"`, `"label=num,stereo"`, `"ink=#1E40AF"`, `"rot=90"`) and the 3rd `[highlight]` SMARTS argument work identically to the in-cell formulas.
-* All 27 scalar property, substructure search, and conversion formulas (`=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES.MATCH`, `=NAME2SMILES`, etc.) return standard Excel numbers/text and work on **every Excel version (2016–365)** without `.FLOAT`.
+* All 16 scalar property, substructure search, and bridge formulas (`=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES.MATCH`, `=NAME2SMILES`, `=INCHI2SMILES`, `=INCHI2INCHIKEY`, etc.) return standard Excel numbers/text and work on **every Excel version (2016–365)** without `.FLOAT`.
 
 ## Related Guides
 

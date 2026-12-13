@@ -43,16 +43,21 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 
 ---
 
-### 🎨 Batch Style (배경 및 스타일 프리셋) 사각형 아이콘 규격
+### 🎨 Style Presets (`<splitButton>` + 6종 퀵 프리셋 + `StyleEditorDialog`) 아이콘 규격
 
-사용자의 혼란을 방지하기 위해 일괄 스타일(Batch Style) 메뉴의 아이콘은 아래와 같이 **직관적인 사각형/팔레트 표준 아이콘**으로 고정합니다:
+사용자의 혼란을 방지하기 위해 `Style Presets` 스플릿 버튼 및 드롭다운 메뉴의 아이콘은 아래와 같이 **검증된 표준 `imageMso` 아이콘**으로 고정합니다:
 
 | 메뉴 항목 | `imageMso` | 시각적 형상 및 의미 |
 | :--- | :--- | :--- |
-| **Standard Color** | `ColorMenu` | 표준 색상 팔레트 (컬러 렌더링) |
-| **Publication B/W** | `BlackAndWhiteGrayscale` | 반반 흑백/그레이스케일 사각형 (흑백 논문용) |
-| **White Background** | `BlackAndWhiteLightGrayscale` | **밝은 흰색 사각형** (흰색 불투명 배경) |
-| **Dark Mode** | `BlackAndWhiteBlack` | **순수 검은색 사각형** (다크모드 / 흰색 잉크) |
+| **Style Presets (메인 클릭)** | `PictureRecolorGallery` | 라이브 프리뷰 `StyleEditorDialog` 열기 (`OnOpenStyleEditor`) |
+| **Standard Color** | `ColorMenu` | 표준 CPK 컬러 + 투명 배경 (`""`, `OnStylePresetStandard`) |
+| **ACS Journal (1996 B&W)** | `BlackAndWhiteGrayscale` | ACS 1996 학술 논문 흑백 (`preset=acs`, `OnStylePresetAcs`) |
+| **Patent (Bold B&W)** | `BlackAndWhiteLightGrayscale` | 특허 명세서 굵은 흑백 + 말단 CH₃ (`preset=patent`, `OnStylePresetPatent`) |
+| **Presentation (Bold Color)** | `PensGallery` | 밝은 슬라이드·포스터 굵은 컬러 (`preset=slide`, `OnStylePresetSlide`) |
+| **Dark Slide (Pure White)** | `BlackAndWhiteBlack` | 어두운 슬라이드 순백 흑백 (`preset=dark-mono`, `OnStylePresetDarkMono`) |
+| **Dark Slide (Pastel Color)** | `PictureRecolorGallery` | 어두운 슬라이드 파스텔 CPK + 흰색 탄소 (`preset=dark`, `OnStylePresetDark`) |
+| **Customize Style... (Preview)** | `PropertySheet` | 세부 `key=value` 실시간 프리뷰 편집창 (`StyleEditorDialog`) |
+| **Edit Style... (우클릭)** | `PictureRecolorGallery` | 우클릭 컨텍스트 메뉴에서 바로 `StyleEditorDialog` 열기 |
 
 ---
 
@@ -60,29 +65,30 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 
 | 분류 | `imageMso` | 적용 위치 및 용도 |
 | :--- | :--- | :--- |
-| **구조 삽입** | `PensGallery` | `btnInsertMolecule` (SMILES 구조 그리기 / 편집) |
-| | `TextBoxInsert` | `btnInsertInchiMolecule` (InChI 텍스트 구조 입력) |
+| **구조 삽입** | `PensGallery` | `btnInsertMolecule` (Excel·Word·PowerPoint 공통 `Insert / Edit Structure`) |
+| | `TextBoxInsert` | *(검증 보유 ID — 텍스트 입력용)* |
 | | `Insert3DModelFromFile` | `btnInsertMolstar` (Mol* 3D 거대분자 뷰어) |
-| | `Paste` | `btnQuickInsert` (클립보드/셀 구조 즉시 붙여넣기 — SMILES/InChI/CDXML/Name) |
-| **복사 도구** | `Copy` | `btnCopySmiles`, `btn*CopyCdxml` (`Copy SVG ∨` 드롭다운 `Copy CDXML`) |
-| | `SignatureLineInsert` | `btnCopyInchi` (공식 표준 인증 식별자 InChI 서명 복사) |
+| | `Paste` | `btnPasteStructure` (클립보드/셀 구조 즉시 붙여넣기 — SMILES/InChI/CDXML/Name) |
+| **복사 도구** | `Copy` | `btnCopySmiles` (`Copy SMILES ∨` 스플릿 버튼 기본 동작), `btn*CopyCdxml` (`Copy SVG ∨` 드롭다운 `Copy CDXML`) |
+| | `SignatureLineInsert` | `btn*CopyInchi` (`Copy SMILES ∨` 드롭다운 `Copy InChI` — 공식 표준 식별자) |
 | | `CopyPicture` | `btnCopySvg` (`Copy SVG ∨` 스플릿 버튼 기본 동작 — 벡터 그래픽 SVG 복사) |
 | | `SmartArtInsert` | `btn*CopyKet` (`Copy SVG ∨` 드롭다운 `Copy KET` — Ketcher 캔버스/반응식 데이터 복사) |
 | **분자 정보** | `FileProperties` | `menuRibbonExcelMoleculeInfo` (분자 물성 드롭다운 & 상세창) |
 | | `FontSize` | `btnRibbonExcelCopyName` (화합물 명칭 텍스트 복사) |
 | | `Subscript` | `btnRibbonExcelCopyFormula` (화학식 아래첨자 복사) |
 | | `Calculator` | `btnRibbonExcelCopyMW` (분자량 계산값 복사) |
-| | `FilePermission` | `btnRibbonExcelSubCopyInchiKey` (InChIKey 보안 키 복사) |
+| | `FilePermission` | `btn*CopyInchiKey` (`Copy SMILES ∨` 드롭다운 & `Molecule Info` 내 27자리 InChIKey 복사) |
 | **네트워크** | `GetExternalDataFromWeb` | `tglOnlineLookup` (Network 그룹 `Online Lookup` 리본 토글 — 지구본 + 웹 데이터) |
 | | `FileDocumentInspect` | `btnRibbonExcelCopyAllSummary` (전체 요약 검사/복사) |
 | | `TableInsert` | `btnRibbonExcelCopyTsv` (TSV 엑셀 행 복사) |
 | | `Bullets` | `btnRibbonExcelCopyMultiLine` (글머리 기호 목록 복사) |
 | | `TableOfContentsGallery` | `btnRibbonExcelCopyMarkdown` (마크다운 표 복사) |
-| **스타일 변환** | `PictureRecolorGallery` | `menuRibbonExcelBatchStyle` (배치 스타일 드롭다운) |
-| | `ColorMenu` | `btnBatchStyleColorTrans` (표준 컬러) |
-| | `BlackAndWhiteGrayscale` | `btnBatchStyleBw` (학술 논문용 흑백) |
-| | `BlackAndWhiteLightGrayscale` | `btnBatchStyleWhiteBg` (흰색 사각형 - 흰색 배경) |
-| | `BlackAndWhiteBlack` | `btnBatchStyleDark` (검은색 사각형 - 다크모드) |
+| **스타일 변환** | `PictureRecolorGallery` | `split*StylePresets` (`Style Presets` 스플릿 버튼, `btn*StylePresetDark`, 우클릭 `Edit Style...`) |
+| | `ColorMenu` | `btn*StylePresetStandard` (Standard Color) |
+| | `BlackAndWhiteGrayscale` | `btn*StylePresetAcs` (ACS Journal 1996 B&W) |
+| | `BlackAndWhiteLightGrayscale` | `btn*StylePresetPatent` (Patent Bold B&W) |
+| | `PensGallery` | `btn*StylePresetSlide` (Presentation Bold Color) |
+| | `BlackAndWhiteBlack` | `btn*StylePresetDarkMono` (Dark Slide Pure White) |
 | **진단 & 정보** | `WatchWindow` | `btnRibbonExcelDiagnostics` (시스템 상태 모니터링 안경) |
 | | `Info` | `btnRibbonExcelAbout` (버전 및 정보창) |
 | **컨텍스트 메뉴** | `DesignMode` | 우클릭 분자 편집 메뉴 |

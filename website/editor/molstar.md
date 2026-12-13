@@ -3,7 +3,7 @@ prev:
   text: 2D Sketcher & Reaction Schemes
   link: /editor/
 next:
-  text: ACS B&W Batch Style, SVG, Property Tables
+  text: ACS B&W Style Presets, SVG, Property Tables
   link: /editor/publishing
 ---
 

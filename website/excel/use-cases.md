@@ -7,7 +7,7 @@ Explore 6 practical ways **`func_SMILES2IMG`** turns Microsoft Excel into a self
 | [**1. Synthesis ELN & Stoichiometry**](#synthesis-eln) | Auto-fill SMILES, structures, MW, and mg weights from names or CAS | `=NAME2SMILES`, `=SMILES2MW` |
 | [**2. Hit-to-Lead SAR Triage**](#sar-triage) | Highlight query scaffolds and screen transparent ADME thresholds live | `=SMILES.MATCH`, `[highlight]` |
 | [**3. Reagent & Library Deduplication**](#deduplication) | Normalize vendor SMILES variations into `InChIKey` for `COUNTIF` & `XLOOKUP` | `=SMILES2INCHIKEY` |
-| [**4. Batch Style & Office Handoff**](#office-handoff) | Restyle screened tables in one click and reuse structures in Word/PPT | `[Batch Style]`, `[Copy SVG ∨]` |
+| [**4. Style Presets & Office Handoff**](#office-handoff) | Restyle screened tables in one click and reuse structures in Word/PPT | `[Style Presets]`, `[Copy SVG ∨]` |
 | [**5. R-Group Analog Enumeration**](#rgroup-enumeration) | Swap R-groups with `SUBSTITUTE` and preview analog structures & properties offline | `=SUBSTITUTE`, `=SMILES2IMG` |
 | [**6. Dynamic Lead Comparison & FILTER**](#dynamic-comparison) | Compare in-cell structure images dynamically via `XLOOKUP` and `FILTER` (365+) | `=XLOOKUP`, `=FILTER` |
 
@@ -15,13 +15,13 @@ Explore 6 practical ways **`func_SMILES2IMG`** turns Microsoft Excel into a self
 
 ## 1. Synthesis ELN & Stoichiometry {#synthesis-eln}
 
-Eliminate switching between ChemDraw, PubChem, and manual weight calculators during reaction setup. Sketch your single-arrow reaction scheme at the top via **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`**, then type reagent names or CAS numbers in column `A` to auto-populate SMILES, structures, live numeric `MW`, and `mg` weighing values.
+Eliminate switching between ChemDraw, PubChem, and manual weight calculators during reaction setup. Sketch your single-arrow reaction scheme at the top via **`[SMILES]` ➔ `[Insert / Edit Structure]`**, then type reagent names or CAS numbers in column `A` to auto-populate SMILES, structures, live numeric `MW`, and `mg` weighing values.
 
 <FeatureMedia id="excel-usecase-eln-stoichiometry" />
 
 1. Paste the table below into **`A1`** (append **`.FLOAT`** to `=SMILES2IMG` on Excel 2016–2021).
 2. Adjust the scale in `E2` (`5.0` mmol) to recalculate every reagent weight (`F2:F4`) immediately.
-3. Click **`[SMILES]` ➔ `[Insert / Edit (SMILES)]`** on a header cell to attach a double-click-editable Reaction SMILES (`>>` / `>reagent>`) scheme.
+3. Click **`[SMILES]` ➔ `[Insert / Edit Structure]`** on a header cell to attach a double-click-editable Reaction SMILES (`>>` / `>reagent>`) scheme.
 
 <FormulaTable
   title="ELN Stoichiometry Calculator Sheet"
@@ -84,19 +84,19 @@ Chemical vendors and papers often write the exact same molecule with different S
 
 ---
 
-## 4. Batch Style & Office Handoff {#office-handoff}
+## 4. Style Presets & Office Handoff {#office-handoff}
 
 Normalize screened compound sheets to journal or dark-mode themes in one click, then transfer publication-ready structures and property summaries directly to Word and PowerPoint without redrawing.
 
 <FeatureMedia id="excel-ribbon-tools" />
 
-1. **Batch Restyle:** Filter down to top hits and run **`[SMILES]` ➔ `[Batch Style]` ➔ `[Publication B&W]`** (or `Dark Mode`) while preserving `label=`, `weight=`, `size=`, `rot=`, `align=`, `hl-color=`, and the 3rd `[highlight]` argument.
-2. **Copy Properties, SVG, CDXML & KET:** Right-click any molecule cell ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** for a 12-column TSV/Markdown summary, or use **`Copy SVG ∨`** for Illustrator/Inkscape SVG, ChemDraw CDXML, or Ketcher KET.
+1. **Apply Style Preset or Open Live Editor:** Filter down to top hits and click **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** (or click **`[Style Presets]`** top button to customize all 13 keys with live preview) while preserving per-cell `label=`, `rot=`, `align=`, `hl-color=`, and the 3rd `[highlight]` argument.
+2. **Copy Properties, WYSIWYG SVG, CDXML & KET:** Right-click any molecule cell ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** for a 12-column TSV/Markdown summary, or use **`Copy SVG ∨`** for styled Illustrator/Inkscape SVG, ChemDraw CDXML, or Ketcher KET.
 3. **Hand Off Without Redrawing:**
-   - **To Word:** Copy filtered table rows into Word, or click **`[Copy SMILES]`** / **`[Copy SVG ∨]` ➔ `[Copy KET]`** and run **`[Paste Structure]`** ([Word Use Cases](/word/use-cases)).
-   - **To PowerPoint:** Paste hits onto slides with **`[Paste Structure]`**, then apply **`[Batch Style]` ➔ `[Dark Mode]`** ([PowerPoint Use Cases](/powerpoint/use-cases)).
+   - **To Word:** Copy filtered table rows into Word, or click **`[Copy SMILES ∨]`** / **`[Copy SVG ∨]` ➔ `[Copy KET]`** and run **`[Paste Structure]`** ([Word Use Cases](/word/use-cases)).
+   - **To PowerPoint:** Paste hits onto slides with **`[Paste Structure]`**, then apply **`[Style Presets ∨]` ➔ `[Dark Slide (Pastel Color)]`** or **`[Dark Slide (Pure White)]`** ([PowerPoint Use Cases](/powerpoint/use-cases)).
 
-* **Next:** [**Batch Style, TSV, 3D**](/excel/tools-export) · [**Ribbon & Context Menus**](/excel/ribbon) · Playbook **Tab 9**
+* **Next:** [**Style Presets, TSV, 3D**](/excel/tools-export) · [**Ribbon & Context Menus**](/excel/ribbon) · Playbook **Tab 9**
 
 ---
 

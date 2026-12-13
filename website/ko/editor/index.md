@@ -22,7 +22,7 @@ next:
 ## 1. 3단계로 그리기 & 수정하기
 
 ### Step 1. 편집기 열기
-* **새로 그리기:** 상단 **`[SMILES]`** ➔ **`[Insert / Edit (SMILES)]`** (Word·PowerPoint에서는 **`[Insert / Edit Structure]`**) 버튼을 클릭합니다.
+* **새로 그리기:** Excel · Word · PowerPoint 모두 상단 **`[SMILES]`** ➔ **`[Insert / Edit Structure]`** 버튼을 클릭합니다.
 * **기존 분자 고치기:** 엑셀 셀이나 워드·파워포인트에 들어간 분자 그림을 **마우스로 더블클릭**합니다.
 
 ### Step 2. 분자 및 합성 반응식 스케치
@@ -42,7 +42,7 @@ next:
 
 | 구분 | 단일 분자 · 단일 화살표 `>>` 반응식 | 다단계 · 주석 포함 반응식 (텍스트 · 도형 · 다중 화살표) |
 | :--- | :--- | :--- |
-| **Excel (`Insert / Edit`)** | `=SMILES2IMG("...")` 저장 (단일 분자는 `=INCHI2IMG("...")` 가능) | **경고 후 차단** (Ketcher 창 유지 — 복잡한 다단계 도표는 Word · PowerPoint 사용 권장) |
+| **Excel (`Insert / Edit Structure`)** | `=SMILES2IMG("...")` 저장 | **경고 후 차단** (Ketcher 창 유지 — 복잡한 다단계 도표는 Word · PowerPoint 사용 권장) |
 | **Word / PPT 저장** | 고해상도 이미지 + SMILES/KET 메타데이터 | 고해상도 이미지 + 무손실 KET JSON 메타데이터 (화살표·텍스트·좌표 전체 보존) |
 | **더블클릭 재편집** | 분자 구조 및 `>>` 반응식 복원 | Word · PowerPoint에서 화살표 각도, 텍스트 위치까지 원래대로 복원 |
 
