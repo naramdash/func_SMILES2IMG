@@ -8,9 +8,9 @@ Microsoft Excel 상단 **`[SMILES]`** 리본 탭의 전체 명령, 4가지 대�
 
 | 리본 그룹 | 버튼 / 드롭다운 메뉴 | Excel에서의 동작 |
 | :--- | :--- | :--- |
-| **Insert Structure** | `Insert / Edit Structure` | 선택한 셀에 대해 Ketcher 2D를 열고 `=SMILES2IMG("...")` 수식을 삽입 (단일 분자 및 단일 화살표 `>>` 반응식 지원; SMILES로 변환할 수 없는 텍스트·도형·다중 화살표 캔버스는 경고 후 Ketcher를 유지한 채 차단) |
+| **Insert Structure** | `Insert / Edit Structure ∨` *(분할 버튼)* | 상단 클릭 시 선택한 셀에 대해 Ketcher 2D를 열고 `=SMILES2IMG("...")` 수식을 삽입하거나(부동 2D 그림 선택 시 제자리 재편집), SMILES로 표현 불가한 텍스트·다중 화살표·R-그룹을 그리면 작업물을 잃지 않고 독립 **Freeform 2D Picture (KET)** 로 삽입할지 예/아니오로 안내합니다. **`∨`** 드롭다운에서 **`Insert / Edit Cell Formula (=SMILES2IMG)`** 또는 **`Insert Freeform 2D Picture (KET)`**(셀 수식에 묶이지 않는 `xlFreeFloating` 독립 2D 그림)를 직접 선택할 수 있습니다 |
 | | `3D Structure (Mol*)` | Mol\* 3D 뷰어 실행 (기본 오프라인에서 로컬 `.pdb`/`.cif` 열기; `Online Lookup`이 `ON`이면 활성 셀의 4자리 PDB 코드 자동 로드) |
-| | `Paste Structure` | 활성 셀 텍스트를 우선 변환하고(비어 있으면 클립보드 폴백 — SMILES, InChI, CDXML, Molfile 및 SMILES 호환 KET 지원), 1열 다중 행 선택 시 오른쪽 빈 열에 수식(`=SMILES2IMG`, `=NAME2IMG`, `=SMILES2IMG(INCHI2SMILES(...))`)을 일괄 생성하며, SMILES로 변환 불가한 캔버스 데이터는 경고 후 차단하고 오프라인에서 미등록 시약명 붙여넣기 시 원클릭 `Online Lookup` 전환 안내 제공 |
+| | `Paste Structure` | 활성 셀 텍스트를 우선 변환하고(비어 있으면 클립보드 폴백 — SMILES, InChI, CDXML, Molfile, KET 지원), 1열 다중 행 선택 시 오른쪽 빈 열에 수식(`=SMILES2IMG`, `=NAME2IMG`, `=SMILES2IMG(INCHI2SMILES(...))`)을 일괄 생성하며, SMILES 변환 불가한 복합 KET/CDXML 도식은 **Freeform 2D Picture (KET)** 로 삽입할지 예/아니오로 안내하고 오프라인에서 미등록 시약명 붙여넣기 시 원클릭 `Online Lookup` 전환 안내 제공 |
 | **Structure Tools** | `Copy SMILES ∨` *(분할 버튼)* | 상단 클릭 시 선택한 수식 셀·그림의 표준 SMILES 복사; **`∨`** 드롭다운에서 **`Copy InChI`** 및 **`Copy InChIKey`**(27자리 중복 제거 키) 선택 |
 | | `Copy SVG ∨` *(분할 버튼)* | 상단 클릭 시 셀의 `[style]`·`[highlight]`가 그대로 반영된 WYSIWYG 벡터 SVG + XML 복사; **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 및 **`Copy KET (Ketcher)`** 선택 |
 | | `Molecule Info` | 개별 물성, 12열 TSV·요약·목록·Markdown 복사 또는 즉시 열리는 로컬 상세 물성 창 (`[Lookup Name on PubChem]` 명시적 Opt-In, 2D SVG/PNG 미리보기 복사, 다성분 염 안내 포함) |

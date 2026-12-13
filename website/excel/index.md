@@ -30,7 +30,7 @@ Increase **row height** (`62–80 pt`) and **column width** to scale the molecul
 | Method | How It Works | Best For |
 | :--- | :--- | :--- |
 | **Cell Formulas** | `=SMILES2IMG(B2)`, `=NAME2IMG(A2)`, `=SMILES2MW(B2)` | Automated tables across rows that sort and filter cleanly |
-| **Top `[SMILES]` Ribbon** | **`[Insert / Edit]`**, **`[Paste Structure]`**, **`[3D Structure (Mol*)]`** | Sketching molecules/reactions, clipboard conversion, or 3D PDB models |
+| **Top `[SMILES]` Ribbon** | **`[Insert / Edit ∨]`**, **`[Paste Structure]`**, **`[3D Structure (Mol*)]`** | Sketching cell formulas or standalone Freeform 2D (KET) reaction banners/scaffolds, clipboard conversion, or 3D PDB models |
 | **Mouse Actions** | **Double-click** to edit in-place; **Right-click** ➔ `Chemical Structure` | Direct structure edits, vector SVG/CDXML/KET copy, or opening `Molecule Info` |
 
 ::: info Microsoft 365 / Excel 2024+ vs. Excel 2016–2021 (`.FLOAT`)

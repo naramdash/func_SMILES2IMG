@@ -84,8 +84,10 @@ try {
                 $excel.ActiveWindow.Zoom = $tab.Zoom
                 $excel.ActiveWindow.ScrollRow = 1
                 $excel.ActiveWindow.ScrollColumn = 1
+                Start-Sleep -Milliseconds 350
                 $ws.Range($tab.Cell).Select() | Out-Null
-                Start-Sleep -Milliseconds 1050
+                [System.Windows.Forms.Application]::DoEvents()
+                Start-Sleep -Milliseconds 1100
                 $rawPng = Join-Path $tmpDir ($tab.Out -replace '\.webp$', '.png')
                 [LiveCaptureEngine]::CaptureCompositeFrame($xHwnd, $xPid, [uint32]$PID, -1, -1, 0, $rawPng)
                 Convert-ToWebP $rawPng (Join-Path $outDir $tab.Out)

@@ -33,9 +33,10 @@ Render high-resolution 2D molecular structures directly inside Excel cells from 
 
 | Action | How to Do It | Result |
 | :--- | :--- | :--- |
-| **Draw a Molecule** | Select a cell ➔ **`[SMILES]` ➔ `[Insert / Edit Structure]`** ➔ sketch in Ketcher ➔ <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Writes `=SMILES2IMG("...")` directly into the cell; warns & keeps Ketcher open if non-SMILES canvas objects are drawn |
-| **Paste Structure** | Copy SMILES/InChI/CDXML/Molfile/Name/CAS text or select a cell/column ➔ **`[SMILES]` ➔ `[Paste Structure]`** | Writes `=SMILES2IMG(...)`, `=NAME2IMG(...)`, or `=SMILES2IMG(INCHI2SMILES(...))` directly; blocks non-SMILES KET/CDXML canvas drawings with a warning and confirms ambiguous short words |
-| **In-Place Re-Editing** | **Double-click** any rendered structure cell or `.FLOAT` picture | Reopens **Ketcher 2D** with the molecule preloaded (ambiguous plain words are skipped when preloading empty cells) |
+| **Draw a Cell Formula** | Select a cell ➔ **`[SMILES]` ➔ `[Insert / Edit Structure ∨]`** (primary click) ➔ sketch in Ketcher ➔ <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | Writes `=SMILES2IMG("...")` into the cell; offers Yes/No fallback to insert as a **Freeform 2D Picture (KET)** if non-SMILES annotations/arrows/R-groups are drawn |
+| **Insert Freeform 2D (KET)** | **`[SMILES]` ➔ `[Insert / Edit Structure ∨]` ➔ `[Insert Freeform 2D Picture (KET)]`** (or Right-Click cell ➔ `Chemical Structure`) | Inserts a standalone `xlFreeFloating` 2D picture (not bound to a cell formula) for ELN reaction banners, R-group scaffolds, and annotated diagrams |
+| **Paste Structure** | Copy SMILES/InChI/CDXML/Molfile/Name/CAS text or select a cell/column ➔ **`[SMILES]` ➔ `[Paste Structure]`** | Writes `=SMILES2IMG(...)`, `=NAME2IMG(...)`, or `=SMILES2IMG(INCHI2SMILES(...))`; offers Freeform 2D Picture (KET) fallback for non-SMILES KET/CDXML diagrams and confirms ambiguous short words |
+| **In-Place Re-Editing** | **Double-click** any rendered structure cell, `.FLOAT` picture, or Freeform 2D Picture (KET) | Reopens **Ketcher 2D** with the molecule or full KET canvas preloaded (ambiguous plain words are skipped when preloading empty cells) |
 
 ## Related Guides
 

@@ -33,9 +33,10 @@
 
 | 작업 | 조작 방법 | 동작 결과 |
 | :--- | :--- | :--- |
-| **새 분자 그리기** | 셀 선택 ➔ **`[SMILES]` ➔ `[Insert / Edit Structure]`** ➔ Ketcher 작성 후 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 활성 셀에 `=SMILES2IMG("...")` 자동 입력 (SMILES 변환 불가 요소는 경고 후 Ketcher 유지) |
-| **텍스트/클립보드 변환** | SMILES/InChI/CDXML/Molfile/이름/CAS 복사 또는 텍스트 셀/열 선택 ➔ **`[SMILES]` ➔ `[Paste Structure]`** 클릭 | `=SMILES2IMG(...)`, `=NAME2IMG(...)`, `=SMILES2IMG(INCHI2SMILES(...))` 수식으로 자동 변환 (비-SMILES 캔버스는 경고 차단, 모호한 영단어는 확인 후 삽입) |
-| **더블클릭 재편집** | 렌더링된 구조식 셀 또는 `.FLOAT` 그림 **더블클릭** | 기존 분자가 로드된 채 **Ketcher 2D** 실행 (모호한 일반 단어 셀에서는 빈 캔버스로 열림) |
+| **셀 수식으로 그리기** | 셀 선택 ➔ **`[SMILES]` ➔ `[Insert / Edit Structure ∨]`** (상단 클릭) ➔ Ketcher 작성 후 <kbd>Ctrl</kbd> + <kbd>Enter</kbd> | 활성 셀에 `=SMILES2IMG("...")` 입력; 텍스트·화살표·R-그룹 등 비-SMILES 요소 포함 시 **Freeform 2D Picture (KET)** 로 삽입할지 예/아니오 안내 |
+| **독립 2D 그림 (KET)** | **`[SMILES]` ➔ `[Insert / Edit Structure ∨]` ➔ `[Insert Freeform 2D Picture (KET)]`** (또는 셀 우클릭 ➔ `Chemical Structure`) | 셀 수식에 묶이지 않는 독립(`xlFreeFloating`) 2D 그림 삽입 — ELN 반응식 배너, R-그룹 스캐폴드, 주석 포함 도식에 최적 |
+| **텍스트/클립보드 변환** | SMILES/InChI/CDXML/Molfile/이름/CAS 복사 또는 텍스트 셀/열 선택 ➔ **`[SMILES]` ➔ `[Paste Structure]`** 클릭 | `=SMILES2IMG(...)`, `=NAME2IMG(...)`, `=SMILES2IMG(INCHI2SMILES(...))` 수식으로 변환 (비-SMILES KET/CDXML 도식은 Freeform 2D 그림 폴백 제안, 모호한 영단어는 확인 후 삽입) |
+| **더블클릭 재편집** | 렌더링된 구조식 셀, `.FLOAT` 그림, 또는 Freeform 2D 그림(KET) **더블클릭** | 기존 분자 또는 전체 KET 캔버스가 로드된 채 **Ketcher 2D** 실행 (모호한 일반 단어 셀에서는 빈 캔버스로 열림) |
 
 ## 관련 가이드
 

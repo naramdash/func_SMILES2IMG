@@ -642,7 +642,7 @@ try {
     $s6 = $sheets[6]
     Set-BannerAndCallout $s6 8 `
         '6. Reaction SMILES Schemes (=SMILES2IMG with >> & >reagent>) & InChI Bridge' `
-        'Interactive Exercise: Double-click any cell in Col E to open Ketcher 2D in strict SMILES mode. Excel renders simple reactions (>> and >reagent>) directly via =SMILES2IMG(); bridge external IUPAC InChI strings via INCHI2SMILES(). Use Word or PowerPoint for multi-step diagrams with text annotations or custom arrows!' `
+        'Interactive Exercise: Double-click any cell in Col E to open Ketcher 2D. Simple >> and >reagent> reactions save directly as =SMILES2IMG(); bridge IUPAC InChI via INCHI2SMILES(). For multi-step schemes with text conditions, R-groups, or custom arrows, use [Insert / Edit Structure v] -> [Insert Freeform 2D Picture (KET)] (or accept the automatic fallback prompt) to float a lossless KET diagram over the sheet!' `
         0x52731E
 
     $t6Headers = @('#', 'Reaction / Structure Title', 'Reaction SMILES / IUPAC InChI', 'Image Formula', 'Live Rendered Diagram', 'Formula', 'MW (g/mol)', 'Workflow & Export Notes')
@@ -735,7 +735,7 @@ try {
     $s8 = $sheets[8]
     Set-BannerAndCallout $s8 8 `
         '8. Legacy Excel 2016 / 2019 / 2021 Compatibility (=SMILES2IMG.FLOAT & =NAME2IMG.FLOAT)' `
-        'Excel 2016-2021 lacks native in-cell pictures — append .FLOAT to any image formula to insert cell-anchored shapes (xlMoveAndSize). All 27 scalar property/SAR/conversion formulas work identically without .FLOAT!' `
+        'Excel 2016-2021 lacks native in-cell pictures — append .FLOAT to any image formula to insert cell-anchored shapes (xlMoveAndSize). All 16 scalar property/SAR/conversion formulas work identically without .FLOAT! (Need a cell-independent reaction banner? Use Insert / Edit Structure v -> Insert Freeform 2D Picture (KET) for xlFreeFloating diagrams.)' `
         0x336633
 
     $t8Headers = @('#', 'Mode', 'Compound', 'Input (SMILES / Name)', 'Style Preset', 'Formula Syntax (Copyable)', 'Live Floating Shape (.FLOAT)', 'Compatibility Notes')
@@ -782,9 +782,9 @@ try {
     $r9Headers = @('Ribbon Group', 'Exact Button / Menu Label', 'How to Access', 'Primary Action', 'Output / Export Options', 'Tips & Cross-App Notes')
     $r9Widths  = @(18, 28, 22, 34, 32, 42)
     $r9Rows = @(
-        @('Insert Structure', 'Insert / Edit Structure',      'Ribbon / Double-Click',       'Opens EPAM Ketcher 2D editor (strict SMILES)',    'Inserts =SMILES2IMG(...)',                 'Unified across Excel/Word/PPT; blocks non-SMILES canvas elements with warning'),
+        @('Insert Structure', 'Insert / Edit Structure v',    'Ribbon SplitButton / Double-Click', 'Click top for cell =SMILES2IMG or edit selected shape; v for Freeform 2D Picture (KET)', 'Inserts =SMILES2IMG(...) or Freeform 2D Picture (KET)', 'Auto-offers Freeform 2D (KET) fallback for non-SMILES arrows/text/R-groups'),
         @('Insert Structure', '3D Structure (Mol*)',          'Ribbon -> [SMILES]',          'Opens Mol* 3D viewer (local .pdb/.cif offline)',  '3D Model (.glb) or Transparent 2D PNG',    'Toggle [Online Lookup: ON] to fetch 1CRN/4HHB/6LU7'),
-        @('Insert Structure', 'Paste Structure',              'Ribbon or Right-Click',       'Converts active cell, 1-col range, or clipboard', 'Writes =SMILES2IMG / =NAME2IMG / INCHI2SMILES', 'Supports SMILES, InChI, CDXML & Name/CAS; batch-fills B2:B20'),
+        @('Insert Structure', 'Paste Structure',              'Ribbon or Right-Click',       'Converts active cell, 1-col range, or clipboard', 'Writes =SMILES2IMG / =NAME2IMG / INCHI2SMILES (or KET)', 'Supports SMILES, InChI, CDXML & Name/CAS; batch-fills B2:B20; KET fallback on complex diagrams'),
         @('Structure Tools',  'Copy SMILES v (InChI · Key)',  'Ribbon SplitButton / Menu',   'Click top for Canonical SMILES; v for InChI/Key', 'Canonical SMILES, IUPAC InChI, 27-char InChIKey', 'Unified chemical identifier copy button across Excel, Word & PowerPoint'),
         @('Structure Tools',  'Copy SVG v (CDXML · KET)',     'Ribbon SplitButton / Menu',   'Click top for WYSIWYG SVG; v for CDXML or KET',   'Vector SVG (styled), ChemDraw CDXML, KET', 'Copy SVG preserves cell [style]/[highlight]; dropdown for ChemDraw/Ketcher'),
         @('Structure Tools',  'Molecule Info',                'Ribbon or Right-Click',       'Instant local 12 descriptors + 2D preview dialog','Summary, 12-col TSV, List, Markdown, JSON','Opt-in [Lookup Name on PubChem] when Online ON'),

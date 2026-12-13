@@ -40,11 +40,11 @@ Draw molecules and multi-step reaction schemes from scratch from the **`[SMILES]
 
 Ketcher adapts automatically to the Office host so spreadsheets stay lightweight while manuscripts and slides stay lossless:
 
-| Feature | Single Molecule or Simple `>>` Reaction | Multi-Step / Annotated Reaction Canvas (Text · Shapes · Multi-Arrows) |
+| Feature | Single Molecule or Simple `>>` Reaction | Multi-Step / Annotated Reaction Canvas (Text · Shapes · R-Groups · Multi-Arrows) |
 | :--- | :--- | :--- |
-| **Excel (`Insert / Edit Structure`)** | Writes `=SMILES2IMG("...")` | **Warns and blocks** while keeping Ketcher open so you never lose your drawing—use Word or PowerPoint for rich multi-step diagrams |
+| **Excel (`Insert / Edit Structure ∨`)** | Primary click writes `=SMILES2IMG("...")` into the cell | Prompts Yes/No to insert as a standalone **Freeform 2D Picture (KET)** (`xlFreeFloating`) without losing your drawing—or choose **`∨` ➔ `Insert Freeform 2D Picture (KET)`** directly |
 | **Word / PowerPoint Picture** | High-DPI image + embedded SMILES/KET metadata | High-DPI image + lossless embedded KET JSON metadata (preserves every arrow angle, catalyst label, and coordinate) |
-| **Double-Click Re-Edit** | Restores the exact molecule or `>>` reaction | Restores every arrow angle, reagent label, and coordinate in Word & PowerPoint |
+| **Double-Click Re-Edit** | Restores the exact molecule or `>>` reaction | Restores every arrow angle, reagent label, and coordinate in Excel Freeform 2D Pictures, Word & PowerPoint |
 
 ## 3. Essential Actions & Editor Shortcuts
 

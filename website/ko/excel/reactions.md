@@ -20,10 +20,13 @@
 3. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 를 누르면 깔끔한 반응식 SMILES가 `=SMILES2IMG("...")` (Excel 2016~2021은 `=SMILES2IMG.FLOAT("...")`) 수식으로 삽입됩니다.
 4. 추후 해당 셀을 **더블클릭**하면 Ketcher 2D가 다시 열려 반응물·생성물을 바로 수정할 수 있습니다.
 
-::: warning Excel 엄격 SMILES 전용 가드
-Excel 셀 수식은 **SMILES로 변환 가능한 구조**(단일 분자 및 단순 단일 화살표 `>>` 반응식)만 허용합니다. Excel의 Ketcher 편집기에서 **텍스트 상자·화살표 조건 주석, 도형/선, 다단계 화살표, 역합성/평형 화살표, 고분자 괄호**처럼 SMILES로 표현할 수 없는 요소를 그리면 경고창이 표시되고 창이 닫히지 않아 작업 내용을 잃지 않고 바로 수정할 수 있습니다.
+::: tip 셀 수식(`=SMILES2IMG`) vs. 독립 Freeform 2D Picture (KET)
+Excel 셀 수식은 표 정렬·필터와 가벼운 수식 호환성을 위해 **SMILES로 변환 가능한 구조**(단일 분자 및 단순 단일 화살표 `>>` 반응식)만 허용합니다.
 
-**촉매/온도 텍스트 주석이나 다단계 반응 도식·자유 2D 레이아웃**이 필요할 때는 내부 메타데이터(`CustomXMLParts` / `Shape.Tags`)에 KET 캔버스를 무손실 저장하는 [**Word**](/ko/word/structures) 또는 [**PowerPoint**](/ko/powerpoint/slides-structures)에서 작성하세요.
+엑셀 시트 위에서 **촉매·온도 텍스트 주석, 다단계 반응 화살표, R-그룹 스캐폴드(`R1`/`R2`), 고분자 괄호, 자유 2D 레이아웃**이 필요할 때는 독립 2D 그림(KET)을 사용하세요:
+* **직접 삽입:** **`[SMILES]` ➔ `[Insert / Edit Structure ∨]` ➔ `[Insert Freeform 2D Picture (KET)]`** (또는 셀 우클릭 ➔ **`Chemical Structure` ➔ `Insert Freeform 2D Picture (KET)...`**)를 클릭하면 표의 열 너비·행 높이 조절에도 비율이 찌그러지지 않는 셀 비귀속(`xlFreeFloating`) KET 그림으로 삽입됩니다.
+* **자동 폴백 구제:** 일반 셀 모드(`Insert / Edit Structure`)나 `Paste Structure`에서 비-SMILES 요소를 그리거나 붙여넣어도 작업 내용을 잃지 않고 **Freeform 2D Picture (KET)** 로 삽입할지(기존 셀 수식 보존) 또는 Ketcher로 돌아갈지 예/아니오로 안내합니다.
+* 삽입된 독립 2D 그림에서도 [**Word**](/ko/word/structures) · [**PowerPoint**](/ko/powerpoint/slides-structures)와 똑같이 **더블클릭 재편집**, **`Copy SMILES / SVG / CDXML / KET`**, **`Molecule Info`**, **`Style Editor / Style Presets`** 를 모두 사용할 수 있습니다.
 :::
 
 ## 2. 반응식에도 공용 `[style]` · `[highlight]` 바로 적용

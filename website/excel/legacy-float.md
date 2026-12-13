@@ -26,6 +26,7 @@ Native in-cell picture formulas (`=SMILES2IMG`, `=NAME2IMG`) require **Microsoft
 * Shapes are anchored to their host cell (`xlMoveAndSize`), so resizing row height or column width scales the structure cleanly while keeping aspect ratio locked.
 * All shared `key=value` `[style]` tokens (`"theme=bw"`, `"theme=dark bg=#1E293B"`, `"label=num,stereo"`, `"ink=#1E40AF"`, `"rot=90"`) and the 3rd `[highlight]` SMARTS argument work identically to the in-cell formulas.
 * All 16 scalar property, substructure search, and bridge formulas (`=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES.MATCH`, `=NAME2SMILES`, `=INCHI2SMILES`, `=INCHI2INCHIKEY`, etc.) return standard Excel numbers/text and work on **every Excel version (2016–365)** without `.FLOAT`.
+* **Need a cell-independent 2D diagram instead of a formula?** Use **`[SMILES]` ➔ `[Insert / Edit Structure ∨]` ➔ `[Insert Freeform 2D Picture (KET)]`** to insert a standalone `xlFreeFloating` picture (ideal for ELN reaction banners, R-group scaffolds, and annotated multi-step diagrams on any Excel version 2016–365).
 
 ## Related Guides
 

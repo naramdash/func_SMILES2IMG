@@ -65,14 +65,15 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 
 | 분류 | `imageMso` | 적용 위치 및 용도 |
 | :--- | :--- | :--- |
-| **구조 삽입** | `PensGallery` | `btnInsertMolecule` (Excel·Word·PowerPoint 공통 `Insert / Edit Structure`) |
+| **구조 삽입** | `PensGallery` | `btnInsertMolecule` (Word·PowerPoint 기본 버튼 및 Excel `Insert / Edit Structure ∨` 스플릿 버튼 기본 동작) |
+| | `EquationInsertNew` | `btnInsertCellFormula` (Excel `Insert / Edit Structure ∨` 드롭다운 `Insert / Edit Cell Formula (=SMILES2IMG)` 및 우클릭 수식 삽입 메뉴) |
+| | `SmartArtInsert` | `btnInsertFloating2D` (Excel `Insert / Edit Structure ∨` 드롭다운 & 셀 우클릭 `Insert Freeform 2D Picture (KET)`), `btn*CopyKet` (`Copy SVG ∨` 드롭다운 `Copy KET`) |
 | | `TextBoxInsert` | *(검증 보유 ID — 텍스트 입력용)* |
 | | `Insert3DModelFromFile` | `btnInsertMolstar` (Mol* 3D 거대분자 뷰어) |
 | | `Paste` | `btnPasteStructure` (클립보드/셀 구조 즉시 붙여넣기 — SMILES/InChI/CDXML/Name) |
 | **복사 도구** | `Copy` | `btnCopySmiles` (`Copy SMILES ∨` 스플릿 버튼 기본 동작), `btn*CopyCdxml` (`Copy SVG ∨` 드롭다운 `Copy CDXML`) |
 | | `SignatureLineInsert` | `btn*CopyInchi` (`Copy SMILES ∨` 드롭다운 `Copy InChI` — 공식 표준 식별자) |
 | | `CopyPicture` | `btnCopySvg` (`Copy SVG ∨` 스플릿 버튼 기본 동작 — 벡터 그래픽 SVG 복사) |
-| | `SmartArtInsert` | `btn*CopyKet` (`Copy SVG ∨` 드롭다운 `Copy KET` — Ketcher 캔버스/반응식 데이터 복사) |
 | **분자 정보** | `FileProperties` | `menuRibbonExcelMoleculeInfo` (분자 물성 드롭다운 & 상세창) |
 | | `FontSize` | `btnRibbonExcelCopyName` (화합물 명칭 텍스트 복사) |
 | | `Subscript` | `btnRibbonExcelCopyFormula` (화학식 아래첨자 복사) |

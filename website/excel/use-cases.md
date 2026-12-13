@@ -15,13 +15,13 @@ Explore 6 practical ways **`func_SMILES2IMG`** turns Microsoft Excel into a self
 
 ## 1. Synthesis ELN & Stoichiometry {#synthesis-eln}
 
-Eliminate switching between ChemDraw, PubChem, and manual weight calculators during reaction setup. Sketch your single-arrow reaction scheme at the top via **`[SMILES]` ➔ `[Insert / Edit Structure]`**, then type reagent names or CAS numbers in column `A` to auto-populate SMILES, structures, live numeric `MW`, and `mg` weighing values.
+Eliminate switching between ChemDraw, PubChem, and manual weight calculators during reaction setup. Sketch your reaction scheme banner at the top via **`[SMILES]` ➔ `[Insert / Edit Structure ∨]`** (cell formula `=SMILES2IMG` for single-arrow `>>` reactions, or **`Insert Freeform 2D Picture (KET)`** for annotated catalyst/temperature banners independent of column widths), then type reagent names or CAS numbers in column `A` to auto-populate SMILES, structures, live numeric `MW`, and `mg` weighing values.
 
 <FeatureMedia id="excel-usecase-eln-stoichiometry" />
 
 1. Paste the table below into **`A1`** (append **`.FLOAT`** to `=SMILES2IMG` on Excel 2016–2021).
 2. Adjust the scale in `E2` (`5.0` mmol) to recalculate every reagent weight (`F2:F4`) immediately.
-3. Click **`[SMILES]` ➔ `[Insert / Edit Structure]`** on a header cell to attach a double-click-editable Reaction SMILES (`>>` / `>reagent>`) scheme.
+3. Click **`[SMILES]` ➔ `[Insert / Edit Structure ∨]`** (or choose **`Insert Freeform 2D Picture (KET)`** for annotated multi-step banners) to place a double-click-editable reaction scheme above the table.
 
 <FormulaTable
   title="ELN Stoichiometry Calculator Sheet"

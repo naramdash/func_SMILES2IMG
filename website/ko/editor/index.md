@@ -40,11 +40,11 @@ next:
 
 호스트 Office 앱 특성에 맞춰 Excel은 깔끔한 표준 수식만 유지하고, Word · PowerPoint는 무손실 캔버스 좌표 전체를 보존합니다:
 
-| 구분 | 단일 분자 · 단일 화살표 `>>` 반응식 | 다단계 · 주석 포함 반응식 (텍스트 · 도형 · 다중 화살표) |
+| 구분 | 단일 분자 · 단일 화살표 `>>` 반응식 | 다단계 · 주석 포함 반응식 (텍스트 · 도형 · R-그룹 · 다중 화살표) |
 | :--- | :--- | :--- |
-| **Excel (`Insert / Edit Structure`)** | `=SMILES2IMG("...")` 저장 | **경고 후 차단** (Ketcher 창 유지 — 복잡한 다단계 도표는 Word · PowerPoint 사용 권장) |
+| **Excel (`Insert / Edit Structure ∨`)** | 상단 클릭 시 셀에 `=SMILES2IMG("...")` 저장 | 작업물을 잃지 않고 독립 **Freeform 2D Picture (KET)**(`xlFreeFloating`)로 삽입할지 예/아니오 안내 — 또는 **`∨` ➔ `Insert Freeform 2D Picture (KET)`** 로 직접 삽입 |
 | **Word / PPT 저장** | 고해상도 이미지 + SMILES/KET 메타데이터 | 고해상도 이미지 + 무손실 KET JSON 메타데이터 (화살표·텍스트·좌표 전체 보존) |
-| **더블클릭 재편집** | 분자 구조 및 `>>` 반응식 복원 | Word · PowerPoint에서 화살표 각도, 텍스트 위치까지 원래대로 복원 |
+| **더블클릭 재편집** | 분자 구조 및 `>>` 반응식 복원 | Excel 독립 2D 그림(KET) 및 Word · PowerPoint에서 화살표 각도, 텍스트 위치까지 원래대로 복원 |
 
 ## 3. 주요 조작 및 편집기 단축키
 

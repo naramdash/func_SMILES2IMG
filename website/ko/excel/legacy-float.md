@@ -26,6 +26,7 @@
 * 생성된 그림 도형은 대상 셀에 고정(`xlMoveAndSize`)되어 행 높이·열 너비를 조절하면 비율을 유지하며 함께 확대·축소됩니다.
 * `"theme=bw"`, `"theme=dark bg=#1E293B"`, `"label=num,stereo"`, `"ink=#1E40AF"`, `"rot=90"` 등 공용 `key=value` `[style]` 옵션과 3번째 `[highlight]` 인수가 인셀 수식과 동일하게 적용됩니다.
 * 16종의 스칼라 물성·부분구조 검색·브리지 변환 수식(`=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES.MATCH`, `=NAME2SMILES`, `=INCHI2SMILES`, `=INCHI2INCHIKEY` 등)은 일반 숫자/텍스트를 반환하므로 **2016~365 모든 Excel 버전**에서 `.FLOAT` 없이 그대로 작동합니다.
+* **셀 수식이 아닌 셀 비귀속 독립 2D 그림이 필요하신가요?** Excel 2016~365 어디서나 **`[SMILES]` ➔ `[Insert / Edit Structure ∨]` ➔ `[Insert Freeform 2D Picture (KET)]`** 를 사용하면 열 너비·행 높이에 영향받지 않는 `xlFreeFloating` 독립 2D 그림(ELN 반응식 배너, R-그룹 스캐폴드, 주석 포함 다단계 반응식)을 바로 삽입할 수 있습니다.
 
 ## 관련 가이드
 
