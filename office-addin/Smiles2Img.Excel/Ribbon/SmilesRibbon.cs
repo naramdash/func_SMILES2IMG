@@ -31,29 +31,22 @@ public class SmilesRibbon : ExcelRibbon
             onLoad: "OnRibbonLoad",
             tabGroups:
             [
-                RibbonXmlBuilder.BuildExcelInsertGroup(),
-                RibbonXmlBuilder.BuildRibbonStructureToolsGroup(new StructureToolsGroupSpec
-                {
-                    AppTag = "Excel",
-                    CopySmilesScreentip = "Copy Canonical SMILES",
-                    CopySmilesSupertip = "Extracts and copies canonical SMILES from the selected formula cell or molecule image to the clipboard.",
-                    CopyInchiSupertip = "Extracts and copies IUPAC InChI string from the selected formula cell or molecule image to the clipboard.",
-                    CopyCdxmlSupertip = "Converts the selected formula cell or molecule image into ChemDraw XML (CDXML) and copies it to the clipboard.",
-                    CopyKetSupertip = "Extracts or converts the selected formula cell or molecule image into native Ketcher JSON (KET) and copies it to the clipboard.",
-                    CopySvgBtnId = "btnCopySvg",
-                    CopySvgScreentip = "Copy Scalable Vector Graphics (SVG)",
-                    CopySvgSupertip = "Renders the selected molecule or reaction into crisp vector SVG and copies it to the clipboard for Office 365, Illustrator, Inkscape, or HTML.",
-                    BatchStyle = new BatchStyleMenuSpec
-                    {
-                        MenuId = "menuRibbonExcelBatchStyle",
-                        Screentip = "Batch Normalize Molecule Styles",
-                        Supertip = "Convert all molecular structures on the active worksheet to a unified style preset.",
-                        ColorBtnId = "btnBatchStyleColorTrans",
-                        BwBtnId = "btnBatchStyleBw",
-                        WhiteBgBtnId = "btnBatchStyleWhiteBg",
-                        DarkBtnId = "btnBatchStyleDark"
-                    }
-                }),
+                RibbonXmlBuilder.BuildOfficeInsertGroup(
+                    insertScreentip: "Insert / Edit Structure (SMILES2IMG)",
+                    insertSupertip: "Opens Ketcher editor to sketch chemical structures or simple reactions and insert them into the active cell as formulas (=SMILES2IMG).",
+                    molstarScreentip: "Mol* 3D Macromolecular Viewer",
+                    molstarSupertip: "Opens Mol* 3D viewer to download PDB structures, visualize macromolecules, and insert interactive 3D models (.glb) or 2D images onto the worksheet.",
+                    pasteStructureScreentip: "Paste Structure from Clipboard or Cell",
+                    pasteStructureSupertip: "Converts active-cell, multi-cell column, or clipboard SMILES, InChI, CDXML, or chemical names/CAS (e.g. Aspirin) into structure formulas without opening the editor."),
+                RibbonXmlBuilder.BuildStandardStructureToolsGroup(
+                    appTag: "Excel",
+                    copySvgBtnId: "btnCopySvg",
+                    copySmilesScreentip: "Copy Canonical SMILES",
+                    copySmilesSupertip: "Extracts and copies canonical SMILES from the selected formula cell or molecule image to the clipboard. Click the arrow for InChI and InChIKey.",
+                    copyInchiSupertip: "Extracts and copies IUPAC InChI string from the selected formula cell or molecule image to the clipboard.",
+                    copyInchiKeySupertip: "Extracts and copies the 27-character Standard InChIKey hash from the selected formula cell or molecule image to the clipboard.",
+                    copyCdxmlSupertip: "Converts the selected formula cell or molecule image into ChemDraw XML (CDXML) and copies it to the clipboard.",
+                    copyKetSupertip: "Extracts or converts the selected formula cell or molecule image into native Ketcher JSON (KET) and copies it to the clipboard."),
                 RibbonXmlBuilder.BuildRibbonNetworkGroup("grpExcelNetwork"),
                 RibbonXmlBuilder.BuildExcelDiagnosticsGroup(),
                 RibbonXmlBuilder.BuildRibbonAboutGroup("grpAbout", "btnOpenDocs", "btnAbout", "Excel")
@@ -67,7 +60,7 @@ public class SmilesRibbon : ExcelRibbon
                     MenuId = "menuContextExcelCell",
                     InsertBtnPrefix = "btnContext",
                     InsertMolstarBtnId = "btnContextInsertMolstarCell",
-                    QuickInsertBtnId = "btnContextQuickInsertCell",
+                    PasteStructureBtnId = "btnContextPasteStructureCell",
                     SepPrefix = "sepContextCell",
                     CopyBtnPrefix = "btnContext",
                     InfoMenuId = "menuContextExcelCellMoleculeInfo",
@@ -81,40 +74,39 @@ public class SmilesRibbon : ExcelRibbon
                     MenuId = "menuContextExcelList",
                     InsertBtnPrefix = "btnContextList",
                     InsertMolstarBtnId = "btnContextListInsertMolstar",
-                    QuickInsertBtnId = "btnContextListQuickInsertCell",
+                    PasteStructureBtnId = "btnContextListPasteStructureCell",
                     SepPrefix = "sepContextList",
                     CopyBtnPrefix = "btnContextList",
                     InfoMenuId = "menuContextExcelListMoleculeInfo",
                     InfoPrefix = "List",
                     TrailingSeparatorId = "sepContextListMolecule"
                 }),
-                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuPicture",
-                    MenuId = "menuContextExcelPicture",
-                    BtnPrefix = "btnContextPicture",
-                    SepPrefix = "sepContextExcelPicture",
-                    InfoMenuId = "menuContextPictureExcelMoleculeInfo",
-                    InfoPrefix = "Pic",
-                    OuterSeparatorId = "sepContextPicMolecule"
-                }),
-                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuShape",
-                    MenuId = "menuContextExcelShape",
-                    BtnPrefix = "btnContextShape",
-                    SepPrefix = "sepContextExcelShape",
-                    InfoMenuId = "menuContextShapeExcelMoleculeInfo",
-                    InfoPrefix = "Shape",
-                    OuterSeparatorId = "sepContextShapeMolecule"
-                })
+                RibbonXmlBuilder.BuildObjectContextMenu(ContextMenuSpec.CreateStandard("ContextMenuPicture", "Excel", "Picture")),
+                RibbonXmlBuilder.BuildObjectContextMenu(ContextMenuSpec.CreateStandard("ContextMenuShape", "Excel", "Shape"))
             ]);
+    }
+
+    public override void OnBeginShutdown(ref Array custom)
+    {
+        try { AddIn.Shutdown(); } catch { }
+        base.OnBeginShutdown(ref custom);
+    }
+
+    public override void OnDisconnection(
+        ExcelDna.Integration.Extensibility.ext_DisconnectMode RemoveMode,
+        ref Array custom)
+    {
+        try { AddIn.Shutdown(); } catch { }
+        _ribbon = null;
+        base.OnDisconnection(RemoveMode, ref custom);
     }
 
     private static void RunMacroSafe(Action action)
     {
+        if (!AddIn.IsOpen) return;
         ExcelAsyncUtil.QueueAsMacro(() =>
         {
+            if (!AddIn.IsOpen) return;
             try
             {
                 action();
@@ -139,67 +131,73 @@ public class SmilesRibbon : ExcelRibbon
     }
 
     public void OnInsertMolecule(IRibbonControl control)
-        => RunMacroSafe(() => KetcherEditor.OpenKetcherCommand());
+        => RunMacroSafe(() => ExcelStructureManager.OpenKetcherCommand());
 
-    public void OnInsertInchiMolecule(IRibbonControl control)
-        => RunMacroSafe(() => KetcherEditor.OpenKetcherInchiCommand());
-
-    public void OnQuickInsert(IRibbonControl control)
-        => RunMacroSafe(() => KetcherEditor.QuickInsertCommand());
+    public void OnPasteStructure(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.PasteStructureCommand());
 
     public void OnCopySmiles(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedMoleculeSmilesCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedMoleculeSmilesCommand());
 
     public void OnCopyInchi(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedMoleculeInchiCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedMoleculeInchiCommand());
 
     public void OnCopyCdxml(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedMoleculeCdxmlCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedMoleculeCdxmlCommand());
 
     public void OnCopyKet(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedMoleculeKetCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedMoleculeKetCommand());
 
     public void OnCopySvg(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedMoleculeSvgCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedMoleculeSvgCommand());
 
-    public void OnBatchStyleColorTrans(IRibbonControl control)
-        => RunMacroSafe(() => KetcherEditor.BatchStyleColorTransCommand());
+    public void OnOpenStyleEditor(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.OpenStyleEditorCommand());
 
-    public void OnBatchStyleBw(IRibbonControl control)
-        => RunMacroSafe(() => KetcherEditor.BatchStyleBwCommand());
+    public void OnStylePresetStandard(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.StylePresetStandardCommand());
 
-    public void OnBatchStyleWhiteBg(IRibbonControl control)
-        => RunMacroSafe(() => KetcherEditor.BatchStyleWhiteBgCommand());
+    public void OnStylePresetAcs(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.StylePresetAcsCommand());
 
-    public void OnBatchStyleDark(IRibbonControl control)
-        => RunMacroSafe(() => KetcherEditor.BatchStyleDarkCommand());
+    public void OnStylePresetPatent(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.StylePresetPatentCommand());
+
+    public void OnStylePresetSlide(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.StylePresetSlideCommand());
+
+    public void OnStylePresetDarkMono(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.StylePresetDarkMonoCommand());
+
+    public void OnStylePresetDark(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.StylePresetDarkCommand());
 
     public void OnCopyMoleculeInfo(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedMoleculeInfoCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedMoleculeInfoCommand());
 
     public void OnCopySubstanceName(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedSubstanceNameCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedSubstanceNameCommand());
 
     public void OnCopyFormula(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedFormulaCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedFormulaCommand());
 
     public void OnCopyMolecularWeight(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedMolecularWeightCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedMolecularWeightCommand());
 
     public void OnCopyInchiKey(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedInchiKeyCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedInchiKeyCommand());
 
     public void OnCopyAllSummary(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedAllSummaryCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedAllSummaryCommand());
 
     public void OnCopyTsvRow(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedTsvRowCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedTsvRowCommand());
 
     public void OnCopyMultiLine(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedMultiLineCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedMultiLineCommand());
 
     public void OnCopyMarkdown(IRibbonControl control)
-        => RunDirectSafe(() => KetcherEditor.CopySelectedMarkdownCommand());
+        => RunDirectSafe(() => ExcelStructureManager.CopySelectedMarkdownCommand());
 
     public void OnInsertMolstar(IRibbonControl control)
     {
@@ -220,7 +218,8 @@ public class SmilesRibbon : ExcelRibbon
     {
         _ribbon = ribbonUI;
         _activeInstance = this;
-        NetworkPolicyManager.EnsureWatcherStarted();
+        if (AddIn.IsOpen)
+            NetworkPolicyManager.EnsureWatcherStarted();
     }
 
     internal static void InvalidateOnlineToggle()
@@ -240,35 +239,11 @@ public class SmilesRibbon : ExcelRibbon
     public string GetOnlineLookupSupertip(IRibbonControl control) => NetworkPolicyManager.GetRibbonSupertip();
 
     public void OnToggleOnlineLookup(IRibbonControl control, bool pressed)
-    {
-        RunDirectSafe(() =>
-        {
-            if (NetworkPolicyManager.IsPolicyLocked)
-            {
-                try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
-                MoleculeNotification.NotifyWarning("Online Lookup Locked", NetworkPolicyManager.PolicyLockReason);
-                return;
-            }
-
-            NetworkPolicyManager.SetOnlineLookupEnabled(pressed, out bool persistedToFile);
-            try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
-
-            if (pressed)
-            {
-                MoleculeNotification.NotifyInfo(
-                    "Online Lookup: ON",
-                    persistedToFile
-                        ? "Saved in this workbook — PubChem & Mol* lookups enabled"
-                        : "Enabled for this session — PubChem & Mol* lookups active");
-            }
-            else
-            {
-                MoleculeNotification.NotifyWarning(
-                    "Online Lookup: OFF",
-                    "Offline Mode active for this workbook (external lookups blocked)");
-            }
-        });
-    }
+        => RunDirectSafe(() => RibbonOnlineLookupHelper.HandleToggle(
+            pressed,
+            () => _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId),
+            "workbook",
+            "SmilesRibbon"));
 
     public void OnOpenDocs(IRibbonControl control)
         => RunDirectSafe(() => DialogHelper.OpenUrl(AboutDialog.GetDocsUrl("Excel")));

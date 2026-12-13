@@ -15,37 +15,47 @@ public enum FormulaRewriteStatus
 }
 
 /// <summary>
-/// Lossless Excel formula argument parser and v2 key=value style rewriter for 3-arg SMILES/INCHI/NAME image UDFs.
-/// Preserves argument 1 (including nested calls/references), non-theme style tokens (label=, weight=, size=, rot=, align=, hl-color=),
-/// dynamic style expressions, and argument 3 ([highlight]). Omits default Standard Color style cleanly.
+/// Lossless Excel formula argument parser and v2 key=value style rewriter for 3-arg SMILES/NAME image UDFs.
+/// Preserves argument 1 (including nested calls such as INCHI2SMILES(A2) and cell references),
+/// non-theme style tokens (label=, weight=, size=, rot=, align=, hl-color=), dynamic style expressions,
+/// and argument 3 ([highlight]). Omits default Standard Color style cleanly.
 /// </summary>
 public static class ExcelFormulaRewriter
 {
     private static readonly HashSet<string> ImageFunctionNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "SMILES2IMG",
-        "INCHI2IMG",
         "NAME2IMG",
         "SMILES2IMG.FLOAT",
-        "INCHI2IMG.FLOAT",
         "NAME2IMG.FLOAT"
     };
 
     private static readonly Regex CompositeImageCallRegex = new(
-        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:SMILES2IMG|INCHI2IMG|NAME2IMG)(?:\.FLOAT)?\s*\(",
+        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:SMILES2IMG|NAME2IMG)(?:\.FLOAT)?\s*\(",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex NameLookupCallRegex = new(
-        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:NAME2IMG(?:\.FLOAT)?|NAME2SMILES|SMILES2NAME|INCHI2NAME)\s*\(",
+        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:NAME2IMG(?:\.FLOAT)?|NAME2SMILES|SMILES2NAME)\s*\(",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private static readonly Regex BatchPrefixExprRegex = new(
-        @"^""(?:theme=bw|theme=dark|theme=color|bg=white)\s+""\s*&\s*\((?<inner>[\s\S]*)\)$",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex DynamicStylePrefixWrapRegex = new(
+        @"^(?<quoted>""(?:""""|[^""])+"")\s*&\s*\((?<inner>[\s\S]*)\)$",
+        RegexOptions.Compiled);
+
+    /// <summary>
+    /// Returns true when the Excel formula invokes any 2D image UDF (SMILES2IMG / NAME2IMG
+    /// or their .FLOAT variants) outside string literals and quoted sheet names.
+    /// </summary>
+    public static bool ContainsImageFormula(string? formula)
+    {
+        if (string.IsNullOrWhiteSpace(formula)) return false;
+        var trimmed = formula!.Trim();
+        return trimmed.StartsWith("=", StringComparison.Ordinal) && ContainsImageCallOutsideStrings(trimmed);
+    }
 
     /// <summary>
     /// Returns true when the Excel formula invokes any PubChem-capable name/CAS lookup UDF
-    /// (NAME2IMG, NAME2IMG.FLOAT, NAME2SMILES, SMILES2NAME, INCHI2NAME) outside string literals.
+    /// (NAME2IMG, NAME2IMG.FLOAT, NAME2SMILES, SMILES2NAME) outside string literals.
     /// </summary>
     public static bool IsNameLookupFormula(string? formula)
     {
@@ -55,41 +65,67 @@ public static class ExcelFormulaRewriter
         return NameLookupCallRegex.IsMatch(StripFormulaLiteralsAndQuotedSheets(trimmed));
     }
 
+    private static bool TryParseStandaloneImageFormula(
+        string? formula,
+        out FormulaRewriteStatus failureStatus,
+        out string prefix,
+        out string funcName,
+        out List<string> args)
+    {
+        failureStatus = FormulaRewriteStatus.NotApplicable;
+        prefix = "";
+        funcName = "";
+        args = new List<string>();
+
+        if (string.IsNullOrWhiteSpace(formula))
+            return false;
+
+        var trimmed = formula!.Trim();
+        if (!trimmed.StartsWith("=", StringComparison.Ordinal))
+            return false;
+
+        if (!TryParseTopLevelCall(trimmed, out prefix, out funcName, out var openParenIdx) ||
+            !ImageFunctionNames.Contains(funcName))
+        {
+            failureStatus = ContainsImageCallOutsideStrings(trimmed)
+                ? FormulaRewriteStatus.SkippedComposite
+                : FormulaRewriteStatus.NotApplicable;
+            return false;
+        }
+
+        if (!TrySplitTopLevelArguments(trimmed, openParenIdx, out args, out var closeParenIdx))
+        {
+            failureStatus = FormulaRewriteStatus.SkippedComposite;
+            return false;
+        }
+
+        // Require the closing parenthesis to end the formula expression cleanly (ignoring trailing whitespace).
+        for (int i = closeParenIdx + 1; i < trimmed.Length; i++)
+        {
+            if (!char.IsWhiteSpace(trimmed[i]))
+            {
+                failureStatus = FormulaRewriteStatus.SkippedComposite;
+                return false;
+            }
+        }
+
+        if (args.Count < 1 || string.IsNullOrWhiteSpace(args[0]))
+        {
+            failureStatus = FormulaRewriteStatus.SkippedComposite;
+            return false;
+        }
+
+        return true;
+    }
+
     public static FormulaRewriteStatus TryRewriteImageStyle(
         string? formula,
         string targetStyle,
         out string rewrittenFormula)
     {
         rewrittenFormula = formula ?? "";
-        if (string.IsNullOrWhiteSpace(formula))
-            return FormulaRewriteStatus.NotApplicable;
-
-        var trimmed = formula!.Trim();
-        if (!trimmed.StartsWith("=", StringComparison.Ordinal))
-            return FormulaRewriteStatus.NotApplicable;
-
-        if (!TryParseTopLevelCall(trimmed, out var prefix, out var funcName, out var openParenIdx))
-            return ContainsImageCallOutsideStrings(trimmed)
-                ? FormulaRewriteStatus.SkippedComposite
-                : FormulaRewriteStatus.NotApplicable;
-
-        if (!ImageFunctionNames.Contains(funcName))
-            return ContainsImageCallOutsideStrings(trimmed)
-                ? FormulaRewriteStatus.SkippedComposite
-                : FormulaRewriteStatus.NotApplicable;
-
-        if (!TrySplitTopLevelArguments(trimmed, openParenIdx, out var args, out var closeParenIdx))
-            return FormulaRewriteStatus.SkippedComposite;
-
-        // Require the closing parenthesis to end the formula expression cleanly (ignoring trailing whitespace).
-        for (int i = closeParenIdx + 1; i < trimmed.Length; i++)
-        {
-            if (!char.IsWhiteSpace(trimmed[i]))
-                return FormulaRewriteStatus.SkippedComposite;
-        }
-
-        if (args.Count < 1 || string.IsNullOrWhiteSpace(args[0]))
-            return FormulaRewriteStatus.SkippedComposite;
+        if (!TryParseStandaloneImageFormula(formula, out var failureStatus, out var prefix, out var funcName, out var args))
+            return failureStatus;
 
         var arg1 = args[0].Trim();
         var arg2Raw = args.Count >= 2 ? args[1].Trim() : "";
@@ -129,6 +165,208 @@ public static class ExcelFormulaRewriter
         rebuilt.Append(')');
         rewrittenFormula = rebuilt.ToString();
         return FormulaRewriteStatus.Updated;
+    }
+
+    /// <summary>
+    /// Extracts top-level function name and raw argument expressions (up to 3 args) from a standalone
+    /// SMILES2IMG / NAME2IMG (or .FLOAT) formula for WYSIWYG Copy SVG and Style Editor preload.
+    /// </summary>
+    public static bool TryExtractTopLevelArgs(
+        string? formula,
+        out string funcName,
+        out string arg1,
+        out string arg2,
+        out string arg3)
+    {
+        funcName = "";
+        arg1 = "";
+        arg2 = "";
+        arg3 = "";
+        if (!TryParseStandaloneImageFormula(formula, out _, out _, out var fn, out var args))
+            return false;
+
+        funcName = fn;
+        arg1 = args[0].Trim();
+        arg2 = args.Count >= 2 ? args[1].Trim() : "";
+        arg3 = args.Count >= 3 ? args[2].Trim() : "";
+        return true;
+    }
+
+    /// <summary>
+    /// Unwraps a nested single-argument bridge call such as <c>INCHI2SMILES(A2)</c> or <c>NAME2SMILES("Aspirin")</c>
+    /// passed as argument 1 of an image formula, enabling Copy / Molecule Info / Style Editor resolution
+    /// without mutating the upstream source cell.
+    /// </summary>
+    public static bool TryUnwrapNestedBridgeCall(
+        string? argExpression,
+        out string bridgeFuncName,
+        out string innerArg)
+    {
+        bridgeFuncName = "";
+        innerArg = "";
+        if (string.IsNullOrWhiteSpace(argExpression))
+            return false;
+
+        var trimmed = argExpression!.Trim();
+        if (!TryParseTopLevelCall("=" + trimmed, out _, out var fn, out var openParenInPrefixed))
+            return false;
+
+        if (!fn.Equals("INCHI2SMILES", StringComparison.OrdinalIgnoreCase) &&
+            !fn.Equals("NAME2SMILES", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        int openParenIdx = openParenInPrefixed - 1;
+        if (!TrySplitTopLevelArguments(trimmed, openParenIdx, out var innerArgs, out var closeParenIdx))
+            return false;
+
+        for (int i = closeParenIdx + 1; i < trimmed.Length; i++)
+        {
+            if (!char.IsWhiteSpace(trimmed[i]))
+                return false;
+        }
+
+        if (innerArgs.Count != 1 || string.IsNullOrWhiteSpace(innerArgs[0]))
+            return false;
+
+        bridgeFuncName = fn.ToUpperInvariant();
+        innerArg = innerArgs[0].Trim();
+        return true;
+    }
+
+    /// <summary>
+    /// Replaces argument 1 (and optionally the function name) of a standalone image formula while
+    /// preserving any existing [style] and [highlight] arguments verbatim.
+    /// </summary>
+    public static bool TryRewriteImageFirstArgument(
+        string? formula,
+        string newArg1Expression,
+        out string rewrittenFormula,
+        string? overrideFuncName = null)
+    {
+        rewrittenFormula = formula ?? "";
+        if (string.IsNullOrWhiteSpace(newArg1Expression) ||
+            !TryParseStandaloneImageFormula(formula, out _, out var prefix, out var funcName, out var args))
+        {
+            return false;
+        }
+
+        var targetFunc = string.IsNullOrWhiteSpace(overrideFuncName) ? funcName : overrideFuncName!;
+        var arg2 = args.Count >= 2 ? args[1].Trim() : "";
+        var arg3 = args.Count >= 3 ? args[2].Trim() : "";
+        rewrittenFormula = FormatImageFormula(prefix, targetFunc, newArg1Expression.Trim(), arg2, arg3);
+        return true;
+    }
+
+    /// <summary>
+    /// Rewrites a standalone image UDF for a multi-cell or sheet-wide Style Editor apply,
+    /// unifying visual/label/size/hl-color settings while preserving each cell's rot=, align=, and 3rd argument [highlight].
+    /// </summary>
+    public static FormulaRewriteStatus RewriteForBatchEditor(
+        string? formula,
+        string editorStyle,
+        out string rewrittenFormula)
+    {
+        rewrittenFormula = formula ?? "";
+        if (!TryParseStandaloneImageFormula(formula, out var failureStatus, out var prefix, out var funcName, out var args))
+            return failureStatus;
+
+        var arg1 = args[0].Trim();
+        var arg2Raw = args.Count >= 2 ? args[1].Trim() : "";
+        var styleNorm = (editorStyle ?? "").Trim();
+
+        string arg2Rewritten;
+        if (string.IsNullOrWhiteSpace(arg2Raw))
+        {
+            arg2Rewritten = string.IsNullOrEmpty(styleNorm) ? "" : QuoteExcelString(styleNorm);
+        }
+        else if (TryUnquoteExcelString(arg2Raw, out var existingLiteral))
+        {
+            var merged = RenderOptions.MergePreservingGeometry(existingLiteral, styleNorm);
+            arg2Rewritten = string.IsNullOrEmpty(merged) ? "" : QuoteExcelString(merged);
+        }
+        else
+        {
+            var expr = UnwrapPriorPresetPrefix(arg2Raw);
+            arg2Rewritten = string.IsNullOrEmpty(styleNorm) ? expr : $"{QuoteExcelString(styleNorm + " ")} & ({expr})";
+        }
+
+        var existingArg3 = args.Count >= 3 ? args[2].Trim() : "";
+        rewrittenFormula = FormatImageFormula(prefix, funcName, arg1, arg2Rewritten, existingArg3);
+        return FormulaRewriteStatus.Updated;
+    }
+
+    /// <summary>
+    /// Rewrites a standalone image UDF for a single-cell Style Editor apply, writing exact style and highlight
+    /// (preserving a non-literal 3rd argument cell reference such as $B$3 when the highlight field was not modified).
+    /// </summary>
+    public static FormulaRewriteStatus RewriteForSingleCellEditor(
+        string? formula,
+        string editorStyle,
+        string? highlight,
+        bool keepDynamicHighlightRef,
+        out string rewrittenFormula)
+    {
+        rewrittenFormula = formula ?? "";
+        if (!TryParseStandaloneImageFormula(formula, out var failureStatus, out var prefix, out var funcName, out var args))
+            return failureStatus;
+
+        var arg1 = args[0].Trim();
+        var styleNorm = (editorStyle ?? "").Trim();
+        var arg2Rewritten = string.IsNullOrEmpty(styleNorm) ? "" : QuoteExcelString(styleNorm);
+
+        var existingArg3 = args.Count >= 3 ? args[2].Trim() : "";
+        string arg3Rewritten;
+        if (keepDynamicHighlightRef &&
+            !string.IsNullOrEmpty(existingArg3) &&
+            !TryUnquoteExcelString(existingArg3, out _))
+        {
+            arg3Rewritten = existingArg3;
+        }
+        else
+        {
+            var hlNorm = (highlight ?? "").Trim();
+            arg3Rewritten = string.IsNullOrEmpty(hlNorm) ? "" : QuoteExcelString(hlNorm);
+        }
+
+        rewrittenFormula = FormatImageFormula(prefix, funcName, arg1, arg2Rewritten, arg3Rewritten);
+        return FormulaRewriteStatus.Updated;
+    }
+
+    /// <summary>
+    /// Rewrites an image UDF formula from the Style Editor dialog (delegates to
+    /// <see cref="RewriteForBatchEditor"/> or <see cref="RewriteForSingleCellEditor"/>).
+    /// </summary>
+    public static FormulaRewriteStatus TryRewriteImageStyleAndHighlight(
+        string? formula,
+        string targetStyle,
+        string? targetHighlight,
+        bool preservePerCell,
+        out string rewrittenFormula,
+        bool preserveNonLiteralHighlight = false)
+        => preservePerCell
+            ? RewriteForBatchEditor(formula, targetStyle, out rewrittenFormula)
+            : RewriteForSingleCellEditor(formula, targetStyle, targetHighlight, preserveNonLiteralHighlight, out rewrittenFormula);
+
+    private static string FormatImageFormula(string prefix, string funcName, string arg1, string arg2Rewritten, string arg3Rewritten)
+    {
+        var rebuilt = new StringBuilder();
+        rebuilt.Append('=').Append(prefix).Append(funcName).Append('(');
+        rebuilt.Append(arg1);
+
+        if (!string.IsNullOrEmpty(arg3Rewritten))
+        {
+            rebuilt.Append(", ");
+            if (!string.IsNullOrEmpty(arg2Rewritten))
+                rebuilt.Append(arg2Rewritten);
+            rebuilt.Append(", ").Append(arg3Rewritten);
+        }
+        else if (!string.IsNullOrEmpty(arg2Rewritten))
+        {
+            rebuilt.Append(", ").Append(arg2Rewritten);
+        }
+
+        rebuilt.Append(')');
+        return rebuilt.ToString();
     }
 
     private static bool TryParseTopLevelCall(
@@ -332,41 +570,47 @@ public static class ExcelFormulaRewriter
         if (string.IsNullOrWhiteSpace(rawArg2))
             return string.IsNullOrEmpty(styleNorm) ? "" : QuoteExcelString(styleNorm);
 
-        // 2. Pure Excel string literal -> strip theme=/bg=/ink= tokens, preserve structural tokens (label=, weight=, size=, rot=, align=, hl-color=).
+        // 2. Pure Excel string literal -> strip preset-owned visual tokens, preserve label=, size=, rot=, align=, hl-color=.
         if (TryUnquoteExcelString(rawArg2, out var unquoted))
         {
-            var kept = new List<string>();
-            if (!string.IsNullOrEmpty(styleNorm))
-                kept.AddRange(RenderOptions.ExtractStyleTokens(styleNorm));
-
-            foreach (var token in RenderOptions.ExtractStyleTokens(unquoted))
-            {
-                if (!RenderOptions.IsThemeOrColorToken(token))
-                    kept.Add(token);
-            }
-
-            return kept.Count == 0 ? "" : QuoteExcelString(string.Join(" ", kept));
+            var merged = RenderOptions.MergeQuickPreset(unquoted, styleNorm);
+            return string.IsNullOrEmpty(merged) ? "" : QuoteExcelString(merged);
         }
 
-        // 3. Dynamic expression (e.g. $B$1 or "label=num " & $C$1) -> unwrap any prior Batch Style prefix.
-        var expr = UnwrapPriorBatchPrefix(rawArg2);
+        // 3. Dynamic expression (e.g. $B$1 or "label=num " & $C$1) -> unwrap any prior Style Presets prefix.
+        var expr = UnwrapPriorPresetPrefix(rawArg2);
         if (string.IsNullOrEmpty(styleNorm))
             return expr;
 
         return $"{QuoteExcelString(styleNorm + " ")} & ({expr})";
     }
 
-    private static string UnwrapPriorBatchPrefix(string expr)
+    private static string UnwrapPriorPresetPrefix(string expr)
     {
         var current = expr.Trim();
         for (int guard = 0; guard < 4; guard++)
         {
-            var m = BatchPrefixExprRegex.Match(current);
+            var m = DynamicStylePrefixWrapRegex.Match(current);
             if (!m.Success) break;
-            var inner = m.Groups["inner"].Value.Trim();
-            if (!AreOuterParensMatched(current, current.IndexOf('(')))
+
+            var quotedGroup = m.Groups["quoted"];
+            if (!TryUnquoteExcelString(quotedGroup.Value, out var unquotedPrefix))
                 break;
-            current = inner;
+            if (unquotedPrefix.Length == 0 || !char.IsWhiteSpace(unquotedPrefix[unquotedPrefix.Length - 1]))
+                break;
+
+            var trimmedPrefix = unquotedPrefix.Trim();
+            if (string.IsNullOrEmpty(trimmedPrefix) ||
+                !RenderOptions.TryParse(trimmedPrefix, null, out _, out _))
+            {
+                break;
+            }
+
+            int parenIdx = current.IndexOf('(', quotedGroup.Index + quotedGroup.Length);
+            if (!AreOuterParensMatched(current, parenIdx))
+                break;
+
+            current = m.Groups["inner"].Value.Trim();
         }
         return current;
     }

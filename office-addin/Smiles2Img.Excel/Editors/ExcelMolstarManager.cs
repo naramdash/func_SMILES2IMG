@@ -19,7 +19,7 @@ public static class ExcelMolstarManager
     {
         try
         {
-            var shape = KetcherEditor.GetSelectedShape(app);
+            var shape = ExcelStructureManager.GetSelectedShape(app);
             if (shape != null && StructureMetadata.IsMolstar(shape.AlternativeText, shape.Title))
             {
                 EditSelectedMolstar(app, shape);
@@ -63,7 +63,7 @@ public static class ExcelMolstarManager
         {
             if (targetShape == null)
             {
-                targetShape = KetcherEditor.GetSelectedShape(app);
+                targetShape = ExcelStructureManager.GetSelectedShape(app);
                 if (targetShape == null)
                 {
                     DialogHelper.ShowInfo(
@@ -119,7 +119,7 @@ public static class ExcelMolstarManager
         MSExcel.Shape? newShape = TryAddMolstar3DModel(sheet, meta, form, left, top, 320f, 320f);
         if (newShape == null && form.ResultImageBytes != null && form.ResultImageBytes.Length > 0)
         {
-            var (imgW, imgH) = StructureMetadata.GetScaledDimensions(form.ResultImageBytes, 320f, 240f, scale: 0.85f);
+            var (imgW, imgH) = ImageBoundsHelper.GetScaledDimensions(form.ResultImageBytes, 320f, 240f, scale: 0.85f);
             newShape = AddMolstarPicture(sheet, meta, form.ResultImageBytes, left, top, imgW, imgH);
         }
 
@@ -146,7 +146,7 @@ public static class ExcelMolstarManager
         MSExcel.Shape? newShape = TryAddMolstar3DModel(sheet, meta, form, left, top, width, height);
         if (newShape == null && form.ResultImageBytes != null && form.ResultImageBytes.Length > 0)
         {
-            (left, top, width, height) = StructureMetadata.FitReplacementBounds(left, top, width, height, form.ResultImageBytes);
+            (left, top, width, height) = ImageBoundsHelper.FitReplacementBounds(left, top, width, height, form.ResultImageBytes);
             newShape = AddMolstarPicture(sheet, meta, form.ResultImageBytes, left, top, width, height);
         }
 
@@ -169,7 +169,7 @@ public static class ExcelMolstarManager
 
     private static MSExcel.Shape AddMolstarPicture(
         MSExcel.Worksheet sheet, MolstarMetadata meta, byte[] pngBytes, float left, float top, float width, float height) =>
-        StructureMetadata.WithTempFile(pngBytes, $"molstar_{meta.Id}", "png", tempPng =>
+        TempFileScope.WithTempFile(pngBytes, $"molstar_{meta.Id}", "png", tempPng =>
             sheet.Shapes.AddPicture(
                 Filename: tempPng,
                 LinkToFile: MsoTriState.msoFalse,

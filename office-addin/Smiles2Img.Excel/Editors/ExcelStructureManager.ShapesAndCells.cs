@@ -9,6 +9,7 @@ using Smiles2Img.Network;
 using Smiles2Img.Editors;
 using Smiles2Img.UI;
 using Smiles2Img.Office;
+using Smiles2Img.Excel.Formulas;
 using Smiles2Img.Excel.Images;
 using MSExcel = Microsoft.Office.Interop.Excel;
 
@@ -18,10 +19,10 @@ namespace Smiles2Img.Excel.Editors;
 /// Handles Excel worksheet formula cell resolution, KET canvas shape creation/replacement,
 /// and structure/SMILES extraction.
 /// </summary>
-public static partial class KetcherEditor
+public static partial class ExcelStructureManager
 {
     private static readonly Regex FormulaRefPattern = new(
-        @"(?<func>SMILES[A-Z0-9_.]*|INCHI[A-Z0-9_.]*|NAME2(?:IMG(?:\.FLOAT)?|SMILES))\s*\(\s*(?:(?<literal>""(?:""""|[^""])*""(?:\s*&\s*""(?:""""|[^""])*"")*)|(?<ref>(?:'[^']+'!)?[^,)\s]+))",
+        @"(?<func>SMILES[A-Z0-9_.]*|INCHI2(?:SMILES|INCHIKEY)|NAME2(?:IMG(?:\.FLOAT)?|SMILES))\s*\(\s*(?:(?<literal>""(?:""""|[^""])*""(?:\s*&\s*""(?:""""|[^""])*"")*)|(?<ref>(?:'[^']+'!)?[^,)\s]+))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex FormulaStringChunkPattern = new(
@@ -65,7 +66,7 @@ public static partial class KetcherEditor
         if (app.ActiveCell is MSExcel.Range cell)
         {
             var sheet = (MSExcel.Worksheet)app.ActiveSheet;
-            OpenEditor(sheet, cell.Address, StructureFormatPreference.Auto);
+            OpenEditor(sheet, cell.Address);
         }
     }
 
@@ -82,6 +83,12 @@ public static partial class KetcherEditor
             var currentStructure = ExtractStructure(targetShape);
             if (string.IsNullOrEmpty(currentStructure)) return;
 
+            string? shapeTitle = null, shapeAlt = null;
+            try { shapeTitle = targetShape.Title; } catch { }
+            try { shapeAlt = targetShape.AlternativeText; } catch { }
+            var existingStyle = StructureMetadata.ExtractStyle(shapeTitle, shapeAlt);
+            var existingHighlight = StructureMetadata.ExtractHighlight(shapeTitle, shapeAlt);
+
             using var form = KetcherForm.Rent("Canvas", currentStructure ?? "");
             var result = DialogHelper.ShowModalDialog(form, ExcelDnaUtil.WindowHandle);
 
@@ -89,10 +96,11 @@ public static partial class KetcherEditor
             {
                 var newKet = form.ResultKet;
                 var newSmiles = form.ResultSmiles?.Trim() ?? "";
-                var newPngBytes = StructureMetadata.ResolvePngBytes(form, newKet, newSmiles);
+                var newPngBytes = KetcherResultHelper.ResolvePngBytesWithPreservedStyle(
+                    form, newKet, newSmiles, existingStyle, existingHighlight, out var effectiveStyle);
                 if (newPngBytes == null) return;
 
-                ReplaceShape(targetShape, newKet, newSmiles, newPngBytes);
+                ReplaceShape(targetShape, newKet, newSmiles, newPngBytes, selectNew: true, style: effectiveStyle, highlight: existingHighlight);
             }
         }
         catch (Exception ex)
@@ -101,13 +109,20 @@ public static partial class KetcherEditor
         }
     }
 
-    public static void ReplaceShape(MSExcel.Shape oldShape, string? newKet, string? newSmiles, byte[] pngBytes, bool selectNew = true)
+    public static void ReplaceShape(
+        MSExcel.Shape oldShape,
+        string? newKet,
+        string? newSmiles,
+        byte[] pngBytes,
+        bool selectNew = true,
+        string? style = null,
+        string? highlight = null)
     {
-        StructureMetadata.WithTempFile(pngBytes, "structure", "png", tempFile =>
+        TempFileScope.WithTempFile(pngBytes, "structure", "png", tempFile =>
         {
             var sheet = (MSExcel.Worksheet)oldShape.Parent;
             var oldPlacement = oldShape.Placement;
-            var (left, top, newWidth, newHeight) = StructureMetadata.FitReplacementBounds(
+            var (left, top, newWidth, newHeight) = ImageBoundsHelper.FitReplacementBounds(
                 (float)oldShape.Left, (float)oldShape.Top, (float)oldShape.Width, (float)oldShape.Height, pngBytes);
 
             // Add-Then-Configure-Then-Delete: never lose the user's original shape if AddPicture fails.
@@ -121,7 +136,7 @@ public static partial class KetcherEditor
                 Height: newHeight);
 
             newShape.AlternativeText = StructureMetadata.FormatAlternativeText(newKet, newSmiles);
-            newShape.Title = StructureMetadata.FormatTitle(newSmiles);
+            newShape.Title = StructureMetadata.FormatTitleWithStyle(newSmiles, style, highlight);
             newShape.Placement = oldPlacement;
             newShape.LockAspectRatio = MsoTriState.msoTrue;
             try { oldShape.Delete(); } catch { }
@@ -318,13 +333,13 @@ public static partial class KetcherEditor
 
     private static void OnSheetBeforeDoubleClick(object sh, MSExcel.Range target, ref bool cancel)
     {
-        if (isEditing) return;
+        if (!AddIn.IsOpen || isEditing) return;
         try
         {
             var cell = (MSExcel.Range)target.Cells[1, 1];
             string formula = Convert.ToString((object?)cell.Formula) ?? "";
 
-            if (!string.IsNullOrEmpty(formula) && IsImageFormulaName(formula))
+            if (!string.IsNullOrEmpty(formula) && ExcelFormulaRewriter.ContainsImageFormula(formula))
             {
                 cancel = true;
                 var address = cell.Address;
@@ -332,7 +347,11 @@ public static partial class KetcherEditor
                 isEditing = true;
                 ExcelAsyncUtil.QueueAsMacro(() =>
                 {
-                    try { OpenEditor(sheet, address, StructureFormatPreference.Auto); }
+                    try
+                    {
+                        if (!AddIn.IsOpen) return;
+                        OpenEditor(sheet, address);
+                    }
                     finally { isEditing = false; }
                 });
             }
@@ -340,11 +359,11 @@ public static partial class KetcherEditor
         catch (Exception ex)
         {
             isEditing = false;
-            LogDisplay.WriteLine("Ketcher double-click error: " + ex.Message);
+            LogDisplay.WriteLine("ExcelStructureManager double-click error: " + ex.Message);
         }
     }
 
-    internal static void OpenEditor(MSExcel.Worksheet sheet, string address, StructureFormatPreference preference = StructureFormatPreference.Auto)
+    internal static void OpenEditor(MSExcel.Worksheet sheet, string address)
     {
         try
         {
@@ -355,10 +374,9 @@ public static partial class KetcherEditor
             var targetCellToWrite = cell;
             var initialSmiles = "";
             var isFormulaLiteral = false;
-            bool isInchiFunction = preference == StructureFormatPreference.InChI ||
-                (preference == StructureFormatPreference.Auto && formula.IndexOf("INCHI2IMG", StringComparison.OrdinalIgnoreCase) >= 0);
+            var isCompositeArg = false;
 
-            if (TryResolveFormulaArgument(cell, formula, out var resolvedTargetCell, out var extractedArg, out isFormulaLiteral))
+            if (TryResolveFormulaArgument(cell, formula, out var resolvedTargetCell, out var extractedArg, out isFormulaLiteral, out isCompositeArg))
             {
                 targetCellToWrite = resolvedTargetCell;
                 initialSmiles = extractedArg ?? "";
@@ -370,7 +388,7 @@ public static partial class KetcherEditor
 
             using var form = KetcherForm.Rent(targetCellToWrite.Address, initialSmiles);
             form.BeforeAcceptValidator = (smilesCandidate, ketCandidate) =>
-                MoleculeRenderer.TryValidateExcelFormulaStructure(smilesCandidate, ketCandidate, requireInchi: isInchiFunction, out _, out var warning)
+                MoleculeRenderer.TryValidateExcelFormulaStructure(smilesCandidate, ketCandidate, out _, out var warning)
                     ? null
                     : warning;
             var result = DialogHelper.ShowModalDialog(form, ExcelDnaUtil.WindowHandle);
@@ -384,7 +402,7 @@ public static partial class KetcherEditor
                     newKet = StructureMetadata.CompactKet(newKet);
                 }
 
-                if (!MoleculeRenderer.TryValidateExcelFormulaStructure(newSmiles, newKet, requireInchi: isInchiFunction, out var dataToWrite, out var validationWarning) ||
+                if (!MoleculeRenderer.TryValidateExcelFormulaStructure(newSmiles, newKet, out var dataToWrite, out var validationWarning) ||
                     string.IsNullOrEmpty(dataToWrite))
                 {
                     DialogHelper.ShowWarning(
@@ -395,11 +413,17 @@ public static partial class KetcherEditor
 
                 bool preserveFloat = formula.IndexOf(".FLOAT", StringComparison.OrdinalIgnoreCase) >= 0;
                 bool useFloat = preserveFloat || CellImages.NativeImagesUnsupported;
-                var funcName = isInchiFunction
-                    ? (useFloat ? "INCHI2IMG.FLOAT" : "INCHI2IMG")
-                    : (useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG");
+                var funcName = useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
 
-                if (targetCellToWrite != cell)
+                if (isCompositeArg)
+                {
+                    if (!TryBuildFormulaStringExpression(dataToWrite!, out var expr)) return;
+                    if (ExcelFormulaRewriter.TryRewriteImageFirstArgument(formula, expr, out var rewrittenComposite, overrideFuncName: funcName))
+                        cell.Formula = rewrittenComposite;
+                    else
+                        cell.Formula = $"={funcName}({expr})";
+                }
+                else if (targetCellToWrite != cell)
                 {
                     targetCellToWrite.Value2 = dataToWrite;
                     var updatedFormula = FormulaRefPattern.Replace(formula, m =>
@@ -445,10 +469,20 @@ public static partial class KetcherEditor
         out MSExcel.Range targetCell,
         out string? rawData,
         out bool isLiteral)
+        => TryResolveFormulaArgument(cell, formula, out targetCell, out rawData, out isLiteral, out _);
+
+    private static bool TryResolveFormulaArgument(
+        MSExcel.Range cell,
+        string formula,
+        out MSExcel.Range targetCell,
+        out string? rawData,
+        out bool isLiteral,
+        out bool isCompositeArg)
     {
         targetCell = cell;
         rawData = null;
         isLiteral = false;
+        isCompositeArg = false;
 
         if (string.IsNullOrEmpty(formula) ||
             (formula.IndexOf("SMILES", StringComparison.OrdinalIgnoreCase) < 0 &&
@@ -456,6 +490,46 @@ public static partial class KetcherEditor
              formula.IndexOf("NAME2", StringComparison.OrdinalIgnoreCase) < 0))
         {
             return false;
+        }
+
+        // Support composed image formulas such as =SMILES2IMG(INCHI2SMILES(A2), "theme=bw")
+        // or =SMILES2IMG(NAME2SMILES(A2)) without letting Ketcher overwrite the source InChI/Name cell.
+        if (ExcelFormulaRewriter.TryExtractTopLevelArgs(formula, out _, out var topArg1, out _, out _) &&
+            ExcelFormulaRewriter.TryUnwrapNestedBridgeCall(topArg1, out var bridgeFunc, out var innerArg))
+        {
+            isCompositeArg = true;
+            string? innerRaw = null;
+            if (innerArg.StartsWith("\"", StringComparison.Ordinal))
+            {
+                innerRaw = ParseFormulaStringExpression(innerArg).Trim();
+            }
+            else
+            {
+                try
+                {
+                    var sheet = (MSExcel.Worksheet)cell.Parent;
+                    var app = (MSExcel.Application)sheet.Application;
+                    var refCell = ResolveSingleRefCell(app, sheet, innerArg);
+                    innerRaw = (Convert.ToString(refCell.Value2) ?? "").Trim();
+                }
+                catch
+                {
+                    try
+                    {
+                        var sheet = (MSExcel.Worksheet)cell.Parent;
+                        innerRaw = EvaluateExcelArgAsString(sheet, innerArg);
+                    }
+                    catch { }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(innerRaw))
+            {
+                rawData = bridgeFunc.Equals("NAME2SMILES", StringComparison.OrdinalIgnoreCase)
+                    ? (PubChemResolver.ResolveNameToSmiles(innerRaw!) ?? innerRaw)
+                    : (MoleculeRenderer.TryConvertToSmiles(innerRaw!) ?? innerRaw);
+            }
+            return true;
         }
 
         var match = FormulaRefPattern.Match(formula);
@@ -540,11 +614,6 @@ public static partial class KetcherEditor
             sb.Append(m.Groups[1].Value.Replace("\"\"", "\""));
         return sb.ToString();
     }
-
-    private static bool IsImageFormulaName(string formula) =>
-        formula.IndexOf("SMILES2IMG", StringComparison.OrdinalIgnoreCase) >= 0 ||
-        formula.IndexOf("INCHI2IMG", StringComparison.OrdinalIgnoreCase) >= 0 ||
-        formula.IndexOf("NAME2IMG", StringComparison.OrdinalIgnoreCase) >= 0;
 
     private static MSExcel.Range ResolveSingleRefCell(MSExcel.Application app, MSExcel.Worksheet sheet, string refAddr)
     {

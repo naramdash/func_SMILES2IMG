@@ -9,6 +9,7 @@ using Smiles2Img;
 using static Smiles2Img.Tests.TestAssert;
 using Smiles2Img.Rendering;
 using Smiles2Img.Network;
+using Smiles2Img.Editors;
 using Smiles2Img.Office;
 using Smiles2Img.Excel.Formulas;
 
@@ -140,7 +141,7 @@ internal static class RealSubstanceEdgeCaseTests
         RunRealSubstanceBenchmarkMatrixTests();
         RunStereochemistryAndNotationParityTests();
         RunSmartsAndAdversarialGuardrailTests();
-        RunOfflineCatalogCasAndQuickInsertTests();
+        RunOfflineCatalogCasAndPasteStructureTests();
         RunFormulaRewriterAndTpsaOptionMatrixTests();
     }
 
@@ -166,7 +167,7 @@ internal static class RealSubstanceEdgeCaseTests
     {
         foreach (var c in BenchmarkMatrix)
         {
-            var info = MoleculeRenderer.TryGetMoleculeInfo(c.Smiles, resolvePubChem: false);
+            var info = MoleculeRenderer.TryGetMoleculeInfo(c.Smiles);
             Check(info != null, $"{c.Name}: TryGetMoleculeInfo succeeded");
             Check(info!.Formula == c.Formula, $"{c.Name}: Formula expected {c.Formula}, got {info.Formula}");
             Check(Math.Abs(info.MolecularWeight - c.Mw) <= 0.05, $"{c.Name}: MW ~ {c.Mw}, got {info.MolecularWeight}");
@@ -307,12 +308,14 @@ internal static class RealSubstanceEdgeCaseTests
             Check(!string.IsNullOrEmpty(ket), $"{name}: SMILES -> KET succeeded");
             Check(!string.IsNullOrEmpty(cdxml) && MoleculeRenderer.IsCdxml(cdxml), $"{name}: SMILES -> CDXML succeeded");
 
-            Check(Equals(Functions.InchiFormula(inchi!), Functions.SmilesFormula(c.Smiles)), $"{name}: INCHI2FORMULA parity");
-            AssertApprox(Functions.InchiMW(inchi!), c.Mw, 0.05, $"{name}: INCHI2MW parity");
-            AssertApprox(Functions.InchiExactMass(inchi!), c.ExactMass, 0.002, $"{name}: INCHI2EXACTMASS parity");
+            var bridgedSmiles = Functions.InchiSmiles(inchi!) as string;
+            Check(!string.IsNullOrEmpty(bridgedSmiles), $"{name}: INCHI2SMILES non-empty");
+            Check(Equals(Functions.SmilesFormula(bridgedSmiles!), Functions.SmilesFormula(c.Smiles)), $"{name}: INCHI2SMILES -> SMILES2FORMULA parity");
+            AssertApprox(Functions.SmilesMW(bridgedSmiles!), c.Mw, 0.05, $"{name}: INCHI2SMILES -> SMILES2MW parity");
+            AssertApprox(Functions.SmilesExactMass(bridgedSmiles!), c.ExactMass, 0.002, $"{name}: INCHI2SMILES -> SMILES2EXACTMASS parity");
 
             // Core KET & CDXML -> MoleculeInfo parity (used by Word/PowerPoint canvases & Copy/Paste actions)
-            var ketInfo = MoleculeRenderer.TryGetMoleculeInfo(ket!, resolvePubChem: false)!;
+            var ketInfo = MoleculeRenderer.TryGetMoleculeInfo(ket!)!;
             Check(ketInfo != null && ketInfo.Formula == c.Formula && Math.Abs(ketInfo.MolecularWeight - c.Mw) <= 0.05 &&
                   Math.Abs(ketInfo.ExactMass - c.ExactMass) <= 0.002 &&
                   ketInfo.HeavyAtomCount == c.Heavy && ketInfo.RingCount == c.Rings && ketInfo.AromaticRingCount == c.Aromatic &&
@@ -322,32 +325,32 @@ internal static class RealSubstanceEdgeCaseTests
             if (c.TpsaNoSp.HasValue) Check(ketInfo!.HasTpsa && Math.Abs(ketInfo.Tpsa - c.TpsaNoSp.Value) <= 0.2, $"{name}: Core KET TPSA(false) parity");
             if (c.TpsaWithSp.HasValue) Check(ketInfo!.HasTpsaWithSP && Math.Abs(ketInfo.TpsaWithSP - c.TpsaWithSp.Value) <= 0.2, $"{name}: Core KET TPSA(true) parity");
 
-            var cdxmlInfo = MoleculeRenderer.TryGetMoleculeInfo(cdxml!, resolvePubChem: false)!;
+            var cdxmlInfo = MoleculeRenderer.TryGetMoleculeInfo(cdxml!)!;
             Check(cdxmlInfo != null && cdxmlInfo.Formula == c.Formula && Math.Abs(cdxmlInfo.MolecularWeight - c.Mw) <= 0.05,
                 $"{name}: Core CDXML MoleculeInfo parity");
 
             if (nonTautomericLogPTpsaNames.Contains(name))
             {
-                if (c.LogP.HasValue) AssertApprox(Functions.InchiLogP(inchi!), c.LogP.Value, 0.05, $"{name}: INCHI2LOGP parity");
-                if (c.TpsaNoSp.HasValue) AssertApprox(Functions.InchiTpsa(inchi!), c.TpsaNoSp.Value, 0.2, $"{name}: INCHI2TPSA(false) parity");
-                if (c.TpsaWithSp.HasValue) AssertApprox(Functions.InchiTpsa(inchi!, true), c.TpsaWithSp.Value, 0.2, $"{name}: INCHI2TPSA(true) parity");
+                if (c.LogP.HasValue) AssertApprox(Functions.SmilesLogP(bridgedSmiles!), c.LogP.Value, 0.05, $"{name}: INCHI2SMILES -> SMILES2LOGP parity");
+                if (c.TpsaNoSp.HasValue) AssertApprox(Functions.SmilesTpsa(bridgedSmiles!), c.TpsaNoSp.Value, 0.2, $"{name}: INCHI2SMILES -> SMILES2TPSA(false) parity");
+                if (c.TpsaWithSp.HasValue) AssertApprox(Functions.SmilesTpsa(bridgedSmiles!, true), c.TpsaWithSp.Value, 0.2, $"{name}: INCHI2SMILES -> SMILES2TPSA(true) parity");
             }
 
-            Check(Equals(Functions.InchiHeavy(inchi!), c.Heavy), $"{name}: INCHI2HEAVY parity");
-            Check(Equals(Functions.InchiRings(inchi!), c.Rings), $"{name}: INCHI2RINGS parity");
-            Check(Equals(Functions.InchiAromatic(inchi!), c.Aromatic), $"{name}: INCHI2AROMATIC parity");
-            AssertApprox(Functions.InchiFsp3(inchi!), c.Fsp3, 0.02, $"{name}: INCHI2FSP3 parity");
+            Check(Equals(Functions.SmilesHeavy(bridgedSmiles!), c.Heavy), $"{name}: INCHI2SMILES -> SMILES2HEAVY parity");
+            Check(Equals(Functions.SmilesRings(bridgedSmiles!), c.Rings), $"{name}: INCHI2SMILES -> SMILES2RINGS parity");
+            Check(Equals(Functions.SmilesAromatic(bridgedSmiles!), c.Aromatic), $"{name}: INCHI2SMILES -> SMILES2AROMATIC parity");
+            AssertApprox(Functions.SmilesFsp3(bridgedSmiles!), c.Fsp3, 0.02, $"{name}: INCHI2SMILES -> SMILES2FSP3 parity");
 
             var ik = Functions.SmilesInchiKey(c.Smiles);
             Check(Equals(Functions.InchiKey(inchi!), ik) && Equals(MoleculeRenderer.TryConvertToInchiKey(ket!), ik), $"{name}: InChIKey parity");
-            Check(Functions.InchiSmiles(inchi!) is string isml && !string.IsNullOrEmpty(isml), $"{name}: INCHI2SMILES non-empty");
             Check(!string.IsNullOrEmpty(MoleculeRenderer.TryConvertToSmiles(ket!)), $"{name}: Core KET->SMILES non-empty");
         }
 
-        // Standard InChI (1S) mobile-H amide/imidol nuance: Paracetamol amide LogP=1.35 vs InChI imidic acid tautomer LogP=2.00
+        // Standard InChI (1S) mobile-H amide/imidol nuance: Paracetamol amide LogP=1.35 vs InChI->SMILES imidic acid tautomer LogP=2.00
         var paraInchi = MoleculeRenderer.TryConvertToInchi("CC(=O)Nc1ccc(O)cc1")!;
-        Check(Functions.InchiLogP(paraInchi) is double paraInchiLogP && Math.Abs(paraInchiLogP - 2.00) <= 0.05,
-            $"Paracetamol Standard InChI reconstructs mobile-H tautomer (LogP ~ 2.00), got {Functions.InchiLogP(paraInchi)}");
+        var paraInchiSmiles = (string)Functions.InchiSmiles(paraInchi);
+        Check(Functions.SmilesLogP(paraInchiSmiles) is double paraInchiLogP && Math.Abs(paraInchiLogP - 2.00) <= 0.05,
+            $"Paracetamol Standard InChI reconstructs mobile-H tautomer via INCHI2SMILES (LogP ~ 2.00), got {Functions.SmilesLogP(paraInchiSmiles)}");
 
         // KET highlight dearomatization + chiral rotation regression checks
         var ibuKet = MoleculeRenderer.TryConvertToKet("CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O")!;
@@ -367,7 +370,7 @@ internal static class RealSubstanceEdgeCaseTests
 
     private static void RunSmartsAndAdversarialGuardrailTests()
     {
-        // 1. SMARTS substructure truth table across SMILES.MATCH, INCHI.MATCH & KET.MATCH
+        // 1. SMARTS substructure truth table across SMILES.MATCH (and Core RDKit engine parity)
         (string Name, string Target, string Smarts, bool Expected)[] smartsCases =
         [
             ("Benzene in Aspirin", "CC(=O)Oc1ccccc1C(=O)O", "c1ccccc1", true),
@@ -388,9 +391,10 @@ internal static class RealSubstanceEdgeCaseTests
         foreach (var tc in smartsCases)
         {
             var inchi = MoleculeRenderer.TryConvertToInchi(tc.Target)!;
+            var bridged = (string)Functions.InchiSmiles(inchi);
             var ket = MoleculeRenderer.TryConvertToKet(tc.Target)!;
             Check(Equals(Functions.SmilesMatch(tc.Target, tc.Smarts), tc.Expected), $"{tc.Name} (SMILES.MATCH)");
-            Check(Equals(Functions.InchiMatch(inchi, tc.Smarts), tc.Expected), $"{tc.Name} (INCHI.MATCH)");
+            Check(Equals(Functions.SmilesMatch(bridged, tc.Smarts), tc.Expected), $"{tc.Name} (SMILES.MATCH via INCHI2SMILES)");
             Check(MoleculeRenderer.IsSubstructureMatch(ket, tc.Smarts) == tc.Expected, $"{tc.Name} (Core KET SMARTS)");
         }
 
@@ -427,8 +431,8 @@ internal static class RealSubstanceEdgeCaseTests
         }
 
         Check(Equals(Functions.SmilesMatch("c1ccccc1", "[invalid_smarts"), ExcelError.ExcelErrorValue), "Invalid SMARTS query returns #VALUE!");
-        Check(Equals(Functions.InchiMatch("CCO", "C"), ExcelError.ExcelErrorValue), "INCHI.MATCH rejects plain SMILES");
-        Check(Equals(Functions.InchiLogP("c1ccccc1"), ExcelError.ExcelErrorValue), "INCHI2LOGP rejects plain SMILES");
+        Check(Equals(Functions.InchiSmiles("CCO"), ExcelError.ExcelErrorValue), "INCHI2SMILES rejects plain SMILES");
+        Check(Equals(Functions.InchiKey("c1ccccc1"), ExcelError.ExcelErrorValue), "INCHI2INCHIKEY rejects plain SMILES");
         Check(Equals(Functions.SmilesLogP(MoleculeRenderer.TryConvertToKet("CCO")!), ExcelError.ExcelErrorValue), "SMILES2LOGP strictly rejects KET JSON");
         Check(Equals(Functions.Img(MoleculeRenderer.TryConvertToKet("CCO")!), ExcelError.ExcelErrorValue), "SMILES2IMG strictly rejects KET JSON");
         Check(Equals(Functions.Img(MoleculeRenderer.TryConvertToInchi("CCO")!), ExcelError.ExcelErrorValue), "SMILES2IMG strictly rejects InChI");
@@ -447,7 +451,7 @@ internal static class RealSubstanceEdgeCaseTests
             catch (InvalidSmilesException) { threw = true; }
             Check(threw, $"Invalid reaction SMILES rejected: '{badRxn}'");
         }
-        Check(MoleculeRenderer.TryGetMoleculeInfo(">>", resolvePubChem: false) == null, "Empty reaction '>>' returns null MoleculeInfo");
+        Check(MoleculeRenderer.TryGetMoleculeInfo(">>") == null, "Empty reaction '>>' returns null MoleculeInfo");
         Check(Equals(Functions.SmilesMW(rxn), ExcelError.ExcelErrorNA), "Reaction in SMILES2MW returns #N/A");
         Check(Equals(Functions.SmilesLogP(rxn), ExcelError.ExcelErrorNA), "Reaction in SMILES2LOGP returns #N/A");
         Check(Equals(Functions.SmilesName(rxn), ExcelError.ExcelErrorNA), "Reaction in SMILES2NAME returns #N/A");
@@ -464,7 +468,7 @@ internal static class RealSubstanceEdgeCaseTests
         PassSuite("Unit: SMARTS Substructure Matrix, Complex Highlighting & Adversarial Input Guardrails");
     }
 
-    private static void RunOfflineCatalogCasAndQuickInsertTests()
+    private static void RunOfflineCatalogCasAndPasteStructureTests()
     {
         // 1. Validate EVERY key in PubChemResolver.BuiltInNameOrCasKeys offline
         var catalogKeys = PubChemResolver.BuiltInNameOrCasKeys.ToList();
@@ -476,7 +480,7 @@ internal static class RealSubstanceEdgeCaseTests
 
             var smiles = PubChemResolver.ResolveNameToSmilesOffline(key);
             Check(!string.IsNullOrWhiteSpace(smiles), $"Built-in key '{key}' resolves offline");
-            var info = MoleculeRenderer.TryGetMoleculeInfo(smiles, resolvePubChem: false);
+            var info = MoleculeRenderer.TryGetMoleculeInfo(smiles);
             Check(info != null && !string.IsNullOrWhiteSpace(info.Formula) && info.MolecularWeight > 0 && info.InChIKey.Length == 27,
                 $"Built-in key '{key}' -> '{smiles}' computes valid Formula/MW/InChIKey");
             AssertValidPng(MoleculeRenderer.Render(smiles!, RenderOptions.Default), $"Built-in '{key}'");
@@ -485,7 +489,7 @@ internal static class RealSubstanceEdgeCaseTests
         // 2. Invalid CAS check-digit numbers must fail locally without hitting network
         string[] validCas = ["50-78-2", "58-08-2", "103-90-2", "15687-27-1", "33069-62-4", "141-78-6"];
         foreach (var c in validCas)
-            Check(PubChemResolver.IsValidCasNumber(c) && MoleculeActionHelper.IsValidCasNumber(c), $"Valid CAS: {c}");
+            Check(OfflineCompoundCatalog.IsValidCasNumber(c) && PubChemResolver.IsValidCasNumber(c), $"Valid CAS: {c}");
 
         string[] invalidCas = ["50-78-3", "58-08-9", "103-90-0", "00-00-0", "1-23-4", "12345678-90-1"];
         var sw = Stopwatch.StartNew();
@@ -498,44 +502,44 @@ internal static class RealSubstanceEdgeCaseTests
         sw.Stop();
         Check(sw.ElapsedMilliseconds < 250, $"All invalid CAS rejections ran offline in <250ms (actual: {sw.ElapsedMilliseconds}ms)");
 
-        // 3. QuickInsert ambiguity classification + Ketcher preload safety
+        // 3. PasteStructure ambiguity classification + Ketcher preload safety
         string[] ambiguousAlpha = ["I", "C", "N", "O", "CO", "CN", "NO", "CC", "CS", "IN", "ON", "COP", "CON", "SIN", "PIN", "BIN", "ICON", "COIN", "COCO"];
         foreach (var word in ambiguousAlpha)
         {
-            Check(MoleculeActionHelper.IsAmbiguousPlainAlphaSmiles(word), $"Plain word '{word}' flagged as ambiguous");
-            var ok = MoleculeActionHelper.TryResolveQuickInsertInput(word, RenderOptions.Default, out var res, resolvePubChem: false);
+            Check(PasteStructureWorkflow.IsAmbiguousPlainAlphaSmiles(word), $"Plain word '{word}' flagged as ambiguous");
+            var ok = PasteStructureWorkflow.TryResolveInput(word, RenderOptions.Default, out var res, resolvePubChem: false);
             if (ok && res != null)
-                Check(res.RequiresConfirmation && res.SourceKind == QuickInsertSourceKind.AmbiguousSmiles,
-                    $"QuickInsert requires confirmation for '{word}'");
-            Check(StructureMetadata.ExtractPreloadForKetcher(word) == "",
+                Check(res.RequiresConfirmation && res.SourceKind == PasteStructureSourceKind.AmbiguousSmiles,
+                    $"PasteStructure requires confirmation for '{word}'");
+            Check(KetcherResultHelper.ExtractPreloadForKetcher(word) == "",
                 $"ExtractPreloadForKetcher blocks ambiguous text '{word}'");
         }
 
         foreach (var explicitInput in new[] { "CCO", "CC(=O)Oc1ccccc1C(=O)O", "50-78-2", "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3" })
         {
-            var ok = MoleculeActionHelper.TryResolveQuickInsertInput(explicitInput, RenderOptions.Default, out var res, resolvePubChem: false);
+            var ok = PasteStructureWorkflow.TryResolveInput(explicitInput, RenderOptions.Default, out var res, resolvePubChem: false);
             Check(ok && res != null && !res.RequiresConfirmation, $"Explicit/CAS input '{explicitInput}' inserts without confirmation");
         }
 
         foreach (var chemName in new[] { "Aspirin", "Caffeine", "THF", "DMSO", "Salicylic Acid" })
         {
-            var ok = MoleculeActionHelper.TryResolveQuickInsertInput(chemName, RenderOptions.Default, out var res, resolvePubChem: false);
-            Check(ok && res != null && res.RequiresConfirmation && res.SourceKind == QuickInsertSourceKind.ChemicalName,
+            var ok = PasteStructureWorkflow.TryResolveInput(chemName, RenderOptions.Default, out var res, resolvePubChem: false);
+            Check(ok && res != null && res.RequiresConfirmation && res.SourceKind == PasteStructureSourceKind.ChemicalName,
                 $"Chemical name '{chemName}' resolves offline and requires confirmation");
         }
 
         foreach (var badInput in new[] { "50-78-3", "Review manuscript Figure 2 before submission." })
         {
-            Check(!MoleculeActionHelper.TryResolveQuickInsertInput(badInput, RenderOptions.Default, out _, resolvePubChem: false),
+            Check(!PasteStructureWorkflow.TryResolveInput(badInput, RenderOptions.Default, out _, resolvePubChem: false),
                 $"Rejects non-structure / invalid CAS '{badInput}'");
         }
 
-        PassSuite("Unit: Built-In Offline Catalog, CAS Checksum Guard & Quick-Insert Classification");
+        PassSuite("Unit: Built-In Offline Catalog, CAS Checksum Guard & Paste Structure Classification");
     }
 
     private static void RunFormulaRewriterAndTpsaOptionMatrixTests()
     {
-        // 1. Batch Style ExcelFormulaRewriter stress matrix (v2 3-arg key=value + default-omitted Standard Color)
+        // 1. Style Presets ExcelFormulaRewriter stress matrix (v2 3-arg key=value + default-omitted Standard Color)
         (string Input, string Style, FormulaRewriteStatus ExpectedStatus, string[] MustContain, string[] MustNotContain)[] matrix =
         [
             ("=SMILES2IMG('Lab''s Sheet'!A2, \"theme=bw label=num,stereo rot=90\")", "theme=dark",
@@ -546,17 +550,21 @@ internal static class RealSubstanceEdgeCaseTests
                 FormulaRewriteStatus.Updated,
                 ["SUBSTITUTE($B$2,\"[R]\",A2)", "\"rot=270\"", "\"[CX3](=O)[OX2H1]\""],
                 ["bg=white", "theme=bw"]),
-            ("=@_xll.INCHI2IMG(B5, \"bg=#0F172A ink=#1E40AF label=num,h,all-c\")", "theme=bw",
+            ("=@_xll.SMILES2IMG(INCHI2SMILES(B5), \"bg=#0F172A ink=#1E40AF carbon=all label=num,h\")", "preset=acs",
                 FormulaRewriteStatus.Updated,
-                ["=@_xll.INCHI2IMG(B5,", "\"theme=bw label=num,h,all-c\""],
-                ["#1E40AF", "#0F172A"]),
+                ["=@_xll.SMILES2IMG(INCHI2SMILES(B5),", "\"preset=acs label=num,h\""],
+                ["#1E40AF", "#0F172A", "carbon=all"]),
             ("=smiles2img.float(D4, \"theme=bw\")", "theme=dark",
                 FormulaRewriteStatus.Updated,
                 ["=smiles2img.float(D4, \"theme=dark\")"],
                 ["theme=bw"]),
-            ("=INCHI2IMG(C6, \"rot=180\", $B$3)", "bg=white",
+            ("=NAME2IMG(C6, \"rot=180\", $B$3)", "bg=white",
                 FormulaRewriteStatus.Updated,
-                ["=INCHI2IMG(C6, \"bg=white rot=180\", $B$3)"],
+                ["=NAME2IMG(C6, \"bg=white rot=180\", $B$3)"],
+                []),
+            ("=INCHI2IMG(C6, \"rot=180\")", "bg=white",
+                FormulaRewriteStatus.NotApplicable,
+                ["=INCHI2IMG(C6, \"rot=180\")"],
                 []),
             ("=SMILES2IMG(A2, \"theme=bw\", $B$3)", "",
                 FormulaRewriteStatus.Updated,
@@ -594,17 +602,17 @@ internal static class RealSubstanceEdgeCaseTests
                 Check(!rewritten.Contains(bad), $"Rewriter '{tc.Input}' output '{rewritten}' omits '{bad}'");
         }
 
-        // Multi-cycle idempotency on dynamic style expression + highlight arg (no nested "theme=bw " & ("theme=dark " & ...) accumulation)
+        // Multi-cycle idempotency on dynamic style expression + highlight arg (no nested prefix accumulation)
         var dyn = "=SMILES2IMG(A2, $D$1, $B$3)";
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "theme=bw", out dyn) == FormulaRewriteStatus.Updated, "Cycle 1 ok");
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "bg=white", out dyn) == FormulaRewriteStatus.Updated, "Cycle 2 ok");
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "theme=dark", out dyn) == FormulaRewriteStatus.Updated, "Cycle 3 ok");
-        Check(dyn == "=SMILES2IMG(A2, \"theme=dark \" & ($D$1), $B$3)", $"Multi-cycle idempotent output, got: {dyn}");
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "preset=acs", out dyn) == FormulaRewriteStatus.Updated, "Cycle 1 ok");
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "preset=patent", out dyn) == FormulaRewriteStatus.Updated, "Cycle 2 ok");
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "preset=dark", out dyn) == FormulaRewriteStatus.Updated, "Cycle 3 ok");
+        Check(dyn == "=SMILES2IMG(A2, \"preset=dark \" & ($D$1), $B$3)", $"Multi-cycle idempotent output, got: {dyn}");
         Check(ExcelFormulaRewriter.TryRewriteImageStyle(dyn, "", out dyn) == FormulaRewriteStatus.Updated, "Cycle 4 default ok");
         Check(dyn == "=SMILES2IMG(A2, $D$1, $B$3)", $"Standard Color unwraps dynamic prefix cleanly, got: {dyn}");
 
-        // 2. RenderOptions v2 key=value parsing (bg=, ink=, label=, rot=, highlight arg)
-        var optBg = RenderOptions.Parse("bg=#FFFF00 ink=#1e40af label=num,stereo,h,all-c rot=270", "[N+](=O)[O-]");
+        // 2. RenderOptions v2.1 key=value parsing (bg=, ink=, carbon=, label=, rot=, highlight arg)
+        var optBg = RenderOptions.Parse("bg=#FFFF00 ink=#1e40af carbon=all label=num,stereo,h rot=270", "[N+](=O)[O-]");
         Check(optBg.Background == "#ffff00" && optBg.BaseColor == "#1e40af" && optBg.AtomNumbers && optBg.StereoLabels &&
               optBg.UnfoldHydrogens && optBg.AllCarbons && optBg.Transform == "rot270" && optBg.HighlightQuery == "[N+](=O)[O-]",
             "RenderOptions parses all v2 key=value style & bracketed SMARTS highlight variants");

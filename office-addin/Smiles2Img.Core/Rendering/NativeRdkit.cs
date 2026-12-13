@@ -88,19 +88,19 @@ public static class NativeRdkit
 
             NativeIndigo.EnsureInitialized(fallbackDirectory);
 
+            if (GetModuleHandle(DllName) != IntPtr.Zero)
+            {
+                _initialized = true;
+                return;
+            }
+
             var nativeDir = NativeIndigo.NativeDirectory;
             if (!string.IsNullOrEmpty(nativeDir))
             {
                 var dllPath = Path.Combine(nativeDir!, DllName);
                 if (File.Exists(dllPath))
                 {
-                    if (LoadLibraryEx(dllPath, IntPtr.Zero, LoadWithAlteredSearchPath) == IntPtr.Zero &&
-                        LoadLibraryEx(dllPath, IntPtr.Zero, SearchDllDirectory | SearchDefaultDirectories) == IntPtr.Zero &&
-                        LoadLibrary(dllPath) == IntPtr.Zero)
-                    {
-                        var error = Marshal.GetLastWin32Error();
-                        throw new Win32Exception(error, "Cannot load RDKit native library: " + dllPath);
-                    }
+                    LoadNativeDllOrThrow(dllPath);
                     _initialized = true;
                     return;
                 }
@@ -119,18 +119,23 @@ public static class NativeRdkit
 
             if (File.Exists(fallbackPath))
             {
-                if (LoadLibraryEx(fallbackPath, IntPtr.Zero, LoadWithAlteredSearchPath) == IntPtr.Zero &&
-                    LoadLibraryEx(fallbackPath, IntPtr.Zero, SearchDllDirectory | SearchDefaultDirectories) == IntPtr.Zero &&
-                    LoadLibrary(fallbackPath) == IntPtr.Zero)
-                {
-                    var error = Marshal.GetLastWin32Error();
-                    throw new Win32Exception(error, "Cannot load RDKit native library: " + fallbackPath);
-                }
+                LoadNativeDllOrThrow(fallbackPath);
                 _initialized = true;
                 return;
             }
 
             throw new DllNotFoundException($"Cannot locate {DllName} in '{nativeDir ?? probeDir}'.");
+        }
+    }
+
+    private static void LoadNativeDllOrThrow(string dllPath)
+    {
+        if (LoadLibraryEx(dllPath, IntPtr.Zero, LoadWithAlteredSearchPath) == IntPtr.Zero &&
+            LoadLibraryEx(dllPath, IntPtr.Zero, SearchDllDirectory | SearchDefaultDirectories) == IntPtr.Zero &&
+            LoadLibrary(dllPath) == IntPtr.Zero)
+        {
+            var error = Marshal.GetLastWin32Error();
+            throw new Win32Exception(error, "Cannot load RDKit native library: " + dllPath);
         }
     }
 
@@ -348,6 +353,9 @@ public static class NativeRdkit
         byte[] smartsQuery,
         int useChirality,
         out int outMatched);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr GetModuleHandle(string lpModuleName);
 
     [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadLibraryEx(string fileName, IntPtr file, uint flags);

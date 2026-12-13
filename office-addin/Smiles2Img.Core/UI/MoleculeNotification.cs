@@ -1,4 +1,5 @@
 using System;
+using Smiles2Img.Network;
 
 namespace Smiles2Img.UI;
 
@@ -18,11 +19,11 @@ public static class MoleculeNotification
     {
         if (string.IsNullOrWhiteSpace(value)) return;
 
-        CopiedToast.Show(label, value, ToastKind.Copied);
+        FloatingToast.Show(label, value, ToastKind.Copied);
     }
 
     /// <summary>
-    /// Notify an informational status change (e.g. Online Lookup enabled, Batch Style applied, cache rebuilt).
+    /// Notify an informational status change (e.g. Online Lookup enabled, Style Presets applied, cache rebuilt).
     /// </summary>
     /// <param name="label">Action or status title</param>
     /// <param name="message">Status details</param>
@@ -31,7 +32,7 @@ public static class MoleculeNotification
     {
         if (string.IsNullOrWhiteSpace(message)) return;
 
-        CopiedToast.Show(label, message, ToastKind.Info, durationMs);
+        FloatingToast.Show(label, message, ToastKind.Info, durationMs);
     }
 
     /// <summary>
@@ -44,6 +45,16 @@ public static class MoleculeNotification
     {
         if (string.IsNullOrWhiteSpace(message)) return;
 
-        CopiedToast.Show(label, message, ToastKind.Warning, durationMs);
+        FloatingToast.Show(label, message, ToastKind.Warning, durationMs);
     }
+
+    /// <summary>
+    /// Wires <see cref="NetworkPolicyManager.WarningNotificationSink"/> to display non-blocking
+    /// in-app floating toasts without creating a Network -> UI layer dependency.
+    /// </summary>
+    public static void AttachToNetworkPolicy()
+        => NetworkPolicyManager.WarningNotificationSink = NotifyWarning;
+
+    public static void DetachFromNetworkPolicy()
+        => NetworkPolicyManager.WarningNotificationSink = null;
 }

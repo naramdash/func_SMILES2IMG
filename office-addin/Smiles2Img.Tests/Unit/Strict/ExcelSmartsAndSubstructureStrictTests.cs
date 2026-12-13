@@ -11,9 +11,9 @@ using Smiles2Img.Excel.Formulas;
 namespace Smiles2Img.Tests.Unit.Strict;
 
 /// <summary>
-/// Functional Unit 4: Daylight SMARTS 4.x Substructure Search (=SMILES.MATCH, =INCHI.MATCH, =KET.MATCH),
+/// Functional Unit 4: Daylight SMARTS 4.x Substructure Search (=SMILES.MATCH &amp; INCHI2SMILES bridge),
 /// Medicinal Chemistry Functional-Group / Structural-Alert Matrix, Cross-Notation Parity,
-/// Substructure Highlighting (hl:&lt;SMARTS&gt;), and Error Guardrails.
+/// Substructure Highlighting ([highlight]), and Error Guardrails.
 /// </summary>
 internal static class ExcelSmartsAndSubstructureStrictTests
 {
@@ -194,7 +194,7 @@ internal static class ExcelSmartsAndSubstructureStrictTests
             cases++;
         }
 
-        // 3. 3-Way Cross-Notation Parity: SMILES.MATCH == INCHI.MATCH == KET.MATCH (30 * 2 = 60 cases)
+        // 3. 3-Way Cross-Notation Parity: SMILES.MATCH == SMILES.MATCH(INCHI2SMILES) == Core KET SMARTS (31 * 2 = 62 cases)
         (string Name, string Smarts, bool Expected)[] parityPairs =
         [
             ("Aspirin", "c1ccccc1", true),
@@ -233,9 +233,10 @@ internal static class ExcelSmartsAndSubstructureStrictTests
         {
             var sm = byName[name];
             var inchi = MoleculeRenderer.TryConvertToInchi(sm)!;
+            var bridged = (string)Functions.InchiSmiles(inchi);
             var ket = MoleculeRenderer.TryConvertToKet(sm)!;
             Check(Equals(Functions.SmilesMatch(sm, smarts), exp), $"Parity SMILES.MATCH {name} vs {smarts}");
-            Check(Equals(Functions.InchiMatch(inchi, smarts), exp), $"Parity INCHI.MATCH {name} vs {smarts}");
+            Check(Equals(Functions.SmilesMatch(bridged, smarts), exp), $"Parity SMILES.MATCH(INCHI2SMILES) {name} vs {smarts}");
             Check(MoleculeRenderer.IsSubstructureMatch(ket, smarts) == exp, $"Parity Core KET SMARTS {name} vs {smarts}");
             cases += 2;
         }
@@ -277,11 +278,6 @@ internal static class ExcelSmartsAndSubstructureStrictTests
         foreach (var (t, q) in badMatchCalls)
         {
             Check(Equals(Functions.SmilesMatch(t, q), ExcelError.ExcelErrorValue), $"SMILES.MATCH('{t}','{q}') -> #VALUE!");
-            cases++;
-        }
-        foreach (var wrong in new[] { "CCO", "Aspirin", "", "CC(=O)O.OCC>>CC(=O)OCC.O" })
-        {
-            Check(Equals(Functions.InchiMatch(wrong, "C"), ExcelError.ExcelErrorValue), $"INCHI.MATCH('{wrong}') -> #VALUE!");
             cases++;
         }
         foreach (var nonSmiles in new[] { MoleculeRenderer.TryConvertToInchi("CCO")!, MoleculeRenderer.TryConvertToKet("CCO")!, MoleculeRenderer.TryConvertToCdxml("CCO")! })

@@ -269,14 +269,14 @@ internal static class NetworkPolicyUnitTests
 
     private static void RunToastBrandingTests()
     {
-        var copied = CopiedToast.FormatToastText("SMILES", "CCO", ToastKind.Copied);
+        var copied = FloatingToast.FormatToastText("SMILES", "CCO", ToastKind.Copied);
         Check(copied == "func_SMILES2IMG | Copied SMILES: CCO", $"Copied toast branded cleanly: {copied}");
 
-        var info = CopiedToast.FormatToastText("Online Lookup: ON", "Saved in this workbook", ToastKind.Info);
+        var info = FloatingToast.FormatToastText("Online Lookup: ON", "Saved in this workbook", ToastKind.Info);
         Check(info == "func_SMILES2IMG | Online Lookup: ON — Saved in this workbook" && !info.Contains("Copied"),
             $"Info toast branded cleanly without 'Copied': {info}");
 
-        var warn = CopiedToast.FormatToastText("Online Lookup: ON (This File)", "Enabled by \"Report.xlsx\". Turn OFF on SMILES ribbon.", ToastKind.Warning);
+        var warn = FloatingToast.FormatToastText("Online Lookup: ON (This File)", "Enabled by \"Report.xlsx\". Turn OFF on SMILES ribbon.", ToastKind.Warning);
         Check(warn.StartsWith("func_SMILES2IMG | Online Lookup: ON (This File) — Enabled by \"Report.xlsx\"", StringComparison.Ordinal),
             $"Open-file warning toast branded clearly with func_SMILES2IMG: {warn}");
 
@@ -377,11 +377,11 @@ internal static class NetworkPolicyUnitTests
 
                 Check(PubChemResolver.ResolveNameToSmiles(unlistedName) == null, "Offline unlisted name returns null");
                 Check(PubChemResolver.ResolveCompound(unlistedSmiles).CompoundName == "", "Offline unlisted SMILES returns empty");
-                Check(PubChemResolver.ResolvePdb(unlistedPdb).Title == "", "Offline unlisted PDB returns empty");
+                Check(RcsbPdbClient.ResolvePdb(unlistedPdb).Title == "", "Offline unlisted PDB returns empty");
                 Check(Equals(Functions.NameSmiles(unlistedName), ExcelError.ExcelErrorNA), "Offline NAME2SMILES returns #N/A");
                 Check(Equals(Functions.SmilesName(unlistedSmiles), ExcelError.ExcelErrorNA), "Offline SMILES2NAME returns #N/A");
-                Check(!MoleculeActionHelper.TryResolveQuickInsertInput(unlistedName, RenderOptions.Default, out _, out bool blocked) && blocked,
-                    "Offline QuickInsert flags blockedByOffline=true for unlisted compound name");
+                Check(!PasteStructureWorkflow.TryResolveInput(unlistedName, RenderOptions.Default, out _, out bool blocked) && blocked,
+                    "Offline PasteStructure flags blockedByOffline=true for unlisted compound name");
                 Check(httpCalls == 0, $"Offline mode issued ZERO HTTP requests (actual: {httpCalls})");
 
                 // 3. Toggle Online ON -> immediately resolves previously blocked queries (proves no offline negative-cache pollution)
@@ -393,7 +393,7 @@ internal static class NetworkPolicyUnitTests
                     "Immediate resolution after Offline -> Online transition (no 60s wait)");
                 Check(PubChemResolver.ResolveCompound(unlistedSmiles).CompoundName == "TestCompoundX",
                     "Immediate SMILES->Name resolution after Offline -> Online");
-                Check(PubChemResolver.ResolvePdb(unlistedPdb).Title == "Mock Protein",
+                Check(RcsbPdbClient.ResolvePdb(unlistedPdb).Title == "Mock Protein",
                     "Immediate PDB resolution after Offline -> Online");
                 Check(httpCalls == 3, $"Expected exactly 3 HTTP calls after Online ON, got {httpCalls}");
 
@@ -464,7 +464,7 @@ internal static class NetworkPolicyUnitTests
                 Check(rateCalls == 6 && sw.ElapsedMilliseconds >= 170,
                     $"PubChem 4 req/window rate limiter paced 6 requests cleanly ({sw.ElapsedMilliseconds} ms, calls={rateCalls})");
 
-                // 8. ClearLocalDiskCache clears cached remote results without touching built-in 104-compound catalog
+                // 8. ClearLocalDiskCache clears cached remote results without touching built-in 115-compound catalog
                 PubChemResolver.ClearLocalDiskCache();
                 Check(PubChemResolver.ResolveNameToSmilesOffline(unlistedName) == null, "ClearLocalDiskCache evicted cached remote name");
                 Check(PubChemResolver.ResolveNameToSmilesOffline("Aspirin") == "CC(=O)Oc1ccccc1C(=O)O", "Built-in catalog intact after ClearLocalDiskCache");
@@ -492,7 +492,6 @@ internal static class NetworkPolicyUnitTests
             "=@_xll.NAME2IMG.FLOAT(A2)",
             "=NAME2SMILES(B5)",
             "=SMILES2NAME(C5)",
-            "=INCHI2NAME(D5)",
             "=IFERROR(NAME2SMILES(A2), \"Pending\")",
             "=IF(A2<>\"\", SMILES2NAME(A2), \"\")"
         ];
@@ -505,6 +504,8 @@ internal static class NetworkPolicyUnitTests
             "NAME2IMG(A2)",
             "=SMILES2IMG(A2)",
             "=SMILES2MW(A2)",
+            "=INCHI2SMILES(A2)",
+            "=INCHI2NAME(D5)",
             "=INCHI2IMG(A2)",
             "=KET2NAME(E5)",
             "=SUM(A1:A10)",
@@ -514,8 +515,8 @@ internal static class NetworkPolicyUnitTests
         foreach (var f in shouldNotMatch)
             Check(!ExcelFormulaRewriter.IsNameLookupFormula(f), $"IsNameLookupFormula MUST NOT match: {f}");
 
-        Check(KetcherEditor.ExcelErrorNaComCode == -2146826246,
-            $"ExcelErrorNaComCode must equal xlErrNA (-2146826246), got {KetcherEditor.ExcelErrorNaComCode}");
+        Check(ExcelStructureManager.ExcelErrorNaComCode == -2146826246,
+            $"ExcelErrorNaComCode must equal xlErrNA (-2146826246), got {ExcelStructureManager.ExcelErrorNaComCode}");
 
         PassSuite("Unit: ExcelFormulaRewriter.IsNameLookupFormula Auto-Recalc Filter");
     }
@@ -536,7 +537,7 @@ internal static class NetworkPolicyUnitTests
 
                 // 1. MoleculeInfoDialog opens instantly (< 100ms) with 0 HTTP calls even when Online Lookup is ON
                 const string unlistedSmiles = "CC(C)(C)c1cc(I)c(F)c(Br)c1";
-                var unlistedInfo = MoleculeRenderer.TryGetMoleculeInfo(unlistedSmiles, resolvePubChem: false)!;
+                var unlistedInfo = MoleculeRenderer.TryGetMoleculeInfo(unlistedSmiles)!;
 
                 // Offline state: btnLookupPubChem exists & is disabled; Name row shows offline notice with empty copy payload
                 using (var dlgOffline = new MoleculeInfoDialog(unlistedInfo))
@@ -590,6 +591,35 @@ internal static class NetworkPolicyUnitTests
                     var statusLabel = FindControl<Label>(about, l => l.Text.Contains("Offline Mode"));
                     Check(statusLabel != null, "Offline Check for Updates shows inline 'Offline Mode' status without network call");
                 }
+
+                // 3. Network -> UI dependency inversion: WarningNotificationSink receives both warning types
+                string? capturedTitle = null;
+                string? capturedMessage = null;
+                int? capturedDuration = null;
+                NetworkPolicyManager.WarningNotificationSink = (t, m, d) =>
+                {
+                    capturedTitle = t;
+                    capturedMessage = m;
+                    capturedDuration = d;
+                };
+                NetworkPolicyManager.SuppressToastForTest = false;
+                NetworkPolicyManager.ResetToastCooldownForTest();
+                NetworkPolicyManager.NotifyFormulaLookupBlocked("SMILES2NAME", unlistedSmiles);
+                Check(capturedTitle == "Online Lookup: OFF" &&
+                      !string.IsNullOrEmpty(capturedMessage) &&
+                      capturedMessage!.Contains(unlistedSmiles) &&
+                      capturedDuration == null,
+                    $"WarningNotificationSink received blocked formula warning (title={capturedTitle}, duration={capturedDuration})");
+
+                capturedTitle = null;
+                capturedMessage = null;
+                capturedDuration = null;
+                NetworkPolicyManager.ActivateDocument("sink-test.xlsx", "sink-test.xlsx", storedOnlineState: true, forceReplaceState: true, showOpenToastIfOnline: true);
+                Check(capturedTitle == "Online Lookup: ON (This File)" &&
+                      !string.IsNullOrEmpty(capturedMessage) &&
+                      capturedMessage!.Contains("sink-test.xlsx") &&
+                      capturedDuration == 4500,
+                    $"WarningNotificationSink received open-file online warning (title={capturedTitle}, duration={capturedDuration})");
             }
         }
         finally

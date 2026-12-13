@@ -13,9 +13,9 @@ using Smiles2Img.Excel.Formulas;
 namespace Smiles2Img.Tests.Unit.Strict;
 
 /// <summary>
-/// Functional Unit 5: Identifier Conversions (*2INCHI, *2INCHIKEY, INCHI2SMILES, KET2SMILES, NAME2SMILES),
-/// IUPAC Standard InChI 1.07.1 / InChIKey 27-char Specification, Stereoisomer Block Laws,
-/// Built-In Offline Catalog (all 104+ entries), and ACS CAS Registry Number Checksum Mathematics.
+/// Functional Unit 5: Identifier Conversions (SMILES2INCHI, SMILES2INCHIKEY, INCHI2SMILES, INCHI2INCHIKEY, NAME2SMILES),
+/// IUPAC Standard InChI 1.07.3 / InChIKey 27-char Specification, Stereoisomer Block Laws,
+/// Built-In Offline Catalog (all 115+ entries), and ACS CAS Registry Number Checksum Mathematics.
 /// </summary>
 internal static class ExcelIdentifiersAndCatalogStrictTests
 {
@@ -140,7 +140,7 @@ internal static class ExcelIdentifiersAndCatalogStrictTests
             Check(PubChemResolver.ResolveNameToSmilesOffline("  " + entryKey.ToUpperInvariant() + "  ") == resolved,
                 $"Offline catalog case/trim invariance for '{entryKey}'");
             // Verify the resolved SMILES is chemically valid in Indigo
-            var info = MoleculeRenderer.TryGetMoleculeInfo(resolved!, resolvePubChem: false);
+            var info = MoleculeRenderer.TryGetMoleculeInfo(resolved!);
             Check(info != null && info.MolecularWeight > 0 && !string.IsNullOrEmpty(info.Formula),
                 $"Offline catalog '{entryKey}' -> '{resolved}' parses to valid molecule");
             cases++;
@@ -148,7 +148,7 @@ internal static class ExcelIdentifiersAndCatalogStrictTests
 
         foreach (var smKey in PubChemResolver.BuiltInSmilesKeys)
         {
-            var info = MoleculeRenderer.TryGetMoleculeInfo(smKey, resolvePubChem: false);
+            var info = MoleculeRenderer.TryGetMoleculeInfo(smKey);
             Check(info != null && info.MolecularWeight > 0, $"BuiltInSmilesKey '{smKey}' is chemically valid");
             var (cname, iupac) = PubChemResolver.ResolveCompound(smKey, timeoutMs: 1);
             Check(!string.IsNullOrWhiteSpace(cname) && !string.IsNullOrWhiteSpace(iupac),

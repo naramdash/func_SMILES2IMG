@@ -29,7 +29,7 @@ internal static class RdkitEngineUnitTests
             $"NativeRdkit.InchiVersion expected 1.07.x, got '{NativeRdkit.InchiVersion}'");
 
         // Lazy InChI: scalar analysis populates descriptors cleanly without blocking InChI access
-        var info = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: false)!;
+        var info = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O")!;
         Check(info.Formula == "C9H8O4", "RDKit lazy MoleculeInfo Formula == C9H8O4");
         Check(Math.Abs(info.LogP - 1.31) < 0.01, $"RDKit Aspirin LogP == 1.31, got {info.LogP}");
         Check(info.InChIKey == "BSYNRYMUTXBXSQ-UHFFFAOYSA-N", $"RDKit lazy InChIKey resolved: {info.InChIKey}");
@@ -89,7 +89,7 @@ internal static class RdkitEngineUnitTests
         // Dynamic buffer resize test (>1200-char polypeptide SMILES exceeding initial 1024-byte buffer)
         var longPeptide = "N" + string.Concat(Enumerable.Repeat("[C@@H](Cc1ccccc1)C(=O)N", 65)) + "C(=O)O";
         Check(longPeptide.Length > 1400, $"Test polypeptide length > 1400 ({longPeptide.Length})");
-        var longInfo = MoleculeRenderer.TryGetMoleculeInfo(longPeptide, resolvePubChem: false);
+        var longInfo = MoleculeRenderer.TryGetMoleculeInfo(longPeptide);
         Check(longInfo != null && longInfo.Smiles.Length > 1200 && longInfo.MolecularWeight > 9000,
             $"RDKit dynamically resized UTF-8 buffer for long polypeptide (len={longInfo?.Smiles.Length}, MW={longInfo?.MolecularWeight})");
 

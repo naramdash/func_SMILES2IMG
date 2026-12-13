@@ -3,25 +3,43 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Web.Script.Serialization;
 using com.epam.indigo;
-using Smiles2Img.Office;
 
 namespace Smiles2Img.Rendering;
 
-public static partial class MoleculeRenderer
+/// <summary>
+/// Format conversion, cross-engine bridging (KET/CDXML via Indigo -> MolBlock -> RDKit),
+/// and strict Excel formula validation (rejecting non-SMILES KET canvas elements).
+/// </summary>
+public static class StructureConverter
 {
+    private static readonly HashSet<string> AllowedSmilesReactionArrowModes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "open-angle",
+        "filled-triangle",
+        "filled-bow"
+    };
+
+    private static readonly HashSet<string> NonSmilesSGroupTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "SRU",
+        "MUL",
+        "GEN",
+        "DAT"
+    };
+
     /// <summary>
     /// Lightweight offline structure validation and normalization without rendering a PNG bitmap.
-    /// Avoids wasted 2D rasterization in Ketcher preloading, QuickInsert classification, and copy actions.
+    /// Avoids wasted 2D rasterization in Ketcher preloading, PasteStructure classification, and copy actions.
     /// </summary>
     public static bool TryResolveStructurePayload(string? rawInput, out string? ket, out string? smiles)
     {
         ket = null;
         smiles = null;
 
-        var input = StripStructurePrefixes(rawInput, out var embeddedSmiles);
+        var input = MoleculeRenderer.StripStructurePrefixes(rawInput, out var embeddedSmiles);
         if (string.IsNullOrWhiteSpace(input)) return false;
 
-        if (IsCdxml(input))
+        if (MoleculeRenderer.IsCdxml(input))
         {
             if (TryConvertCdxmlToKetAndSmiles(input, out var cdxmlKet, out var cdxmlSmiles))
             {
@@ -32,9 +50,9 @@ public static partial class MoleculeRenderer
             return false;
         }
 
-        if (IsKet(input))
+        if (MoleculeRenderer.IsKet(input))
         {
-            var cleanKet = CleanKet(input);
+            var cleanKet = MoleculeRenderer.CleanKet(input);
             if (TryBridgeKetToMolBlock(cleanKet, out var molBlock, out var isReaction, out var rxnSmiles, out _, out var fallbackSmiles))
             {
                 ket = cleanKet;
@@ -57,9 +75,9 @@ public static partial class MoleculeRenderer
             return false;
         }
 
-        if (IsInchi(input))
+        if (MoleculeRenderer.IsInchi(input))
         {
-            var normalizedInchi = NormalizeInchi(input);
+            var normalizedInchi = MoleculeRenderer.NormalizeInchi(input);
             var converted = TryConvertToSmiles(normalizedInchi);
             if (!string.IsNullOrEmpty(converted))
             {
@@ -69,15 +87,15 @@ public static partial class MoleculeRenderer
             return false;
         }
 
-        if (IsSingleLineSmilesCandidate(input) && !HasValidSmilesBrackets(input))
+        if (MoleculeRenderer.IsSingleLineSmilesCandidate(input) && !MoleculeRenderer.HasValidSmilesBrackets(input))
             return false;
 
         try
         {
-            if (IsReactionSmiles(input))
+            if (MoleculeRenderer.IsReactionSmiles(input))
             {
-                var session = GetSession();
-                using var rxn = ParseReaction(session.Indigo, input, out _);
+                var session = MoleculeRenderer.GetSession();
+                using var rxn = MoleculeRenderer.ParseReaction(session.Indigo, input, out _);
                 smiles = input;
                 return true;
             }
@@ -96,17 +114,17 @@ public static partial class MoleculeRenderer
     public static string? TryConvertToSmiles(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
-        var trimmed = StripStructurePrefixes(input, out _);
+        var trimmed = MoleculeRenderer.StripStructurePrefixes(input, out _);
         if (string.IsNullOrWhiteSpace(trimmed)) return null;
 
-        if (IsCdxml(trimmed))
+        if (MoleculeRenderer.IsCdxml(trimmed))
         {
             return TryConvertCdxmlToKetAndSmiles(trimmed, out _, out var cdxmlSmiles) && !string.IsNullOrWhiteSpace(cdxmlSmiles)
                 ? cdxmlSmiles
                 : null;
         }
 
-        if (IsKet(trimmed))
+        if (MoleculeRenderer.IsKet(trimmed))
         {
             if (!TryBridgeKetToMolBlock(trimmed, out var molBlock, out var isReaction, out var rxnSmiles, out _, out var fallbackSmiles))
                 return null;
@@ -121,10 +139,10 @@ public static partial class MoleculeRenderer
             return !string.IsNullOrWhiteSpace(fallbackSmiles) ? fallbackSmiles : null;
         }
 
-        if (IsInchi(trimmed))
-            return NativeRdkit.TryToSmiles(NormalizeInchi(trimmed), NativeRdkit.FormatInchi);
+        if (MoleculeRenderer.IsInchi(trimmed))
+            return NativeRdkit.TryToSmiles(MoleculeRenderer.NormalizeInchi(trimmed), NativeRdkit.FormatInchi);
 
-        if (IsSingleLineSmilesCandidate(trimmed) && !HasValidSmilesBrackets(trimmed))
+        if (MoleculeRenderer.IsSingleLineSmilesCandidate(trimmed) && !MoleculeRenderer.HasValidSmilesBrackets(trimmed))
             return null;
 
         return NativeRdkit.TryToSmiles(trimmed, NativeRdkit.FormatSmiles);
@@ -132,7 +150,7 @@ public static partial class MoleculeRenderer
 
     /// <summary>
     /// Computes RDKit's canonical aromatized isomeric SMILES without calculating full descriptors or InChI.
-    /// Used to index OfflineCatalog reverse lookup keys.
+    /// Used to index OfflineCompoundCatalog reverse lookup keys.
     /// </summary>
     internal static string? TryGetAromatizedCanonicalSmiles(string? smiles)
     {
@@ -147,31 +165,31 @@ public static partial class MoleculeRenderer
     public static string? TryConvertToKet(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
-        var trimmed = StripStructurePrefixes(input, out _);
+        var trimmed = MoleculeRenderer.StripStructurePrefixes(input, out _);
         if (string.IsNullOrWhiteSpace(trimmed)) return null;
 
-        if (IsCdxml(trimmed))
+        if (MoleculeRenderer.IsCdxml(trimmed))
         {
             return TryConvertCdxmlToKetAndSmiles(trimmed, out var cdxmlKet, out _) && !string.IsNullOrWhiteSpace(cdxmlKet)
                 ? cdxmlKet
                 : null;
         }
 
-        if (IsKet(trimmed))
-            return StructureMetadata.CompactKet(trimmed);
+        if (MoleculeRenderer.IsKet(trimmed))
+            return CompactKet(trimmed);
 
-        if (IsSingleLineSmilesCandidate(trimmed) && !HasValidSmilesBrackets(trimmed))
+        if (MoleculeRenderer.IsSingleLineSmilesCandidate(trimmed) && !MoleculeRenderer.HasValidSmilesBrackets(trimmed))
             return null;
 
         try
         {
-            var session = GetSession();
+            var session = MoleculeRenderer.GetSession();
             IndigoObject? obj = null;
             var isReaction = false;
             try
             {
-                obj = IsInchi(trimmed)
-                    ? session.Inchi.loadMolecule(NormalizeInchi(trimmed))
+                obj = MoleculeRenderer.IsInchi(trimmed)
+                    ? session.Inchi.loadMolecule(MoleculeRenderer.NormalizeInchi(trimmed))
                     : session.Indigo.loadMolecule(trimmed);
             }
             catch
@@ -183,7 +201,7 @@ public static partial class MoleculeRenderer
             {
                 using (obj)
                 {
-                    if (!isReaction && GetBadValenceError(obj) != null)
+                    if (!isReaction && MoleculeRenderer.GetBadValenceError(obj) != null)
                         return null;
 
                     try
@@ -198,7 +216,7 @@ public static partial class MoleculeRenderer
 
                     var json = obj.json();
                     if (!string.IsNullOrWhiteSpace(json))
-                        return StructureMetadata.CompactKet(json);
+                        return CompactKet(json);
                 }
             }
         }
@@ -210,16 +228,16 @@ public static partial class MoleculeRenderer
     public static string? TryConvertToInchi(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
-        var trimmed = StripStructurePrefixes(input, out _);
+        var trimmed = MoleculeRenderer.StripStructurePrefixes(input, out _);
         if (string.IsNullOrWhiteSpace(trimmed)) return null;
 
-        if (IsInchi(trimmed))
+        if (MoleculeRenderer.IsInchi(trimmed))
         {
-            var normalized = NormalizeInchi(trimmed);
+            var normalized = MoleculeRenderer.NormalizeInchi(trimmed);
             return NativeRdkit.Validate(normalized, NativeRdkit.FormatInchi) ? normalized : null;
         }
 
-        if (IsCdxml(trimmed))
+        if (MoleculeRenderer.IsCdxml(trimmed))
         {
             if (!TryConvertCdxmlToKetAndSmiles(trimmed, out var cdxmlKet, out var cdxmlSmiles))
                 return null;
@@ -228,7 +246,7 @@ public static partial class MoleculeRenderer
             return !string.IsNullOrWhiteSpace(cdxmlSmiles) ? TryConvertToInchi(cdxmlSmiles) : null;
         }
 
-        if (IsKet(trimmed))
+        if (MoleculeRenderer.IsKet(trimmed))
         {
             if (!TryBridgeKetToMolBlock(trimmed, out var molBlock, out var isReaction, out _, out var hasQuery, out _))
                 return null;
@@ -239,7 +257,7 @@ public static partial class MoleculeRenderer
                 ?? (NativeRdkit.Validate(molBlock!, NativeRdkit.FormatMolBlock) ? TryComputeInchiViaIndigoFallback(trimmed) : null);
         }
 
-        if (IsSingleLineSmilesCandidate(trimmed) && !HasValidSmilesBrackets(trimmed))
+        if (MoleculeRenderer.IsSingleLineSmilesCandidate(trimmed) && !MoleculeRenderer.HasValidSmilesBrackets(trimmed))
             return null;
 
         var rdkitInchi = NativeRdkit.TryToInchi(trimmed, NativeRdkit.FormatSmiles);
@@ -260,13 +278,13 @@ public static partial class MoleculeRenderer
     public static string? TryConvertToInchiKey(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
-        var trimmed = StripStructurePrefixes(input, out _);
+        var trimmed = MoleculeRenderer.StripStructurePrefixes(input, out _);
         if (string.IsNullOrWhiteSpace(trimmed)) return null;
 
-        if (IsInchi(trimmed))
-            return NativeRdkit.TryInchiToInchiKey(NormalizeInchi(trimmed));
+        if (MoleculeRenderer.IsInchi(trimmed))
+            return NativeRdkit.TryInchiToInchiKey(MoleculeRenderer.NormalizeInchi(trimmed));
 
-        if (IsCdxml(trimmed))
+        if (MoleculeRenderer.IsCdxml(trimmed))
         {
             if (!TryConvertCdxmlToKetAndSmiles(trimmed, out var cdxmlKet, out var cdxmlSmiles))
                 return null;
@@ -275,7 +293,7 @@ public static partial class MoleculeRenderer
             return !string.IsNullOrWhiteSpace(cdxmlSmiles) ? TryConvertToInchiKey(cdxmlSmiles) : null;
         }
 
-        if (IsKet(trimmed))
+        if (MoleculeRenderer.IsKet(trimmed))
         {
             if (!TryBridgeKetToMolBlock(trimmed, out var molBlock, out var isReaction, out _, out var hasQuery, out _))
                 return null;
@@ -292,7 +310,7 @@ public static partial class MoleculeRenderer
             return !string.IsNullOrEmpty(fallbackInchi) ? NativeRdkit.TryInchiToInchiKey(fallbackInchi!) : null;
         }
 
-        if (IsSingleLineSmilesCandidate(trimmed) && !HasValidSmilesBrackets(trimmed))
+        if (MoleculeRenderer.IsSingleLineSmilesCandidate(trimmed) && !MoleculeRenderer.HasValidSmilesBrackets(trimmed))
             return null;
 
         var directKey = NativeRdkit.TryToInchiKey(trimmed, NativeRdkit.FormatSmiles);
@@ -310,37 +328,37 @@ public static partial class MoleculeRenderer
     public static string? TryConvertToCdxml(string? input)
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
-        var trimmed = StripStructurePrefixes(input, out _);
+        var trimmed = MoleculeRenderer.StripStructurePrefixes(input, out _);
         if (string.IsNullOrWhiteSpace(trimmed)) return null;
 
-        if (IsCdxml(trimmed))
-            return CleanCdxml(trimmed);
+        if (MoleculeRenderer.IsCdxml(trimmed))
+            return MoleculeRenderer.CleanCdxml(trimmed);
 
-        if (IsSingleLineSmilesCandidate(trimmed) && !HasValidSmilesBrackets(trimmed))
+        if (MoleculeRenderer.IsSingleLineSmilesCandidate(trimmed) && !MoleculeRenderer.HasValidSmilesBrackets(trimmed))
             return null;
 
         try
         {
-            var session = GetSession();
+            var session = MoleculeRenderer.GetSession();
             IndigoObject? obj = null;
             var isReaction = false;
 
-            if (IsKet(trimmed))
+            if (MoleculeRenderer.IsKet(trimmed))
             {
-                var cleanKet = CleanKet(trimmed);
+                var cleanKet = MoleculeRenderer.CleanKet(trimmed);
                 try { obj = session.Indigo.loadMolecule(cleanKet); }
                 catch
                 {
                     try { obj = session.Indigo.loadReaction(cleanKet); isReaction = true; } catch { }
                 }
             }
-            else if (IsInchi(trimmed))
+            else if (MoleculeRenderer.IsInchi(trimmed))
             {
-                obj = session.Inchi.loadMolecule(NormalizeInchi(trimmed));
+                obj = session.Inchi.loadMolecule(MoleculeRenderer.NormalizeInchi(trimmed));
             }
-            else if (IsReactionSmiles(trimmed))
+            else if (MoleculeRenderer.IsReactionSmiles(trimmed))
             {
-                obj = ParseReaction(session.Indigo, trimmed, out _);
+                obj = MoleculeRenderer.ParseReaction(session.Indigo, trimmed, out _);
                 isReaction = true;
             }
             else
@@ -356,7 +374,7 @@ public static partial class MoleculeRenderer
             {
                 using (obj)
                 {
-                    if (!isReaction && GetBadValenceError(obj) != null)
+                    if (!isReaction && MoleculeRenderer.GetBadValenceError(obj) != null)
                         return null;
 
                     try
@@ -388,14 +406,14 @@ public static partial class MoleculeRenderer
     {
         ket = null;
         smiles = null;
-        if (!IsCdxml(cdxmlInput)) return false;
+        if (!MoleculeRenderer.IsCdxml(cdxmlInput)) return false;
 
-        var cleanCdxml = CleanCdxml(cdxmlInput);
+        var cleanCdxml = MoleculeRenderer.CleanCdxml(cdxmlInput);
         if (string.IsNullOrWhiteSpace(cleanCdxml)) return false;
 
         try
         {
-            var session = GetSession();
+            var session = MoleculeRenderer.GetSession();
             IndigoObject? obj = null;
             bool isReaction = false;
 
@@ -441,7 +459,7 @@ public static partial class MoleculeRenderer
                 {
                     var rawKet = obj.json();
                     if (!string.IsNullOrWhiteSpace(rawKet))
-                        ket = StructureMetadata.CompactKet(rawKet);
+                        ket = CompactKet(rawKet);
                 }
                 catch { }
 
@@ -474,20 +492,183 @@ public static partial class MoleculeRenderer
         }
     }
 
-    private static readonly HashSet<string> AllowedSmilesReactionArrowModes = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>
+    /// Uses Indigo exclusively to parse Ketcher KET JSON and bridge single-molecule structures
+    /// to an MDL Molfile block so RDKit performs all descriptor, SMARTS, and identifier computations
+    /// with 100% parity against SMILES and InChI inputs.
+    /// </summary>
+    internal static bool TryBridgeKetToMolBlock(
+        string ketInput,
+        out string? molBlock,
+        out bool isReaction,
+        out string? reactionSmiles,
+        out bool hasIndigoQueryOrDummy,
+        out string? fallbackSmiles)
     {
-        "open-angle",
-        "filled-triangle",
-        "filled-bow"
-    };
+        molBlock = null;
+        isReaction = false;
+        reactionSmiles = null;
+        hasIndigoQueryOrDummy = false;
+        fallbackSmiles = null;
 
-    private static readonly HashSet<string> NonSmilesSGroupTypes = new(StringComparer.OrdinalIgnoreCase)
+        var cleanKet = MoleculeRenderer.CleanKet(ketInput);
+        if (string.IsNullOrWhiteSpace(cleanKet)) return false;
+
+        try
+        {
+            var session = MoleculeRenderer.GetSession();
+            var indigo = session.Indigo;
+
+            IndigoObject? mol = null;
+            try { mol = indigo.loadMolecule(cleanKet); }
+            catch { }
+
+            if (mol != null)
+            {
+                using (mol)
+                {
+                    if (mol.countAtoms() <= 0)
+                        return false;
+
+                    foreach (IndigoObject atom in mol.iterateAtoms())
+                    {
+                        using (atom)
+                        {
+                            if (atom.isPseudoatom() || atom.isRSite() || atom.isTemplateAtom())
+                            {
+                                hasIndigoQueryOrDummy = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    try { indigo.setOption("molfile-saving-mode", "auto"); } catch { }
+                    try { molBlock = mol.molfile(); } catch { }
+                    if (hasIndigoQueryOrDummy || string.IsNullOrWhiteSpace(molBlock))
+                    {
+                        try { fallbackSmiles = mol.canonicalSmiles() ?? mol.smiles(); }
+                        catch { try { fallbackSmiles = mol.smiles(); } catch { } }
+                    }
+                    return !string.IsNullOrWhiteSpace(molBlock) || hasIndigoQueryOrDummy;
+                }
+            }
+
+            try
+            {
+                using var rxn = indigo.loadReaction(cleanKet);
+                if (MoleculeRenderer.CountReactionAtoms(rxn) > 0)
+                {
+                    isReaction = true;
+                    try { reactionSmiles = rxn.smiles() ?? ""; } catch { reactionSmiles = ""; }
+                    return !string.IsNullOrEmpty(reactionSmiles);
+                }
+            }
+            catch { }
+        }
+        catch { }
+
+        return false;
+    }
+
+    internal static bool TryPrepareRdkitInput(
+        string input,
+        out string rdkitInput,
+        out int rdkitFormat,
+        out bool isReaction,
+        out string? reactionSmiles,
+        out bool hasIndigoQueryOrDummy,
+        out string? fallbackSmiles)
     {
-        "SRU",
-        "MUL",
-        "GEN",
-        "DAT"
-    };
+        rdkitInput = "";
+        rdkitFormat = NativeRdkit.FormatSmiles;
+        isReaction = false;
+        reactionSmiles = null;
+        hasIndigoQueryOrDummy = false;
+        fallbackSmiles = null;
+
+        if (string.IsNullOrWhiteSpace(input)) return false;
+
+        if (MoleculeRenderer.IsCdxml(input))
+        {
+            if (!TryConvertCdxmlToKetAndSmiles(input, out var cdxmlKet, out var cdxmlSmiles))
+                return false;
+            var bridged = !string.IsNullOrWhiteSpace(cdxmlKet) ? cdxmlKet! : (cdxmlSmiles ?? "");
+            if (string.IsNullOrWhiteSpace(bridged))
+                return false;
+            return TryPrepareRdkitInput(bridged, out rdkitInput, out rdkitFormat, out isReaction, out reactionSmiles, out hasIndigoQueryOrDummy, out fallbackSmiles);
+        }
+
+        if (MoleculeRenderer.IsKet(input))
+        {
+            if (!TryBridgeKetToMolBlock(input, out var molBlock, out isReaction, out reactionSmiles, out hasIndigoQueryOrDummy, out fallbackSmiles))
+                return false;
+            if (isReaction)
+                return true;
+            if (!string.IsNullOrWhiteSpace(molBlock))
+            {
+                rdkitInput = molBlock!;
+                rdkitFormat = NativeRdkit.FormatMolBlock;
+                return true;
+            }
+            return hasIndigoQueryOrDummy;
+        }
+
+        if (MoleculeRenderer.IsInchi(input))
+        {
+            rdkitInput = MoleculeRenderer.NormalizeInchi(input);
+            rdkitFormat = NativeRdkit.FormatInchi;
+            return true;
+        }
+
+        if (MoleculeRenderer.IsReactionSmiles(input))
+        {
+            try
+            {
+                var session = MoleculeRenderer.GetSession();
+                using var rxn = session.Indigo.loadReaction(input);
+                if (MoleculeRenderer.CountReactionAtoms(rxn) > 0)
+                {
+                    isReaction = true;
+                    try { reactionSmiles = rxn.smiles() ?? ""; } catch { reactionSmiles = ""; }
+                    return !string.IsNullOrEmpty(reactionSmiles);
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        if (MoleculeRenderer.IsSingleLineSmilesCandidate(input) && !MoleculeRenderer.HasValidSmilesBrackets(input))
+            return false;
+
+        if (input.IndexOf("M  END", StringComparison.Ordinal) >= 0)
+        {
+            rdkitInput = input;
+            rdkitFormat = NativeRdkit.FormatMolBlock;
+            return true;
+        }
+
+        rdkitInput = input;
+        rdkitFormat = NativeRdkit.FormatSmiles;
+        return true;
+    }
+
+    internal static string? TryComputeInchiViaIndigoFallback(string originalInput)
+    {
+        try
+        {
+            var session = MoleculeRenderer.GetSession();
+            using var mol = MoleculeRenderer.IsKet(originalInput)
+                ? session.Indigo.loadMolecule(MoleculeRenderer.CleanKet(originalInput))
+                : session.Indigo.loadMolecule(originalInput);
+            if (mol.countAtoms() <= 0) return null;
+            var res = session.Inchi.getInchi(mol);
+            return !string.IsNullOrWhiteSpace(res) && res.StartsWith("InChI=", StringComparison.Ordinal) ? res : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// Inspects a Ketcher KET JSON payload for diagram elements that cannot be represented losslessly
@@ -497,13 +678,13 @@ public static partial class MoleculeRenderer
     public static bool HasNonSmilesKetFeatures(string? ketJson, out string? reason)
     {
         reason = null;
-        if (string.IsNullOrWhiteSpace(ketJson) || !IsKet(ketJson))
+        if (string.IsNullOrWhiteSpace(ketJson) || !MoleculeRenderer.IsKet(ketJson))
             return false;
 
         try
         {
             var serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-            if (serializer.DeserializeObject(CleanKet(ketJson)) is not Dictionary<string, object> doc)
+            if (serializer.DeserializeObject(MoleculeRenderer.CleanKet(ketJson)) is not Dictionary<string, object> doc)
                 return false;
 
             int arrowCount = 0;
@@ -632,14 +813,13 @@ public static partial class MoleculeRenderer
     }
 
     /// <summary>
-    /// Strictly validates structure data destined for an Excel SMILES2IMG or INCHI2IMG cell formula.
+    /// Strictly validates structure data destined for an Excel SMILES2IMG cell formula.
     /// Rejects non-SMILES canvas elements (text, shapes, multi-step arrows, polymer brackets, query features)
-    /// and structures that cannot be converted cleanly to SMILES (or IUPAC InChI when <paramref name="requireInchi"/> is true).
+    /// and structures that cannot be converted cleanly to SMILES or single-arrow reaction SMILES.
     /// </summary>
     public static bool TryValidateExcelFormulaStructure(
         string? smiles,
         string? ket,
-        bool requireInchi,
         out string? validatedData,
         out string? warningMessage)
     {
@@ -656,7 +836,7 @@ public static partial class MoleculeRenderer
         }
 
         var trimmedSmiles = smiles?.Trim() ?? "";
-        if (string.IsNullOrWhiteSpace(trimmedSmiles) || !IsStrictSmilesFormulaInput(trimmedSmiles))
+        if (string.IsNullOrWhiteSpace(trimmedSmiles) || !MoleculeRenderer.IsStrictSmilesFormulaInput(trimmedSmiles))
         {
             warningMessage =
                 "This structure cannot be converted to a valid SMILES string for Excel.\n\n" +
@@ -664,20 +844,12 @@ public static partial class MoleculeRenderer
             return false;
         }
 
-        if (IsReactionSmiles(trimmedSmiles))
+        if (MoleculeRenderer.IsReactionSmiles(trimmedSmiles))
         {
-            if (requireInchi)
-            {
-                warningMessage =
-                    "InChI formulas (=INCHI2IMG) only support single molecules, not chemical reactions ('>>').\n\n" +
-                    "Edit the structure into a single molecule, or use Insert / Edit (SMILES) for reactions.";
-                return false;
-            }
-
             try
             {
-                var session = GetSession();
-                using var rxn = ParseReaction(session.Indigo, trimmedSmiles, out _);
+                var session = MoleculeRenderer.GetSession();
+                using var rxn = MoleculeRenderer.ParseReaction(session.Indigo, trimmedSmiles, out _);
                 validatedData = trimmedSmiles;
                 return true;
             }
@@ -698,21 +870,25 @@ public static partial class MoleculeRenderer
             return false;
         }
 
-        if (requireInchi)
-        {
-            var inchi = TryConvertToInchi(trimmedSmiles);
-            if (string.IsNullOrWhiteSpace(inchi))
-            {
-                warningMessage =
-                    "This structure cannot be converted to a standard IUPAC InChI string.\n\n" +
-                    "Edit the structure into a standard single molecule, or use Insert / Edit (SMILES).";
-                return false;
-            }
-            validatedData = inchi;
-            return true;
-        }
-
         validatedData = trimmedSmiles;
         return true;
+    }
+
+    /// <summary>
+    /// Strips insignificant JSON whitespace from a Ketcher KET string for compact storage.
+    /// </summary>
+    public static string CompactKet(string? ket)
+    {
+        if (string.IsNullOrWhiteSpace(ket)) return "";
+        try
+        {
+            var serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            var obj = serializer.DeserializeObject(ket!);
+            return serializer.Serialize(obj);
+        }
+        catch
+        {
+            return ket!.Trim();
+        }
     }
 }

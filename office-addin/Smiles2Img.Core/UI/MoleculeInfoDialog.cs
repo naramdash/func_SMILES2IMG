@@ -41,7 +41,7 @@ public sealed class MoleculeInfoDialog : Form
     public MoleculeInfoDialog(MoleculeInfo info, string? title = null)
     {
         if (info == null) throw new ArgumentNullException(nameof(info));
-        _info = MoleculeRenderer.AttachLocalCompoundName(info);
+        _info = CompoundInfoResolver.AttachLocalCompoundName(info);
 
         bool isCompactEntity = _info.IsReaction || _info.IsMacromolecule || _info.HasQueryOrDummyAtoms;
         float dpiScale = DialogHelper.ConfigureStandardForm(
@@ -338,7 +338,7 @@ public sealed class MoleculeInfoDialog : Form
                     if (canOfferPdbLookup)
                     {
                         var pdbId = _info.Smiles.Substring(4).Trim();
-                        var (pdbTitle, weightKDa) = await Task.Run(() => PubChemResolver.ResolvePdb(pdbId));
+                        var (pdbTitle, weightKDa) = await Task.Run(() => RcsbPdbClient.ResolvePdb(pdbId));
                         if (IsDisposed) return;
 
                         if (!string.IsNullOrWhiteSpace(pdbTitle))

@@ -276,7 +276,7 @@ internal static class CellImages
     /// Safely clears orphaned in-cell images from the active workbook's __SMILES2IMG cache sheet
     /// and triggers a fast batch rebuild for all active 2IMG formulas across all worksheets.
     /// </summary>
-    [ExcelCommand(MenuName = "SMILES", MenuText = "Reset & Rebuild Image Cache")]
+    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Reset & Rebuild Image Cache")]
     public static void ResetAndRebuildActiveWorkbook()
     {
         try

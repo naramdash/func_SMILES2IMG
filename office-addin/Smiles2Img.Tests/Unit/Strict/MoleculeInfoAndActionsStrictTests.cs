@@ -16,7 +16,7 @@ namespace Smiles2Img.Tests.Unit.Strict;
 
 /// <summary>
 /// Functional Unit 7: MoleculeInfo (all 9 formatters, locale invariance, escaping, query/unavailable/reaction/PDB guards),
-/// MoleculeInfoDialog WinForms UI &amp; GDI+ UiIcons, MoleculeActionHelper (QuickInsert &amp; classification),
+/// MoleculeInfoDialog WinForms UI &amp; GDI+ UiIcons, MoleculeActionHelper (PasteStructure &amp; classification),
 /// and StructureMetadata helpers.
 /// </summary>
 internal static class MoleculeInfoAndActionsStrictTests
@@ -29,7 +29,7 @@ internal static class MoleculeInfoAndActionsStrictTests
         // 1. All 9 MoleculeInfo formatters verified across 35 real curated compounds (35 * 5 = 175 cases)
         foreach (var c in CuratedCompounds.Take(35))
         {
-            var info = MoleculeRenderer.TryGetMoleculeInfo(c.Smiles, resolvePubChem: false);
+            var info = MoleculeRenderer.TryGetMoleculeInfo(c.Smiles);
             Check(info != null, $"MoleculeInfo computed for {c.Name}");
             info!.CompoundName = c.Name;
 
@@ -152,7 +152,7 @@ internal static class MoleculeInfoAndActionsStrictTests
         // 3. Query / R-group & Unavailable Descriptor ZERO fake '0.00' guardrails across all 9 formatters (30 cases)
         foreach (var rgroup in new[] { "*c1ccccc1", "[*]CC(=O)O", "*c1ccc(O)cc1" })
         {
-            var rInfo = MoleculeRenderer.TryGetMoleculeInfo(rgroup, resolvePubChem: false);
+            var rInfo = MoleculeRenderer.TryGetMoleculeInfo(rgroup);
             Check(rInfo != null && rInfo!.HasQueryOrDummyAtoms, $"R-group parsed with HasQueryOrDummyAtoms=true: {rgroup}");
             Check(!rInfo!.FormatCompactOneLine().Contains("MW:") && !rInfo.FormatCompactOneLine().Contains("LogP:") && !rInfo.FormatCompactOneLine().Contains("TPSA:"),
                 $"R-group CompactOneLine hides MW/LogP/TPSA ({rgroup})");
@@ -199,7 +199,7 @@ internal static class MoleculeInfoAndActionsStrictTests
 
         // 4. Reaction & Macromolecule entity formatting across ALL 9 formatters (16 cases)
         {
-            var rxn = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)O.OCC>[H+]>CC(=O)OCC.O", resolvePubChem: false);
+            var rxn = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)O.OCC>[H+]>CC(=O)OCC.O");
             Check(rxn != null && rxn!.IsReaction, "Reaction MoleculeInfo parsed");
             Check(rxn!.FormatCompactOneLine().StartsWith("Reaction SMILES:"), "Rxn CompactOneLine");
             Check(rxn.FormatMultiLine().StartsWith("Reaction SMILES:"), "Rxn MultiLine");
@@ -235,7 +235,7 @@ internal static class MoleculeInfoAndActionsStrictTests
 
         // 5. Multi-culture Locale Invariance (de-DE, fr-FR, en-US, ko-KR) -> decimals MUST ALWAYS use '.' (20 cases)
         {
-            var aspirin = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: false)!;
+            var aspirin = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O")!;
             aspirin.CompoundName = "Aspirin";
             var prevCulture = Thread.CurrentThread.CurrentCulture;
             try
@@ -296,7 +296,7 @@ internal static class MoleculeInfoAndActionsStrictTests
         // 7. MoleculeInfoDialog WinForms UI & GDI+ UiIcons verification (30 cases)
         {
             // Normal Aspirin dialog
-            var asp = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: false)!;
+            var asp = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O")!;
             asp.CompoundName = "Aspirin";
             using (var dlg = new MoleculeInfoDialog(asp))
             {
@@ -310,7 +310,7 @@ internal static class MoleculeInfoAndActionsStrictTests
             }
 
             // R-group dialog -> ZERO '0.00', compact entity mode
-            var rg = MoleculeRenderer.TryGetMoleculeInfo("*c1ccccc1", resolvePubChem: false)!;
+            var rg = MoleculeRenderer.TryGetMoleculeInfo("*c1ccccc1")!;
             using (var dlg = new MoleculeInfoDialog(rg))
             {
                 var grid = FindControl<DataGridView>(dlg);
@@ -346,7 +346,7 @@ internal static class MoleculeInfoAndActionsStrictTests
             }
 
             // Reaction dialog
-            var rxnDlgInfo = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)O.OCC>>CC(=O)OCC.O", resolvePubChem: false)!;
+            var rxnDlgInfo = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)O.OCC>>CC(=O)OCC.O")!;
             using (var dlg = new MoleculeInfoDialog(rxnDlgInfo))
             {
                 var grid = FindControl<DataGridView>(dlg)!;
@@ -360,7 +360,7 @@ internal static class MoleculeInfoAndActionsStrictTests
             try
             {
                 Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
-                var aspDe = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: false)!;
+                var aspDe = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O")!;
                 using var dlgDe = new MoleculeInfoDialog(aspDe);
                 var gridDe = FindControl<DataGridView>(dlgDe)!;
                 var mwRow = gridDe.Rows.Cast<DataGridViewRow>().First(r => Convert.ToString(r.Cells[1].Value) == "Molecular Weight");
@@ -399,38 +399,38 @@ internal static class MoleculeInfoAndActionsStrictTests
         string[] ambiguousWords = ["I", "C", "N", "O", "P", "S", "F", "B", "CO", "NO", "IN", "ON", "SO", "COP", "POP", "COCO", "NOON", "SON", "CON", "SIN"];
         foreach (var w in ambiguousWords)
         {
-            Check(MoleculeActionHelper.IsAmbiguousPlainAlphaSmiles(w), $"Ambiguous word '{w}' flagged");
+            Check(PasteStructureWorkflow.IsAmbiguousPlainAlphaSmiles(w), $"Ambiguous word '{w}' flagged");
             cases++;
         }
 
         string[] unambiguousInputs = ["CCO", "CCC", "CCCC", "c1ccccc1", "CC(=O)O", "SMILES:CO", "SMILES:NO", "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3", "50-78-2", "{\"root\":{}}"];
         foreach (var u in unambiguousInputs)
         {
-            Check(!MoleculeActionHelper.IsAmbiguousPlainAlphaSmiles(u), $"Explicit/aliphatic input '{u}' NOT flagged ambiguous");
+            Check(!PasteStructureWorkflow.IsAmbiguousPlainAlphaSmiles(u), $"Explicit/aliphatic input '{u}' NOT flagged ambiguous");
             cases++;
         }
 
-        // QuickInsert offline classification (explicit SMILES, InChI, reaction, validated CAS, built-in name, ambiguous word, rejected garbage)
-        (string Input, bool ShouldSucceed, QuickInsertSourceKind? ExpectedKind)[] qiCases =
+        // PasteStructure offline classification (explicit SMILES, InChI, reaction, validated CAS, built-in name, ambiguous word, rejected garbage)
+        (string Input, bool ShouldSucceed, PasteStructureSourceKind? ExpectedKind)[] psCases =
         [
-            ("CCO", true, QuickInsertSourceKind.ExplicitStructure),
-            ("c1ccccc1", true, QuickInsertSourceKind.ExplicitStructure),
-            ("CC(=O)Oc1ccccc1C(=O)O", true, QuickInsertSourceKind.ExplicitStructure),
-            ("CC(=O)O.OCC>>CC(=O)OCC.O", true, QuickInsertSourceKind.ExplicitStructure),
-            ("InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3", true, QuickInsertSourceKind.ExplicitStructure),
-            ("SMILES:CO", true, QuickInsertSourceKind.ExplicitStructure),
-            ("50-78-2", true, QuickInsertSourceKind.ValidatedCas),
-            ("58-08-2", true, QuickInsertSourceKind.ValidatedCas),
-            ("103-90-2", true, QuickInsertSourceKind.ValidatedCas),
-            ("64-17-5", true, QuickInsertSourceKind.ValidatedCas),
-            ("Aspirin", true, QuickInsertSourceKind.ChemicalName),
-            ("Caffeine", true, QuickInsertSourceKind.ChemicalName),
-            ("Paracetamol", true, QuickInsertSourceKind.ChemicalName),
-            ("THF", true, QuickInsertSourceKind.ChemicalName),
-            ("DMSO", true, QuickInsertSourceKind.ChemicalName),
-            ("CO", true, QuickInsertSourceKind.AmbiguousSmiles),
-            ("NO", true, QuickInsertSourceKind.AmbiguousSmiles),
-            ("POP", true, QuickInsertSourceKind.AmbiguousSmiles),
+            ("CCO", true, PasteStructureSourceKind.ExplicitStructure),
+            ("c1ccccc1", true, PasteStructureSourceKind.ExplicitStructure),
+            ("CC(=O)Oc1ccccc1C(=O)O", true, PasteStructureSourceKind.ExplicitStructure),
+            ("CC(=O)O.OCC>>CC(=O)OCC.O", true, PasteStructureSourceKind.ExplicitStructure),
+            ("InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3", true, PasteStructureSourceKind.ExplicitStructure),
+            ("SMILES:CO", true, PasteStructureSourceKind.ExplicitStructure),
+            ("50-78-2", true, PasteStructureSourceKind.ValidatedCas),
+            ("58-08-2", true, PasteStructureSourceKind.ValidatedCas),
+            ("103-90-2", true, PasteStructureSourceKind.ValidatedCas),
+            ("64-17-5", true, PasteStructureSourceKind.ValidatedCas),
+            ("Aspirin", true, PasteStructureSourceKind.ChemicalName),
+            ("Caffeine", true, PasteStructureSourceKind.ChemicalName),
+            ("Paracetamol", true, PasteStructureSourceKind.ChemicalName),
+            ("THF", true, PasteStructureSourceKind.ChemicalName),
+            ("DMSO", true, PasteStructureSourceKind.ChemicalName),
+            ("CO", true, PasteStructureSourceKind.AmbiguousSmiles),
+            ("NO", true, PasteStructureSourceKind.AmbiguousSmiles),
+            ("POP", true, PasteStructureSourceKind.AmbiguousSmiles),
             ("", false, null),
             ("   ", false, null),
             ("50-78-3", false, null),
@@ -440,14 +440,14 @@ internal static class MoleculeInfoAndActionsStrictTests
             ("This sentence has way more than six separate words inside it", false, null),
             ("TotallyUnknownFakeChemicalXYZ999", false, null)
         ];
-        foreach (var (inp, ok, kind) in qiCases)
+        foreach (var (inp, ok, kind) in psCases)
         {
-            bool res = MoleculeActionHelper.TryResolveQuickInsertInput(inp, RenderOptions.Default, out var resolution, resolvePubChem: false);
-            Check(res == ok, $"QuickInsert('{inp}') expected {ok}, got {res}");
+            bool res = PasteStructureWorkflow.TryResolveInput(inp, RenderOptions.Default, out var resolution, resolvePubChem: false);
+            Check(res == ok, $"PasteStructure('{inp}') expected {ok}, got {res}");
             if (ok)
             {
                 Check(resolution != null && resolution!.SourceKind == kind && resolution.PngBytes.Length > 100,
-                    $"QuickInsert('{inp}') kind expected {kind}, got {resolution?.SourceKind}");
+                    $"PasteStructure('{inp}') kind expected {kind}, got {resolution?.SourceKind}");
             }
             cases++;
         }
@@ -464,16 +464,16 @@ internal static class MoleculeInfoAndActionsStrictTests
         Check(!StructureMetadata.IsMolstar("SMILES:CCO", "Aspirin"), "IsMolstar false on 2D");
         var compact = StructureMetadata.CompactKet("{\n  \"root\": {\n    \"nodes\": []\n  }\n}");
         Check(!compact.Contains("\n") && compact.Contains("\"root\""), "CompactKet strips whitespace");
-        var boundsNormal = StructureMetadata.FitReplacementBounds(10f, 20f, 200f, 100f, samplePng);
+        var boundsNormal = ImageBoundsHelper.FitReplacementBounds(10f, 20f, 200f, 100f, samplePng);
         Check(boundsNormal.Width > 0 && boundsNormal.Height > 0 && !float.IsNaN(boundsNormal.Width) && !float.IsInfinity(boundsNormal.Width),
             "FitReplacementBounds normal");
-        var boundsZero = StructureMetadata.FitReplacementBounds(10f, 20f, 200f, 0f, samplePng);
+        var boundsZero = ImageBoundsHelper.FitReplacementBounds(10f, 20f, 200f, 0f, samplePng);
         Check(!float.IsNaN(boundsZero.Left) && !float.IsNaN(boundsZero.Top) && !float.IsNaN(boundsZero.Width) && !float.IsNaN(boundsZero.Height) &&
               !float.IsInfinity(boundsZero.Width) && !float.IsInfinity(boundsZero.Height),
             "FitReplacementBounds zero-height guard prevents NaN/Infinity");
-        var scaled = StructureMetadata.GetScaledDimensions(samplePng, maxWidth: 300f);
+        var scaled = ImageBoundsHelper.GetScaledDimensions(samplePng, maxWidth: 300f);
         Check(scaled.Width > 0 && scaled.Height > 0 && scaled.Width <= 300.1f, $"GetScaledDimensions bounded (got {scaled.Width}x{scaled.Height})");
-        var scaledFallback = StructureMetadata.GetScaledDimensions(Array.Empty<byte>(), defaultWidth: 240f, defaultHeight: 160f);
+        var scaledFallback = ImageBoundsHelper.GetScaledDimensions(Array.Empty<byte>(), defaultWidth: 240f, defaultHeight: 160f);
         Check(scaledFallback.Width == 240f && scaledFallback.Height == 160f, "GetScaledDimensions empty fallback");
         cases += 12;
 

@@ -18,7 +18,7 @@ public enum ToastKind
 /// Uses a single resident background STA UI thread and reusable hidden form so rapid consecutive
 /// notifications update in place instead of spawning a new OS thread per notification.
 /// </summary>
-public sealed class CopiedToast : Form
+public sealed class FloatingToast : Form
 {
     public const string BrandPrefix = "func_SMILES2IMG";
     private const int WS_EX_NOACTIVATE = 0x08000000;
@@ -26,7 +26,24 @@ public sealed class CopiedToast : Form
     private const int WS_EX_TOPMOST = 0x00000008;
 
     private static readonly object HostSync = new();
-    private static CopiedToast? _residentToast;
+    private static FloatingToast? _residentToast;
+    private static Thread? _residentThread;
+    private static int _hostGeneration;
+
+    internal static bool IsResidentRunning
+    {
+        get
+        {
+            lock (HostSync)
+            {
+                return _residentToast != null &&
+                       !_residentToast.IsDisposed &&
+                       _residentToast.IsHandleCreated &&
+                       _residentThread != null &&
+                       _residentThread.IsAlive;
+            }
+        }
+    }
 
     private readonly Panel _innerPanel;
     private readonly Label _label;
@@ -44,7 +61,7 @@ public sealed class CopiedToast : Form
 
     protected override bool ShowWithoutActivation => true;
 
-    private CopiedToast()
+    private FloatingToast()
     {
         float dpiScale = DialogHelper.GetDpiScale(this);
 
@@ -162,43 +179,124 @@ public sealed class CopiedToast : Form
         return text.Length <= maxLen ? text : text.Substring(0, maxLen - 3) + "...";
     }
 
-    private static CopiedToast? EnsureResidentToast()
+    private static FloatingToast? EnsureResidentToast()
     {
-        if (_residentToast != null && !_residentToast.IsDisposed && _residentToast.IsHandleCreated)
-            return _residentToast;
-
-        ManualResetEventSlim readyEvent;
+        FloatingToast? existing;
         lock (HostSync)
         {
-            if (_residentToast != null && !_residentToast.IsDisposed && _residentToast.IsHandleCreated)
-                return _residentToast;
+            existing = _residentToast;
+            if (existing != null && !existing.IsDisposed && existing.IsHandleCreated)
+                return existing;
+        }
+
+        ManualResetEventSlim readyEvent;
+        int targetGeneration;
+        lock (HostSync)
+        {
+            existing = _residentToast;
+            if (existing != null && !existing.IsDisposed && existing.IsHandleCreated)
+                return existing;
 
             readyEvent = new ManualResetEventSlim(false);
+            targetGeneration = ++_hostGeneration;
 
             var thread = new Thread(() =>
             {
+                FloatingToast? localToast = null;
                 try
                 {
-                    var toast = new CopiedToast();
+                    localToast = new FloatingToast();
                     // Force handle creation before starting hidden message loop so BeginInvoke works immediately.
-                    _ = toast.Handle;
-                    _residentToast = toast;
+                    _ = localToast.Handle;
+
+                    bool aborted;
+                    lock (HostSync)
+                    {
+                        aborted = _hostGeneration != targetGeneration;
+                        if (!aborted)
+                            _residentToast = localToast;
+                    }
+
                     readyEvent.Set();
+                    if (aborted)
+                        return;
+
                     Application.Run();
                 }
                 catch
                 {
                     readyEvent.Set();
                 }
+                finally
+                {
+                    lock (HostSync)
+                    {
+                        if (ReferenceEquals(_residentToast, localToast))
+                            _residentToast = null;
+                        if (ReferenceEquals(_residentThread, Thread.CurrentThread))
+                            _residentThread = null;
+                    }
+
+                    try
+                    {
+                        if (localToast != null && !localToast.IsDisposed)
+                            localToast.Dispose();
+                    }
+                    catch { }
+                }
             });
             thread.Name = "Smiles2Img.ToastLoop";
             thread.SetApartmentState(ApartmentState.STA);
             thread.IsBackground = true;
+            _residentThread = thread;
             thread.Start();
         }
 
         readyEvent.Wait(1500);
-        return _residentToast;
+        lock (HostSync)
+            return _hostGeneration == targetGeneration ? _residentToast : null;
+    }
+
+    /// <summary>
+    /// Deterministically shuts down the resident toast STA UI thread and hidden HWND
+    /// during Office add-in teardown so Win32 window destruction never races CLR exit.
+    /// Idempotent and safe to restart on a subsequent <see cref="Show(string, string, ToastKind, int?)"/> call.
+    /// </summary>
+    public static void Shutdown()
+    {
+        FloatingToast? toast;
+        Thread? thread;
+        lock (HostSync)
+        {
+            _hostGeneration++;
+            toast = _residentToast;
+            thread = _residentThread;
+            _residentToast = null;
+            _residentThread = null;
+        }
+
+        if (toast != null)
+        {
+            try
+            {
+                if (!toast.IsDisposed && toast.IsHandleCreated)
+                {
+                    toast.BeginInvoke((Action)(() =>
+                    {
+                        try { toast._hideTimer.Stop(); } catch { }
+                        try { toast.Close(); } catch { }
+                        try { toast.Dispose(); } catch { }
+                        try { Application.ExitThread(); } catch { }
+                    }));
+                }
+            }
+            catch { }
+        }
+
+        if (thread != null && thread.IsAlive && thread != Thread.CurrentThread)
+        {
+            try { thread.Join(500); } catch { }
+        }
     }
 
     public static void Show(string title, string value, bool isWarning = false)

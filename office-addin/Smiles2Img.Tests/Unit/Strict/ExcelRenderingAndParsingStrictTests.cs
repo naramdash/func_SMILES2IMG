@@ -62,7 +62,7 @@ internal static class ExcelRenderingAndParsingStrictTests
             ("Reaction Custom Ink", "Oc1ccccc1C(=O)O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse("bg=white ink=#1E40AF")),
             ("Reaction with highlight", "Oc1ccccc1C(=O)O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O", RenderOptions.Parse(null, "c1ccccc1")),
             ("Reaction unfold H", "CCO>>CC=O", RenderOptions.Parse("label=h")),
-            ("Reaction all-C", "CCO>>CC=O", RenderOptions.Parse("label=all-c")),
+            ("Reaction all-C", "CCO>>CC=O", RenderOptions.Parse("carbon=all")),
             ("Reaction atom numbers", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("label=num")),
             ("Reaction stereo labels", "C[C@H](O)C(=O)O>>C[C@H](O)C(=O)OC", RenderOptions.Parse("label=stereo")),
             ("Reaction custom hex bg", "CC(=O)O.OCC>>CC(=O)OCC.O", RenderOptions.Parse("theme=bw bg=#FEF3C7")),
@@ -140,7 +140,7 @@ internal static class ExcelRenderingAndParsingStrictTests
         }
 
         // Style & highlight v2 key=value parsing matrix
-        (string? Style, string? Highlight, string Bg, bool Color, bool Num, bool Stereo, bool H, bool AllC, string? BaseColor, string? Hl, string? ExpectedTr)[] optionMatrix =
+        (string? Style, string? Highlight, string Bg, bool Color, bool Num, bool Stereo, bool H, bool AllCarbons, string? BaseColor, string? Hl, string? ExpectedTr)[] optionMatrix =
         [
             (null, null, "transparent", true, false, false, false, false, null, null, null),
             ("", "", "transparent", true, false, false, false, false, null, null, null),
@@ -160,10 +160,10 @@ internal static class ExcelRenderingAndParsingStrictTests
             ("label=num", null, "transparent", true, true, false, false, false, null, null, null),
             ("label=stereo", null, "transparent", true, false, true, false, false, null, null, null),
             ("label=h", null, "transparent", true, false, false, true, false, null, null, null),
-            ("label=all-c", null, "transparent", true, false, false, false, true, null, null, null),
-            ("label=num,stereo,h,all-c", null, "transparent", true, true, true, true, true, null, null, null),
+            ("carbon=all", null, "transparent", true, false, false, false, true, null, null, null),
+            ("carbon=all label=num,stereo,h", null, "transparent", true, true, true, true, true, null, null, null),
             ("label=num label=stereo label=h", null, "transparent", true, true, true, true, false, null, null, null),
-            ("theme=bw label=num,stereo,h,all-c rot=90", null, "transparent", false, true, true, true, true, null, null, "rot90"),
+            ("theme=bw carbon=all label=num,stereo,h rot=90", null, "transparent", false, true, true, true, true, null, null, "rot90"),
             ("theme=bw label=num,stereo rot=180", null, "transparent", false, true, true, false, false, null, null, "rot180"),
             ("theme=bw label=num,h rot=270", null, "transparent", false, true, false, true, false, null, null, "rot270"),
             ("rot=0", null, "transparent", true, false, false, false, false, null, null, null),
@@ -183,7 +183,7 @@ internal static class ExcelRenderingAndParsingStrictTests
             Check(opt.AtomNumbers == m.Num, $"Opt.Num mismatch for '{m.Style}'");
             Check(opt.StereoLabels == m.Stereo, $"Opt.Stereo mismatch for '{m.Style}'");
             Check(opt.UnfoldHydrogens == m.H, $"Opt.H mismatch for '{m.Style}'");
-            Check(opt.AllCarbons == m.AllC, $"Opt.AllC mismatch for '{m.Style}'");
+            Check(opt.AllCarbons == m.AllCarbons, $"Opt.AllCarbons mismatch for '{m.Style}'");
             Check(opt.BaseColor == m.BaseColor, $"Opt.BaseColor mismatch: expected '{m.BaseColor}', got '{opt.BaseColor}'");
             Check(opt.HighlightQuery == m.Hl, $"Opt.Hl mismatch: expected '{m.Hl}', got '{opt.HighlightQuery}'");
             Check(opt.Transform == m.ExpectedTr, $"Opt.Transform mismatch: expected '{m.ExpectedTr}', got '{opt.Transform}'");
@@ -202,8 +202,9 @@ internal static class ExcelRenderingAndParsingStrictTests
             "bg=FFFF00", "bg=transparent", "bg=none", "bg=clear", "bg=nobg", "bg=light", "bg=bogus",
             "ink=trans", "ink=FFFFFF", "ink=bogus",
             "hl-color=trans", "hl-color=2563EB", "hl-color=bogus",
-            "label=", "label=num,", "label=,stereo", "label=num,,h", "label=idx", "label=chiral",
-            "weight=heavy", "weight=2", "size=large", "size=120",
+            "label=", "label=num,", "label=,stereo", "label=num,,h", "label=idx", "label=chiral", "label=all-c",
+            "preset=", "preset=bogus", "carbon=", "carbon=auto", "spacing=9", "spacing=36", "margin=-1", "margin=81",
+            "weight=heavy", "weight=0.4", "weight=3.1", "size=large", "size=29", "size=201",
             "rot=abc", "rot=NaN", "rot=Infinity", "rot=3601", "rot=-3601",
             "align=", "unknown=1",
             "theme=bw,label=num", "theme=bw;label=num", "theme=bw|label=num", "theme=bw+label=num"
@@ -243,7 +244,13 @@ internal static class ExcelRenderingAndParsingStrictTests
             ("bg=white label=num", null),
             ("bg=white label=stereo", null),
             ("bg=white label=h", null),
-            ("bg=white label=all-c", null),
+            ("bg=white carbon=all", null),
+            ("preset=acs", null),
+            ("preset=wiley", null),
+            ("preset=patent", null),
+            ("preset=slide", null),
+            ("preset=dark bg=#0F172A", null),
+            ("preset=dark-mono bg=#0F172A", null),
             ("bg=white theme=bw label=stereo", null),
             ("bg=white theme=bw label=num,h", null),
             ("bg=white", "c1ccccc1"),
@@ -409,7 +416,7 @@ internal static class ExcelRenderingAndParsingStrictTests
             var optCompact = RenderOptions.Parse("bg=white size=compact");
             var optSizeNormal = RenderOptions.Parse("bg=white size=normal");
             var optHd = RenderOptions.Parse("bg=white size=hd");
-            Check(optThin.RelativeThickness == 1.0 && optWeightNormal.RelativeThickness == null && optBold.RelativeThickness == 2.2,
+            Check(optThin.RelativeThickness == 1.0 && optWeightNormal.RelativeThickness == null && optBold.RelativeThickness == 2.0,
                 "weight=thin|normal|bold parsed accurately");
             Check(optCompact.BondLength == 48.0 && optSizeNormal.BondLength == null && optHd.BondLength == 120.0,
                 "size=compact|normal|hd parsed accurately");
@@ -424,13 +431,13 @@ internal static class ExcelRenderingAndParsingStrictTests
             Check(compactW < defaultW && defaultW < hdW, $"Resolution scaling monotonic: compact({compactW}) < default({defaultW}) < hd({hdW})");
             cases += 4;
 
-            // 8E. Batch Style ExcelFormulaRewriter preserves v2 tokens (weight=, size=, hl-color=, align=, rot=) and 3rd arg [highlight]
+            // 8E. Quick Preset ExcelFormulaRewriter replaces preset/visual keys (weight/bg/theme/carbon/spacing/margin) and preserves size=, hl-color=, align=, rot=, label=, and 3rd arg [highlight]
             var rwStatus = Smiles2Img.Excel.Formulas.ExcelFormulaRewriter.TryRewriteImageStyle(
-                "=SMILES2IMG(A2, \"bg=white theme=color weight=bold size=hd hl-color=#2563EB align=c1ccccc1 rot=30\", \"c1ccccc1\")",
-                "theme=bw", out var rwFormula);
+                "=SMILES2IMG(A2, \"bg=white theme=color weight=bold size=hd hl-color=#2563EB align=c1ccccc1 rot=30 label=stereo\", \"c1ccccc1\")",
+                "preset=acs", out var rwFormula);
             Check(rwStatus == Smiles2Img.Excel.Formulas.FormulaRewriteStatus.Updated &&
-                  rwFormula == "=SMILES2IMG(A2, \"theme=bw weight=bold size=hd hl-color=#2563EB align=c1ccccc1 rot=30\", \"c1ccccc1\")",
-                $"ExcelFormulaRewriter preserves v2 tokens and 3rd arg: {rwFormula}");
+                  rwFormula == "=SMILES2IMG(A2, \"preset=acs size=hd hl-color=#2563EB align=c1ccccc1 rot=30 label=stereo\", \"c1ccccc1\")",
+                $"ExcelFormulaRewriter replaces preset visual keys and preserves size/hl-color/align/rot/label/3rd arg: {rwFormula}");
             cases++;
 
             // 8F. Strict validation & DiagnosticLog: bad style fails TryParse; bad highlight/align SMARTS throws InvalidSmilesException (#VALUE!) + logs

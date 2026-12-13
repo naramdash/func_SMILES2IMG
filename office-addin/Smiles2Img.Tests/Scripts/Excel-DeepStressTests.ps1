@@ -257,7 +257,7 @@ try {
     # -------------------------------------------------------------
     Write-Host "`n[Scenario 5] Complex natural product with full options (Paclitaxel)..." -ForegroundColor Yellow
     Invoke-Excel {
-        $sheet1.Range("D17").Formula = '=SMILES2IMG(A17, "bg=white theme=bw label=num,stereo,h,all-c rot=90")'
+        $sheet1.Range("D17").Formula = '=SMILES2IMG(A17, "bg=white theme=bw carbon=all label=num,stereo,h rot=90")'
         $excel.Calculate()
     }
     Wait-ForResult { (Get-CellRichImage 'D17' 'Molecules') -ne $null } "Full-option complex molecule in D17"

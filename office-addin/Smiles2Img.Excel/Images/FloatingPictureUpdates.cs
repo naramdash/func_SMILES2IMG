@@ -28,11 +28,21 @@ internal static class FloatingPictureUpdates
 
     internal static void Remove(ExcelReference caller) => Enqueue(new Pending(caller, null, null, null));
 
-    private static void Enqueue(Pending item)
+    internal static void ClearPending()
     {
         lock (Gate)
         {
-            var cellKey = $"{item.Caller.SheetId}:{item.Caller.RowFirst}:{item.Caller.ColumnFirst}";
+            pending.Clear();
+            scheduled = false;
+        }
+    }
+
+    private static void Enqueue(Pending item)
+    {
+        if (!AddIn.IsOpen) return;
+        lock (Gate)
+        {
+            var cellKey = ExcelCallerResolver.GetCellKey(item.Caller);
             pending[cellKey] = item;
             if (scheduled) return;
             scheduled = true;
@@ -60,7 +70,7 @@ internal static class FloatingPictureUpdates
             {
                 try
                 {
-                    var sheet = ResolveWorksheet(application, group.First().Caller);
+                    var sheet = ExcelCallerResolver.ResolveWorksheet(application, group.First().Caller);
                     if (sheet == null)
                     {
                         DiagnosticLog.Warn("FloatUpdates", "ResolveWorksheet returned null for SheetId=" + group.First().Caller.SheetId);
@@ -90,38 +100,5 @@ internal static class FloatingPictureUpdates
         {
             application.ScreenUpdating = screenUpdating;
         }
-    }
-
-    private static MSExcel.Worksheet? ResolveWorksheet(MSExcel.Application application, ExcelReference caller)
-    {
-        try
-        {
-            var sheetRef = (string)XlCall.Excel(XlCall.xlSheetNm, caller);
-            if (sheetRef.Length >= 2 && sheetRef[0] == '\'' && sheetRef[sheetRef.Length - 1] == '\'')
-                sheetRef = sheetRef.Substring(1, sheetRef.Length - 2).Replace("''", "'");
-            var closeBracket = sheetRef.IndexOf(']');
-            if (closeBracket > 1)
-            {
-                var bookName = sheetRef.Substring(1, closeBracket - 1);
-                var sheetName = sheetRef.Substring(closeBracket + 1);
-                try { return (MSExcel.Worksheet)application.Workbooks[bookName].Worksheets[sheetName]; }
-                catch
-                {
-                    foreach (MSExcel.Workbook wb in application.Workbooks)
-                    {
-                        if (string.Equals(wb.Name, bookName, StringComparison.OrdinalIgnoreCase))
-                            return (MSExcel.Worksheet)wb.Worksheets[sheetName];
-                    }
-                }
-            }
-        }
-        catch { }
-
-        try
-        {
-            var address = (string)XlCall.Excel(XlCall.xlfReftext, caller, true);
-            return application.Range[address].Worksheet;
-        }
-        catch { return null; }
     }
 }

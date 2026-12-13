@@ -22,7 +22,7 @@ internal static class FloatingPictures
     private const string NamePrefix = "SMILES2IMG.FLOAT_";
     private const double Padding = 2.0;
     private const int RenderCacheLimit = 1024;
-    private static readonly Regex FormulaPattern = new(@"(?:SMILES2IMG|INCHI2IMG|NAME2IMG)\.FLOAT\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex FormulaPattern = new(@"(?:SMILES2IMG|NAME2IMG)\.FLOAT\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Bounded LRU cache prevents >256-row thrashing while bounding memory.
     private static readonly object RenderCacheLock = new();
@@ -216,6 +216,7 @@ internal static class FloatingPictures
 
     internal static void Attach()
     {
+        if (events != null) Detach();
         events = (MSExcel.Application)ExcelDnaUtil.Application;
         events.SheetChange += OnSheetChange;
     }
@@ -268,6 +269,7 @@ internal static class FloatingPictures
 
     private static void OnSheetChange(object sh, MSExcel.Range target)
     {
+        if (!AddIn.IsOpen) return;
         try
         {
             if (sh is not MSExcel.Worksheet sheet || sheet.Shapes.Count == 0 || events == null) return;

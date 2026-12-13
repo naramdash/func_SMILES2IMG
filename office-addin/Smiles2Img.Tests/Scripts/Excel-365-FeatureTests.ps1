@@ -132,9 +132,9 @@ try {
     Write-Host "  -> PASS: Generated in-cell image (${($img2.Width)}x${($img2.Height)}, $($img2.Length) bytes)" -ForegroundColor Green
 
     # Test Case 3: The Ultimate Full-Option Formula
-    Write-Host "`n[Test 3] Ultimate Full-Option Formula: =SMILES2IMG(A4, 'bg=white theme=bw label=num,stereo,h,all-c rot=90')" -ForegroundColor Yellow
+    Write-Host "`n[Test 3] Ultimate Full-Option Formula: =SMILES2IMG(A4, 'bg=white theme=bw carbon=all label=num,stereo,h rot=90')" -ForegroundColor Yellow
     $sheet.Range('A4').Value2 = 'Cn1cnc2c1c(=O)n(C)c(=O)n2C'  # Caffeine
-    $sheet.Range('B4').Formula = '=SMILES2IMG(A4, "bg=white theme=bw label=num,stereo,h,all-c rot=90")'
+    $sheet.Range('B4').Formula = '=SMILES2IMG(A4, "bg=white theme=bw carbon=all label=num,stereo,h rot=90")'
     Invoke-Excel { $excel.Calculate() }
     Wait-ForResult { (Get-CellRichImage 'B4') -ne $null } "In-cell image for B4 (Ultimate Full-Option)"
     $img3 = Get-CellRichImage 'B4'
@@ -152,7 +152,7 @@ try {
     # Test Case 5: SMILES2IMG.FLOAT with Ultimate Full-Option Formula
     Write-Host "`n[Test 5] SMILES2IMG.FLOAT with Full-Option Formula" -ForegroundColor Yellow
     $sheet.Range('A6').Value2 = 'CC(=O)NC1=CC=C(O)C=C1'  # Acetaminophen
-    $sheet.Range('C6').Formula = '=SMILES2IMG.FLOAT(A6, "bg=white theme=bw label=num,stereo,h,all-c rot=90")'
+    $sheet.Range('C6').Formula = '=SMILES2IMG.FLOAT(A6, "bg=white theme=bw carbon=all label=num,stereo,h rot=90")'
     Invoke-Excel { $excel.Calculate() }
     Wait-ForResult { $sheet.Shapes.Count -ge 1 } "Floating shape for C6"
     $shape = $sheet.Shapes.Item(1)
@@ -160,20 +160,22 @@ try {
     if ($shape.Placement -ne 1) { throw "Expected Placement = xlMoveAndSize (1)" }
     Write-Host "  -> PASS: Shape is correctly configured with xlMoveAndSize (Placement: 1)" -ForegroundColor Green
 
-    # Test Case 6: INCHI2IMG In-cell/FLOAT and strict SMILES2IMG rejection of KET JSON
-    Write-Host "`n[Test 6] INCHI2IMG: In-cell/Floating Rendering & Strict SMILES2IMG Guard" -ForegroundColor Yellow
+    # Test Case 6: INCHI2SMILES bridge + INCHI2INCHIKEY and strict SMILES2IMG rejection of raw InChI
+    Write-Host "`n[Test 6] INCHI2SMILES Bridge: In-cell/Floating Rendering, INCHI2INCHIKEY & Strict SMILES2IMG Guard" -ForegroundColor Yellow
     Invoke-Excel { $sheet.Range('A7').Value2 = 'InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3' }
-    Invoke-Excel { $sheet.Range('B7').Formula = '=INCHI2IMG(A7)' }
-    Invoke-Excel { $sheet.Range('C7').Formula = '=INCHI2IMG.FLOAT(A7)' }
+    Invoke-Excel { $sheet.Range('B7').Formula = '=SMILES2IMG(INCHI2SMILES(A7))' }
+    Invoke-Excel { $sheet.Range('C7').Formula = '=SMILES2IMG.FLOAT(INCHI2SMILES(A7))' }
     Invoke-Excel { $sheet.Range('D7').Formula = '=SMILES2IMG(A7)' }
+    Invoke-Excel { $sheet.Range('E7').Formula = '=INCHI2INCHIKEY(A7)' }
     Invoke-Excel { $excel.Calculate() }
-    Wait-ForResult { (Get-CellRichImage 'B7') -ne $null } "In-cell image for B7 (=INCHI2IMG)"
+    Wait-ForResult { (Get-CellRichImage 'B7') -ne $null } "In-cell image for B7 (=SMILES2IMG(INCHI2SMILES(A7)))"
     $imgInchi = Get-CellRichImage 'B7'
-    Write-Host "  -> PASS: Generated in-cell image for INCHI2IMG (${($imgInchi.Width)}x${($imgInchi.Height)}, $($imgInchi.Length) bytes)" -ForegroundColor Green
-    Wait-ForResult { $sheet.Shapes.Count -ge 2 } "Floating shape for C7 (=INCHI2IMG.FLOAT)"
-    Write-Host "  -> PASS: Floating shape created for INCHI2IMG.FLOAT" -ForegroundColor Green
+    Write-Host "  -> PASS: Generated in-cell image via INCHI2SMILES bridge (${($imgInchi.Width)}x${($imgInchi.Height)}, $($imgInchi.Length) bytes)" -ForegroundColor Green
+    Wait-ForResult { $sheet.Shapes.Count -ge 2 } "Floating shape for C7 (=SMILES2IMG.FLOAT(INCHI2SMILES(A7)))"
+    Write-Host "  -> PASS: Floating shape created via INCHI2SMILES bridge" -ForegroundColor Green
     if ($sheet.Range('D7').Text -ne '#VALUE!') { throw "Expected SMILES2IMG(InChI) to return #VALUE!, got: $($sheet.Range('D7').Text)" }
-    Write-Host "  -> PASS: Strict SMILES2IMG rejected non-SMILES InChI with #VALUE!" -ForegroundColor Green
+    if ($sheet.Range('E7').Text -ne 'LFQSCWFLJHTTHZ-UHFFFAOYSA-N') { throw "Expected INCHI2INCHIKEY(Ethanol) == LFQSCWFLJHTTHZ-UHFFFAOYSA-N, got: $($sheet.Range('E7').Text)" }
+    Write-Host "  -> PASS: Strict SMILES2IMG rejected raw InChI (#VALUE!) and INCHI2INCHIKEY matched!" -ForegroundColor Green
 
     # Test Case 7: Save workbook, verify no file corruption, and reload
     Write-Host "`n[Test 7] Saving workbook with embedded molecular rich-data and reopening" -ForegroundColor Yellow
@@ -185,7 +187,7 @@ try {
     Invoke-Excel { $excel.CalculateFull() }
     
     # Verify formulas and images survived reload
-    if ($sheet.Range('B4').Formula -ne '=SMILES2IMG(A4, "bg=white theme=bw label=num,stereo,h,all-c rot=90")') {
+    if ($sheet.Range('B4').Formula -ne '=SMILES2IMG(A4, "bg=white theme=bw carbon=all label=num,stereo,h rot=90")') {
         throw "Formula in B4 did not match after reopen."
     }
     $reloadedImg = Get-CellRichImage 'B4'

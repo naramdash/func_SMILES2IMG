@@ -8,6 +8,7 @@ using static Smiles2Img.Tests.TestAssert;
 using Smiles2Img.Rendering;
 using Smiles2Img.Network;
 using Smiles2Img.Editors;
+using Smiles2Img.Office;
 using Smiles2Img.Excel.Formulas;
 using Smiles2Img.Excel.Images;
 using Smiles2Img.Excel.Editors;
@@ -15,9 +16,9 @@ using Smiles2Img.Excel.Editors;
 namespace Smiles2Img.Tests.Unit.Strict;
 
 /// <summary>
-/// Functional Unit 6: Excel Formula Rewriter (Lossless Batch Style across all 6 image UDFs),
+/// Functional Unit 6: Excel Formula Rewriter (Lossless Batch Style across all 4 image UDFs &amp; nested bridge calls),
 /// FloatingPictures Geometry/Title/Aspect Helpers, CellImages.Key Determinism,
-/// and All 33 Excel-DNA [ExcelFunction] Registration &amp; Tooltip Contracts.
+/// and All 20 Excel-DNA [ExcelFunction] Registration &amp; Tooltip Contracts.
 /// </summary>
 internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
 {
@@ -27,18 +28,20 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
 
         string[] imageFuncs =
         [
-            "SMILES2IMG", "NAME2IMG", "INCHI2IMG",
-            "SMILES2IMG.FLOAT", "NAME2IMG.FLOAT", "INCHI2IMG.FLOAT"
+            "SMILES2IMG", "NAME2IMG",
+            "SMILES2IMG.FLOAT", "NAME2IMG.FLOAT"
         ];
         string[] presets =
         [
             "",
-            "theme=bw",
-            "bg=white",
-            "theme=dark"
+            "preset=acs",
+            "preset=patent",
+            "preset=slide",
+            "preset=dark-mono",
+            "preset=dark"
         ];
 
-        // 1. All 6 image UDFs x 4 Batch Style presets x 5 arg shapes = 120 strict cases
+        // 1. All 4 image UDFs x 6 Style Presets x 5 arg shapes = 120 strict cases
         foreach (var fn in imageFuncs)
         {
             foreach (var st in presets)
@@ -49,8 +52,8 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
                     ? $"={fn}(A2, \"label=num,stereo\", \"c1ccccc1\")"
                     : $"={fn}(A2, \"{st} label=num,stereo\", \"c1ccccc1\")";
                 var exp4 = string.IsNullOrEmpty(st)
-                    ? $"={fn}(A2, \"label=h,all-c rot=90\")"
-                    : $"={fn}(A2, \"{st} label=h,all-c rot=90\")";
+                    ? $"={fn}(A2, \"label=h rot=90\")"
+                    : $"={fn}(A2, \"{st} label=h rot=90\")";
                 var exp5 = string.IsNullOrEmpty(st)
                     ? $"={fn}(A2, , $B$3)"
                     : $"={fn}(A2, \"{st}\", $B$3)";
@@ -61,7 +64,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
                 cases++;
 
                 // 2-arg theme-only
-                var s2 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"theme=bw\")", st, out var r2);
+                var s2 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"preset=acs\")", st, out var r2);
                 Check(s2 == FormulaRewriteStatus.Updated && r2 == exp2, $"2-arg {fn} -> '{st}': expected '{exp2}', got '{r2}'");
                 cases++;
 
@@ -70,8 +73,8 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
                 Check(s3 == FormulaRewriteStatus.Updated && r3 == exp3, $"3-arg {fn} -> '{st}': expected '{exp3}', got '{r3}'");
                 cases++;
 
-                // 2-arg with rot= preserved
-                var s4 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"bg=#0F172A theme=dark label=h,all-c rot=90\")", st, out var r4);
+                // 2-arg with rot= preserved and preset-owned carbon= replaced cleanly
+                var s4 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"bg=#0F172A theme=dark carbon=all label=h rot=90\")", st, out var r4);
                 Check(s4 == FormulaRewriteStatus.Updated && r4 == exp4, $"rot {fn} -> '{st}': expected '{exp4}', got '{r4}'");
                 cases++;
 
@@ -86,7 +89,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
         string[] prefixes = ["@", "_xll.", "@_xll.", "  ", "@_XLL."];
         foreach (var pfx in prefixes)
         {
-            foreach (var fn in new[] { "SMILES2IMG", "smiles2img.float", "Name2Img", "INCHI2IMG" })
+            foreach (var fn in new[] { "SMILES2IMG", "smiles2img.float", "Name2Img", "name2img.float" })
             {
                 var input = $"={pfx}{fn}(B5, \"bg=white ink=#1E40AF label=num rot=180\", \"c1ccccc1\")";
                 var st1 = ExcelFormulaRewriter.TryRewriteImageStyle(input, "theme=bw", out var out1);
@@ -136,6 +139,120 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             cases++;
         }
 
+        // 3b. Style Editor single-cell highlight preservation when Arg 3 is a cell reference ($B$3)
+        {
+            const string dynHlFormula = "=SMILES2IMG(A2, \"theme=bw\", $B$3)";
+            Check(ExcelFormulaRewriter.TryRewriteImageStyleAndHighlight(
+                    dynHlFormula, "preset=acs", "c1ccccc1", preservePerCell: false, out var rKeep, preserveNonLiteralHighlight: true)
+                == FormulaRewriteStatus.Updated, "DynHL keep status");
+            Check(rKeep == "=SMILES2IMG(A2, \"preset=acs\", $B$3)",
+                $"Unmodified cell-ref highlight must stay intact: got '{rKeep}'");
+            cases++;
+
+            Check(ExcelFormulaRewriter.TryRewriteImageStyleAndHighlight(
+                    dynHlFormula, "preset=acs", "C(=O)O", preservePerCell: false, out var rOverwrite, preserveNonLiteralHighlight: false)
+                == FormulaRewriteStatus.Updated, "DynHL explicit edit status");
+            Check(rOverwrite == "=SMILES2IMG(A2, \"preset=acs\", \"C(=O)O\")",
+                $"Explicitly edited highlight must overwrite Arg 3: got '{rOverwrite}'");
+            cases++;
+
+            Check(ExcelFormulaRewriter.TryRewriteImageStyleAndHighlight(
+                    "=SMILES2IMG(A2, \"theme=bw\", \"c1ccccc1\")", "preset=acs", "", preservePerCell: false, out var rClearLit, preserveNonLiteralHighlight: false)
+                == FormulaRewriteStatus.Updated, "Literal HL clear status");
+            Check(rClearLit == "=SMILES2IMG(A2, \"preset=acs\")",
+                $"Clearing literal Arg 3 drops trailing empty arg: got '{rClearLit}'");
+            cases++;
+        }
+
+        // 3c. Generalized dynamic prefix unwrap (multi-token + parens inside align=), ContainsImageFormula,
+        //     StyleBatchRenderer caching/merge modes, and lazy PasteStructure candidate resolution
+        {
+            const string dynStyleFormula = "=SMILES2IMG(A2, $D$1)";
+            Check(ExcelFormulaRewriter.TryRewriteImageStyleAndHighlight(
+                    dynStyleFormula, "preset=acs label=stereo align=CC(=O)O", null, preservePerCell: true, out var rDyn1)
+                == FormulaRewriteStatus.Updated, "DynStyle multi-token wrap");
+            Check(rDyn1 == "=SMILES2IMG(A2, \"preset=acs label=stereo align=CC(=O)O \" & ($D$1))",
+                $"DynStyle multi-token wrap exact: got '{rDyn1}'");
+            cases++;
+
+            Check(ExcelFormulaRewriter.TryRewriteImageStyleAndHighlight(
+                    rDyn1, "preset=dark weight=2", null, preservePerCell: true, out var rDyn2)
+                == FormulaRewriteStatus.Updated, "DynStyle multi-token unwrap without nesting");
+            Check(rDyn2 == "=SMILES2IMG(A2, \"preset=dark weight=2 \" & ($D$1))",
+                $"DynStyle unwrap with inner parens exact: got '{rDyn2}'");
+            cases++;
+
+            Check(ExcelFormulaRewriter.TryRewriteImageStyleAndHighlight(
+                    rDyn2, "", null, preservePerCell: true, out var rDyn3)
+                == FormulaRewriteStatus.Updated, "DynStyle reset to original dynamic expr");
+            Check(rDyn3 == "=SMILES2IMG(A2, $D$1)",
+                $"DynStyle reset exact: got '{rDyn3}'");
+            cases++;
+
+            Check(ExcelFormulaRewriter.ContainsImageFormula("=SMILES2IMG(A1)"), "ContainsImageFormula standalone");
+            Check(ExcelFormulaRewriter.ContainsImageFormula("=IF(A1<>\"\", SMILES2IMG.FLOAT(A1), \"\")"), "ContainsImageFormula composite");
+            Check(ExcelFormulaRewriter.ContainsImageFormula("=_xll.NAME2IMG(A1)"), "ContainsImageFormula _xll prefix");
+            Check(!ExcelFormulaRewriter.ContainsImageFormula("=\"SMILES2IMG(A1)\""), "ContainsImageFormula ignores string literal");
+            Check(!ExcelFormulaRewriter.ContainsImageFormula("='SMILES2IMG'!A1"), "ContainsImageFormula ignores quoted sheet name");
+            Check(!ExcelFormulaRewriter.ContainsImageFormula("=SUM(A1:A5)"), "ContainsImageFormula rejects non-image formula");
+            cases += 6;
+
+            // StyleBatchRenderer: explicit StyleMergeMode (QuickPreset / PreservePerItemGeometry / OverwriteAll) + cache identity
+            var quickBatch = new StyleBatchRenderer("preset=acs", null, StyleMergeMode.QuickPreset);
+            Check(quickBatch.TryRender("CC(=O)Oc1ccccc1C(=O)O", "theme=dark rot=90", "c1ccccc1", out var br1) && br1.PngBytes.Length > 100,
+                "StyleBatchRenderer quick preset render #1");
+            Check(br1.MinimalStyle == "preset=acs rot=90" && br1.EffectiveHighlight == "c1ccccc1",
+                $"StyleBatchRenderer quick preset preserved rot/hl: style='{br1.MinimalStyle}', hl='{br1.EffectiveHighlight}'");
+            Check(quickBatch.TryRender("CC(=O)Oc1ccccc1C(=O)O", "theme=bw rot=90", "c1ccccc1", out var br2) &&
+                  ReferenceEquals(br1.PngBytes, br2.PngBytes),
+                "StyleBatchRenderer reuses cached PNG bytes when effective style + highlight match");
+            cases += 2;
+
+            var preserveBatch = new StyleBatchRenderer("preset=dark label=stereo", "CCO", StyleMergeMode.PreservePerItemGeometry);
+            Check(preserveBatch.TryRender("CC(C)Cc1ccc([C@H](C)C(=O)O)cc1", "rot=45 align=c1ccccc1", "c1ccccc1", out var br3),
+                "StyleBatchRenderer preserve-per-item render");
+            Check(br3.MinimalStyle.Contains("preset=dark") && br3.MinimalStyle.Contains("label=stereo") &&
+                  br3.MinimalStyle.Contains("rot=45") && br3.MinimalStyle.Contains("align=c1ccccc1") &&
+                  br3.EffectiveHighlight == "c1ccccc1",
+                $"StyleBatchRenderer preserved per-item geometry & highlight: '{br3.MinimalStyle}', hl='{br3.EffectiveHighlight}'");
+            cases++;
+
+            var overwriteBatch = new StyleBatchRenderer("preset=patent", "C(=O)O", StyleMergeMode.OverwriteAll);
+            Check(overwriteBatch.TryRender("CC(=O)Oc1ccccc1C(=O)O", "rot=90 align=c1ccccc1", "c1ccccc1", out var br4) &&
+                  br4.MinimalStyle == "preset=patent" && br4.EffectiveHighlight == "C(=O)O",
+                $"StyleBatchRenderer OverwriteAll replaces style & highlight verbatim: '{br4.MinimalStyle}', hl='{br4.EffectiveHighlight}'");
+            cases++;
+
+            // Lazy PasteStructure candidate resolution (tagged & tag-less overloads; no clipboard read when selection already matches)
+            bool lazyProviderInvoked = false;
+            var outcome1 = PasteStructureWorkflow.ResolveCandidates(
+                [
+                    new PasteStructureCandidate<string>("CCO", tag: "selection"),
+                    new PasteStructureCandidate<string>(() => { lazyProviderInvoked = true; return "c1ccccc1"; }, tag: "clipboard")
+                ],
+                RenderOptions.Default,
+                IntPtr.Zero,
+                out var pasteRes1,
+                out var matchedTag1);
+            Check(outcome1 == PasteStructureOutcome.Resolved && pasteRes1 != null && pasteRes1.Smiles == "CCO" &&
+                  matchedTag1 == "selection" && !lazyProviderInvoked,
+                "PasteStructureWorkflow.ResolveCandidates resolves first valid candidate lazily without invoking fallback provider");
+            cases++;
+
+            var outcome2 = PasteStructureWorkflow.ResolveCandidates(
+                [
+                    new PasteStructureCandidate("   "),
+                    new PasteStructureCandidate("12345"),
+                    new PasteStructureCandidate(() => "c1ccccc1")
+                ],
+                RenderOptions.Default,
+                IntPtr.Zero,
+                out var pasteRes2);
+            Check(outcome2 == PasteStructureOutcome.Resolved && pasteRes2 != null && !string.IsNullOrEmpty(pasteRes2.Smiles),
+                "PasteStructureWorkflow.ResolveCandidates tag-less overload falls through invalid candidates to clipboard fallback");
+            cases++;
+        }
+
         // 4. Quoted strings with commas/escaped quotes + nested 1st arguments (16 cases)
         string[] complexArg1s =
         [
@@ -145,7 +262,9 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             "SUBSTITUTE(A2, \" \", \"\")",
             "IF(A2=\"\", \"CCO\", A2)",
             "\"CC(=O)O.OCC>[H+]>CC(=O)OCC.O\"",
-            "\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\"",
+            "INCHI2SMILES(A2)",
+            "INCHI2SMILES(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\")",
+            "NAME2SMILES(\"Aspirin\")",
             "Sheet1!A2"
         ];
         foreach (var a1 in complexArg1s)
@@ -161,6 +280,29 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             cases++;
         }
 
+        // 4b. Nested bridge call unwrapping & arg-1 replacement for =SMILES2IMG(INCHI2SMILES(A2), ...) / NAME2SMILES(...)
+        {
+            Check(ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("INCHI2SMILES(A2)", out var bf1, out var bi1) &&
+                  bf1 == "INCHI2SMILES" && bi1 == "A2", "Unwrap INCHI2SMILES(A2)");
+            Check(ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("_xll.INCHI2SMILES('Sheet 1'!B5)", out var bf2, out var bi2) &&
+                  bf2 == "INCHI2SMILES" && bi2 == "'Sheet 1'!B5", "Unwrap _xll.INCHI2SMILES(sheet ref)");
+            Check(ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("NAME2SMILES(\"Aspirin\")", out var bf3, out var bi3) &&
+                  bf3 == "NAME2SMILES" && bi3 == "\"Aspirin\"", "Unwrap NAME2SMILES literal");
+            Check(!ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("A2", out _, out _), "Plain cell ref is not a nested bridge call");
+            Check(!ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("TRIM(A2)", out _, out _), "Unrelated Excel function is not unwrapped");
+            Check(!ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("INCHI2SMILES(A2, B2)", out _, out _), "Multi-arg call is rejected");
+
+            Check(ExcelFormulaRewriter.TryRewriteImageFirstArgument(
+                      "=SMILES2IMG(INCHI2SMILES(A2), \"theme=bw rot=90\", \"c1ccccc1\")", "\"CCO\"", out var rwArg1) &&
+                  rwArg1 == "=SMILES2IMG(\"CCO\", \"theme=bw rot=90\", \"c1ccccc1\")",
+                $"TryRewriteImageFirstArgument preserves style & highlight: got '{rwArg1}'");
+            Check(ExcelFormulaRewriter.TryRewriteImageFirstArgument(
+                      "=NAME2IMG.FLOAT(A2, \"preset=acs\")", "\"CCO\"", out var rwArg2, overrideFuncName: "SMILES2IMG.FLOAT") &&
+                  rwArg2 == "=SMILES2IMG.FLOAT(\"CCO\", \"preset=acs\")",
+                $"TryRewriteImageFirstArgument overrides funcName cleanly: got '{rwArg2}'");
+            cases += 8;
+        }
+
         // 5. Composite formulas -> SkippedComposite; non-image formulas & quoted sheet names -> NotApplicable (25 cases)
         string[] compositeFormulas =
         [
@@ -168,7 +310,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             "=IFERROR(SMILES2IMG(A2, \"theme=bw\"), \"\")",
             "=LET(s, A2, SMILES2IMG(s))",
             "=SWITCH(B2, 1, SMILES2IMG(A2), 2, NAME2IMG(A2))",
-            "=IF(A2>0, SMILES2IMG(B2), INCHI2IMG(C2))",
+            "=IF(A2>0, SMILES2IMG(B2), NAME2IMG(C2))",
             "=IF(A2>0, SMILES2IMG.FLOAT(B2), \"\")",
             "=IFNA(NAME2IMG(\"Aspirin\"), \"N/A\")",
             "=CHOOSE(1, SMILES2IMG(A2))"
@@ -189,6 +331,9 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             "=SMILES2TPSA(A2, TRUE)",
             "=SMILES.MATCH(A2, \"c1ccccc1\")",
             "=INCHI2SMILES(A2)",
+            "=INCHI2INCHIKEY(A2)",
+            "=INCHI2IMG(A2)",
+            "=INCHI2IMG.FLOAT(A2)",
             "=KET2IMG(A2)",
             "=KET2FORMULA(A2)",
             "=NAME2SMILES(\"Aspirin\")",
@@ -258,7 +403,10 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             RenderOptions.Parse("label=num"),
             RenderOptions.Parse("label=stereo"),
             RenderOptions.Parse("label=h"),
-            RenderOptions.Parse("label=all-c"),
+            RenderOptions.Parse("carbon=all"),
+            RenderOptions.Parse("preset=acs"),
+            RenderOptions.Parse("preset=patent"),
+            RenderOptions.Parse("preset=dark"),
             RenderOptions.Parse(null, "c1ccccc1"),
             RenderOptions.Parse("rot=90")
         ];
@@ -274,16 +422,23 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             }
         }
 
-        // 7. All 33 Excel-DNA [ExcelFunction] registration, category, tooltip (<255 char), MacroType & argument contracts (34 cases)
+        // 7. All 20 Excel-DNA [ExcelFunction] registration, category, tooltip (<255 char), MacroType & argument contracts (21 cases)
         var allFunctions = typeof(Functions).GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Concat(typeof(FloatFunctions).GetMethods(BindingFlags.Public | BindingFlags.Static))
             .Select(m => (Method: m, Attr: m.GetCustomAttribute<ExcelFunctionAttribute>()))
             .Where(x => x.Attr != null)
             .ToList();
 
-        Check(allFunctions.Count == 33, $"Expected exact 33 registered Excel UDFs, found {allFunctions.Count}");
+        Check(allFunctions.Count == 20, $"Expected exact 20 registered Excel UDFs, found {allFunctions.Count}");
         Check(!allFunctions.Any(f => f.Attr!.Name!.StartsWith("KET", StringComparison.OrdinalIgnoreCase)),
             "No legacy KET2* or KET.MATCH Excel UDFs remain registered");
+        var registeredInchiUdfs = allFunctions
+            .Select(f => f.Attr!.Name!)
+            .Where(n => n.StartsWith("INCHI", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        Check(registeredInchiUdfs.SequenceEqual(["INCHI2INCHIKEY", "INCHI2SMILES"]),
+            "Only INCHI2SMILES and INCHI2INCHIKEY bridge UDFs are registered, got: " + string.Join(", ", registeredInchiUdfs));
         cases++;
 
         var imgFnSet = new HashSet<string>(imageFuncs, StringComparer.OrdinalIgnoreCase);
@@ -314,9 +469,9 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             string[] literalSamples = ["CCO", "a\"b\"c", new string('C', 300), aspirinKet, aspirinKet + new string(' ', 400)];
             foreach (var sample in literalSamples)
             {
-                Check(KetcherEditor.TryBuildFormulaStringExpression(sample, out var expr, showWarning: false),
+                Check(ExcelStructureManager.TryBuildFormulaStringExpression(sample, out var expr, showWarning: false),
                     $"FormulaStringExpression succeeded for len={sample.Length}");
-                Check(KetcherEditor.ParseFormulaStringExpression(expr) == sample,
+                Check(ExcelStructureManager.ParseFormulaStringExpression(expr) == sample,
                     $"FormulaStringExpression exact round-trip for len={sample.Length}");
                 // Verify every individual quoted chunk evaluates to <= 255 characters
                 var chunks = System.Text.RegularExpressions.Regex.Matches(expr, @"""((?:""""|[^""])*)""");
@@ -328,7 +483,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
                 }
                 cases++;
             }
-            Check(!KetcherEditor.TryBuildFormulaStringExpression(new string('X', 8500), out _, showWarning: false),
+            Check(!ExcelStructureManager.TryBuildFormulaStringExpression(new string('X', 8500), out _, showWarning: false),
                 "Payload > 8000 chars rejected safely");
             cases++;
 
@@ -354,7 +509,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
                     for (int k = 0; k < 4; k++)
                     {
                         var sm = threadMols[(i + k) % threadMols.Length];
-                        var info = MoleculeRenderer.TryGetMoleculeInfo(sm, resolvePubChem: false);
+                        var info = MoleculeRenderer.TryGetMoleculeInfo(sm);
                         if (info == null || info.MolecularWeight <= 0)
                             throw new Exception($"Thread {i}: invalid MoleculeInfo for {sm}");
                         var png = MoleculeRenderer.Render(sm, RenderOptions.Parse("theme=color", "c1ccccc1"));
@@ -401,6 +556,6 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             }
         }
 
-        PassStrictUnitSuite("Strict Unit 6: Excel FormulaRewriter, Geometry/Cache Helpers & 33 UDF Contracts", cases, 300);
+        PassStrictUnitSuite("Strict Unit 6: Excel FormulaRewriter, Geometry/Cache Helpers & 20 UDF Contracts", cases, 300);
     }
 }

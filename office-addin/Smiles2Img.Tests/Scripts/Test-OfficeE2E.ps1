@@ -189,45 +189,53 @@ try {
 
     $doc = $word.Documents.Add()
 
-    # Test 1A: Selected text -> In-Process Ribbon Callback OnQuickInsert
+    # Test 1A: Selected text -> In-Process Ribbon Callback OnPasteStructure
     $word.Selection.TypeText($aspirinSmiles)
     $doc.Range(0, $aspirinSmiles.Length).Select()
-    if (-not $wordObj.ExecuteRibbonAction("OnQuickInsert")) { throw "Failed to invoke OnQuickInsert on WordAddIn!" }
+    if (-not $wordObj.ExecuteRibbonAction("OnPasteStructure")) { throw "Failed to invoke OnPasteStructure on WordAddIn!" }
 
-    if ($doc.InlineShapes.Count -lt 1) { throw "Word OnQuickInsert from selection failed to create InlineShape!" }
+    if ($doc.InlineShapes.Count -lt 1) { throw "Word OnPasteStructure from selection failed to create InlineShape!" }
     $inline1 = $doc.InlineShapes.Item(1)
     $extractedSmiles1 = [Smiles2Img.Office.StructureMetadata]::ExtractSmiles($inline1.Title, $inline1.AlternativeText)
     if ($extractedSmiles1 -ne $aspirinSmiles) { throw "Word InlineShape #1 SMILES mismatch! Got: $extractedSmiles1" }
     if ([int]$inline1.LockAspectRatio -ne -1) { throw "Word InlineShape #1 LockAspectRatio expected -1 (msoTrue), got: $($inline1.LockAspectRatio)" }
-    Write-Host "  [PASS] Word In-Process OnQuickInsert (Selection -> InlineShape #1): $($inline1.Width)x$($inline1.Height) pt (LockAspectRatio=msoTrue)" -ForegroundColor Green
+    Write-Host "  [PASS] Word In-Process OnPasteStructure (Selection -> InlineShape #1): $($inline1.Width)x$($inline1.Height) pt (LockAspectRatio=msoTrue)" -ForegroundColor Green
 
-    # Test 1B: KET Canvas via Clipboard -> In-Process Ribbon Callback OnQuickInsert
+    # Test 1B: KET Canvas via Clipboard -> In-Process Ribbon Callback OnPasteStructure
     $word.Selection.Collapse(0)
     [void][Smiles2Img.Office.SafeClipboard]::SetText("KET:$sampleKet")
-    [void]$wordObj.ExecuteRibbonAction("OnQuickInsert")
+    [void]$wordObj.ExecuteRibbonAction("OnPasteStructure")
 
-    if ($doc.InlineShapes.Count -lt 2) { throw "Word OnQuickInsert from KET clipboard failed to create 2nd InlineShape!" }
+    if ($doc.InlineShapes.Count -lt 2) { throw "Word OnPasteStructure from KET clipboard failed to create 2nd InlineShape!" }
     $inline2 = $doc.InlineShapes.Item(2)
     $extractedKet2 = [Smiles2Img.Office.StructureMetadata]::ExtractStructure($inline2.AlternativeText, $inline2.Title)
     if ($extractedKet2 -ne $sampleKet) { throw "Word InlineShape #2 KET round-trip mismatch! Got: $extractedKet2" }
-    Write-Host "  [PASS] Word In-Process OnQuickInsert (KET Canvas Round-Trip -> InlineShape #2)" -ForegroundColor Green
+    Write-Host "  [PASS] Word In-Process OnPasteStructure (KET Canvas Round-Trip -> InlineShape #2)" -ForegroundColor Green
 
-    # Test 1C: Selection-Scoped OnBatchStyleBw (Select only InlineShape #1 and apply B/W)
+    # Test 1C: Selection-Scoped OnStylePresetAcs (ACS 1996 preset on InlineShape #1 -> persists STYLE:preset=acs)
     $doc.InlineShapes.Item(1).Range.Select()
-    [void]$wordObj.ExecuteRibbonAction("OnBatchStyleBw")
-    if ($doc.InlineShapes.Count -ne 2) { throw "Word OnBatchStyleBw changed InlineShapes count unexpectedly!" }
-    Write-Host "  [PASS] Word In-Process Selection-Scoped OnBatchStyleBw (InlineShape #1 updated, #2 preserved)" -ForegroundColor Green
+    [void]$wordObj.ExecuteRibbonAction("OnStylePresetAcs")
+    if ($doc.InlineShapes.Count -ne 2) { throw "Word OnStylePresetAcs changed InlineShapes count unexpectedly!" }
+    $styledStyle1 = [Smiles2Img.Office.StructureMetadata]::ExtractStyle($doc.InlineShapes.Item(1).Title, $doc.InlineShapes.Item(1).AlternativeText)
+    if ($styledStyle1 -ne "preset=acs") { throw "Word OnStylePresetAcs did not persist STYLE:preset=acs! Got: '$styledStyle1'" }
+    Write-Host "  [PASS] Word In-Process Selection-Scoped OnStylePresetAcs (InlineShape #1 -> STYLE:preset=acs, #2 preserved)" -ForegroundColor Green
 
-    # Test 1D: OnCopySvg on selected InlineShape #1
+    # Test 1D: WYSIWYG OnCopySvg on selected InlineShape #1
     $doc.InlineShapes.Item(1).Range.Select()
     [void]$wordObj.ExecuteRibbonAction("OnCopySvg")
     $svgClip = [Smiles2Img.Office.SafeClipboard]::GetText()
     if (-not $svgClip -or -not $svgClip.Contains("<svg")) { throw "Word OnCopySvg failed to copy SVG XML!" }
-    Write-Host "  [PASS] Word In-Process OnCopySvg copied valid Vector SVG ($($svgClip.Length) chars)" -ForegroundColor Green
+    Write-Host "  [PASS] Word In-Process WYSIWYG OnCopySvg copied valid Vector SVG ($($svgClip.Length) chars)" -ForegroundColor Green
 
-    # Test 1E: Live Modal UI Popup inside Word (OnCopyMoleculeInfo -> MoleculeInfoDialog & OnAbout -> AboutDialog)
+    # Test 1E: Live Modal UI Popup inside Word (MoleculeInfoDialog, StyleEditorDialog & AboutDialog)
     [uint32]$wordPid = 0
     try { [void][OfficeE2EWindow]::GetWindowThreadProcessId([IntPtr]$word.ActiveWindow.Hwnd, [ref]$wordPid) } catch {}
+    $doc.InlineShapes.Item(1).Range.Select()
+    [OfficeE2EWindow]::StartModalDialogCloser("Style Editor", $wordPid)
+    [void]$wordObj.ExecuteRibbonAction("OnOpenStyleEditor")
+    if (-not [OfficeE2EWindow]::DialogDetected) { throw "Word OnOpenStyleEditor modal UI dialog did not appear on screen!" }
+    Write-Host "  [PASS] Word Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
+
     $doc.InlineShapes.Item(1).Range.Select()
     [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info", $wordPid)
     [void]$wordObj.ExecuteRibbonAction("OnCopyMoleculeInfo")
@@ -285,8 +293,8 @@ try {
     $word.Selection.Collapse(0)
     $beforeCdxmlShapes = $doc.InlineShapes.Count
     [void][Smiles2Img.Office.SafeClipboard]::SetText($wAspCdxml)
-    [void]$wordObj.ExecuteRibbonAction("OnQuickInsert")
-    if ($doc.InlineShapes.Count -le $beforeCdxmlShapes) { throw "Word OnQuickInsert from CDXML clipboard failed to create InlineShape!" }
+    [void]$wordObj.ExecuteRibbonAction("OnPasteStructure")
+    if ($doc.InlineShapes.Count -le $beforeCdxmlShapes) { throw "Word OnPasteStructure from CDXML clipboard failed to create InlineShape!" }
     Write-Host "  [PASS] Word Cross-Host Parity: LockAspectRatio=msoTrue & 'Aspirin' Copy SMILES/InChI/SVG/CDXML/KET/Formula + CDXML Paste all resolved" -ForegroundColor Green
 
     # Test 1H: Word Per-File Online Lookup (CustomXMLParts Save/Close/Reopen & New-Doc Isolation)
@@ -363,31 +371,33 @@ try {
     $pres = $ppt.Presentations.Add([Microsoft.Office.Core.MsoTriState]::msoTrue)
     $slide = $pres.Slides.Add(1, 12) # ppLayoutBlank = 12
 
-    # Test 2A: In-Process OnQuickInsert SMILES onto PowerPoint slide
+    # Test 2A: In-Process OnPasteStructure SMILES onto PowerPoint slide
     [void][Smiles2Img.Office.SafeClipboard]::SetText($aspirinSmiles)
-    if (-not $pptObj.ExecuteRibbonAction("OnQuickInsert")) { throw "Failed to invoke OnQuickInsert on PowerPointAddIn!" }
+    if (-not $pptObj.ExecuteRibbonAction("OnPasteStructure")) { throw "Failed to invoke OnPasteStructure on PowerPointAddIn!" }
 
-    if ($slide.Shapes.Count -lt 1) { throw "PowerPoint OnQuickInsert failed to insert shape!" }
+    if ($slide.Shapes.Count -lt 1) { throw "PowerPoint OnPasteStructure failed to insert shape!" }
     $pptShape1 = $slide.Shapes.Item(1)
     $pptSmiles1 = $pptShape1.Tags.Item("SMILES")
     if ($pptSmiles1 -ne $aspirinSmiles) { throw "PowerPoint Shape #1 missing SMILES tag! Got: $pptSmiles1" }
-    Write-Host "  [PASS] PowerPoint In-Process OnQuickInsert (SMILES -> Shape #1): $([math]::Round($pptShape1.Width,1))x$([math]::Round($pptShape1.Height,1)) pt" -ForegroundColor Green
+    Write-Host "  [PASS] PowerPoint In-Process OnPasteStructure (SMILES -> Shape #1): $([math]::Round($pptShape1.Width,1))x$([math]::Round($pptShape1.Height,1)) pt" -ForegroundColor Green
 
-    # Test 2B: In-Process OnQuickInsert KET onto PowerPoint slide
+    # Test 2B: In-Process OnPasteStructure KET onto PowerPoint slide
     [void][Smiles2Img.Office.SafeClipboard]::SetText("KET:$sampleKet")
-    [void]$pptObj.ExecuteRibbonAction("OnQuickInsert")
+    [void]$pptObj.ExecuteRibbonAction("OnPasteStructure")
 
-    if ($slide.Shapes.Count -lt 2) { throw "PowerPoint OnQuickInsert KET failed to insert 2nd shape!" }
+    if ($slide.Shapes.Count -lt 2) { throw "PowerPoint OnPasteStructure KET failed to insert 2nd shape!" }
     $pptShape2 = $slide.Shapes.Item(2)
     $pptKet2 = $pptShape2.Tags.Item("KET")
     if ($pptKet2 -ne $sampleKet) { throw "PowerPoint Shape #2 KET round-trip mismatch! Got: $pptKet2" }
-    Write-Host "  [PASS] PowerPoint In-Process OnQuickInsert (KET Canvas -> Shape #2): Tags['KET'] preserved 100%" -ForegroundColor Green
+    Write-Host "  [PASS] PowerPoint In-Process OnPasteStructure (KET Canvas -> Shape #2): Tags['KET'] preserved 100%" -ForegroundColor Green
 
-    # Test 2C: Selection-Scoped OnBatchStyleBw on Shape #1 only
+    # Test 2C: Selection-Scoped OnStylePresetAcs (ACS 1996 preset on Shape #1 -> persists Tags['STYLE'] = preset=acs)
     $pptShape1.Select()
-    [void]$pptObj.ExecuteRibbonAction("OnBatchStyleBw")
-    if ($slide.Shapes.Count -ne 2) { throw "PowerPoint OnBatchStyleBw changed shape count unexpectedly!" }
-    Write-Host "  [PASS] PowerPoint In-Process Selection-Scoped OnBatchStyleBw (Selected shape updated)" -ForegroundColor Green
+    [void]$pptObj.ExecuteRibbonAction("OnStylePresetAcs")
+    if ($slide.Shapes.Count -ne 2) { throw "PowerPoint OnStylePresetAcs changed shape count unexpectedly!" }
+    $pptStyledTag = $slide.Shapes.Item(2).Tags.Item("STYLE")
+    if ($pptStyledTag -ne "preset=acs") { throw "PowerPoint OnStylePresetAcs did not persist Tags['STYLE']=preset=acs! Got: '$pptStyledTag'" }
+    Write-Host "  [PASS] PowerPoint In-Process Selection-Scoped OnStylePresetAcs (Selected shape updated -> Tags['STYLE']=preset=acs)" -ForegroundColor Green
 
     # Test 2D: In-Process OnCopySvg & OnCopyAllSummary on replaced Aspirin shape (Item 2 after ReplaceShape)
     $slide.Shapes.Item(2).Select()
@@ -417,7 +427,7 @@ try {
     if (-not [OfficeE2EWindow]::DialogDetected) { throw "PowerPoint OnAbout modal UI dialog did not appear on screen!" }
     Write-Host "  [PASS] PowerPoint Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
-    # Test 2F: Cross-Host Parity Checks in PowerPoint (LockAspectRatio + TextBox 'Aspirin' fallback & 'CCO' QuickInsert)
+    # Test 2F: Cross-Host Parity Checks in PowerPoint (LockAspectRatio + TextBox 'Aspirin' fallback & 'CCO' PasteStructure)
     $pptLockShape = $slide.Shapes.Item(2)
     if ([int]$pptLockShape.LockAspectRatio -ne -1) { throw "PowerPoint Shape LockAspectRatio expected -1 (msoTrue), got: $($pptLockShape.LockAspectRatio)" }
     $tb = $slide.Shapes.AddTextbox(1, 50, 50, 220, 50)
@@ -452,18 +462,18 @@ try {
     $tb.Select()
     [void][Smiles2Img.Office.SafeClipboard]::SetText("not-a-molecule")
     $beforeQuickShapes = $slide.Shapes.Count
-    [void]$pptObj.ExecuteRibbonAction("OnQuickInsert")
-    if ($slide.Shapes.Count -ne $beforeQuickShapes) { throw "PowerPoint OnQuickInsert on TextBox 'CCO' expected in-place replacement (count=$beforeQuickShapes), got $($slide.Shapes.Count)!" }
-    $quickInsertedPptShape = $slide.Shapes.Item($slide.Shapes.Count)
-    if ($quickInsertedPptShape.Tags.Item("SMILES") -ne "CCO") { throw "PowerPoint TextBox QuickInsert expected SMILES 'CCO', got '$($quickInsertedPptShape.Tags.Item("SMILES"))'" }
+    [void]$pptObj.ExecuteRibbonAction("OnPasteStructure")
+    if ($slide.Shapes.Count -ne $beforeQuickShapes) { throw "PowerPoint OnPasteStructure on TextBox 'CCO' expected in-place replacement (count=$beforeQuickShapes), got $($slide.Shapes.Count)!" }
+    $pastedPptShape = $slide.Shapes.Item($slide.Shapes.Count)
+    if ($pastedPptShape.Tags.Item("SMILES") -ne "CCO") { throw "PowerPoint TextBox PasteStructure expected SMILES 'CCO', got '$($pastedPptShape.Tags.Item("SMILES"))'" }
 
     # CDXML clipboard Paste Structure into PowerPoint
     $ppt.ActiveWindow.Selection.Unselect()
     $beforePptCdxml = $slide.Shapes.Count
     [void][Smiles2Img.Office.SafeClipboard]::SetText($pAspCdxml)
-    [void]$pptObj.ExecuteRibbonAction("OnQuickInsert")
-    if ($slide.Shapes.Count -le $beforePptCdxml) { throw "PowerPoint OnQuickInsert from CDXML clipboard failed!" }
-    Write-Host "  [PASS] PowerPoint Cross-Host Parity: LockAspectRatio=msoTrue, TextBox 'Aspirin' Copy*(incl. CDXML), TextBox 'CCO' & CDXML QuickInsert verified" -ForegroundColor Green
+    [void]$pptObj.ExecuteRibbonAction("OnPasteStructure")
+    if ($slide.Shapes.Count -le $beforePptCdxml) { throw "PowerPoint OnPasteStructure from CDXML clipboard failed!" }
+    Write-Host "  [PASS] PowerPoint Cross-Host Parity: LockAspectRatio=msoTrue, TextBox 'Aspirin' Copy*(incl. CDXML), TextBox 'CCO' & CDXML PasteStructure verified" -ForegroundColor Green
 
     # Test 2G: PowerPoint Per-File Online Lookup (Presentation.CustomXMLParts Save/Close/Reopen & New-Deck Isolation)
     $policyNs = [Smiles2Img.Network.NetworkPolicyManager]::CustomXmlNamespace
@@ -540,7 +550,7 @@ try {
     $valB1 = $ws.Range("B1").Text
     Write-Host "  [PASS] Excel =SMILES2IMG.FLOAT(A1) evaluated cleanly (Cell text='$valB1', Shapes=$($ws.Shapes.Count))" -ForegroundColor Green
 
-    # Test 3B: Core, LogP/TPSA, Structural Complexity, Search & InChI/KET Parity Worksheet Formulas
+    # Test 3B: Core, LogP/TPSA, Structural Complexity, Search & InChI Bridge (INCHI2SMILES / INCHI2INCHIKEY) Worksheet Formulas
     $ws.Range("C1").Formula = "=SMILES2NAME(A1)"
     $ws.Range("D1").Formula = "=SMILES2MW(A1)"
     $ws.Range("E1").Formula = "=SMILES2FORMULA(A1)"
@@ -554,15 +564,15 @@ try {
     $ws.Range("Q1").Formula = "=SMILES2AROMATIC(A1)"
     $ws.Range("R1").Formula = "=SMILES2FSP3(A1)"
     $ws.Range("T1").Formula = "=SMILES.MATCH(A1, ""c1ccccc1"")"
-    $ws.Range("K1").Formula = "=INCHI2LOGP(F1)"
-    $ws.Range("L1").Formula = "=INCHI.MATCH(F1, ""c1ccccc1"")"
+    $ws.Range("K1").Formula = "=INCHI2SMILES(F1)"
+    $ws.Range("L1").Formula = "=INCHI2INCHIKEY(F1)"
     $ws.Range("A3").Value2 = $sampleKet
     $ws.Range("B3").Formula = "=SMILES2FORMULA(A3)"
     $ws.Range("C3").Formula = "=SMILES2MW(F1)"
-    $ws.Range("D3").Formula = "=INCHI2FORMULA(F1)"
-    $ws.Range("E3").Formula = "=INCHI2HEAVY(F1)"
-    $ws.Range("F3").Formula = "=INCHI2EXACTMASS(F1)"
-    $ws.Range("G3").Formula = "=INCHI2SMILES(F1)"
+    $ws.Range("D3").Formula = "=SMILES2FORMULA(INCHI2SMILES(F1))"
+    $ws.Range("E3").Formula = "=SMILES2HEAVY(INCHI2SMILES(F1))"
+    $ws.Range("F3").Formula = "=SMILES2LOGP(INCHI2SMILES(F1))"
+    $ws.Range("G3").Formula = "=SMILES.MATCH(INCHI2SMILES(F1), ""c1ccccc1"")"
     Start-Sleep -Seconds 1
 
     $mwVal = [double]$ws.Range("D1").Value2
@@ -572,8 +582,8 @@ try {
     $exactMassVal = [double]$ws.Range("H1").Value2
     $logpVal = [double]$ws.Range("I1").Value2
     $tpsaVal = [double]$ws.Range("J1").Value2
-    $inchiLogpVal = [double]$ws.Range("K1").Value2
-    $inchiMatchVal = [bool]$ws.Range("L1").Value2
+    $inchiSmilesVal = $ws.Range("K1").Text
+    $inchi2KeyVal = $ws.Range("L1").Text
     $heavyVal = [int]$ws.Range("O1").Value2
     $ringsVal = [int]$ws.Range("P1").Value2
     $aromVal = [int]$ws.Range("Q1").Value2
@@ -583,15 +593,17 @@ try {
     $strictInchiErr = $ws.Range("C3").Text
     $inchiFormVal = $ws.Range("D3").Text
     $inchiHeavyVal = [int]$ws.Range("E3").Value2
-    $inchiSmilesVal = $ws.Range("G3").Text
+    $inchiLogpVal = [double]$ws.Range("F3").Value2
+    $inchiMatchVal = [bool]$ws.Range("G3").Value2
 
     if ([math]::Abs($mwVal - 180.16) -gt 0.2) { throw "Excel =SMILES2MW(A1) mismatch: $mwVal" }
     if ($formulaVal -ne "C9H8O4") { throw "Excel =SMILES2FORMULA(A1) mismatch: $formulaVal" }
     if (-not $inchiVal.StartsWith("InChI=1S/C9H8O4")) { throw "Excel =SMILES2INCHI(A1) mismatch: $inchiVal" }
     if ($inchiKeyVal -ne "BSYNRYMUTXBXSQ-UHFFFAOYSA-N") { throw "Excel =SMILES2INCHIKEY(A1) mismatch: $inchiKeyVal" }
+    if ($inchi2KeyVal -ne $inchiKeyVal) { throw "Excel =INCHI2INCHIKEY(F1) mismatch: $inchi2KeyVal vs $inchiKeyVal" }
     if ([math]::Abs($exactMassVal - 180.0423) -gt 0.01) { throw "Excel =SMILES2EXACTMASS(A1) mismatch: $exactMassVal" }
     if ($logpVal -le 0.5 -or $tpsaVal -le 50 -or [math]::Abs($inchiLogpVal - $logpVal) -gt 0.01 -or -not $inchiMatchVal) {
-        throw "Excel physicochemical / INCHI2* parity UDF mismatch: LogP=$logpVal, TPSA=$tpsaVal, InchiLogP=$inchiLogpVal, InchiMatch=$inchiMatchVal"
+        throw "Excel physicochemical / INCHI2SMILES bridge mismatch: LogP=$logpVal, TPSA=$tpsaVal, BridgedLogP=$inchiLogpVal, BridgedMatch=$inchiMatchVal"
     }
     if ($heavyVal -ne 13 -or $ringsVal -ne 1 -or $aromVal -ne 1 -or [math]::Abs($fsp3Val - 0.11) -gt 0.01) {
         throw "Excel structural complexity UDF mismatch: Heavy=$heavyVal, Rings=$ringsVal, Arom=$aromVal, Fsp3=$fsp3Val"
@@ -601,11 +613,11 @@ try {
         throw "Excel strict SMILES2* rejection failed: KET='$strictKetErr', InChI='$strictInchiErr'"
     }
     if ($inchiFormVal -ne "C9H8O4" -or $inchiHeavyVal -ne 13 -or [string]::IsNullOrWhiteSpace($inchiSmilesVal)) {
-        throw "Excel INCHI2* parity UDF mismatch: Formula=$inchiFormVal, Heavy=$inchiHeavyVal, Smiles=$inchiSmilesVal"
+        throw "Excel INCHI2SMILES bridge UDF mismatch: Formula=$inchiFormVal, Heavy=$inchiHeavyVal, Smiles=$inchiSmilesVal"
     }
-    Write-Host "  [PASS] Excel Live Worksheet UDFs (Core + Strict SMILES/InChI Isolation + Complexity + SMARTS Match) verified" -ForegroundColor Green
+    Write-Host "  [PASS] Excel Live Worksheet UDFs (20 UDFs: Core + Strict Isolation + INCHI2SMILES/INCHI2INCHIKEY Bridge + SMARTS) verified" -ForegroundColor Green
 
-    # Test 3C: Lossless Selection-Scoped BatchStyleBwCommand in Excel (preserves rot=90 and 3rd arg [highlight])
+    # Test 3C: Lossless Selection-Scoped StylePresetAcsCommand in Excel (preserves rot=90 and 3rd arg [highlight])
     Invoke-ComRetry { $ws.Range("A2").Value2 = "CCO" }
     Invoke-ComRetry { $ws.Range("B1").Formula = "=SMILES2IMG.FLOAT(A1, ""bg=white rot=90"", ""c1ccccc1"")" }
     Start-Sleep -Milliseconds 300
@@ -613,15 +625,15 @@ try {
     Start-Sleep -Milliseconds 500
     Invoke-ComRetry { [void]$ws.Activate() }
     Invoke-ComRetry { [void]$ws.Range("A1:B1").Select() }
-    Invoke-ComRetry { [void]$excel.Run("BatchStyleBwCommand") }
+    Invoke-ComRetry { [void]$excel.Run("StylePresetAcsCommand") }
     Start-Sleep -Milliseconds 500
     $fB1 = [string](Invoke-ComRetry { $ws.Range("B1").Formula })
     $fB2 = [string](Invoke-ComRetry { $ws.Range("B2").Formula })
-    if (-not $fB1.Contains('"theme=bw rot=90"') -or -not $fB1.Contains('"c1ccccc1"')) {
-        throw "Excel BatchStyleBwCommand did not preserve rot=90 / 3rd arg highlight on B1! Got: $fB1"
+    if (-not $fB1.Contains('"preset=acs rot=90"') -or -not $fB1.Contains('"c1ccccc1"')) {
+        throw "Excel StylePresetAcsCommand did not preserve rot=90 / 3rd arg highlight on B1! Got: $fB1"
     }
-    if ($fB2.Contains('theme=bw')) { throw "Excel BatchStyleBwCommand modified unselected cell B2! Got: $fB2" }
-    Write-Host "  [PASS] Excel Lossless BatchStyleBwCommand (B1 -> '$fB1', unselected B2 -> '$fB2')" -ForegroundColor Green
+    if ($fB2.Contains('preset=acs')) { throw "Excel StylePresetAcsCommand modified unselected cell B2! Got: $fB2" }
+    Write-Host "  [PASS] Excel Lossless StylePresetAcsCommand (B1 -> '$fB1', unselected B2 -> '$fB2')" -ForegroundColor Green
 
     # Test 3D: CopySelectedAllSummaryCommand, CopySelectedMoleculeSvgCommand & Live Modal MoleculeInfoDialog Popup
     try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
@@ -698,7 +710,7 @@ try {
     }
     Write-Host "  [PASS] Excel =SMILES2IMG() & .FLOAT() rendered live reaction SMILES (>>) cleanly (RichData=$rxnHasRich, Cached=$rxnCachedInStore, EmptyRxn='#VALUE!', Shapes=$shapesBeforeRxn -> $shapesAfterRxn)" -ForegroundColor Green
 
-    # Test 3G: Excel Cross-Host Parity (Plain-text 'Aspirin' Copy CDXML/KET + InChI ActiveCell QuickInsert + CDXML Clipboard QuickInsert)
+    # Test 3G: Excel Cross-Host Parity (Plain-text 'Aspirin' Copy CDXML/KET + InChI ActiveCell PasteStructure + CDXML Clipboard PasteStructure)
     Invoke-ComRetry { [void]$ws.Activate() }
     Invoke-ComRetry { $ws.Range("A5").Value2 = "Aspirin" }
     Invoke-ComRetry { [void]$ws.Range("A5").Select() }
@@ -717,23 +729,23 @@ try {
     Invoke-ComRetry { $ws.Range("A6").Value2 = "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3" }
     Invoke-ComRetry { [void]$ws.Range("A6").Select() }
     [void][Smiles2Img.Office.SafeClipboard]::SetText("not-a-molecule")
-    Invoke-ComRetry { [void]$excel.Run("QuickInsertCommand") }
+    Invoke-ComRetry { [void]$excel.Run("PasteStructureCommand") }
     Start-Sleep -Milliseconds 800
     $fA6 = [string](Invoke-ComRetry { $ws.Range("A6").Formula })
     if (-not $fA6.StartsWith("=SMILES2IMG", [System.StringComparison]::OrdinalIgnoreCase) -or -not $fA6.Contains("CCO")) {
-        throw "Excel QuickInsertCommand on InChI cell failed! Got formula: $fA6"
+        throw "Excel PasteStructureCommand on InChI cell failed! Got formula: $fA6"
     }
 
     Invoke-ComRetry { $ws.Range("A7").Value2 = "" }
     Invoke-ComRetry { [void]$ws.Range("A7").Select() }
     [void][Smiles2Img.Office.SafeClipboard]::SetText($excelCdxml)
-    Invoke-ComRetry { [void]$excel.Run("QuickInsertCommand") }
+    Invoke-ComRetry { [void]$excel.Run("PasteStructureCommand") }
     Start-Sleep -Milliseconds 800
     $fA7 = [string](Invoke-ComRetry { $ws.Range("A7").Formula })
     if (-not $fA7.StartsWith("=SMILES2IMG", [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "Excel QuickInsertCommand on CDXML clipboard failed! Got formula: $fA7"
+        throw "Excel PasteStructureCommand on CDXML clipboard failed! Got formula: $fA7"
     }
-    Write-Host "  [PASS] Excel Cross-Host Parity: Copy CDXML/KET on 'Aspirin', QuickInsert on InChI ('$fA6') & CDXML ('$fA7') verified" -ForegroundColor Green
+    Write-Host "  [PASS] Excel Cross-Host Parity: Copy CDXML/KET on 'Aspirin', PasteStructure on InChI ('$fA6') & CDXML ('$fA7') verified" -ForegroundColor Green
 
     # Test 3H: Excel Per-File Online Lookup (CustomXMLParts Save/Reopen, Multi-Workbook Isolation & Auto-Recalc!)
     $policyNs = [Smiles2Img.Network.NetworkPolicyManager]::CustomXmlNamespace

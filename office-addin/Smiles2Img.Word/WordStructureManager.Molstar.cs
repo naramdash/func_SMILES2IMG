@@ -109,14 +109,14 @@ public static partial class WordStructureManager
 
         if (newShape is null && form.ResultImageBytes is { Length: > 0 } imageBytes)
         {
-            newShape = StructureMetadata.WithTempFile(imageBytes, $"molstar_{meta.Id}", "png", tempPng =>
+            newShape = TempFileScope.WithTempFile(imageBytes, $"molstar_{meta.Id}", "png", tempPng =>
             {
                 var shape = inlineShapes.AddPicture(
                     FileName: tempPng,
                     LinkToFile: false,
                     SaveWithDocument: true);
 
-                var (w, h) = StructureMetadata.GetScaledDimensions(imageBytes, 320f, 240f, scale: 0.85f);
+                var (w, h) = ImageBoundsHelper.GetScaledDimensions(imageBytes, 320f, 240f, scale: 0.85f);
                 shape.Width = w;
                 shape.Height = h;
                 return (dynamic)shape;
@@ -152,14 +152,14 @@ public static partial class WordStructureManager
 
         if (newShape is null && form.ResultImageBytes is { Length: > 0 } imageBytes)
         {
-            newShape = StructureMetadata.WithTempFile(imageBytes, $"molstar_{meta.Id}", "png", tempPng =>
+            newShape = TempFileScope.WithTempFile(imageBytes, $"molstar_{meta.Id}", "png", tempPng =>
             {
                 var shape = range.InlineShapes.AddPicture(
                     FileName: tempPng,
                     LinkToFile: false,
                     SaveWithDocument: true);
 
-                var (_, h) = StructureMetadata.GetScaledDimensions(imageBytes, oldWidth, oldWidth, minWidth: oldWidth, maxWidth: oldWidth);
+                var (_, h) = ImageBoundsHelper.GetScaledDimensions(imageBytes, oldWidth, oldWidth, minWidth: oldWidth, maxWidth: oldWidth);
                 shape.Width = oldWidth;
                 shape.Height = h;
                 return (dynamic)shape;
@@ -192,9 +192,9 @@ public static partial class WordStructureManager
 
         if (newShape is null && form.ResultImageBytes is { Length: > 0 } imageBytes)
         {
-            newShape = StructureMetadata.WithTempFile(imageBytes, $"molstar_{meta.Id}", "png", tempPng =>
+            newShape = TempFileScope.WithTempFile(imageBytes, $"molstar_{meta.Id}", "png", tempPng =>
             {
-                var (left, top, w, h) = StructureMetadata.FitReplacementBounds(oldLeft, oldTop, oldWidth, oldHeight, imageBytes);
+                var (left, top, w, h) = ImageBoundsHelper.FitReplacementBounds(oldLeft, oldTop, oldWidth, oldHeight, imageBytes);
                 return (dynamic)doc.Shapes.AddPicture(
                     FileName: tempPng,
                     LinkToFile: false,

@@ -123,9 +123,9 @@ public static partial class PowerPointStructureManager
 
         if (newShape == null && form.ResultImageBytes != null && form.ResultImageBytes.Length > 0)
         {
-            newShape = StructureMetadata.WithTempFile(form.ResultImageBytes, $"molstar_{meta.Id}", "png", tempPng =>
+            newShape = TempFileScope.WithTempFile(form.ResultImageBytes, $"molstar_{meta.Id}", "png", tempPng =>
             {
-                var (width, height) = StructureMetadata.GetScaledDimensions(form.ResultImageBytes, 320f, 240f, scale: 0.85f);
+                var (width, height) = ImageBoundsHelper.GetScaledDimensions(form.ResultImageBytes, 320f, 240f, scale: 0.85f);
                 float left = Math.Max(50f, (slideWidth - width) / 2f);
                 float top = Math.Max(50f, (slideHeight - height) / 2f);
 
@@ -170,9 +170,9 @@ public static partial class PowerPointStructureManager
 
         if (newShape == null && form.ResultImageBytes != null && form.ResultImageBytes.Length > 0)
         {
-            newShape = StructureMetadata.WithTempFile(form.ResultImageBytes, $"molstar_{meta.Id}", "png", tempPng =>
+            newShape = TempFileScope.WithTempFile(form.ResultImageBytes, $"molstar_{meta.Id}", "png", tempPng =>
             {
-                var (left, top, newWidth, newHeight) = StructureMetadata.FitReplacementBounds(
+                var (left, top, newWidth, newHeight) = ImageBoundsHelper.FitReplacementBounds(
                     oldLeft, oldTop, oldWidth, oldHeight, form.ResultImageBytes);
 
                 return slide.Shapes.AddPicture(

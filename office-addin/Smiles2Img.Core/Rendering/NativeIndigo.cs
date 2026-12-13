@@ -48,6 +48,11 @@ public static class NativeIndigo
 
             foreach (var name in dllsToLoad)
             {
+                // Avoid loading a second copy of MSVC CRT DLLs when the host (e.g. Office16\)
+                // has already loaded them into the process (prevents OFFICE_MODULE_VERSION_MISMATCH).
+                if (ShouldSkipPreloadCrt(name))
+                    continue;
+
                 var path = Path.Combine(targetDir, name);
                 if (!File.Exists(path)) continue;
 
@@ -67,9 +72,63 @@ public static class NativeIndigo
         }
     }
 
+    internal static bool IsHostSharedCrtDll(string dllName)
+        => string.Equals(dllName, "vcruntime140.dll", StringComparison.OrdinalIgnoreCase) ||
+           string.Equals(dllName, "vcruntime140_1.dll", StringComparison.OrdinalIgnoreCase) ||
+           string.Equals(dllName, "msvcp140.dll", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool ShouldSkipPreloadCrt(string dllName, Func<string, IntPtr>? moduleLookup = null)
+    {
+        if (!IsHostSharedCrtDll(dllName))
+            return false;
+
+        var lookup = moduleLookup ?? GetModuleHandle;
+        return lookup(dllName) != IntPtr.Zero;
+    }
+
+    internal static bool ShouldSetWebView2LoaderFolder(Func<string, IntPtr>? moduleLookup = null)
+    {
+        var lookup = moduleLookup ?? GetModuleHandle;
+        return lookup("WebView2Loader.dll") == IntPtr.Zero;
+    }
+
+    internal static string ResolvePreferredWebView2LoaderDirectory(string bundleDirectory, string? hostProcessPath = null)
+    {
+        try
+        {
+            var exePath = hostProcessPath;
+            if (string.IsNullOrEmpty(exePath))
+                exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
+
+            var hostDir = !string.IsNullOrEmpty(exePath) ? Path.GetDirectoryName(exePath) : null;
+            if (!string.IsNullOrEmpty(hostDir) && File.Exists(Path.Combine(hostDir!, "WebView2Loader.dll")))
+                return hostDir!;
+        }
+        catch { }
+
+        return bundleDirectory;
+    }
+
     public static void EnsureWebView2Loader()
     {
+        if (!ShouldSetWebView2LoaderFolder())
+        {
+            ConfigureWebView2Loader("");
+            return;
+        }
+
         var dir = _nativeDirectory;
+        if (string.IsNullOrEmpty(dir))
+        {
+            var hostPreferred = ResolvePreferredWebView2LoaderDirectory("");
+            if (!string.IsNullOrEmpty(hostPreferred))
+            {
+                ConfigureWebView2Loader(hostPreferred);
+                return;
+            }
+            dir = GetOrExtractCachedBundleDirectory();
+        }
+
         if (!string.IsNullOrEmpty(dir))
             ConfigureWebView2Loader(dir!);
     }
@@ -78,7 +137,18 @@ public static class NativeIndigo
     {
         try
         {
-            Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(directory);
+            if (ShouldSetWebView2LoaderFolder())
+            {
+                var preferredDir = ResolvePreferredWebView2LoaderDirectory(directory);
+                if (!string.IsNullOrEmpty(preferredDir))
+                    Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath(preferredDir);
+            }
+            else
+            {
+                // Host already loaded WebView2Loader.dll (e.g. Office16\WebView2Loader.dll);
+                // clear any custom folder path so CoreWebView2Environment reuses the in-process module.
+                Microsoft.Web.WebView2.Core.CoreWebView2Environment.SetLoaderDllFolderPath("");
+            }
         }
         catch { }
     }
@@ -194,6 +264,9 @@ public static class NativeIndigo
         var ptr = IndigoGetLastError();
         return ptr == IntPtr.Zero ? "" : (Marshal.PtrToStringAnsi(ptr) ?? "");
     }
+
+    [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr GetModuleHandle(string lpModuleName);
 
     [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern IntPtr LoadLibraryEx(string fileName, IntPtr file, uint flags);

@@ -1,18 +1,82 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Smiles2Img.Rendering;
 
+public enum StylePresetId
+{
+    Default = 0,
+    Acs = 1,
+    Wiley = 2,
+    Patent = 3,
+    Slide = 4,
+    Dark = 5,
+    DarkMono = 6
+}
+
+public enum ColorTheme
+{
+    Color = 0,
+    Bw = 1,
+    Dark = 2,
+    DarkMono = 3
+}
+
+public enum CarbonLabelMode
+{
+    Skeletal = 0,
+    Methyl = 1,
+    All = 2
+}
+
 public sealed class RenderOptions
 {
+    public const double DefaultRelativeThickness = 1.5;
+    public const double DefaultBondLength = 80.0;
+    public const double DefaultBondSpacingPercent = 18.0;
+    public const int DefaultMarginPx = 30;
+
     public static RenderOptions Default => new();
-    public bool Color { get; set; } = true;
+
+    public StylePresetId Preset { get; set; } = StylePresetId.Default;
+    public ColorTheme Theme { get; set; } = ColorTheme.Color;
+
+    public bool Color
+    {
+        get => Theme is ColorTheme.Color or ColorTheme.Dark;
+        set
+        {
+            if (value)
+            {
+                if (Theme is ColorTheme.Bw or ColorTheme.DarkMono)
+                    Theme = ColorTheme.Color;
+            }
+            else
+            {
+                if (Theme == ColorTheme.Color)
+                    Theme = ColorTheme.Bw;
+                else if (Theme == ColorTheme.Dark)
+                    Theme = ColorTheme.DarkMono;
+            }
+        }
+    }
+
+    public bool DarkPastelPalette => Theme == ColorTheme.Dark;
     public string? BaseColor { get; set; }
     public bool AtomNumbers { get; set; }
     public bool StereoLabels { get; set; }
+    public bool EnhancedStereo { get; set; }
     public bool UnfoldHydrogens { get; set; }
-    public bool AllCarbons { get; set; }
+    public CarbonLabelMode? CarbonMode { get; set; }
+
+    public bool AllCarbons
+    {
+        get => CarbonMode == CarbonLabelMode.All;
+        set => CarbonMode = value ? CarbonLabelMode.All : (CarbonMode == CarbonLabelMode.All ? null : CarbonMode);
+    }
+
     public string? Background { get; set; } = "transparent";
     public string? Transform { get; set; }
     public List<string> HighlightQueries { get; } = new();
@@ -20,6 +84,14 @@ public sealed class RenderOptions
     public string? AlignScaffold { get; set; }
     public double? RelativeThickness { get; set; }
     public double? BondLength { get; set; }
+    public double? BondSpacingPercent { get; set; }
+    public int? MarginPx { get; set; }
+    public bool CenterDoubleBondWhenStereoAdjacent { get; set; }
+
+    public double EffectiveThickness => RelativeThickness ?? DefaultRelativeThickness;
+    public double EffectiveBondLength => BondLength ?? DefaultBondLength;
+    public double EffectiveBondSpacingPercent => BondSpacingPercent ?? DefaultBondSpacingPercent;
+    public int EffectiveMarginPx => MarginPx ?? DefaultMarginPx;
 
     public string? HighlightQuery
     {
@@ -40,24 +112,196 @@ public sealed class RenderOptions
             HighlightQueries.Add(trimmed);
     }
 
+    public RenderOptions Clone()
+    {
+        var copy = new RenderOptions
+        {
+            Preset = Preset,
+            Theme = Theme,
+            BaseColor = BaseColor,
+            AtomNumbers = AtomNumbers,
+            StereoLabels = StereoLabels,
+            EnhancedStereo = EnhancedStereo,
+            UnfoldHydrogens = UnfoldHydrogens,
+            CarbonMode = CarbonMode,
+            Background = Background,
+            Transform = Transform,
+            HighlightColor = HighlightColor,
+            AlignScaffold = AlignScaffold,
+            RelativeThickness = RelativeThickness,
+            BondLength = BondLength,
+            BondSpacingPercent = BondSpacingPercent,
+            MarginPx = MarginPx,
+            CenterDoubleBondWhenStereoAdjacent = CenterDoubleBondWhenStereoAdjacent
+        };
+        foreach (var q in HighlightQueries)
+            copy.HighlightQueries.Add(q);
+        return copy;
+    }
+
+    public static RenderOptions CreatePresetDefaults(StylePresetId preset)
+    {
+        var opts = new RenderOptions();
+        ApplyPresetTo(opts, preset, resetBackground: true);
+        return opts;
+    }
+
+    public static void ApplyPresetTo(RenderOptions options, StylePresetId preset, bool resetBackground = false)
+    {
+        options.Preset = preset;
+        if (resetBackground)
+            options.Background = "transparent";
+
+        switch (preset)
+        {
+            case StylePresetId.Default:
+                options.Theme = ColorTheme.Color;
+                options.BaseColor = null;
+                options.RelativeThickness = null;
+                options.BondSpacingPercent = null;
+                options.CarbonMode = null;
+                options.CenterDoubleBondWhenStereoAdjacent = false;
+                break;
+
+            case StylePresetId.Acs:
+                options.Theme = ColorTheme.Bw;
+                options.BaseColor = null;
+                options.RelativeThickness = 1.0;
+                options.BondSpacingPercent = 18.0;
+                options.CarbonMode = null;
+                options.CenterDoubleBondWhenStereoAdjacent = true;
+                break;
+
+            case StylePresetId.Wiley:
+                options.Theme = ColorTheme.Bw;
+                options.BaseColor = null;
+                options.RelativeThickness = 1.25;
+                options.BondSpacingPercent = 18.0;
+                options.CarbonMode = null;
+                options.CenterDoubleBondWhenStereoAdjacent = true;
+                break;
+
+            case StylePresetId.Patent:
+                options.Theme = ColorTheme.Bw;
+                options.BaseColor = null;
+                options.RelativeThickness = 1.8;
+                options.BondSpacingPercent = 20.0;
+                options.CarbonMode = CarbonLabelMode.Methyl;
+                options.CenterDoubleBondWhenStereoAdjacent = true;
+                break;
+
+            case StylePresetId.Slide:
+                options.Theme = ColorTheme.Color;
+                options.BaseColor = null;
+                options.RelativeThickness = 2.0;
+                options.BondSpacingPercent = 18.0;
+                options.CarbonMode = null;
+                options.CenterDoubleBondWhenStereoAdjacent = false;
+                break;
+
+            case StylePresetId.Dark:
+                options.Theme = ColorTheme.Dark;
+                options.BaseColor = "white";
+                options.RelativeThickness = 2.0;
+                options.BondSpacingPercent = 18.0;
+                options.CarbonMode = null;
+                options.CenterDoubleBondWhenStereoAdjacent = false;
+                break;
+
+            case StylePresetId.DarkMono:
+                options.Theme = ColorTheme.DarkMono;
+                options.BaseColor = "white";
+                options.RelativeThickness = 2.0;
+                options.BondSpacingPercent = 18.0;
+                options.CarbonMode = null;
+                options.CenterDoubleBondWhenStereoAdjacent = false;
+                break;
+        }
+    }
+
+    public static string FormatPresetId(StylePresetId preset) => preset switch
+    {
+        StylePresetId.Acs => "acs",
+        StylePresetId.Wiley => "wiley",
+        StylePresetId.Patent => "patent",
+        StylePresetId.Slide => "slide",
+        StylePresetId.Dark => "dark",
+        StylePresetId.DarkMono => "dark-mono",
+        _ => "default"
+    };
+
+    public static bool TryParsePresetId(string? value, out StylePresetId preset)
+    {
+        switch ((value ?? "").Trim().ToLowerInvariant())
+        {
+            case "default":
+                preset = StylePresetId.Default;
+                return true;
+            case "acs":
+                preset = StylePresetId.Acs;
+                return true;
+            case "wiley":
+                preset = StylePresetId.Wiley;
+                return true;
+            case "patent":
+                preset = StylePresetId.Patent;
+                return true;
+            case "slide":
+                preset = StylePresetId.Slide;
+                return true;
+            case "dark":
+                preset = StylePresetId.Dark;
+                return true;
+            case "dark-mono":
+                preset = StylePresetId.DarkMono;
+                return true;
+            default:
+                preset = StylePresetId.Default;
+                return false;
+        }
+    }
+
+    public static string FormatTheme(ColorTheme theme) => theme switch
+    {
+        ColorTheme.Bw => "bw",
+        ColorTheme.Dark => "dark",
+        ColorTheme.DarkMono => "dark-mono",
+        _ => "color"
+    };
+
+    public static string FormatCarbonMode(CarbonLabelMode mode) => mode switch
+    {
+        CarbonLabelMode.Methyl => "methyl",
+        CarbonLabelMode.All => "all",
+        _ => "skeletal"
+    };
+
     public string ToKeyString()
     {
-        var parts = new List<string>(13)
+        var themeTag = Theme switch
         {
-            Color ? "C" : "BW"
+            ColorTheme.Bw => "BW",
+            ColorTheme.Dark => "DARK",
+            ColorTheme.DarkMono => "DMONO",
+            _ => "C"
         };
 
-        if (!string.IsNullOrWhiteSpace(BaseColor))
-            parts.Add("INK-" + BaseColor!.Trim().ToLowerInvariant());
+        var parts = new List<string>(16) { themeTag };
+
+        var normInk = NormalizeInkForKey(Theme, BaseColor);
+        if (!string.IsNullOrEmpty(normInk))
+            parts.Add("INK-" + normInk);
         if (AtomNumbers)
             parts.Add("NUM");
         if (StereoLabels)
-            parts.Add("STR");
+            parts.Add("CIP");
+        if (EnhancedStereo)
+            parts.Add("ABS");
         if (UnfoldHydrogens)
             parts.Add("H");
-        if (AllCarbons)
-            parts.Add("CARB");
-        if (!string.IsNullOrWhiteSpace(Background) && Background != "transparent")
+        if (CarbonMode.HasValue)
+            parts.Add("CARB-" + FormatCarbonMode(CarbonMode.Value).ToUpperInvariant());
+        if (!string.IsNullOrWhiteSpace(Background) && !string.Equals(Background, "transparent", StringComparison.OrdinalIgnoreCase))
             parts.Add("BG-" + Background!.Trim().ToLowerInvariant());
         if (!string.IsNullOrWhiteSpace(Transform))
             parts.Add("TR-" + Transform!.Trim().ToLowerInvariant());
@@ -69,12 +313,144 @@ public sealed class RenderOptions
             parts.Add("HLC-" + HighlightColor!.Trim().ToLowerInvariant());
         if (!string.IsNullOrWhiteSpace(AlignScaffold))
             parts.Add("ALN-" + ComputeHashHex(AlignScaffold!.Trim()));
-        if (RelativeThickness.HasValue)
-            parts.Add("THK-" + RelativeThickness.Value.ToString("0.##", CultureInfo.InvariantCulture));
-        if (BondLength.HasValue)
-            parts.Add("BL-" + BondLength.Value.ToString("0.##", CultureInfo.InvariantCulture));
+        if (Math.Abs(EffectiveThickness - DefaultRelativeThickness) > 1e-6)
+            parts.Add("THK-" + EffectiveThickness.ToString("0.##", CultureInfo.InvariantCulture));
+        if (Math.Abs(EffectiveBondLength - DefaultBondLength) > 1e-6)
+            parts.Add("BL-" + EffectiveBondLength.ToString("0.##", CultureInfo.InvariantCulture));
+        if (Math.Abs(EffectiveBondSpacingPercent - DefaultBondSpacingPercent) > 1e-6)
+            parts.Add("SPC-" + EffectiveBondSpacingPercent.ToString("0.##", CultureInfo.InvariantCulture));
+        if (EffectiveMarginPx != DefaultMarginPx)
+            parts.Add("MRG-" + EffectiveMarginPx.ToString(CultureInfo.InvariantCulture));
+        if (CenterDoubleBondWhenStereoAdjacent)
+            parts.Add("CDBL");
 
         return string.Join("_", parts);
+    }
+
+    /// <summary>
+    /// Serializes this RenderOptions instance into the minimal canonical v2.1 'key=value' string
+    /// relative to <see cref="Preset"/>. Guarantees TryParse(ToMinimalStyleString()).ToKeyString() == ToKeyString()
+    /// (excluding the separate 3rd [highlight] argument).
+    /// </summary>
+    public string ToMinimalStyleString()
+    {
+        var baseline = CreatePresetDefaults(Preset);
+        var tokens = new List<string>(12);
+
+        if (Preset != StylePresetId.Default)
+            tokens.Add("preset=" + FormatPresetId(Preset));
+
+        var effectiveTheme = Theme;
+        var expectedInk = baseline.BaseColor;
+        if (effectiveTheme != baseline.Theme)
+        {
+            tokens.Add("theme=" + FormatTheme(effectiveTheme));
+            expectedInk = effectiveTheme is ColorTheme.Dark or ColorTheme.DarkMono ? "white" : null;
+        }
+
+        if (!AreInksEquivalent(BaseColor, expectedInk))
+        {
+            var inkOut = string.IsNullOrWhiteSpace(BaseColor) ? "black" : BaseColor!.Trim().ToLowerInvariant();
+            tokens.Add("ink=" + inkOut);
+        }
+
+        var normBg = string.IsNullOrWhiteSpace(Background) ? "transparent" : Background!.Trim().ToLowerInvariant();
+        if (normBg != "transparent")
+            tokens.Add("bg=" + normBg);
+
+        if (!string.IsNullOrWhiteSpace(HighlightColor))
+            tokens.Add("hl-color=" + HighlightColor!.Trim().ToLowerInvariant());
+
+        if (Math.Abs(EffectiveThickness - baseline.EffectiveThickness) > 1e-6)
+        {
+            string wToken;
+            if (Math.Abs(EffectiveThickness - 1.0) < 1e-6) wToken = "thin";
+            else if (Math.Abs(EffectiveThickness - DefaultRelativeThickness) < 1e-6) wToken = "normal";
+            else if (Math.Abs(EffectiveThickness - 2.0) < 1e-6) wToken = "bold";
+            else wToken = EffectiveThickness.ToString("0.##", CultureInfo.InvariantCulture);
+            tokens.Add("weight=" + wToken);
+        }
+
+        if (Math.Abs(EffectiveBondLength - baseline.EffectiveBondLength) > 1e-6)
+        {
+            string sToken;
+            if (Math.Abs(EffectiveBondLength - 48.0) < 1e-6) sToken = "compact";
+            else if (Math.Abs(EffectiveBondLength - DefaultBondLength) < 1e-6) sToken = "normal";
+            else if (Math.Abs(EffectiveBondLength - 120.0) < 1e-6) sToken = "hd";
+            else sToken = EffectiveBondLength.ToString("0.##", CultureInfo.InvariantCulture);
+            tokens.Add("size=" + sToken);
+        }
+
+        if (Math.Abs(EffectiveBondSpacingPercent - baseline.EffectiveBondSpacingPercent) > 1e-6)
+            tokens.Add("spacing=" + EffectiveBondSpacingPercent.ToString("0.##", CultureInfo.InvariantCulture));
+
+        if (EffectiveMarginPx != baseline.EffectiveMarginPx)
+            tokens.Add("margin=" + EffectiveMarginPx.ToString(CultureInfo.InvariantCulture));
+
+        if (CarbonMode != baseline.CarbonMode)
+        {
+            var modeToEmit = CarbonMode ?? CarbonLabelMode.Skeletal;
+            tokens.Add("carbon=" + FormatCarbonMode(modeToEmit));
+        }
+
+        var labels = new List<string>(4);
+        if (StereoLabels) labels.Add("stereo");
+        if (AtomNumbers) labels.Add("num");
+        if (UnfoldHydrogens) labels.Add("h");
+        if (EnhancedStereo) labels.Add("abs");
+        if (labels.Count > 0)
+            tokens.Add("label=" + string.Join(",", labels));
+
+        if (!string.IsNullOrWhiteSpace(Transform))
+        {
+            var deg = ParseRotationDegrees(Transform);
+            if (Math.Abs(deg) >= 1e-9)
+                tokens.Add("rot=" + deg.ToString("0.##", CultureInfo.InvariantCulture));
+        }
+
+        if (!string.IsNullOrWhiteSpace(AlignScaffold))
+            tokens.Add("align=" + AlignScaffold!.Trim());
+
+        return string.Join(" ", tokens);
+    }
+
+    public static double ParseRotationDegrees(string? transform)
+    {
+        if (string.IsNullOrWhiteSpace(transform)) return 0.0;
+        var s = transform!.Trim().ToLowerInvariant();
+        if (s.StartsWith("rot", StringComparison.Ordinal) &&
+            double.TryParse(s.Substring(3), NumberStyles.Float, CultureInfo.InvariantCulture, out var deg) &&
+            !double.IsNaN(deg) && !double.IsInfinity(deg))
+        {
+            return deg;
+        }
+        return 0.0;
+    }
+
+    private static string NormalizeInkForKey(ColorTheme theme, string? baseColor)
+    {
+        var defaultInk = theme is ColorTheme.Dark or ColorTheme.DarkMono ? "white" : "black";
+        var actual = string.IsNullOrWhiteSpace(baseColor) ? "black" : baseColor!.Trim().ToLowerInvariant();
+        if (actual == defaultInk) return "";
+        if (actual == "#000000" && defaultInk == "black") return "";
+        if (actual == "#ffffff" && defaultInk == "white") return "";
+        return actual;
+    }
+
+    private static bool AreInksEquivalent(string? actualInk, string? expectedInk)
+    {
+        var a = CanonicalInk(actualInk);
+        var e = CanonicalInk(expectedInk);
+        return string.Equals(a, e, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string CanonicalInk(string? ink)
+    {
+        if (string.IsNullOrWhiteSpace(ink)) return "black";
+        var s = ink!.Trim().ToLowerInvariant();
+        if (s is "#000" or "#000000") return "black";
+        if (s is "#fff" or "#ffffff") return "white";
+        return s;
     }
 
     private static string ComputeHashHex(string text)
@@ -83,9 +459,9 @@ public sealed class RenderOptions
     private static readonly char[] WhitespaceSeparators = [' ', '\t', '\r', '\n'];
 
     /// <summary>
-    /// Strictly parses v2 space-separated 'key=value' style text and optional space-separated highlight SMARTS.
-    /// Allowed style keys (9): theme, bg, ink, hl-color, label, weight, size, rot, align.
-    /// Repeated keys use last-wins semantics (CSS-like), except 'label=' which accumulates as a union.
+    /// Strictly parses space-separated 'key=value' style text and optional space-separated highlight SMARTS.
+    /// Allowed style keys (13): preset, theme, bg, ink, hl-color, weight, size, spacing, margin, carbon, label, rot, align.
+    /// Repeated keys use last-wins semantics (CSS-like), except 'label=' which accumulates as a union (or resets with 'label=none').
     /// Returns false with a diagnostic message on any unrecognized key, bare flag, or invalid value.
     /// </summary>
     public static bool TryParse(string? styleText, string? highlightText, out RenderOptions options, out string? errorMessage)
@@ -111,23 +487,36 @@ public sealed class RenderOptions
 
                 switch (key)
                 {
+                    case "preset":
+                        if (!TryParsePresetId(valLower, out var presetId))
+                        {
+                            errorMessage = $"Invalid preset value '{rawVal}'. Allowed: default, acs, wiley, patent, slide, dark, dark-mono.";
+                            return false;
+                        }
+                        ApplyPresetTo(options, presetId, resetBackground: false);
+                        break;
+
                     case "theme":
                         switch (valLower)
                         {
                             case "color":
-                                options.Color = true;
+                                options.Theme = ColorTheme.Color;
                                 options.BaseColor = null;
                                 break;
                             case "bw":
-                                options.Color = false;
+                                options.Theme = ColorTheme.Bw;
                                 options.BaseColor = null;
                                 break;
                             case "dark":
-                                options.Color = true;
+                                options.Theme = ColorTheme.Dark;
+                                options.BaseColor = "white";
+                                break;
+                            case "dark-mono":
+                                options.Theme = ColorTheme.DarkMono;
                                 options.BaseColor = "white";
                                 break;
                             default:
-                                errorMessage = $"Invalid theme value '{rawVal}'. Allowed: color, bw, dark.";
+                                errorMessage = $"Invalid theme value '{rawVal}'. Allowed: color, bw, dark, dark-mono.";
                                 return false;
                         }
                         break;
@@ -172,17 +561,41 @@ public sealed class RenderOptions
                         }
                         break;
 
+                    case "carbon":
+                        switch (valLower)
+                        {
+                            case "skeletal":
+                                options.CarbonMode = CarbonLabelMode.Skeletal;
+                                break;
+                            case "methyl":
+                                options.CarbonMode = CarbonLabelMode.Methyl;
+                                break;
+                            case "all":
+                                options.CarbonMode = CarbonLabelMode.All;
+                                break;
+                            default:
+                                errorMessage = $"Invalid carbon value '{rawVal}'. Allowed: skeletal, methyl, all.";
+                                return false;
+                        }
+                        break;
+
                     case "label":
                         var labelParts = rawVal.Split(',');
                         foreach (var rawPart in labelParts)
                         {
                             if (string.IsNullOrEmpty(rawPart))
                             {
-                                errorMessage = $"Invalid empty entry in label value '{rawVal}'. Allowed: num, stereo, h, all-c.";
+                                errorMessage = $"Invalid empty entry in label value '{rawVal}'. Allowed: none, stereo, num, h, abs.";
                                 return false;
                             }
                             switch (rawPart.ToLowerInvariant())
                             {
+                                case "none":
+                                    options.AtomNumbers = false;
+                                    options.StereoLabels = false;
+                                    options.UnfoldHydrogens = false;
+                                    options.EnhancedStereo = false;
+                                    break;
                                 case "num":
                                     options.AtomNumbers = true;
                                     break;
@@ -192,49 +605,89 @@ public sealed class RenderOptions
                                 case "h":
                                     options.UnfoldHydrogens = true;
                                     break;
-                                case "all-c":
-                                    options.AllCarbons = true;
+                                case "abs":
+                                    options.EnhancedStereo = true;
                                     break;
                                 default:
-                                    errorMessage = $"Invalid label value '{rawPart}'. Allowed: num, stereo, h, all-c.";
+                                    errorMessage = $"Invalid label value '{rawPart}'. Allowed: none, stereo, num, h, abs (use carbon=all for all carbons).";
                                     return false;
                             }
                         }
                         break;
 
                     case "weight":
-                        switch (valLower)
+                        if (valLower == "thin")
                         {
-                            case "thin":
-                                options.RelativeThickness = 1.0;
-                                break;
-                            case "normal":
-                                options.RelativeThickness = null;
-                                break;
-                            case "bold":
-                                options.RelativeThickness = 2.2;
-                                break;
-                            default:
-                                errorMessage = $"Invalid weight value '{rawVal}'. Allowed: thin, normal, bold.";
-                                return false;
+                            options.RelativeThickness = 1.0;
+                        }
+                        else if (valLower == "normal")
+                        {
+                            options.RelativeThickness = null;
+                        }
+                        else if (valLower == "bold")
+                        {
+                            options.RelativeThickness = 2.0;
+                        }
+                        else if (double.TryParse(rawVal, NumberStyles.Float, CultureInfo.InvariantCulture, out var wNum) &&
+                                 !double.IsNaN(wNum) && !double.IsInfinity(wNum) && wNum >= 0.5 && wNum <= 3.0)
+                        {
+                            options.RelativeThickness = Math.Abs(wNum - DefaultRelativeThickness) < 1e-6 ? null : wNum;
+                        }
+                        else
+                        {
+                            errorMessage = $"Invalid weight value '{rawVal}'. Allowed: thin, normal, bold, or number 0.5–3.0.";
+                            return false;
                         }
                         break;
 
                     case "size":
-                        switch (valLower)
+                        if (valLower == "compact")
                         {
-                            case "compact":
-                                options.BondLength = 48.0;
-                                break;
-                            case "normal":
-                                options.BondLength = null;
-                                break;
-                            case "hd":
-                                options.BondLength = 120.0;
-                                break;
-                            default:
-                                errorMessage = $"Invalid size value '{rawVal}'. Allowed: compact, normal, hd.";
-                                return false;
+                            options.BondLength = 48.0;
+                        }
+                        else if (valLower == "normal")
+                        {
+                            options.BondLength = null;
+                        }
+                        else if (valLower == "hd")
+                        {
+                            options.BondLength = 120.0;
+                        }
+                        else if (double.TryParse(rawVal, NumberStyles.Float, CultureInfo.InvariantCulture, out var sNum) &&
+                                 !double.IsNaN(sNum) && !double.IsInfinity(sNum) && sNum >= 30.0 && sNum <= 200.0)
+                        {
+                            options.BondLength = Math.Abs(sNum - DefaultBondLength) < 1e-6 ? null : sNum;
+                        }
+                        else
+                        {
+                            errorMessage = $"Invalid size value '{rawVal}'. Allowed: compact, normal, hd, or number 30–200.";
+                            return false;
+                        }
+                        break;
+
+                    case "spacing":
+                        if (double.TryParse(rawVal, NumberStyles.Float, CultureInfo.InvariantCulture, out var spc) &&
+                            !double.IsNaN(spc) && !double.IsInfinity(spc) && spc >= 10.0 && spc <= 35.0)
+                        {
+                            options.BondSpacingPercent = spc;
+                        }
+                        else
+                        {
+                            errorMessage = $"Invalid spacing value '{rawVal}'. Expected a percentage number between 10 and 35.";
+                            return false;
+                        }
+                        break;
+
+                    case "margin":
+                        if (int.TryParse(rawVal, NumberStyles.Integer, CultureInfo.InvariantCulture, out var mrg) &&
+                            mrg >= 0 && mrg <= 80)
+                        {
+                            options.MarginPx = mrg == DefaultMarginPx ? null : mrg;
+                        }
+                        else
+                        {
+                            errorMessage = $"Invalid margin value '{rawVal}'. Expected an integer between 0 and 80 (px).";
+                            return false;
                         }
                         break;
 
@@ -256,7 +709,7 @@ public sealed class RenderOptions
                         break;
 
                     default:
-                        errorMessage = $"Unknown style key '{key}'. Allowed keys: theme, bg, ink, hl-color, label, weight, size, rot, align.";
+                        errorMessage = $"Unknown style key '{key}'. Allowed keys: preset, theme, bg, ink, hl-color, weight, size, spacing, margin, carbon, label, rot, align.";
                         return false;
                 }
             }
@@ -272,7 +725,7 @@ public sealed class RenderOptions
     }
 
     /// <summary>
-    /// Parses v2 'key=value' style text and optional space-separated highlight queries.
+    /// Parses 'key=value' style text and optional space-separated highlight queries.
     /// Throws <see cref="InvalidSmilesException"/> on any invalid token or value.
     /// </summary>
     public static RenderOptions Parse(string? styleText = null, string? highlightText = null)
@@ -285,7 +738,7 @@ public sealed class RenderOptions
         return options;
     }
 
-    internal static List<string> ExtractStyleTokens(string? styleText)
+    public static List<string> ExtractStyleTokens(string? styleText)
     {
         var result = new List<string>();
         if (string.IsNullOrWhiteSpace(styleText)) return result;
@@ -295,11 +748,69 @@ public sealed class RenderOptions
         return result;
     }
 
-    internal static bool IsThemeOrColorToken(string token)
+    /// <summary>
+    /// Keys replaced by Quick Presets (preset, theme, bg, ink, weight, spacing, margin, carbon).
+    /// Non-preset tokens (label, size, rot, align, hl-color) are preserved losslessly.
+    /// </summary>
+    public static bool IsPresetVisualToken(string token)
     {
         int eqIdx = token.IndexOf('=');
         if (eqIdx <= 0) return false;
         var key = token.Substring(0, eqIdx).Trim().ToLowerInvariant();
-        return key is "theme" or "bg" or "ink";
+        return key is "preset" or "theme" or "bg" or "ink" or "weight" or "spacing" or "margin" or "carbon";
+    }
+
+    /// <summary>
+    /// Per-cell / per-shape geometric tokens preserved during multi-target Style Editor apply
+    /// when "Keep per-cell rot/align/highlight" is checked.
+    /// </summary>
+    public static bool IsPerCellStructuralToken(string token)
+    {
+        int eqIdx = token.IndexOf('=');
+        if (eqIdx <= 0) return false;
+        var key = token.Substring(0, eqIdx).Trim().ToLowerInvariant();
+        return key is "rot" or "align";
+    }
+
+    /// <summary>
+    /// Merges a Quick Preset style onto an existing style string, replacing preset-owned visual keys
+    /// while losslessly preserving label=, size=, rot=, align=, and hl-color=.
+    /// </summary>
+    public static string MergeQuickPreset(string? existingStyle, string? presetStyle)
+    {
+        var kept = new List<string>();
+        if (!string.IsNullOrWhiteSpace(presetStyle))
+            kept.AddRange(ExtractStyleTokens(presetStyle));
+
+        foreach (var token in ExtractStyleTokens(existingStyle))
+        {
+            if (!IsPresetVisualToken(token))
+                kept.Add(token);
+        }
+
+        return string.Join(" ", kept);
+    }
+
+    /// <summary>
+    /// Merges a full Style Editor style onto an existing cell/shape style while preserving
+    /// each target's existing rot= and align= tokens (ignoring rot=/align= from editorStyle).
+    /// </summary>
+    public static string MergePreservingGeometry(string? existingStyle, string? editorStyle)
+    {
+        var kept = new List<string>();
+        var editorTokens = ExtractStyleTokens(editorStyle);
+        foreach (var token in editorTokens)
+        {
+            if (!IsPerCellStructuralToken(token))
+                kept.Add(token);
+        }
+
+        foreach (var token in ExtractStyleTokens(existingStyle))
+        {
+            if (IsPerCellStructuralToken(token))
+                kept.Add(token);
+        }
+
+        return string.Join(" ", kept);
     }
 }

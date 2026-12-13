@@ -1,8 +1,14 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Threading;
 using System.Xml.Linq;
+using ExcelDna.Integration.Extensibility;
 using Smiles2Img;
+using Smiles2Img.Excel;
+using Smiles2Img.Network;
 using Smiles2Img.PowerPoint;
 using Smiles2Img.Word;
 using static Smiles2Img.Tests.TestAssert;
@@ -22,20 +28,21 @@ internal static class UiAndRibbonUnitTests
     {
         RunOfflineAssetExtractionTests();
         RunRibbonAndContextMenuXmlTests();
-        RunBatchStyleFormulaRewriterTests();
+        RunStylePresetsFormulaRewriterTests();
         RunMouseDoubleClickHookFilterTests();
         RunWinFormsDialogsIconsAndClipboardTests();
         RunSemVerComparisonTests();
+        RunShutdownLifecycleAndNativeLoaderTests();
     }
 
     private static void RunOfflineAssetExtractionTests()
     {
-        Check(KetcherEditor.IsLikelySmiles("c1ccccc1"), "Ketcher detects benzene SMILES");
-        Check(KetcherEditor.IsLikelySmiles("CC(=O)Oc1ccccc1C(=O)O"), "Ketcher detects aspirin SMILES");
-        Check(KetcherEditor.IsLikelySmiles("CCO"), "Ketcher detects CCO SMILES");
-        Check(!KetcherEditor.IsLikelySmiles("12345"), "Ketcher rejects plain numbers");
-        Check(!KetcherEditor.IsLikelySmiles("Hello world"), "Ketcher rejects plain text");
-        Check(!KetcherEditor.IsLikelySmiles(""), "Ketcher rejects empty string");
+        Check(ExcelStructureManager.IsLikelySmiles("c1ccccc1"), "ExcelStructureManager detects benzene SMILES");
+        Check(ExcelStructureManager.IsLikelySmiles("CC(=O)Oc1ccccc1C(=O)O"), "ExcelStructureManager detects aspirin SMILES");
+        Check(ExcelStructureManager.IsLikelySmiles("CCO"), "ExcelStructureManager detects CCO SMILES");
+        Check(!ExcelStructureManager.IsLikelySmiles("12345"), "ExcelStructureManager rejects plain numbers");
+        Check(!ExcelStructureManager.IsLikelySmiles("Hello world"), "ExcelStructureManager rejects plain text");
+        Check(!ExcelStructureManager.IsLikelySmiles(""), "ExcelStructureManager rejects empty string");
 
         var fingerprint = KetcherAssetManager.GetBundleFingerprint();
         Check(!string.IsNullOrWhiteSpace(fingerprint) && fingerprint.Contains("-"), "Ketcher bundle fingerprint is generated");
@@ -87,6 +94,10 @@ internal static class UiAndRibbonUnitTests
                                                (string?)e.Attribute("onAction") == "OnInsertKetMolecule" ||
                                                ((string?)e.Attribute("label") ?? "").Contains("KET2IMG")),
             "Excel ribbon and context menus no longer expose Insert / Edit (KET) or KET2IMG");
+        Check(!excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "btnInsertInchiMolecule" ||
+                                               (string?)e.Attribute("onAction") == "OnInsertInchiMolecule" ||
+                                               ((string?)e.Attribute("label") ?? "").Contains("INCHI2IMG")),
+            "Excel ribbon and context menus no longer expose Insert / Edit (InChI) or INCHI2IMG");
         Check(!excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "btnImportSdf" ||
                                                (string?)e.Attribute("onAction") == "OnImportSdf" ||
                                                (string?)e.Attribute("id") == "btnExportSdf" ||
@@ -127,6 +138,25 @@ internal static class UiAndRibbonUnitTests
 
         foreach (var (hostName, doc) in new[] { ("Excel", excelDoc), ("Word", wordDoc), ("PowerPoint", pptDoc) })
         {
+            var insertGroup = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "group" && (string?)e.Attribute("id") == "grpInsertMolecules");
+            Check(insertGroup != null &&
+                  insertGroup.Elements().Count() == 3 &&
+                  insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "Insert / Edit Structure" && (string?)b.Attribute("onAction") == "OnInsertMolecule") &&
+                  insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "3D Structure (Mol*)" && (string?)b.Attribute("onAction") == "OnInsertMolstar") &&
+                  insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "Paste Structure" && (string?)b.Attribute("onAction") == "OnPasteStructure"),
+                $"{hostName}: Insert Structure group is unified to exact 3 buttons (Insert / Edit Structure, 3D Structure (Mol*), Paste Structure)");
+            Check(doc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
+                                             (string?)e.Attribute("size") == "large" &&
+                                             e.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                                   (string?)b.Attribute("label") == "Copy SMILES" &&
+                                                                   (string?)b.Attribute("onAction") == "OnCopySmiles" &&
+                                                                   (string?)b.Attribute("imageMso") == "Copy") &&
+                                             e.Elements().Any(m => m.Name.LocalName == "menu" &&
+                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnCopyInchi" && (string?)i.Attribute("imageMso") == "SignatureLineInsert") &&
+                                                                   m.Elements().Any(k => (string?)k.Attribute("onAction") == "OnCopyInchiKey" && (string?)k.Attribute("imageMso") == "FilePermission"))),
+                $"{hostName}: Structure Tools exposes Copy SMILES <splitButton> with Copy InChI and Copy InChIKey dropdown items");
+            Check(!doc.Descendants().Any(e => e.Name.LocalName == "button" && (string?)e.Attribute("id") == "btnCopyInchi"),
+                $"{hostName}: standalone top-level Copy InChI button removed in favor of Copy SMILES dropdown");
             Check(doc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
                                              (string?)e.Attribute("size") == "large" &&
                                              e.Elements().Any(b => b.Name.LocalName == "button" &&
@@ -157,6 +187,23 @@ internal static class UiAndRibbonUnitTests
                 $"{hostName}: About button label is 'About func_SMILES2IMG'");
             Check(!doc.Descendants().Any(e => (string?)e.Attribute("label") == "About SMILES"),
                 $"{hostName}: no ribbon element uses prohibited 'About SMILES' label");
+            Check(doc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
+                                             (string?)e.Attribute("size") == "large" &&
+                                             e.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                                   (string?)b.Attribute("label") == "Style Presets" &&
+                                                                   (string?)b.Attribute("onAction") == "OnOpenStyleEditor" &&
+                                                                   (string?)b.Attribute("imageMso") == "PictureRecolorGallery") &&
+                                             e.Elements().Any(m => m.Name.LocalName == "menu" &&
+                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetStandard") &&
+                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetAcs") &&
+                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetPatent") &&
+                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetSlide") &&
+                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetDarkMono") &&
+                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetDark") &&
+                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnOpenStyleEditor"))),
+                $"{hostName}: Structure Tools exposes 'Style Presets' <splitButton> with Style Editor main button and 6 quick presets");
+            Check(!doc.Descendants().Any(e => (string?)e.Attribute("label") == "Batch Style"),
+                $"{hostName}: no ribbon element uses legacy 'Batch Style' label");
 
             var contextMenus = doc.Descendants().Where(e => e.Name.LocalName == "contextMenu").ToList();
             Check(contextMenus.Count > 0, $"{hostName}: has <contextMenu> entries");
@@ -169,6 +216,13 @@ internal static class UiAndRibbonUnitTests
                 Check(cm.Elements().Any(e => e.Name.LocalName == "menu" &&
                                              (string?)e.Attribute("label") == "Chemical Structure"),
                     $"{hostName} {idMso}: exposes a top-level 'Chemical Structure' flyout <menu>");
+                if (idMso != "ContextMenuFrame")
+                {
+                    Check(cm.Descendants().Any(b => b.Name.LocalName == "button" &&
+                                                    (string?)b.Attribute("label") == "Edit Style..." &&
+                                                    (string?)b.Attribute("onAction") == "OnOpenStyleEditor"),
+                        $"{hostName} {idMso}: exposes 'Edit Style...' action inside Chemical Structure context menu");
+                }
             }
         }
 
@@ -185,7 +239,7 @@ internal static class UiAndRibbonUnitTests
         PassSuite("Unit: Excel, Word & PowerPoint Ribbon/ContextMenu XML & VerifiedValidOfficeImageMsos");
     }
 
-    private static void RunBatchStyleFormulaRewriterTests()
+    private static void RunStylePresetsFormulaRewriterTests()
     {
         Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2)", "theme=bw", out var r1) == FormulaRewriteStatus.Updated &&
               r1 == "=SMILES2IMG(A2, \"theme=bw\")",
@@ -223,14 +277,16 @@ internal static class UiAndRibbonUnitTests
               r5 == "=SMILES2IMG(TRIM(A2), \"label=h\")",
             "Preserves nested call in arg 1 and label=h while stripping bg=white for Standard Color: " + r5);
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=INCHI2IMG(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\")", "bg=white", out var r6) == FormulaRewriteStatus.Updated &&
-              r6 == "=INCHI2IMG(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\", \"bg=white\")",
-            "Preserves InChI literal in arg 1: " + r6);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(INCHI2SMILES(A2))", "bg=white", out var r6) == FormulaRewriteStatus.Updated &&
+              r6 == "=SMILES2IMG(INCHI2SMILES(A2), \"bg=white\")",
+            "Preserves nested INCHI2SMILES(A2) bridge in arg 1: " + r6);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=INCHI2IMG(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\")", "bg=white", out _) == FormulaRewriteStatus.NotApplicable,
+            "Removed INCHI2IMG is not rewritten by ExcelFormulaRewriter");
         Check(ExcelFormulaRewriter.TryRewriteImageStyle("=KET2IMG(A2)", "bg=white", out _) == FormulaRewriteStatus.NotApplicable,
             "Legacy removed KET2IMG is not rewritten by ExcelFormulaRewriter");
 
-        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=@_xll.INCHI2IMG.FLOAT('Sheet 1'!A2, \"label=num\")", "theme=bw", out var r7) == FormulaRewriteStatus.Updated &&
-              r7 == "=@_xll.INCHI2IMG.FLOAT('Sheet 1'!A2, \"theme=bw label=num\")",
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=@_xll.SMILES2IMG.FLOAT('Sheet 1'!A2, \"label=num\")", "theme=bw", out var r7) == FormulaRewriteStatus.Updated &&
+              r7 == "=@_xll.SMILES2IMG.FLOAT('Sheet 1'!A2, \"theme=bw label=num\")",
             "Preserves @ and _xll. prefixes, quoted sheet ref, and .FLOAT suffix: " + r7);
 
         Check(ExcelFormulaRewriter.TryRewriteImageStyle("=IF(A2=\"\", \"\", SMILES2IMG(A2))", "theme=bw", out _) == FormulaRewriteStatus.SkippedComposite,
@@ -242,7 +298,25 @@ internal static class UiAndRibbonUnitTests
         Check(ExcelFormulaRewriter.TryRewriteImageStyle("=IF(A1=\"SMILES2IMG(\", 1, 2)", "theme=bw", out _) == FormulaRewriteStatus.NotApplicable,
             "Does not confuse string literals mentioning SMILES2IMG( for composite formulas");
 
-        PassSuite("Unit: Lossless ExcelFormulaRewriter for Batch Style");
+        // v2.1: StructureMetadata STYLE:/HL: round-trip & backward compatibility
+        Check(StructureMetadata.FormatTitleWithStyle("CCO", null, null) == "SMILES:CCO", "FormatTitleWithStyle byte-identical when style & highlight empty");
+        var styledTitle = StructureMetadata.FormatTitleWithStyle("CC(=O)Oc1ccccc1C(=O)O", "preset=acs label=stereo", "c1ccccc1");
+        Check(StructureMetadata.ExtractSmiles(styledTitle) == "CC(=O)Oc1ccccc1C(=O)O", "ExtractSmiles stops at line 1 cleanly with STYLE:/HL: present");
+        Check(StructureMetadata.ExtractStyle(styledTitle) == "preset=acs label=stereo", "ExtractStyle round-trips STYLE: line");
+        Check(StructureMetadata.ExtractHighlight(styledTitle) == "c1ccccc1", "ExtractHighlight round-trips HL: line");
+
+        // v2.1: TryRewriteImageStyleAndHighlight (single-cell full write vs multi-cell preservePerCell) & TryExtractTopLevelArgs
+        Check(ExcelFormulaRewriter.TryExtractTopLevelArgs("=SMILES2IMG(A2, \"preset=acs\", \"c1ccccc1\")", out var fnEx, out var a1, out var a2, out var a3) &&
+              fnEx == "SMILES2IMG" && a1 == "A2" && a2 == "\"preset=acs\"" && a3 == "\"c1ccccc1\"",
+            "TryExtractTopLevelArgs extracts all 3 args cleanly");
+        Check(ExcelFormulaRewriter.TryRewriteImageStyleAndHighlight("=SMILES2IMG(A2, \"preset=dark rot=90\", \"c1ccccc1\")", "preset=acs label=stereo", "[N,O]", preservePerCell: false, out var edSingle) == FormulaRewriteStatus.Updated &&
+              edSingle == "=SMILES2IMG(A2, \"preset=acs label=stereo\", \"[N,O]\")",
+            "Style Editor single-cell mode writes exact style & highlight: " + edSingle);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyleAndHighlight("=SMILES2IMG(A2, \"preset=dark rot=90 align=c1ccccc1\", $B$3)", "preset=acs label=stereo", "[N,O]", preservePerCell: true, out var edMulti) == FormulaRewriteStatus.Updated &&
+              edMulti == "=SMILES2IMG(A2, \"preset=acs label=stereo rot=90 align=c1ccccc1\", $B$3)",
+            "Style Editor multi-cell preservePerCell keeps rot=, align=, and 3rd arg highlight: " + edMulti);
+
+        PassSuite("Unit: Lossless ExcelFormulaRewriter & STYLE:/HL: Metadata for Style Presets");
     }
 
     private static void RunMouseDoubleClickHookFilterTests()
@@ -304,7 +378,7 @@ internal static class UiAndRibbonUnitTests
             return null;
         }
 
-        var ccoInfo = MoleculeRenderer.TryGetMoleculeInfo("CCO", resolvePubChem: false)!;
+        var ccoInfo = MoleculeRenderer.TryGetMoleculeInfo("CCO")!;
         using (var ccoDlg = new MoleculeInfoDialog(ccoInfo))
         {
             Check(ccoDlg.Icon != null && ccoDlg.Icon.Handle != IntPtr.Zero, "MoleculeInfoDialog instantiated with valid Win32 icon handle");
@@ -314,7 +388,7 @@ internal static class UiAndRibbonUnitTests
         }
 
         // Verify multi-component / salt notice appears in MoleculeInfoDialog header subtitle
-        var saltInfo = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)O.[Na+]", resolvePubChem: false)!;
+        var saltInfo = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)O.[Na+]")!;
         using (var saltDlg = new MoleculeInfoDialog(saltInfo))
         {
             static bool HasLabelContaining(System.Windows.Forms.Control root, string needle)
@@ -342,7 +416,7 @@ internal static class UiAndRibbonUnitTests
             return null;
         }
 
-        var rGroupInfo = MoleculeRenderer.TryGetMoleculeInfo("*c1ccccc1", resolvePubChem: false)!;
+        var rGroupInfo = MoleculeRenderer.TryGetMoleculeInfo("*c1ccccc1")!;
         using (var rGroupDlg = new MoleculeInfoDialog(rGroupInfo))
         {
             var grid = FindGrid(rGroupDlg)!;
@@ -375,7 +449,7 @@ internal static class UiAndRibbonUnitTests
         }
 
         // Verify ultra-long compound names keep the 2D header preview inside client bounds
-        var longInfo = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: false)!;
+        var longInfo = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O")!;
         longInfo.CompoundName = "(2S)-2-{[(R)-{[(2R,3S,4R,5R)-5-(4-aminopyrrolo[2,1-f][1,2,4]triazin-7-yl)-5-cyano-3,4-dihydroxytetrahydrofuran-2-yl]methoxy}(phenoxy)phosphoryl]amino}propanoate";
         using (var longDlg = new MoleculeInfoDialog(longInfo))
         {
@@ -403,11 +477,12 @@ internal static class UiAndRibbonUnitTests
         Check(SafeClipboard.SetTextAndHtml(ccoInfo.FormatMultiLine(), ccoInfo.FormatHtmlTable()), "SafeClipboard.SetTextAndHtml succeeds");
         Check(SafeClipboard.ContainsHtml(), "Clipboard contains DataFormats.Html");
 
-        CopiedToast.Show("Test Molecule", "CCO", isWarning: false);
-        CopiedToast.Show("Test Warning", "Notice", isWarning: true);
+        FloatingToast.Show("Test Molecule", "CCO", isWarning: false);
+        FloatingToast.Show("Test Warning", "Notice", isWarning: true);
+        FloatingToast.Shutdown();
 
         string? capturedTempPath = null;
-        var tempResult = StructureMetadata.WithTempFile(new byte[] { 1, 2, 3, 4 }, "unit_probe", "bin", path =>
+        var tempResult = TempFileScope.WithTempFile(new byte[] { 1, 2, 3, 4 }, "unit_probe", "bin", path =>
         {
             capturedTempPath = path;
             Check(File.Exists(path) && File.ReadAllBytes(path).Length == 4, "WithTempFile writes payload to existing temp file");
@@ -435,5 +510,140 @@ internal static class UiAndRibbonUnitTests
         Check(!AboutDialog.IsNewerVersion("v1.8.0", "v1.8.0"), "1.8.0 is not newer than 1.8.0");
 
         PassSuite("Unit: AboutDialog.IsNewerVersion SemVer Comparison Logic");
+    }
+
+    private static void RunShutdownLifecycleAndNativeLoaderTests()
+    {
+        // 1. FloatingToast resident STA thread lifecycle: start -> shutdown -> idempotent shutdown -> restart -> shutdown
+        FloatingToast.Shutdown();
+        Check(!FloatingToast.IsResidentRunning, "FloatingToast starts cleanly stopped before Show");
+
+        FloatingToast.Show("Lifecycle", "CCO", ToastKind.Copied, durationMs: 800);
+        Check(FloatingToast.IsResidentRunning, "FloatingToast starts resident STA loop on Show");
+
+        FloatingToast.Shutdown();
+        Check(!FloatingToast.IsResidentRunning, "FloatingToast.Shutdown stops resident STA thread cleanly");
+
+        FloatingToast.Shutdown();
+        Check(!FloatingToast.IsResidentRunning, "FloatingToast.Shutdown is idempotent on repeat calls");
+
+        FloatingToast.Show("Lifecycle Restart", "c1ccccc1", ToastKind.Info, durationMs: 800);
+        Check(FloatingToast.IsResidentRunning, "FloatingToast cleanly restarts after Shutdown");
+
+        FloatingToast.Shutdown();
+        Check(!FloatingToast.IsResidentRunning, "FloatingToast cleanly stops after restart");
+
+        // 2. NetworkPolicyManager watcher lifecycle: start -> stop -> idempotent stop -> restart -> live reload -> stop
+        var watcherTempDir = Path.Combine(Path.GetTempPath(), $"smiles2img_watch_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(watcherTempDir);
+        var watcherSettingsPath = Path.Combine(watcherTempDir, "settings.json");
+        try
+        {
+            using (NetworkPolicyManager.UseIsolatedTestScope(watcherSettingsPath, envOfflineOverride: false, gpoOfflineOverride: false))
+            {
+                NetworkPolicyManager.StopWatcher();
+                Check(!NetworkPolicyManager.IsWatcherRunning, "NetworkPolicyManager watcher stopped initially");
+
+                NetworkPolicyManager.EnsureWatcherStarted();
+                Check(NetworkPolicyManager.IsWatcherRunning, "NetworkPolicyManager.EnsureWatcherStarted starts watcher");
+
+                NetworkPolicyManager.StopWatcher();
+                Check(!NetworkPolicyManager.IsWatcherRunning, "NetworkPolicyManager.StopWatcher disposes watcher");
+
+                NetworkPolicyManager.StopWatcher();
+                Check(!NetworkPolicyManager.IsWatcherRunning, "NetworkPolicyManager.StopWatcher is idempotent");
+
+                using var reloadedSignal = new ManualResetEventSlim(false);
+                void OnPolicyReloaded(bool isOn, bool trans) => reloadedSignal.Set();
+                NetworkPolicyManager.PolicyChanged += OnPolicyReloaded;
+                try
+                {
+                    NetworkPolicyManager.EnsureWatcherStarted();
+                    Check(NetworkPolicyManager.IsWatcherRunning, "NetworkPolicyManager watcher restarts cleanly after StopWatcher");
+
+                    File.WriteAllText(
+                        watcherSettingsPath,
+                        "{\"allowPubChemLookup\":false,\"allowMolstarRemoteFetch\":true,\"allowUpdateCheck\":true}",
+                        Encoding.UTF8);
+
+                    Check(reloadedSignal.Wait(2500), "Restarted settings.json watcher detects external update and fires PolicyChanged");
+                    Check(!NetworkPolicyManager.AllowPubChemLookup, "Restarted watcher synced updated allowPubChemLookup=false");
+                }
+                finally
+                {
+                    NetworkPolicyManager.PolicyChanged -= OnPolicyReloaded;
+                    NetworkPolicyManager.StopWatcher();
+                }
+
+                Check(!NetworkPolicyManager.IsWatcherRunning, "NetworkPolicyManager watcher stopped at end of test");
+            }
+        }
+        finally
+        {
+            try { if (Directory.Exists(watcherTempDir)) Directory.Delete(watcherTempDir, recursive: true); } catch { }
+        }
+
+        // 3. NativeIndigo CRT & WebView2Loader duplicate-load guards
+        IntPtr FakeLoaded(string _) => new IntPtr(0x1234);
+        IntPtr FakeNotLoaded(string _) => IntPtr.Zero;
+
+        Check(NativeIndigo.ShouldSkipPreloadCrt("vcruntime140.dll", FakeLoaded), "Skips vcruntime140.dll when host already loaded it");
+        Check(NativeIndigo.ShouldSkipPreloadCrt("VCRUNTIME140_1.DLL", FakeLoaded), "Skips vcruntime140_1.dll case-insensitively when loaded");
+        Check(NativeIndigo.ShouldSkipPreloadCrt("msvcp140.dll", FakeLoaded), "Skips msvcp140.dll when host already loaded it");
+        Check(!NativeIndigo.ShouldSkipPreloadCrt("vcruntime140.dll", FakeNotLoaded), "Loads bundled vcruntime140.dll when not yet in process");
+        Check(!NativeIndigo.ShouldSkipPreloadCrt("indigo.dll", FakeLoaded), "Never skips indigo.dll");
+        Check(!NativeIndigo.ShouldSkipPreloadCrt("smiles2img_rdkit.dll", FakeLoaded), "Never skips smiles2img_rdkit.dll");
+
+        Check(!NativeIndigo.ShouldSetWebView2LoaderFolder(FakeLoaded), "Skips SetLoaderDllFolderPath when host already loaded WebView2Loader.dll");
+        Check(NativeIndigo.ShouldSetWebView2LoaderFolder(FakeNotLoaded), "Configures loader folder when WebView2Loader.dll is not yet loaded");
+
+        var fakeHostRoot = Path.Combine(Path.GetTempPath(), $"smiles2img_host_{Guid.NewGuid():N}");
+        var fakeBundleRoot = Path.Combine(Path.GetTempPath(), $"smiles2img_bundle_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(fakeHostRoot);
+        Directory.CreateDirectory(fakeBundleRoot);
+        try
+        {
+            var fakeHostExe = Path.Combine(fakeHostRoot, "EXCEL.EXE");
+            Check(NativeIndigo.ResolvePreferredWebView2LoaderDirectory(fakeBundleRoot, fakeHostExe) == fakeBundleRoot,
+                "Falls back to bundled WebView2Loader folder when host directory has no WebView2Loader.dll");
+
+            File.WriteAllText(Path.Combine(fakeHostRoot, "WebView2Loader.dll"), "");
+            Check(NativeIndigo.ResolvePreferredWebView2LoaderDirectory(fakeBundleRoot, fakeHostExe) == fakeHostRoot,
+                "Prefers host executable directory when host ships WebView2Loader.dll");
+        }
+        finally
+        {
+            try { if (Directory.Exists(fakeHostRoot)) Directory.Delete(fakeHostRoot, recursive: true); } catch { }
+            try { if (Directory.Exists(fakeBundleRoot)) Directory.Delete(fakeBundleRoot, recursive: true); } catch { }
+        }
+
+        // 4. Excel SmilesRibbon IDTExtensibility2 shutdown overrides & idempotent AddIn.Shutdown()
+        var beginShutdownMethod = typeof(SmilesRibbon).GetMethod(
+            nameof(SmilesRibbon.OnBeginShutdown),
+            BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        var disconnectMethod = typeof(SmilesRibbon).GetMethod(
+            nameof(SmilesRibbon.OnDisconnection),
+            BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        Check(beginShutdownMethod != null, "SmilesRibbon directly overrides ExcelComAddIn.OnBeginShutdown");
+        Check(disconnectMethod != null, "SmilesRibbon directly overrides ExcelComAddIn.OnDisconnection");
+
+        var ribbon = new SmilesRibbon();
+        Array emptyCustom = Array.Empty<object>();
+        AddIn.IsOpen = true;
+        ribbon.OnBeginShutdown(ref emptyCustom);
+        Check(!AddIn.IsOpen, "SmilesRibbon.OnBeginShutdown clears AddIn.IsOpen via AddIn.Shutdown()");
+        ribbon.OnDisconnection(ext_DisconnectMode.ext_dm_HostShutdown, ref emptyCustom);
+        new AddIn().AutoClose();
+        Check(!AddIn.IsOpen, "Repeated shutdown callbacks (OnDisconnection / AutoClose) are idempotent");
+
+        var wordAddIn = new WordAddIn();
+        wordAddIn.OnBeginShutdown(ref emptyCustom);
+        wordAddIn.OnDisconnection(Smiles2Img.Office.Com.ext_DisconnectMode.ext_dm_HostShutdown, ref emptyCustom);
+
+        var pptAddIn = new PowerPointAddIn();
+        pptAddIn.OnBeginShutdown(ref emptyCustom);
+        pptAddIn.OnDisconnection(Smiles2Img.Office.Com.ext_DisconnectMode.ext_dm_HostShutdown, ref emptyCustom);
+
+        PassSuite("Unit: Shutdown Lifecycle (Excel/Word/PPT, FloatingToast, Watcher) & Native Loader Deduplication");
     }
 }

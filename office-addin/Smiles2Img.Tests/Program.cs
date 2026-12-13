@@ -10,6 +10,7 @@ using Smiles2Img.Tests.Unit;
 using Smiles2Img.Tests.Unit.Strict;
 using static Smiles2Img.Tests.TestAssert;
 using Smiles2Img.Rendering;
+using Smiles2Img.Network;
 using Smiles2Img.UI;
 using Smiles2Img.Office;
 
@@ -23,7 +24,7 @@ internal static class Program
         if (args.Length > 0 && args[0] == "--capture-dialog")
         {
             NativeIndigo.Initialize(AppDomain.CurrentDomain.BaseDirectory);
-            var info = MoleculeRenderer.TryGetMoleculeInfo("C1C=CC=C1", resolvePubChem: true);
+            var info = CompoundInfoResolver.TryGetMoleculeInfo("C1C=CC=C1", resolvePubChem: true);
             using var dlg = new MoleculeInfoDialog(info!);
             dlg.Show();
             dlg.Refresh();

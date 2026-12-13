@@ -25,6 +25,7 @@ internal static class WebView2EditorE2ETests
         RunMolstarWebView2UiE2E();
         RunMoleculeInfoDialogUiE2E();
         RunAboutDialogAndToastUiE2E();
+        RunStyleEditorDialogUiE2E();
     }
 
     private static void RunKetcherWebView2UiE2E()
@@ -149,7 +150,7 @@ internal static class WebView2EditorE2ETests
     private static void RunMoleculeInfoDialogUiE2E()
     {
         // E2E 5A: Small Molecule MoleculeInfoDialog Live Display, GDI+ CellPainting, Format Combo & Button Clicks
-        var aspirinInfo = MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: true)!;
+        var aspirinInfo = CompoundInfoResolver.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: true)!;
         using (var dlg = new MoleculeInfoDialog(aspirinInfo))
         {
             dlg.Show();
@@ -278,10 +279,258 @@ internal static class WebView2EditorE2ETests
             aboutDlg.Close();
         }
 
-        CopiedToast.Show("E2E Toast UI Verification", "CC(=O)Oc1ccccc1C(=O)O", isWarning: false);
+        FloatingToast.Show("E2E Toast UI Verification", "CC(=O)Oc1ccccc1C(=O)O", isWarning: false);
         Application.DoEvents();
 
-        PassSuite("E2E WinForms UI #6: AboutDialog Live Display, Visual Paint Verification & CopiedToast Popup");
+        PassSuite("E2E WinForms UI #6: AboutDialog Live Display, Visual Paint Verification & FloatingToast Popup");
+    }
+
+    private static void RunStyleEditorDialogUiE2E()
+    {
+        // Verify all built-in HighlightMotifs & AlignmentScaffolds parse cleanly in Indigo
+        foreach (var motif in StyleEditorDialog.HighlightMotifs)
+        {
+            Check(RenderOptions.TryParse("", motif.Query, out var mOpts, out var mErr) &&
+                  MoleculeRenderer.TryRenderStructure("CC(=O)Oc1ccccc1C(=O)O", mOpts, out var mPng, out _, out _) &&
+                  mPng != null && mPng.Length > 100,
+                $"Highlight motif '{motif.Label}' ({motif.Query}) parses and renders cleanly (err={mErr})");
+        }
+        foreach (var scaff in StyleEditorDialog.AlignmentScaffolds)
+        {
+            Check(RenderOptions.TryParse("align=" + scaff.Query, "", out var sOpts, out var sErr) &&
+                  MoleculeRenderer.TryRenderStructure(scaff.Query, sOpts, out var sPng, out _, out _) &&
+                  sPng != null && sPng.Length > 100,
+                $"Alignment scaffold '{scaff.Label}' ({scaff.Query}) parses and renders cleanly (err={sErr})");
+        }
+
+        var req = new StyleEditorRequest
+        {
+            HostApp = "Excel",
+            PreviewStructure = "CC(C)Cc1ccc(cc1)[C@H](C)C(=O)O",
+            InitialStyle = "preset=acs label=stereo",
+            InitialHighlight = "c1ccccc1",
+            HasSelection = true,
+            IsMultiSelection = false,
+            SelectionScopeLabel = "Selected formula cell (1)",
+            AllScopeLabel = "Entire active sheet (Sheet1)",
+            DefaultApplyToAll = false
+        };
+
+        using (var dlg = new StyleEditorDialog(req))
+        {
+            dlg.Show();
+            dlg.BringToFront();
+            dlg.Refresh();
+
+            // Wait up to 3 seconds for the dedicated preview worker to render the live PNG
+            var deadline = DateTime.UtcNow.AddSeconds(3);
+            while (!dlg.HasValidPreview && DateTime.UtcNow < deadline)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(25);
+            }
+
+            Check(dlg.Visible && dlg.IsHandleCreated, "StyleEditorDialog is visible on screen with valid HWND");
+            Check(dlg.Text.Contains("func_SMILES2IMG") && dlg.Text.Contains("Style Editor"), $"StyleEditorDialog title valid: {dlg.Text}");
+            Check(dlg.Width >= 700 && dlg.Height >= 480, $"StyleEditorDialog dimensions valid ({dlg.Width}x{dlg.Height})");
+            Check(dlg.HasValidPreview, "StyleEditorDialog dedicated background worker rendered valid initial preview");
+            Check(dlg.CurrentStyleText == "preset=acs label=stereo", $"StyleEditorDialog initial minimal style text: '{dlg.CurrentStyleText}'");
+            Check(dlg.CurrentHighlightText == "c1ccccc1", $"StyleEditorDialog initial highlight text: '{dlg.CurrentHighlightText}'");
+
+            using (var bmp = new Bitmap(dlg.Width, dlg.Height))
+            {
+                dlg.DrawToBitmap(bmp, new Rectangle(0, 0, dlg.Width, dlg.Height));
+                using var ms = new MemoryStream();
+                bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+                var bytes = ms.ToArray();
+                VerifyUiScreenshotHasVisualDiversity(bytes, 700, 480, "StyleEditorDialog (ACS + Stereo)");
+                File.WriteAllBytes(SamplePath("e2e_ui_style_editor_dialog.png"), bytes);
+            }
+
+            // Switch preset via UI -> Dark Pastel -> wait for new preview render sequence & repaint
+            var prevSeq = dlg.CompletedRenderSeq;
+            dlg.SelectPresetForTest(StylePresetId.Dark);
+            var darkDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < darkDeadline)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(25);
+                if (dlg.CurrentStyleText.Contains("preset=dark") && dlg.HasValidPreview && dlg.CompletedRenderSeq > prevSeq) break;
+            }
+            Check(dlg.CompletedRenderSeq > prevSeq, "StyleEditorDialog re-rendered preview after switching to Dark Pastel");
+            Check(dlg.CurrentStyleText == "preset=dark label=stereo",
+                $"StyleEditorDialog switching to Dark preset preserves stereo label: '{dlg.CurrentStyleText}'");
+            using (var bmpDark = new Bitmap(dlg.Width, dlg.Height))
+            {
+                dlg.DrawToBitmap(bmpDark, new Rectangle(0, 0, dlg.Width, dlg.Height));
+                bmpDark.Save(SamplePath("e2e_ui_style_editor_dark.png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+
+            // Verify Tab 2 (Geometry & Colors) displays cleanly
+            var tabs = FindControl<TabControl>(dlg)!;
+            Check(tabs != null && tabs.TabPages.Count == 2, "StyleEditorDialog hosts 2 compact left tabs");
+            tabs!.SelectedIndex = 1;
+            Application.DoEvents();
+            using (var bmpTab2 = new Bitmap(dlg.Width, dlg.Height))
+            {
+                dlg.DrawToBitmap(bmpTab2, new Rectangle(0, 0, dlg.Width, dlg.Height));
+                bmpTab2.Save(SamplePath("e2e_ui_style_editor_tab2.png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+
+            // Regression #1: Toggling unrelated checkbox (Stereo CIP) on Wiley preset must NOT corrupt weight=1.25 -> weight=1.2
+            var wileyStartSeq = dlg.CompletedRenderSeq;
+            dlg.SelectPresetForTest(StylePresetId.Wiley);
+            var wileyDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < wileyDeadline)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(20);
+                if (dlg.CompletedRenderSeq > wileyStartSeq) break;
+            }
+            dlg.SetStereoForTest(false);
+            Check(dlg.CurrentStyleText == "preset=wiley",
+                $"Wiley preset weight=1.25 preserved when unchecking Stereo CIP (got '{dlg.CurrentStyleText}')");
+            dlg.SetStereoForTest(true);
+            Check(dlg.CurrentStyleText == "preset=wiley label=stereo",
+                $"Wiley preset weight=1.25 preserved when re-checking Stereo CIP (got '{dlg.CurrentStyleText}')");
+
+            // Regression #2: Invalid highlight SMARTS disables Apply Style & clears valid preview; fixing SMARTS re-enables it
+            var badStartSeq = dlg.CompletedRenderSeq;
+            dlg.SetHighlightForTest("[invalid");
+            var badDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < badDeadline)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(25);
+                if (dlg.CompletedRenderSeq > badStartSeq && !dlg.HasValidPreview) break;
+            }
+            Check(dlg.CompletedRenderSeq > badStartSeq && !dlg.HasValidPreview && !dlg.IsApplyEnabled,
+                $"Invalid highlight SMARTS must invalidate preview and disable Apply Style (HasValidPreview={dlg.HasValidPreview}, IsApplyEnabled={dlg.IsApplyEnabled})");
+
+            var goodStartSeq = dlg.CompletedRenderSeq;
+            dlg.SetHighlightForTest("c1ccccc1");
+            var goodDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < goodDeadline)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(25);
+                if (dlg.CompletedRenderSeq > goodStartSeq && dlg.HasValidPreview) break;
+            }
+            Check(dlg.CompletedRenderSeq > goodStartSeq && dlg.HasValidPreview && dlg.IsApplyEnabled,
+                $"Restoring valid highlight SMARTS must restore preview and re-enable Apply Style (HasValidPreview={dlg.HasValidPreview}, IsApplyEnabled={dlg.IsApplyEnabled})");
+
+            // Regression #3: Motif append + deduplication, interactive Preview click/ring/marquee & Use Highlight for Align
+            dlg.InsertHighlightMotifForTest("[CX3](=O)[OX2H1]");
+            Check(dlg.CurrentHighlightText == "c1ccccc1 [CX3](=O)[OX2H1]",
+                $"Motif append adds space-separated SMARTS (got '{dlg.CurrentHighlightText}')");
+            dlg.InsertHighlightMotifForTest("[CX3](=O)[OX2H1]");
+            Check(dlg.CurrentHighlightText == "c1ccccc1 [CX3](=O)[OX2H1]",
+                "Motif append deduplicates existing query token");
+
+            var map = dlg.CurrentPreviewMap;
+            Check(map != null && map!.Atoms.Count == 15 && map.Rings.Count == 1 && map.Rings[0].Length == 6,
+                $"InteractivePreviewMap captured Ibuprofen 15 heavy atoms & 1 benzene ring (atoms={map?.Atoms.Count}, rings={map?.Rings.Count})");
+            Check(map!.Atoms.All(a => a.ImageX >= 0 && a.ImageX <= map.ImageWidth && a.ImageY >= 0 && a.ImageY <= map.ImageHeight),
+                "InteractivePreviewMap atom pixel coordinates lie within rendered PNG bounds");
+
+            // Double-click already-selected benzene ring -> toggles off (''), double-click again -> selects 'c1ccccc1'
+            int ringAtom = map.Rings[0][0];
+            dlg.SimulateRingDoubleClickForTest(ringAtom);
+            Check(dlg.CurrentHighlightText == "",
+                $"Double-clicking already-selected ring toggles it off (got '{dlg.CurrentHighlightText}')");
+            dlg.SimulateRingDoubleClickForTest(ringAtom);
+            Check(dlg.CurrentHighlightText == "c1ccccc1",
+                $"Double-clicking ring atom extracts 'c1ccccc1' (got '{dlg.CurrentHighlightText}')");
+
+            // Use Highlight copies single-token highlight into Scaffold Alignment
+            dlg.UseHighlightForAlignForTest();
+            Check(dlg.CurrentAlignText == "c1ccccc1" && dlg.CurrentStyleText.Contains("align=c1ccccc1"),
+                $"Use Highlight copies ring into align= (got '{dlg.CurrentStyleText}')");
+
+            // Shift+marquee over -COOH atoms (O atoms + attached carboxyl C) -> appends second connected fragment
+            var oxygens = map.Atoms.Where(a => a.Symbol == "O").Select(a => a.Index).ToList();
+            var carboxylC = map.Bonds.Where(b => oxygens.Contains(b.AtomA) || oxygens.Contains(b.AtomB))
+                .Select(b => oxygens.Contains(b.AtomA) ? b.AtomB : b.AtomA)
+                .Distinct().ToList();
+            var coohAtoms = oxygens.Concat(carboxylC).Distinct().ToList();
+            dlg.SimulateMarqueeSelectForTest(coohAtoms, additive: true);
+            Check(dlg.CurrentHighlightText.StartsWith("c1ccccc1 ") && dlg.CurrentHighlightText.Contains("O"),
+                $"Shift+marquee appends -COOH fragment alongside benzene (got '{dlg.CurrentHighlightText}')");
+
+            // Partial aromatic ring (only 3 benzene carbons) -> never throws, emits valid SMARTS matching back into Ibuprofen
+            var partialRing = map.Rings[0].Take(3).ToList();
+            var partialQuery = map.ExtractHighlightQuery(partialRing);
+            Check(!string.IsNullOrWhiteSpace(partialQuery) &&
+                  RenderOptions.TryParse("", partialQuery, out var partialOpts, out _) &&
+                  MoleculeRenderer.TryRenderStructure("CC(C)Cc1ccc(cc1)[C@H](C)C(=O)O", partialOpts, out var partialPng, out _, out _) &&
+                  partialPng != null && partialPng.Length > 100,
+                $"Partial aromatic ring drag extracts valid SMARTS '{partialQuery}' and renders cleanly");
+
+            // Sequential single-atom clicks (C -> =O -> -OH) build multi-atom fragment without losing selection across debounce
+            dlg.SetHighlightForTest("");
+            var clearSeq = dlg.CompletedRenderSeq;
+            var clearDeadline = DateTime.UtcNow.AddSeconds(2);
+            while (DateTime.UtcNow < clearDeadline && dlg.CompletedRenderSeq <= clearSeq)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(20);
+            }
+            dlg.SimulateAtomClickForTest(carboxylC[0]);
+            var click1Seq = dlg.CompletedRenderSeq;
+            var click1Deadline = DateTime.UtcNow.AddSeconds(2);
+            while (DateTime.UtcNow < click1Deadline && dlg.CompletedRenderSeq <= click1Seq)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(20);
+            }
+            dlg.SimulateAtomClickForTest(oxygens[0]);
+            dlg.SimulateAtomClickForTest(oxygens[1]);
+            Check(dlg.CurrentHighlightText.Contains("O") && dlg.CurrentHighlightText.Contains("C"),
+                $"Sequential atom clicks preserve selection across render debounce (got '{dlg.CurrentHighlightText}')");
+
+            dlg.ApplyAlignmentScaffoldForTest("c1ccncc1");
+            Check(dlg.CurrentAlignText == "c1ccncc1" && dlg.CurrentStyleText.Contains("align=c1ccncc1"),
+                $"Scaffold preset updates align= in style string (got '{dlg.CurrentStyleText}')");
+
+            dlg.Close();
+        }
+
+        // Also capture clean Default state (blank style/highlight) to visually verify placeholders, swatches & 3-col presets
+        using (var dlgDefault = new StyleEditorDialog(new StyleEditorRequest
+        {
+            HostApp = "Excel",
+            PreviewStructure = "c1ccccc1",
+            HasSelection = true,
+            SelectionScopeLabel = "Selected formula cell (1)",
+            AllScopeLabel = "Entire active sheet (Sheet1)"
+        }))
+        {
+            dlgDefault.Show();
+            dlgDefault.BringToFront();
+            dlgDefault.Refresh();
+            var defDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (!dlgDefault.HasValidPreview && DateTime.UtcNow < defDeadline)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(25);
+            }
+            using (var bmpDef = new Bitmap(dlgDefault.Width, dlgDefault.Height))
+            {
+                dlgDefault.DrawToBitmap(bmpDef, new Rectangle(0, 0, dlgDefault.Width, dlgDefault.Height));
+                bmpDef.Save(SamplePath("e2e_ui_style_editor_default.png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+            var defTabs = FindControl<TabControl>(dlgDefault)!;
+            defTabs.SelectedIndex = 1;
+            Application.DoEvents();
+            using (var bmpDefTab2 = new Bitmap(dlgDefault.Width, dlgDefault.Height))
+            {
+                dlgDefault.DrawToBitmap(bmpDefTab2, new Rectangle(0, 0, dlgDefault.Width, dlgDefault.Height));
+                bmpDefTab2.Save(SamplePath("e2e_ui_style_editor_default_tab2.png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+            dlgDefault.Close();
+        }
+
+        PassSuite("E2E WinForms UI #7: StyleEditorDialog Live Preview Worker, Two-Way Preset Sync & Visual Paint Verification");
     }
 
     private static T? FindControl<T>(Control root, Func<T, bool>? predicate = null) where T : Control

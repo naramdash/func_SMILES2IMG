@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Smiles2Img.Network;
 using Smiles2Img.Office;
+using Smiles2Img.Rendering;
 
 namespace Smiles2Img.UI;
 
@@ -27,12 +28,38 @@ public sealed class AboutDialog : Form
         public string Description { get; set; } = "";
     }
 
-    private static readonly List<ComponentInfo> Components =
+    private static string GetRuntimeRdkitVersion()
+    {
+        try
+        {
+            var v = NativeRdkit.RdkitVersion;
+            if (!string.IsNullOrWhiteSpace(v) && !string.Equals(v, "unknown", StringComparison.OrdinalIgnoreCase))
+                return v;
+        }
+        catch { }
+        return "2026.09.3";
+    }
+
+    private static string GetRuntimeInchiVersion()
+    {
+        try
+        {
+            var v = NativeRdkit.InchiVersion;
+            if (!string.IsNullOrWhiteSpace(v) && !string.Equals(v, "unknown", StringComparison.OrdinalIgnoreCase))
+                return v;
+        }
+        catch { }
+        return "1.07.3";
+    }
+
+    private static List<ComponentInfo> Components => BuildComponents();
+
+    private static List<ComponentInfo> BuildComponents() =>
     [
         new()
         {
             Name = "RDKit (Native Clang Build)",
-            Version = "2026.09.3",
+            Version = GetRuntimeRdkitVersion(),
             License = "BSD 3-Clause License",
             Website = "https://github.com/rdkit/rdkit",
             Copyright = "Copyright (c) 2006-2026 Greg Landrum and RDKit contributors",
@@ -68,7 +95,7 @@ public sealed class AboutDialog : Form
         new()
         {
             Name = "IUPAC InChI Toolkit",
-            Version = "1.07.3",
+            Version = GetRuntimeInchiVersion(),
             License = "IUPAC / InChI-Trust Licence #1.0",
             Website = "https://www.inchi-trust.org",
             Copyright = "Copyright (c) IUPAC and InChI Trust Limited",
@@ -358,12 +385,13 @@ public sealed class AboutDialog : Form
             Padding = new Padding((int)(10 * dpiScale), (int)(8 * dpiScale), (int)(10 * dpiScale), (int)(10 * dpiScale))
         };
 
+        var rdkitVer = GetRuntimeRdkitVersion();
         var (scrollHost, _) = DialogHelper.CreateScrollableWrappedLabel(
-            "func_SMILES2IMG integrates chemical structure sketching, 49 worksheet formulas, and 3D macromolecular visualization directly inside Excel, Word, and PowerPoint.\r\n\r\n" +
-            "• Microsoft Excel: In-cell (=SMILES2IMG, =INCHI2IMG, =KET2IMG, =NAME2IMG), floating (.FLOAT), and 41 property/complexity/conversion/search UDFs across SMILES, InChI & KET (=SMILES2MW, =INCHI2LOGP, =KET2TPSA, =SMILES2FSP3, =SMILES.MATCH).\r\n" +
-            "• Microsoft Word: Inline and floating high-resolution structure images, lossless Vector SVG copy, Batch Style normalization, and live KET metadata round-trip editing.\r\n" +
-            "• Microsoft PowerPoint: Slide shapes with KET metadata, 3D Mol* (.glb / 2D) models, Batch Style presets, and property export.\r\n" +
-            "• Built-in Offline Engines: Native Clang RDKit 2026.09.3, EPAM Indigo C++ Toolkit, EPAM Ketcher, Mol* 3D Viewer, and IUPAC InChI Library running locally without external servers.");
+            "func_SMILES2IMG integrates chemical structure sketching, 20 strict worksheet formulas, and 3D macromolecular visualization directly inside Excel, Word, and PowerPoint.\r\n\r\n" +
+            "• Microsoft Excel: In-cell (=SMILES2IMG, =NAME2IMG), floating (.FLOAT), SMILES property/complexity/search UDFs (=SMILES2MW, =SMILES2LOGP, =SMILES2TPSA, =SMILES2FSP3, =SMILES.MATCH), and InChI bridges (=INCHI2SMILES, =INCHI2INCHIKEY).\r\n" +
+            "• Microsoft Word: Inline and floating high-resolution structure images, lossless Vector SVG / CDXML / KET copy, Style Presets, and live KET metadata round-trip editing.\r\n" +
+            "• Microsoft PowerPoint: Slide shapes with KET metadata, 3D Mol* (.glb / 2D) models, Style Presets, and property export.\r\n" +
+            $"• Built-in Offline Engines: Native Clang RDKit {rdkitVer}, EPAM Indigo C++ Toolkit, EPAM Ketcher, Mol* 3D Viewer, and IUPAC InChI {GetRuntimeInchiVersion()} running locally without external servers.");
 
         grpCapabilities.Controls.Add(scrollHost);
 
@@ -407,7 +435,8 @@ public sealed class AboutDialog : Form
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "License", HeaderText = "License", AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells, SortMode = DataGridViewColumnSortMode.NotSortable });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Website", HeaderText = "Website (Double-click row to open)", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, SortMode = DataGridViewColumnSortMode.NotSortable });
 
-        foreach (var c in Components)
+        var components = BuildComponents();
+        foreach (var c in components)
         {
             int idx = grid.Rows.Add(c.Name, c.Version, c.License, c.Website);
             grid.Rows[idx].Tag = c;
@@ -482,7 +511,7 @@ public sealed class AboutDialog : Form
         if (grid.Rows.Count > 0)
         {
             grid.Rows[0].Selected = true;
-            UpdateDetail(Components[0]);
+            UpdateDetail(components[0]);
         }
 
         layout.Controls.Add(grid, 0, 0);
@@ -827,7 +856,7 @@ public sealed class AboutDialog : Form
 
         sb.AppendLine("Notice regarding RDKit & BSD 3-Clause License:");
         sb.AppendLine("smiles2img_rdkit.dll statically links RDKit (BSD 3-Clause), RingDecomposerLib (BSD 3-Clause),");
-        sb.AppendLine("Boost C++ Headers (Boost Software License 1.0), and IUPAC InChI 1.07.3.");
+        sb.AppendLine($"Boost C++ Headers (Boost Software License 1.0), and IUPAC InChI {GetRuntimeInchiVersion()}.");
         sb.AppendLine("Redistribution and use in source and binary forms, with or without modification,");
         sb.AppendLine("are permitted provided that the BSD 3-Clause conditions in THIRD_PARTY_NOTICES.md are met.");
         sb.AppendLine();

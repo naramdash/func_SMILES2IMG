@@ -2,12 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using System.Threading;
-using System.Web.Script.Serialization;
-using System.Xml.Linq;
-using Microsoft.Win32;
-using Smiles2Img.UI;
 
 namespace Smiles2Img.Network;
 
@@ -40,20 +35,13 @@ public sealed class ActiveDocumentContext
 /// </summary>
 public static class NetworkPolicyManager
 {
-    public const string EnvOfflineVar = "SMILES2IMG_OFFLINE";
-    public const string CustomXmlNamespace = "http://smiles2img.local/network-policy/v1";
-    private const string CustomXmlRootName = "Smiles2ImgNetworkPolicy";
-    private const string CustomXmlOnlineAttr = "onlineLookup";
-    private const string PolicyRegSubKey = @"SOFTWARE\Policies\func_SMILES2IMG";
-    private const string PolicyRegValueName = "OfflineOnly";
-    private const string SettingsFileName = "settings.json";
-    private const string SettingsMutexName = @"Local\func_SMILES2IMG_SettingsMutex";
+    public const string EnvOfflineVar = EnterprisePolicyLock.EnvOfflineVar;
+    public const string CustomXmlNamespace = CustomXmlPolicyStorage.Namespace;
     private const long ReloadThrottleTicks = TimeSpan.TicksPerMillisecond * 400;
     private const long ToastCooldownTicks = TimeSpan.TicksPerSecond * 30;
     private const int OpenFileToastDurationMs = 4500;
 
     private static readonly object Sync = new();
-    private static readonly JavaScriptSerializer Serializer = new();
 
     // Per-document Online Lookup map (thread-safe for Excel UDF calculation threads without COM calls).
     private static readonly ConcurrentDictionary<string, bool> DocumentOnlineStates = new(StringComparer.OrdinalIgnoreCase);
@@ -83,6 +71,20 @@ public static class NetworkPolicyManager
     private static bool? _testEnvOfflineOverride;
     private static bool? _testGpoOfflineOverride;
     internal static bool SuppressToastForTest { get; set; }
+
+    /// <summary>
+    /// Optional UI notification sink invoked for non-blocking warnings (e.g. file opened with Online Lookup ON,
+    /// or worksheet formula lookup blocked by Offline Mode). Registered by host add-ins so the Network layer
+    /// remains decoupled from WinForms UI.
+    /// </summary>
+    public static Action<string, string, int?>? WarningNotificationSink { get; set; }
+
+    private static void EmitWarningNotification(string title, string message, int? durationMs = null)
+    {
+        if (SuppressToastForTest) return;
+        try { WarningNotificationSink?.Invoke(title, message, durationMs); }
+        catch { }
+    }
 
     /// <summary>
     /// Raised whenever effective network policy changes for the active document or granular preferences.
@@ -180,15 +182,12 @@ public static class NetworkPolicyManager
         if (!string.IsNullOrWhiteSpace(_customSettingsPath))
             return _customSettingsPath!;
 
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Smiles2Img");
-        return Path.Combine(dir, SettingsFileName);
+        return NetworkPreferencesStore.GetDefaultPath();
     }
 
     /// <summary>
     /// Registers a host callback that resolves the currently active Office document
-    /// (Workbook / Document / Presentation) so UI toggles in AboutDialog, QuickInsert,
+    /// (Workbook / Document / Presentation) so UI toggles in AboutDialog, PasteStructure,
     /// and Ribbon commands all persist per-file policy directly into the active file's CustomXMLParts.
     /// </summary>
     public static void RegisterActiveDocumentProvider(Func<ActiveDocumentContext?>? provider)
@@ -199,118 +198,17 @@ public static class NetworkPolicyManager
         }
     }
 
-    // ================= CustomXMLParts Serialization (Excel / Word / PowerPoint) =================
+    // ================= CustomXMLParts Serialization (delegated to CustomXmlPolicyStorage) =================
 
-    public static string BuildPolicyXml(bool onlineEnabled)
-    {
-        var doc = new XDocument(
-            new XElement(XName.Get(CustomXmlRootName, CustomXmlNamespace),
-                new XAttribute(CustomXmlOnlineAttr, onlineEnabled ? "true" : "false")));
-        return doc.ToString(SaveOptions.DisableFormatting);
-    }
+    public static string BuildPolicyXml(bool onlineEnabled) => CustomXmlPolicyStorage.BuildPolicyXml(onlineEnabled);
 
     public static bool TryParsePolicyXml(string? xml, out bool onlineEnabled)
-    {
-        onlineEnabled = false;
-        if (string.IsNullOrWhiteSpace(xml)) return false;
-        try
-        {
-            var xdoc = XDocument.Parse(xml!);
-            var root = xdoc.Root;
-            if (root == null || !string.Equals(root.Name.LocalName, CustomXmlRootName, StringComparison.OrdinalIgnoreCase))
-                return false;
+        => CustomXmlPolicyStorage.TryParsePolicyXml(xml, out onlineEnabled);
 
-            var attr = root.Attribute(CustomXmlOnlineAttr)?.Value?.Trim();
-            if (string.Equals(attr, "true", StringComparison.OrdinalIgnoreCase) || attr == "1")
-            {
-                onlineEnabled = true;
-                return true;
-            }
-            if (string.Equals(attr, "false", StringComparison.OrdinalIgnoreCase) || attr == "0")
-            {
-                onlineEnabled = false;
-                return true;
-            }
-        }
-        catch { }
-        return false;
-    }
+    public static bool? LoadFromCustomXmlParts(object? document) => CustomXmlPolicyStorage.Load(document);
 
-    /// <summary>
-    /// Reads the per-file Online Lookup preference from an Office document's CustomXMLParts.
-    /// Works identically across Excel Workbooks, Word Documents, and PowerPoint Presentations.
-    /// Returns null when absent (which defaults to OFF).
-    /// </summary>
-    public static bool? LoadFromCustomXmlParts(object? document)
-    {
-        if (document == null) return null;
-        try
-        {
-            dynamic doc = document;
-            dynamic? xmlParts = doc.CustomXMLParts;
-            if (xmlParts == null) return null;
-
-            dynamic? parts = xmlParts.SelectByNamespace(CustomXmlNamespace);
-            if (parts == null) return null;
-
-            int count = (int)parts.Count;
-            for (int i = count; i >= 1; i--)
-            {
-                object? pObj = parts.Item(i);
-                if (pObj == null) continue;
-                string? xml = Convert.ToString((object?)((dynamic)pObj).XML);
-                if (TryParsePolicyXml(xml, out bool parsed))
-                    return parsed;
-            }
-        }
-        catch (Exception ex)
-        {
-            DiagnosticLog.Warn("NetworkPolicy", "Failed to load policy from CustomXMLParts: " + ex.Message);
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// Writes (when true) or removes (when false) the per-file Online Lookup XML part in an
-    /// Office document's CustomXMLParts (Excel Workbook, Word Document, or PowerPoint Presentation).
-    /// Removing the part when OFF keeps offline documents clean without extra CustomXML.
-    /// </summary>
     public static bool SaveToCustomXmlParts(object? document, bool onlineEnabled)
-    {
-        if (document == null) return false;
-        try
-        {
-            dynamic doc = document;
-            dynamic? xmlParts = doc.CustomXMLParts;
-            if (xmlParts == null) return false;
-
-            try
-            {
-                dynamic? parts = xmlParts.SelectByNamespace(CustomXmlNamespace);
-                if (parts != null)
-                {
-                    int count = (int)parts.Count;
-                    for (int i = count; i >= 1; i--)
-                    {
-                        object? pObj = parts.Item(i);
-                        if (pObj != null)
-                            ((dynamic)pObj).Delete();
-                    }
-                }
-            }
-            catch { }
-
-            if (onlineEnabled)
-                xmlParts.Add(BuildPolicyXml(true));
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            DiagnosticLog.Warn("NetworkPolicy", "Failed to save policy to CustomXMLParts: " + ex.Message);
-            return false;
-        }
-    }
+        => CustomXmlPolicyStorage.Save(document, onlineEnabled);
 
     // ================= Per-Document Lifecycle Tracking =================
 
@@ -389,10 +287,10 @@ public static class NetworkPolicyManager
         if (showOpenToastIfOnline && isOnlineNow && !SuppressToastForTest && OpenToastShownKeys.TryAdd(key, 0))
         {
             var targetLabel = string.IsNullOrWhiteSpace(name) ? "this file" : $"\"{name}\"";
-            MoleculeNotification.NotifyWarning(
+            EmitWarningNotification(
                 "Online Lookup: ON (This File)",
                 $"Enabled by {targetLabel}. Turn OFF on SMILES ribbon for proprietary structures.",
-                durationMs: OpenFileToastDurationMs);
+                OpenFileToastDurationMs);
         }
 
         return isOnlineNow;
@@ -584,6 +482,15 @@ public static class NetworkPolicyManager
         return _standaloneOnlineEnabled;
     }
 
+    internal static bool IsWatcherRunning
+    {
+        get
+        {
+            lock (Sync)
+                return _watcher != null;
+        }
+    }
+
     /// <summary>
     /// Starts watching %LOCALAPPDATA%\Smiles2Img\settings.json so per-user granular service
     /// preferences stay synchronized across running Office hosts. Safe to call multiple times.
@@ -593,38 +500,45 @@ public static class NetworkPolicyManager
         lock (Sync)
         {
             if (_watcher != null) return;
-            try
-            {
-                var path = GetSettingsFilePath();
-                var dir = Path.GetDirectoryName(path);
-                var fileName = Path.GetFileName(path);
-                if (string.IsNullOrWhiteSpace(dir) || string.IsNullOrWhiteSpace(fileName))
-                    return;
+            _watcher = NetworkPreferencesStore.TryCreateWatcher(
+                GetSettingsFilePath(),
+                () =>
+                {
+                    if (!IsWatcherRunning) return;
+                    ReloadFromDiskAndNotify();
+                },
+                out var timer);
+            if (timer != null)
+                _watcherDebounceTimer = timer;
+        }
+    }
 
-                Directory.CreateDirectory(dir!);
-                _watcherDebounceTimer ??= new Timer(_ => ReloadFromDiskAndNotify(), null, Timeout.Infinite, Timeout.Infinite);
+    /// <summary>
+    /// Stops and disposes the settings.json FileSystemWatcher and debounce timer on Office shutdown.
+    /// Idempotent and safe to restart later via <see cref="EnsureWatcherStarted"/>.
+    /// </summary>
+    public static void StopWatcher()
+    {
+        FileSystemWatcher? watcher;
+        Timer? timer;
+        lock (Sync)
+        {
+            watcher = _watcher;
+            timer = _watcherDebounceTimer;
+            _watcher = null;
+            _watcherDebounceTimer = null;
+        }
 
-                var fsw = new FileSystemWatcher(dir!, fileName!)
-                {
-                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.FileName | NotifyFilters.Size,
-                    IncludeSubdirectories = false,
-                    EnableRaisingEvents = true
-                };
-                FileSystemEventHandler onFsEvent = (_, _) =>
-                {
-                    try { _watcherDebounceTimer?.Change(120, Timeout.Infinite); } catch { }
-                };
-                RenamedEventHandler onRenamed = (_, _) =>
-                {
-                    try { _watcherDebounceTimer?.Change(120, Timeout.Infinite); } catch { }
-                };
-                fsw.Changed += onFsEvent;
-                fsw.Created += onFsEvent;
-                fsw.Deleted += onFsEvent;
-                fsw.Renamed += onRenamed;
-                _watcher = fsw;
-            }
-            catch { }
+        if (watcher != null)
+        {
+            try { watcher.EnableRaisingEvents = false; } catch { }
+            try { watcher.Dispose(); } catch { }
+        }
+
+        if (timer != null)
+        {
+            try { timer.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
+            try { timer.Dispose(); } catch { }
         }
     }
 
@@ -723,15 +637,7 @@ public static class NetworkPolicyManager
             isOnlineNow = !locked && GetActiveOnlineLocked();
         }
 
-        if (pubChemReEnabled)
-        {
-            Interlocked.Increment(ref _onlineGeneration);
-            try { PubChemResolver.ClearNegativeCaches(); } catch { }
-        }
-
-        if (changed || pubChemReEnabled)
-            RaisePolicyChanged(isOnlineNow, pubChemReEnabled);
-
+        CompletePreferenceTransition(isOnlineNow, changed || pubChemReEnabled, pubChemReEnabled);
         return true;
     }
 
@@ -750,13 +656,18 @@ public static class NetworkPolicyManager
             pubChemReEnabled = isOnlineNow && !prevPubChem && _allowPubChemLookup;
         }
 
+        CompletePreferenceTransition(isOnlineNow, changed, pubChemReEnabled);
+    }
+
+    private static void CompletePreferenceTransition(bool isOnlineNow, bool shouldRaiseChanged, bool pubChemReEnabled)
+    {
         if (pubChemReEnabled)
         {
             Interlocked.Increment(ref _onlineGeneration);
             try { PubChemResolver.ClearNegativeCaches(); } catch { }
         }
 
-        if (changed)
+        if (shouldRaiseChanged)
             RaisePolicyChanged(isOnlineNow, pubChemReEnabled);
     }
 
@@ -795,28 +706,13 @@ public static class NetworkPolicyManager
             pubChemReEnabled = isOnlineNow && !prevPubChem && _allowPubChemLookup;
         }
 
-        if (pubChemReEnabled)
-        {
-            Interlocked.Increment(ref _onlineGeneration);
-            try { PubChemResolver.ClearNegativeCaches(); } catch { }
-        }
-
-        if (changed)
-            RaisePolicyChanged(isOnlineNow, pubChemReEnabled);
+        CompletePreferenceTransition(isOnlineNow, changed, pubChemReEnabled);
     }
 
     private static bool LoadSettingsFromDiskLocked(bool force)
     {
         var path = GetSettingsFilePath();
-        DateTime writeUtc;
-        try
-        {
-            writeUtc = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
-        }
-        catch
-        {
-            writeUtc = DateTime.MinValue;
-        }
+        var writeUtc = NetworkPreferencesStore.GetWriteTimestampUtc(path);
 
         if (!force && _loaded && writeUtc == _lastKnownWriteUtc)
             return false;
@@ -825,33 +721,14 @@ public static class NetworkPolicyManager
         bool prevMolstar = _allowMolstarRemoteFetch;
         bool prevUpdates = _allowUpdateCheck;
 
-        bool nextPubChem = true;
-        bool nextMolstar = true;
-        bool nextUpdates = true;
-
-        if (writeUtc != DateTime.MinValue)
-        {
-            try
-            {
-                var json = File.ReadAllText(path, Encoding.UTF8);
-                var dict = Serializer.Deserialize<Dictionary<string, object>>(json);
-                if (dict != null)
-                {
-                    if (TryGetBool(dict, "allowPubChemLookup", out var pubchemVal))
-                        nextPubChem = pubchemVal;
-                    if (TryGetBool(dict, "allowMolstarRemoteFetch", out var molstarVal))
-                        nextMolstar = molstarVal;
-                    if (TryGetBool(dict, "allowUpdateCheck", out var updateVal))
-                        nextUpdates = updateVal;
-                }
-            }
-            catch { }
-        }
+        var prefs = writeUtc != DateTime.MinValue
+            ? NetworkPreferencesStore.Read(path)
+            : NetworkGranularPreferences.Defaults;
 
         bool wasLoaded = _loaded;
-        _allowPubChemLookup = nextPubChem;
-        _allowMolstarRemoteFetch = nextMolstar;
-        _allowUpdateCheck = nextUpdates;
+        _allowPubChemLookup = prefs.AllowPubChemLookup;
+        _allowMolstarRemoteFetch = prefs.AllowMolstarRemoteFetch;
+        _allowUpdateCheck = prefs.AllowUpdateCheck;
         _lastKnownWriteUtc = writeUtc;
         _loaded = true;
 
@@ -863,140 +740,17 @@ public static class NetworkPolicyManager
 
     private static void SaveSettingsAtomicLocked()
     {
-        try
+        var prefs = new NetworkGranularPreferences(_allowPubChemLookup, _allowMolstarRemoteFetch, _allowUpdateCheck);
+        var savedUtc = NetworkPreferencesStore.SaveAtomic(GetSettingsFilePath(), prefs);
+        if (savedUtc.HasValue)
         {
-            var path = GetSettingsFilePath();
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrWhiteSpace(dir))
-                Directory.CreateDirectory(dir!);
-
-            var payload = new Dictionary<string, object>
-            {
-                ["allowPubChemLookup"] = _allowPubChemLookup,
-                ["allowMolstarRemoteFetch"] = _allowMolstarRemoteFetch,
-                ["allowUpdateCheck"] = _allowUpdateCheck
-            };
-            var json = Serializer.Serialize(payload);
-
-            using var mutex = new Mutex(false, SettingsMutexName);
-            bool acquired = false;
-            try
-            {
-                try { acquired = mutex.WaitOne(1500); }
-                catch (AbandonedMutexException) { acquired = true; }
-
-                var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try
-                {
-                    File.WriteAllText(tempPath, json, Encoding.UTF8);
-                    if (File.Exists(path))
-                        File.Replace(tempPath, path, null);
-                    else
-                        File.Move(tempPath, path);
-
-                    _lastKnownWriteUtc = File.GetLastWriteTimeUtc(path);
-                    Volatile.Write(ref _lastStatCheckUtcTicks, DateTime.UtcNow.Ticks);
-                }
-                finally
-                {
-                    try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
-                }
-            }
-            finally
-            {
-                if (acquired)
-                {
-                    try { mutex.ReleaseMutex(); } catch { }
-                }
-            }
+            _lastKnownWriteUtc = savedUtc.Value;
+            Volatile.Write(ref _lastStatCheckUtcTicks, DateTime.UtcNow.Ticks);
         }
-        catch { }
-    }
-
-    private static bool TryGetBool(Dictionary<string, object> dict, string key, out bool value)
-    {
-        foreach (var kvp in dict)
-        {
-            if (string.Equals(kvp.Key, key, StringComparison.OrdinalIgnoreCase) && kvp.Value is bool b)
-            {
-                value = b;
-                return true;
-            }
-        }
-        value = false;
-        return false;
     }
 
     private static bool TryGetPolicyLockReason(out string reason)
-    {
-        if (_testEnvOfflineOverride.HasValue)
-        {
-            if (_testEnvOfflineOverride.Value)
-            {
-                reason = $"Environment variable {EnvOfflineVar}=1";
-                return true;
-            }
-        }
-        else
-        {
-            var envVal = Environment.GetEnvironmentVariable(EnvOfflineVar);
-            if (IsTruthyFlag(envVal))
-            {
-                reason = $"Environment variable {EnvOfflineVar}=1";
-                return true;
-            }
-        }
-
-        if (_testGpoOfflineOverride.HasValue)
-        {
-            if (_testGpoOfflineOverride.Value)
-            {
-                reason = "Administrator Policy (GPO OfflineOnly=1)";
-                return true;
-            }
-            reason = "";
-            return false;
-        }
-
-        if (IsRegistryOfflinePolicySet(Registry.LocalMachine))
-        {
-            reason = "Administrator Policy (HKLM GPO)";
-            return true;
-        }
-        if (IsRegistryOfflinePolicySet(Registry.CurrentUser))
-        {
-            reason = "Administrator Policy (HKCU GPO)";
-            return true;
-        }
-
-        reason = "";
-        return false;
-    }
-
-    private static bool IsTruthyFlag(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return false;
-        var v = value!.Trim();
-        return v == "1" ||
-               string.Equals(v, "true", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(v, "yes", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(v, "on", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool IsRegistryOfflinePolicySet(RegistryKey root)
-    {
-        try
-        {
-            using var key = root.OpenSubKey(PolicyRegSubKey, writable: false);
-            if (key == null) return false;
-            var val = key.GetValue(PolicyRegValueName);
-            if (val is int dword) return dword != 0;
-            if (val is long qword) return qword != 0;
-            if (val is string s) return IsTruthyFlag(s);
-        }
-        catch { }
-        return false;
-    }
+        => EnterprisePolicyLock.TryGetLockReason(_testEnvOfflineOverride, _testGpoOfflineOverride, out reason);
 
     /// <summary>
     /// Evaluates whether a WebView2 network request should be blocked by the active privacy policy.
@@ -1072,7 +826,7 @@ public static class NetworkPolicyManager
             string toastBody = IsPolicyLocked
                 ? $"Blocked by {PolicyLockReason}"
                 : $"'{query}' skipped for this file. Enable Online Lookup on SMILES ribbon.";
-            MoleculeNotification.NotifyWarning(toastTitle, toastBody);
+            EmitWarningNotification(toastTitle, toastBody);
         }
     }
 
@@ -1129,6 +883,7 @@ public static class NetworkPolicyManager
         private readonly bool? _prevEnv;
         private readonly bool? _prevGpo;
         private readonly bool _prevSuppressToast;
+        private readonly Action<string, string, int?>? _prevWarningSink;
         private readonly string? _prevActiveKey;
         private readonly string? _prevActiveName;
         private readonly Func<ActiveDocumentContext?>? _prevProvider;
@@ -1145,6 +900,7 @@ public static class NetworkPolicyManager
                 _prevEnv = _testEnvOfflineOverride;
                 _prevGpo = _testGpoOfflineOverride;
                 _prevSuppressToast = SuppressToastForTest;
+                _prevWarningSink = WarningNotificationSink;
                 _prevActiveKey = _activeDocumentKey;
                 _prevActiveName = _activeDocumentName;
                 _prevProvider = _activeDocumentProvider;
@@ -1189,6 +945,7 @@ public static class NetworkPolicyManager
                 _testEnvOfflineOverride = _prevEnv;
                 _testGpoOfflineOverride = _prevGpo;
                 SuppressToastForTest = _prevSuppressToast;
+                WarningNotificationSink = _prevWarningSink;
                 _activeDocumentKey = _prevActiveKey;
                 _activeDocumentName = _prevActiveName;
                 _activeDocumentProvider = _prevProvider;

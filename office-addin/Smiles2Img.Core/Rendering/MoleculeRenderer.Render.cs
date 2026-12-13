@@ -2,12 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Web.Script.Serialization;
 using com.epam.indigo;
 
 namespace Smiles2Img.Rendering;
 
 public static partial class MoleculeRenderer
 {
+    private const string DarkAtomColorProperty = "s2i_dark_color";
+
     public static byte[] Render(string smiles, bool color = true, string? transform = null, string? background = null)
         => Render(smiles, new RenderOptions { Color = color, Transform = transform, Background = background });
 
@@ -20,18 +23,24 @@ public static partial class MoleculeRenderer
     private static void ConfigureRendererOptions(Indigo indigo, RenderOptions options, string outputFormat, bool enableLayoutOptions)
     {
         indigo.setOption("render-output-format", outputFormat);
-        indigo.setOption("render-bond-length", options.BondLength ?? 80.0);
-        indigo.setOption("render-margins", 30, 30);
-        indigo.setOption("render-relative-thickness", options.RelativeThickness ?? 1.5);
+        indigo.setOption("render-bond-length", options.EffectiveBondLength);
+        int margin = options.EffectiveMarginPx;
+        indigo.setOption("render-margins", margin, margin);
+        indigo.setOption("render-relative-thickness", options.EffectiveThickness);
+        indigo.setOption("render-bond-spacing", options.EffectiveBondSpacingPercent / 100.0);
+        indigo.setOption("render-center-double-bond-when-stereo-adjacent", options.CenterDoubleBondWhenStereoAdjacent);
         indigo.setOption("aromaticity-model", "generic");
-        indigo.setOption("render-coloring", options.Color);
+        // Dark pastel CPK uses render-coloring=false + Data S-group atom colors so Carbon labels (CH3/C) stay crisp white.
+        indigo.setOption("render-coloring", options.Theme == ColorTheme.Color);
+        indigo.setOption("render-atom-color-property", options.DarkPastelPalette ? DarkAtomColorProperty : "");
         indigo.setOption("render-atom-ids-visible", options.AtomNumbers ? "true" : "false");
         indigo.setOption("render-atom-bond-ids-from-one", "true");
-        indigo.setOption("render-stereo-style", options.StereoLabels ? "ext" : "none");
+        indigo.setOption("render-cip-visible", options.StereoLabels);
+        indigo.setOption("render-stereo-style", options.EnhancedStereo ? "ext" : "none");
         indigo.setOption("render-highlight-color-enabled", false);
         indigo.setOption("render-highlight-color", 0.92f, 0.18f, 0.18f);
         indigo.setOption("render-highlight-thickness-enabled", false);
-        indigo.setOption("render-label-mode", options.AllCarbons ? "all" : "hetero");
+        indigo.setOption("render-label-mode", "hetero");
 
         if (enableLayoutOptions)
         {
@@ -40,80 +49,77 @@ public static partial class MoleculeRenderer
         }
 
         ApplyBackground(indigo, options.Background);
-        ApplyBaseColor(indigo, options.BaseColor);
+        ApplyBaseColor(indigo, options);
+    }
+
+    private static void ApplyLabelMode(Indigo indigo, RenderOptions options, int atomCount)
+    {
+        var mode = options.CarbonMode switch
+        {
+            CarbonLabelMode.All => "all",
+            CarbonLabelMode.Methyl => "terminal-hetero",
+            CarbonLabelMode.Skeletal => "hetero",
+            _ => atomCount <= 4 ? "terminal-hetero" : "hetero"
+        };
+        indigo.setOption("render-label-mode", mode);
+    }
+
+    private enum IndigoRenderInputMode
+    {
+        /// <summary>SMILES / InChI input requiring dearomatize + 2D auto-layout and strict transform error propagation.</summary>
+        SmilesAutoLayout = 0,
+        /// <summary>Pre-laid-out KET / Molfile input preserving existing 2D coordinates and tolerating non-validation transform failures.</summary>
+        KetPreserveCoordinates = 1
     }
 
     private static byte[] RenderCore(string smiles, RenderOptions options, string outputFormat)
+        => RenderCore(smiles, options, outputFormat, capturePreviewMap: false, out _);
+
+    private static byte[] RenderCore(
+        string smiles,
+        RenderOptions options,
+        string outputFormat,
+        bool capturePreviewMap,
+        out InteractivePreviewMap? previewMap)
     {
+        previewMap = null;
         options ??= new RenderOptions();
         var session = GetSession();
         var indigo = session.Indigo;
-        var renderer = session.Renderer;
 
         ConfigureRendererOptions(indigo, options, outputFormat, enableLayoutOptions: true);
 
         var normalized = Normalize(smiles);
         if (IsReactionSmiles(normalized))
         {
-            using var rxn = ParseReaction(indigo, normalized, out var totalAtoms);
-
-            if (options.HighlightQueries.Count > 0)
-                ApplySubstructureHighlightToReaction(session, rxn, options);
-
-            if (options.UnfoldHydrogens)
-            {
-                try { rxn.unfoldHydrogens(); } catch { }
-            }
-
-            if (options.AllCarbons)
-                indigo.setOption("render-label-mode", "all");
-            else if (totalAtoms <= 4)
-                indigo.setOption("render-label-mode", "terminal-hetero");
-            else
-                indigo.setOption("render-label-mode", "hetero");
-
-            rxn.dearomatize();
-            rxn.layout();
-            if (!string.IsNullOrWhiteSpace(options.AlignScaffold))
-                ApplyScaffoldAlignmentToReaction(indigo, rxn, options.AlignScaffold);
-            if (!string.IsNullOrWhiteSpace(options.Transform))
-                ApplyTransformToReaction(rxn, options.Transform);
-
-            return renderer.renderToBuffer(rxn);
+            IndigoObject rxn = ParseReaction(indigo, normalized, out var totalAtoms);
+            return RenderLoadedIndigoObject(
+                session, rxn, isReaction: true, precomputedAtomCount: totalAtoms,
+                options, IndigoRenderInputMode.SmilesAutoLayout, capturePreviewMap: false, out previewMap);
         }
 
-        using var molecule = Parse(session, normalized);
-
-        if (options.HighlightQueries.Count > 0)
-            ApplySubstructureHighlight(session, molecule, options);
-
-        if (options.UnfoldHydrogens)
-            molecule.unfoldHydrogens();
-
-        if (options.AllCarbons)
-            indigo.setOption("render-label-mode", "all");
-        else if (molecule.countAtoms() <= 4)
-            indigo.setOption("render-label-mode", "terminal-hetero");
-        else
-            indigo.setOption("render-label-mode", "hetero");
-
-        molecule.dearomatize();
-        molecule.layout();
-        if (!string.IsNullOrWhiteSpace(options.AlignScaffold))
-            ApplyScaffoldAlignment(indigo, molecule, options.AlignScaffold);
-        ApplyTransform(molecule, options.Transform);
-
-        return renderer.renderToBuffer(molecule);
+        IndigoObject molecule = Parse(session, normalized);
+        return RenderLoadedIndigoObject(
+            session, molecule, isReaction: false, precomputedAtomCount: null,
+            options, IndigoRenderInputMode.SmilesAutoLayout, capturePreviewMap, out previewMap);
     }
 
     private static byte[]? RenderKetCore(string ket, RenderOptions? options, string outputFormat)
+        => RenderKetCore(ket, options, outputFormat, capturePreviewMap: false, out _);
+
+    private static byte[]? RenderKetCore(
+        string ket,
+        RenderOptions? options,
+        string outputFormat,
+        bool capturePreviewMap,
+        out InteractivePreviewMap? previewMap)
     {
+        previewMap = null;
         if (string.IsNullOrWhiteSpace(ket)) return null;
         var cleanKet = CleanKet(ket);
         options ??= new RenderOptions();
         var session = GetSession();
         var indigo = session.Indigo;
-        var renderer = session.Renderer;
 
         ConfigureRendererOptions(indigo, options, outputFormat, enableLayoutOptions: false);
 
@@ -135,30 +141,63 @@ public static partial class MoleculeRenderer
 
         if (obj == null) return null;
 
-        using (obj)
+        return RenderLoadedIndigoObject(
+            session, obj, isReaction, precomputedAtomCount: null,
+            options, IndigoRenderInputMode.KetPreserveCoordinates, capturePreviewMap && !isReaction, out previewMap);
+    }
+
+    /// <summary>
+    /// Shared post-load 2D rendering pipeline for single molecules, reaction SMILES, and KET canvases:
+    /// optional layout -> CIP reload -> substructure highlight -> unfold H -> scaffold alignment ->
+    /// rotation/flip transform -> E/Z bond labels -> dark pastel CPK coloring -> carbon label mode -> buffer render.
+    /// Always disposes <paramref name="obj"/> (including any reloaded CIP object).
+    /// </summary>
+    private static byte[] RenderLoadedIndigoObject(
+        IndigoSession session,
+        IndigoObject obj,
+        bool isReaction,
+        int? precomputedAtomCount,
+        RenderOptions options,
+        IndigoRenderInputMode inputMode,
+        bool capturePreviewMap,
+        out InteractivePreviewMap? previewMap)
+    {
+        previewMap = null;
+        var indigo = session.Indigo;
+        var renderer = session.Renderer;
+        bool applyLayout = inputMode == IndigoRenderInputMode.SmilesAutoLayout;
+        bool swallowNonValidationTransformErrors = inputMode == IndigoRenderInputMode.KetPreserveCoordinates;
+        try
         {
-            if (options.UnfoldHydrogens)
+            int atomCount = precomputedAtomCount ?? 0;
+            if (!precomputedAtomCount.HasValue)
             {
-                try { obj.unfoldHydrogens(); } catch { }
+                try { atomCount = isReaction ? CountReactionAtoms(obj) : obj.countAtoms(); } catch { }
             }
 
+            if (applyLayout)
+            {
+                obj.dearomatize();
+                obj.layout();
+            }
+
+            string? cipKetJson = null;
+            if (options.StereoLabels)
+                obj = ReloadWithCipDescriptors(indigo, obj, isReaction, out cipKetJson);
+
+            HashSet<int>? highlightedAtoms = null;
+            Dictionary<int, HashSet<int>>? highlightedByComp = null;
             if (options.HighlightQueries.Count > 0)
             {
                 if (isReaction)
-                    ApplySubstructureHighlightToReaction(session, obj, options);
+                    highlightedByComp = ApplySubstructureHighlightToReaction(session, obj, options);
                 else
-                    ApplySubstructureHighlight(session, obj, options);
-                try { obj.dearomatize(); } catch { }
+                    highlightedAtoms = ApplySubstructureHighlight(session, obj, options);
             }
 
-            if (!options.AllCarbons)
+            if (options.UnfoldHydrogens)
             {
-                try
-                {
-                    int atomCount = isReaction ? CountReactionAtoms(obj) : obj.countAtoms();
-                    indigo.setOption("render-label-mode", atomCount <= 4 ? "terminal-hetero" : "hetero");
-                }
-                catch { }
+                try { obj.unfoldHydrogens(); } catch { }
             }
 
             try
@@ -175,13 +214,262 @@ public static partial class MoleculeRenderer
                 }
             }
             catch (InvalidSmilesException) { throw; }
-            catch { }
+            catch
+            {
+                if (!swallowNonValidationTransformErrors) throw;
+            }
 
-            return renderer.renderToBuffer(obj);
+            if (options.StereoLabels && !string.IsNullOrEmpty(cipKetJson))
+                ApplyBondEzLabels(obj, isReaction, cipKetJson!);
+
+            if (options.DarkPastelPalette)
+            {
+                if (isReaction)
+                    ApplyDarkPastelColorsToReaction(obj, highlightedByComp);
+                else
+                    ApplyDarkPastelColors(obj, highlightedAtoms);
+            }
+
+            ApplyLabelMode(indigo, options, atomCount);
+            byte[] bytes = renderer.renderToBuffer(obj);
+            if (capturePreviewMap && !isReaction && bytes.Length > 0)
+                previewMap = InteractivePreviewMap.CaptureFromRenderedObject(session, obj, highlightedAtoms, options, bytes);
+            return bytes;
+        }
+        finally
+        {
+            try { obj.Dispose(); } catch { }
         }
     }
 
-    private static int CountReactionAtoms(IndigoObject rxn)
+    private static IndigoObject ReloadWithCipDescriptors(Indigo indigo, IndigoObject obj, bool isReaction, out string? cipKetJson)
+    {
+        cipKetJson = null;
+        try
+        {
+            if (isReaction)
+            {
+                foreach (IndigoObject comp in obj.iterateMolecules())
+                {
+                    using (comp)
+                    {
+                        try { comp.addCIPStereoDescriptors(); } catch { }
+                    }
+                }
+            }
+            else
+            {
+                obj.addCIPStereoDescriptors();
+            }
+
+            cipKetJson = obj.json();
+            if (string.IsNullOrWhiteSpace(cipKetJson))
+                return obj;
+
+            var reloaded = isReaction
+                ? indigo.loadReaction(cipKetJson)
+                : indigo.loadMolecule(cipKetJson);
+            if (reloaded != null)
+            {
+                try { obj.Dispose(); } catch { }
+                return reloaded;
+            }
+        }
+        catch { }
+
+        return obj;
+    }
+
+    private static void ApplyBondEzLabels(IndigoObject obj, bool isReaction, string cipKetJson)
+    {
+        if (string.IsNullOrWhiteSpace(cipKetJson) ||
+            cipKetJson.IndexOf("\"cip\"", StringComparison.Ordinal) < 0)
+            return;
+
+        try
+        {
+            var serializer = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            if (serializer.DeserializeObject(cipKetJson) is not Dictionary<string, object> root)
+                return;
+
+            var molNodes = ExtractKetMoleculeNodes(root);
+            if (molNodes.Count == 0) return;
+
+            if (!isReaction)
+            {
+                ApplyBondEzLabelsToMolecule(obj, molNodes[0]);
+                return;
+            }
+
+            int compIdx = 0;
+            foreach (IndigoObject comp in obj.iterateMolecules())
+            {
+                using (comp)
+                {
+                    if (compIdx < molNodes.Count)
+                        ApplyBondEzLabelsToMolecule(comp, molNodes[compIdx]);
+                    compIdx++;
+                }
+            }
+        }
+        catch { }
+    }
+
+    private static List<Dictionary<string, object>> ExtractKetMoleculeNodes(Dictionary<string, object> root)
+    {
+        var list = new List<Dictionary<string, object>>();
+        if (root.TryGetValue("root", out var rootObj) &&
+            rootObj is Dictionary<string, object> rootDict &&
+            rootDict.TryGetValue("nodes", out var nodesObj) &&
+            nodesObj is object[] nodesArr)
+        {
+            foreach (var n in nodesArr)
+            {
+                if (n is Dictionary<string, object> nDict &&
+                    nDict.TryGetValue("$ref", out var refObj) &&
+                    refObj is string refKey &&
+                    root.TryGetValue(refKey, out var targetObj) &&
+                    targetObj is Dictionary<string, object> targetDict &&
+                    targetDict.TryGetValue("type", out var typeObj) &&
+                    string.Equals(typeObj as string, "molecule", StringComparison.OrdinalIgnoreCase))
+                {
+                    list.Add(targetDict);
+                }
+            }
+        }
+
+        if (list.Count == 0)
+        {
+            foreach (var kv in root)
+            {
+                if (kv.Value is Dictionary<string, object> dict &&
+                    dict.TryGetValue("type", out var typeObj) &&
+                    string.Equals(typeObj as string, "molecule", StringComparison.OrdinalIgnoreCase))
+                {
+                    list.Add(dict);
+                }
+            }
+        }
+
+        return list;
+    }
+
+    private static void ApplyBondEzLabelsToMolecule(IndigoObject mol, Dictionary<string, object> molNode)
+    {
+        if (!molNode.TryGetValue("bonds", out var bondsObj) || bondsObj is not object[] bondsArr)
+            return;
+
+        // Snapshot all atom positions once for fast crowding avoidance.
+        var atomPositions = new Dictionary<int, (double X, double Y)>();
+        foreach (IndigoObject a in mol.iterateAtoms())
+        {
+            using (a)
+            {
+                var p = a.xyz();
+                atomPositions[a.index()] = (p[0], p[1]);
+            }
+        }
+
+        for (int bondIdx = 0; bondIdx < bondsArr.Length; bondIdx++)
+        {
+            if (bondsArr[bondIdx] is not Dictionary<string, object> bondDict) continue;
+            if (!bondDict.TryGetValue("cip", out var cipObj) || cipObj is not string cip) continue;
+            if (cip != "E" && cip != "Z") continue;
+            if (!bondDict.TryGetValue("atoms", out var atomsObj) || atomsObj is not object[] atomPair || atomPair.Length < 2) continue;
+
+            int a0Idx = Convert.ToInt32(atomPair[0], CultureInfo.InvariantCulture);
+            int a1Idx = Convert.ToInt32(atomPair[1], CultureInfo.InvariantCulture);
+            if (!atomPositions.TryGetValue(a0Idx, out var p0) || !atomPositions.TryGetValue(a1Idx, out var p1))
+                continue;
+
+            double mx = (p0.X + p1.X) * 0.5;
+            double my = (p0.Y + p1.Y) * 0.5;
+            double dx = p1.X - p0.X;
+            double dy = p1.Y - p0.Y;
+            double len = Math.Sqrt(dx * dx + dy * dy);
+            if (len < 1e-6) continue;
+
+            double nx = -dy / len;
+            double ny = dx / len;
+            double scorePos = 0.0;
+            double scoreNeg = 0.0;
+
+            foreach (var kv in atomPositions)
+            {
+                if (kv.Key == a0Idx || kv.Key == a1Idx) continue;
+                double dPos = Math.Sqrt(Math.Pow(kv.Value.X - (mx + nx * 0.6), 2) + Math.Pow(kv.Value.Y - (my + ny * 0.6), 2));
+                double dNeg = Math.Sqrt(Math.Pow(kv.Value.X - (mx - nx * 0.6), 2) + Math.Pow(kv.Value.Y - (my - ny * 0.6), 2));
+                scorePos += 1.0 / (dPos + 0.25);
+                scoreNeg += 1.0 / (dNeg + 0.25);
+            }
+
+            // On symmetric ties (e.g. 2-butene), bias to -normal so the label clears the upper parallel double-bond line.
+            double sign = scorePos < scoreNeg - 0.05 ? 1.0 : -1.0;
+            float tx = (float)(mx + sign * nx * 0.58);
+            float ty = (float)(my + sign * ny * 0.58);
+
+            try
+            {
+                using var sg = mol.addDataSGroup(new[] { a0Idx, a1Idx }, new[] { bondIdx }, "s2i_ez", $"({cip})");
+                sg.setDataSGroupXY(tx, ty, "absolute");
+            }
+            catch { }
+        }
+    }
+
+    private static void ApplyDarkPastelColorsToReaction(IndigoObject rxn, Dictionary<int, HashSet<int>>? highlightedByComp)
+    {
+        int compIdx = 0;
+        foreach (IndigoObject comp in rxn.iterateMolecules())
+        {
+            using (comp)
+            {
+                HashSet<int>? hl = null;
+                highlightedByComp?.TryGetValue(compIdx, out hl);
+                ApplyDarkPastelColors(comp, hl);
+                compIdx++;
+            }
+        }
+    }
+
+    private static void ApplyDarkPastelColors(IndigoObject mol, HashSet<int>? highlightedAtoms)
+    {
+        try
+        {
+            foreach (IndigoObject a in mol.iterateAtoms())
+            {
+                using (a)
+                {
+                    int idx = a.index();
+                    if (highlightedAtoms != null && highlightedAtoms.Contains(idx))
+                        continue;
+
+                    var rgb = GetDarkPastelRgbForElement(a.symbol());
+                    if (rgb == null) continue;
+
+                    using var sg = mol.addDataSGroup(new[] { idx }, Array.Empty<int>(), DarkAtomColorProperty, rgb);
+                    sg.setSGroupDisplay("detached");
+                }
+            }
+        }
+        catch { }
+    }
+
+    private static string? GetDarkPastelRgbForElement(string? symbol) => symbol switch
+    {
+        null or "" or "C" or "H" => null, // Pure white base color
+        "N" => "0.38,0.65,0.98",          // Sky blue (#60A5FA)
+        "O" => "0.97,0.44,0.44",          // Coral red (#F87171)
+        "S" => "0.98,0.80,0.08",          // Gold yellow (#FACC15)
+        "F" or "Cl" => "0.29,0.87,0.50",  // Mint green (#4ADE80)
+        "Br" => "0.98,0.57,0.24",         // Amber orange (#FB923C)
+        "I" => "0.75,0.52,0.99",          // Lavender violet (#C084FC)
+        "P" => "0.96,0.62,0.04",          // Warm orange (#F59E0B)
+        "B" => "0.99,0.73,0.45",          // Soft peach (#FDBA74)
+        _ => "0.18,0.83,0.75"             // Teal cyan (#2DD4BF) for Si, metals, etc.
+    };
+
+    internal static int CountReactionAtoms(IndigoObject rxn)
     {
         int total = 0;
         foreach (IndigoObject component in rxn.iterateMolecules())
@@ -241,10 +529,38 @@ public static partial class MoleculeRenderer
     }
 
     public static bool TryRenderStructure(string? rawInput, RenderOptions? options, out byte[]? pngBytes, out string? ket, out string? smiles)
+        => TryRenderStructure(rawInput, options, out pngBytes, out ket, out smiles, out _);
+
+    public static bool TryRenderStructure(string? rawInput, RenderOptions? options, out byte[]? pngBytes, out string? ket, out string? smiles, out string? errorMessage)
+        => TryRenderStructureCore(rawInput, options, capturePreviewMap: false, out pngBytes, out ket, out smiles, out _, out errorMessage);
+
+    /// <summary>
+    /// Renders a structure PNG together with a pixel-exact <see cref="InteractivePreviewMap"/> (for single molecules)
+    /// so <c>StyleEditorDialog</c> can support live mouse click, double-click ring, and drag-box highlighting.
+    /// </summary>
+    public static bool TryRenderInteractivePreview(
+        string? rawInput,
+        RenderOptions? options,
+        out byte[]? pngBytes,
+        out InteractivePreviewMap? previewMap,
+        out string? errorMessage)
+        => TryRenderStructureCore(rawInput, options, capturePreviewMap: true, out pngBytes, out _, out _, out previewMap, out errorMessage);
+
+    private static bool TryRenderStructureCore(
+        string? rawInput,
+        RenderOptions? options,
+        bool capturePreviewMap,
+        out byte[]? pngBytes,
+        out string? ket,
+        out string? smiles,
+        out InteractivePreviewMap? previewMap,
+        out string? errorMessage)
     {
         pngBytes = null;
         ket = null;
         smiles = null;
+        previewMap = null;
+        errorMessage = null;
 
         var input = StripStructurePrefixes(rawInput, out var embeddedSmiles);
         if (string.IsNullOrWhiteSpace(input)) return false;
@@ -260,7 +576,7 @@ public static partial class MoleculeRenderer
                 {
                     try
                     {
-                        pngBytes = RenderKet(cdxmlKet!, options);
+                        pngBytes = RenderKetCore(cdxmlKet!, options, "png", capturePreviewMap, out previewMap);
                         if (pngBytes != null && pngBytes.Length > 0)
                         {
                             ket = cdxmlKet;
@@ -268,6 +584,7 @@ public static partial class MoleculeRenderer
                             return true;
                         }
                     }
+                    catch (InvalidSmilesException ex) { errorMessage = ex.Message; return false; }
                     catch { }
                 }
 
@@ -275,7 +592,7 @@ public static partial class MoleculeRenderer
                 {
                     try
                     {
-                        pngBytes = Render(cdxmlSmiles!, options);
+                        pngBytes = RenderCore(cdxmlSmiles!, options, "png", capturePreviewMap, out previewMap);
                         if (pngBytes != null && pngBytes.Length > 0)
                         {
                             ket = cdxmlKet;
@@ -283,6 +600,7 @@ public static partial class MoleculeRenderer
                             return true;
                         }
                     }
+                    catch (InvalidSmilesException ex) { errorMessage = ex.Message; return false; }
                     catch { }
                 }
             }
@@ -294,7 +612,7 @@ public static partial class MoleculeRenderer
         {
             try
             {
-                pngBytes = RenderKet(input, options);
+                pngBytes = RenderKetCore(input, options, "png", capturePreviewMap, out previewMap);
                 if (pngBytes != null && pngBytes.Length > 0)
                 {
                     ket = input;
@@ -304,17 +622,27 @@ public static partial class MoleculeRenderer
                     return true;
                 }
             }
+            catch (InvalidSmilesException ex) { errorMessage = ex.Message; return false; }
             catch { }
         }
 
         // 2. Try standard SMILES / InChI / Reaction SMILES rendering
         try
         {
-            pngBytes = Render(input, options);
+            pngBytes = RenderCore(input, options, "png", capturePreviewMap, out previewMap);
             if (pngBytes != null && pngBytes.Length > 0)
             {
                 smiles = IsInchi(input) ? (TryConvertToSmiles(input) ?? NormalizeInchi(input)) : Normalize(input);
                 return true;
+            }
+        }
+        catch (InvalidSmilesException ex)
+        {
+            errorMessage = ex.Message;
+            if (ex.Message.IndexOf("highlight", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                ex.Message.IndexOf("align", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return false;
             }
         }
         catch { }
@@ -322,31 +650,41 @@ public static partial class MoleculeRenderer
         // 3. Fallback for Molfile / non-standard canvases via RenderKet
         try
         {
-            pngBytes = RenderKet(input, options);
+            pngBytes = RenderKetCore(input, options, "png", capturePreviewMap, out previewMap);
             if (pngBytes != null && pngBytes.Length > 0)
             {
                 smiles = TryConvertToSmiles(input) ?? input;
                 return true;
             }
         }
+        catch (InvalidSmilesException ex) { errorMessage = ex.Message; }
         catch { }
 
         return false;
     }
 
-    private static void ApplySubstructureHighlightToReaction(IndigoSession session, IndigoObject rxn, RenderOptions options)
+    private static Dictionary<int, HashSet<int>> ApplySubstructureHighlightToReaction(IndigoSession session, IndigoObject rxn, RenderOptions options)
     {
-        if (options.HighlightQueries.Count == 0) return;
+        var result = new Dictionary<int, HashSet<int>>();
+        if (options.HighlightQueries.Count == 0) return result;
+        int compIdx = 0;
         foreach (IndigoObject component in rxn.iterateMolecules())
         {
             using (component)
-                ApplySubstructureHighlight(session, component, options);
+            {
+                var hl = ApplySubstructureHighlight(session, component, options);
+                if (hl.Count > 0)
+                    result[compIdx] = hl;
+                compIdx++;
+            }
         }
+        return result;
     }
 
-    private static void ApplySubstructureHighlight(IndigoSession session, IndigoObject molecule, RenderOptions options)
+    private static HashSet<int> ApplySubstructureHighlight(IndigoSession session, IndigoObject molecule, RenderOptions options)
     {
-        if (options.HighlightQueries.Count == 0) return;
+        var highlightedAtoms = new HashSet<int>();
+        if (options.HighlightQueries.Count == 0) return highlightedAtoms;
         var indigo = session.Indigo;
         try
         {
@@ -363,10 +701,12 @@ public static partial class MoleculeRenderer
             }
             indigo.setOption("render-highlight-thickness-enabled", true);
 
-            try { molecule.dearomatize(); } catch { }
-            try { molecule.aromatize(); } catch { }
+            // Match on a cloned molecule so aromatization never disturbs Kekulé bonds or CIP flags on the rendered object.
+            using var matchTarget = molecule.clone();
+            try { matchTarget.dearomatize(); } catch { }
+            try { matchTarget.aromatize(); } catch { }
 
-            using var matcher = indigo.substructureMatcher(molecule);
+            using var matcher = indigo.substructureMatcher(matchTarget);
             foreach (var rawQuery in options.HighlightQueries)
             {
                 if (string.IsNullOrWhiteSpace(rawQuery)) continue;
@@ -389,7 +729,13 @@ public static partial class MoleculeRenderer
                                 try
                                 {
                                     using var mappedAtom = m.mapAtom(qa);
-                                    mappedAtom?.highlight();
+                                    if (mappedAtom != null)
+                                    {
+                                        int idx = mappedAtom.index();
+                                        using var origAtom = molecule.getAtom(idx);
+                                        origAtom?.highlight();
+                                        highlightedAtoms.Add(idx);
+                                    }
                                 }
                                 catch { }
                             }
@@ -401,7 +747,11 @@ public static partial class MoleculeRenderer
                                 try
                                 {
                                     using var mappedBond = m.mapBond(qb);
-                                    mappedBond?.highlight();
+                                    if (mappedBond != null)
+                                    {
+                                        using var origBond = molecule.getBond(mappedBond.index());
+                                        origBond?.highlight();
+                                    }
                                 }
                                 catch { }
                             }
@@ -412,6 +762,7 @@ public static partial class MoleculeRenderer
         }
         catch (InvalidSmilesException) { throw; }
         catch { }
+        return highlightedAtoms;
     }
 
     private static void ApplyScaffoldAlignmentToReaction(Indigo indigo, IndigoObject rxn, string? alignScaffold)
@@ -593,11 +944,21 @@ public static partial class MoleculeRenderer
             indigo.setOption("render-background-color", -1.0, -1.0, -1.0); // transparent
     }
 
-    private static void ApplyBaseColor(Indigo indigo, string? baseColor)
+    private static void ApplyBaseColor(Indigo indigo, RenderOptions options)
     {
-        if (!string.IsNullOrWhiteSpace(baseColor) && ColorHelper.TryGetRgb(baseColor, out var r, out var g, out var b))
-            indigo.setOption("render-base-color", r, g, b);
-        else
-            indigo.setOption("render-base-color", 0.0, 0.0, 0.0); // default black ink (prevents thread-local leak)
+        double r = 0.0, g = 0.0, b = 0.0;
+        var ink = options.BaseColor;
+        if (string.IsNullOrWhiteSpace(ink) && options.Theme is ColorTheme.Dark or ColorTheme.DarkMono)
+            ink = "white";
+
+        if (!string.IsNullOrWhiteSpace(ink) && ColorHelper.TryGetRgb(ink, out var rr, out var gg, out var bb))
+        {
+            r = rr;
+            g = gg;
+            b = bb;
+        }
+
+        indigo.setOption("render-base-color", r, g, b);
+        indigo.setOption("render-data-sgroup-color", r, g, b);
     }
 }

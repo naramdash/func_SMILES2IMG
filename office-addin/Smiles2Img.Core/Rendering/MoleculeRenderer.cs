@@ -17,15 +17,17 @@ public static partial class MoleculeRenderer
     /// and a small thread-local LRU cache of compiled SMARTS/query objects.
     /// Eliminates per-call native session allocation and repeated SMARTS compilation while preserving strict thread isolation.
     /// </summary>
-    private sealed class IndigoSession : IDisposable
+    internal sealed class IndigoSession : IDisposable
     {
         private const int QueryCacheCapacity = 64;
         private readonly Dictionary<string, LinkedListNode<(string Key, IndigoObject? Value)>> _queryCacheMap = new(StringComparer.Ordinal);
         private readonly LinkedList<(string Key, IndigoObject? Value)> _queryCacheLru = new();
 
+        private IndigoInchi? _inchi;
+
         public Indigo Indigo { get; }
         public IndigoRenderer Renderer { get; }
-        public IndigoInchi Inchi { get; }
+        public IndigoInchi Inchi => _inchi ??= new IndigoInchi(Indigo);
 
         public IndigoSession()
         {
@@ -33,7 +35,6 @@ public static partial class MoleculeRenderer
             Indigo = new Indigo();
             Indigo.setOption("aromaticity-model", "generic");
             Renderer = new IndigoRenderer(Indigo);
-            Inchi = new IndigoInchi(Indigo);
         }
 
         public void ResetAnalysisState()
@@ -83,7 +84,7 @@ public static partial class MoleculeRenderer
             }
             _queryCacheLru.Clear();
             _queryCacheMap.Clear();
-            try { Inchi.Dispose(); } catch { }
+            try { _inchi?.Dispose(); } catch { }
             try { Renderer.Dispose(); } catch { }
             try { Indigo.Dispose(); } catch { }
         }
@@ -91,11 +92,33 @@ public static partial class MoleculeRenderer
 
     private static readonly ThreadLocal<IndigoSession> ThreadSession = new(() => new IndigoSession(), trackAllValues: false);
 
-    private static IndigoSession GetSession()
+    internal static IndigoSession GetSession()
     {
         var session = ThreadSession.Value!;
         session.ResetAnalysisState();
         return session;
+    }
+
+    // Retained exclusively for Indigo 2D rendering helpers (hl:<SMARTS> highlighting and align:<SMARTS> depiction).
+    private static IndigoObject? TryLoadQueryForMatching(Indigo indigo, string query)
+    {
+        try
+        {
+            return indigo.loadSmarts(query);
+        }
+        catch
+        {
+            try
+            {
+                var q = indigo.loadQueryMolecule(query);
+                try { q.aromatize(); } catch { }
+                return q;
+            }
+            catch
+            {
+                return null;
+            }
+        }
     }
 
     public static bool IsInchi(string? text)
@@ -224,13 +247,13 @@ public static partial class MoleculeRenderer
         }
     }
 
-    private static bool IsSingleLineSmilesCandidate(string input)
+    internal static bool IsSingleLineSmilesCandidate(string input)
         => !IsInchi(input) && !IsKet(input) && !IsCdxml(input) && input.IndexOf('\n') < 0 && input.IndexOf('\r') < 0;
 
     private static bool IsSmilesBondChar(char ch)
         => ch is '=' or '#' or '$' or '-' or ':' or '/' or '\\';
 
-    private static bool HasValidSmilesBrackets(string input)
+    internal static bool HasValidSmilesBrackets(string input)
     {
         if (string.IsNullOrEmpty(input) || input.Length > MaxStructureInputLength)
             return false;
@@ -287,7 +310,7 @@ public static partial class MoleculeRenderer
         return !inAtom && branches == 0;
     }
 
-    private static string? GetBadValenceError(IndigoObject mol)
+    internal static string? GetBadValenceError(IndigoObject mol)
     {
         try
         {
@@ -300,7 +323,7 @@ public static partial class MoleculeRenderer
         }
     }
 
-    private static string StripStructurePrefixes(string? rawInput, out string? embeddedSmiles)
+    internal static string StripStructurePrefixes(string? rawInput, out string? embeddedSmiles)
     {
         embeddedSmiles = null;
         if (string.IsNullOrWhiteSpace(rawInput)) return "";
@@ -321,10 +344,10 @@ public static partial class MoleculeRenderer
         return input;
     }
 
-    private static bool IsReactionSmiles(string input)
+    internal static bool IsReactionSmiles(string input)
         => !IsInchi(input) && !IsKet(input) && !IsCdxml(input) && input.IndexOf('>') >= 0;
 
-    private static IndigoObject ParseReaction(Indigo indigo, string input, out int totalAtoms)
+    internal static IndigoObject ParseReaction(Indigo indigo, string input, out int totalAtoms)
     {
         IndigoObject rxn;
         try
@@ -389,4 +412,24 @@ public static partial class MoleculeRenderer
     }
 
     private static InvalidSmilesException Invalid() => new("Invalid SMILES or InChI string.");
+
+    // Compatibility forwarding shims to dedicated StructureConverter & MoleculePropertyCalculator modules
+    // (preserves PowerShell scripts and existing test call sites while keeping implementations strictly separated).
+    public static string? TryConvertToSmiles(string? input) => StructureConverter.TryConvertToSmiles(input);
+    public static string? TryConvertToKet(string? input) => StructureConverter.TryConvertToKet(input);
+    public static string? TryConvertToInchi(string? input) => StructureConverter.TryConvertToInchi(input);
+    public static string? TryConvertToInchiKey(string? input) => StructureConverter.TryConvertToInchiKey(input);
+    public static string? TryConvertToCdxml(string? input) => StructureConverter.TryConvertToCdxml(input);
+    public static bool TryConvertCdxmlToKetAndSmiles(string? cdxmlInput, out string? ket, out string? smiles)
+        => StructureConverter.TryConvertCdxmlToKetAndSmiles(cdxmlInput, out ket, out smiles);
+    public static bool HasNonSmilesKetFeatures(string? ketJson, out string? reason)
+        => StructureConverter.HasNonSmilesKetFeatures(ketJson, out reason);
+    public static bool TryValidateExcelFormulaStructure(string? smiles, string? ket, out string? validatedData, out string? warningMessage)
+        => StructureConverter.TryValidateExcelFormulaStructure(smiles, ket, out validatedData, out warningMessage);
+    public static MoleculeInfo? TryGetMoleculeInfo(string? structureOrSmiles)
+        => MoleculePropertyCalculator.TryGetMoleculeInfo(structureOrSmiles);
+    public static bool? IsSubstructureMatch(string? targetInput, string? queryInput)
+        => MoleculePropertyCalculator.IsSubstructureMatch(targetInput, queryInput);
+    internal static string ComputeFnv1a64Hex(string text)
+        => MoleculePropertyCalculator.ComputeFnv1a64Hex(text);
 }

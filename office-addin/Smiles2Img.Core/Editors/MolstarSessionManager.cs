@@ -446,7 +446,7 @@ public static class MolstarSessionManager
 
         try
         {
-            return StructureMetadata.WithTempFile(form.ResultGlbBytes, $"molstar_{meta.Id}", "glb", addModel);
+            return TempFileScope.WithTempFile(form.ResultGlbBytes, $"molstar_{meta.Id}", "glb", addModel);
         }
         catch (Exception ex)
         {

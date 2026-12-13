@@ -25,15 +25,15 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     private object? addInInst;
     private ThreadMouseDoubleClickHook? mouseHook;
     private bool isEditing = false;
-    private IRibbonUI? _ribbon;
-    private Control? _uiMarshalControl;
-    private bool _policySubscribed;
+    private readonly RibbonPolicyBridge _ribbonPolicy = new();
     private string? _savingPresentationKey;
+    private int _runtimeCleanedUp;
 
     public void OnConnection(object Application, ext_ConnectMode ConnectMode, object AddInInst, ref Array custom)
     {
         try
         {
+            System.Threading.Interlocked.Exchange(ref _runtimeCleanedUp, 0);
             pptApp = (MSPowerPoint.Application)Application;
             addInInst = AddInInst;
             try
@@ -55,6 +55,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
             pptEvents.PresentationBeforeSave += OnPresentationBeforeSave;
             pptEvents.PresentationSave += OnPresentationSave;
             pptEvents.PresentationCloseFinal += OnPresentationCloseFinal;
+            MoleculeNotification.AttachToNetworkPolicy();
             NetworkPolicyManager.RegisterActiveDocumentProvider(GetActivePresentationContext);
 
             // PowerPoint's native WindowBeforeDoubleClick event does not fire for shapes/pictures in Normal view.
@@ -68,23 +69,14 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         }
     }
 
-    public void OnDisconnection(ext_DisconnectMode RemoveMode, ref Array custom)
+    private void CleanupRuntimeResources()
     {
+        if (System.Threading.Interlocked.Exchange(ref _runtimeCleanedUp, 1) != 0)
+            return;
+
         try
         {
-            NetworkPolicyManager.RegisterActiveDocumentProvider(null);
-            if (_policySubscribed)
-            {
-                _policySubscribed = false;
-                NetworkPolicyManager.PolicyChanged -= OnNetworkPolicyChanged;
-            }
-            try { _uiMarshalControl?.Dispose(); } catch { }
-            _uiMarshalControl = null;
-            _ribbon = null;
-            try { PooledWebView2DialogForm.DisposeAllPooled(); } catch { }
-            try { Smiles2Img.Network.PubChemResolver.FlushDirtyCaches(); } catch { }
-
-            mouseHook?.Dispose();
+            try { mouseHook?.Dispose(); } catch { }
             mouseHook = null;
 
             if (pptEvents != null)
@@ -101,6 +93,19 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
                 pptEvents = null;
             }
             _savingPresentationKey = null;
+
+            try { _ribbonPolicy.Dispose(); } catch { }
+            OfficeRuntimeShutdown.CleanupCommon();
+        }
+        catch { }
+    }
+
+    public void OnDisconnection(ext_DisconnectMode RemoveMode, ref Array custom)
+    {
+        try
+        {
+            CleanupRuntimeResources();
+
             if (addInInst != null)
             {
                 try { ((dynamic)addInInst).Object = null; } catch { }
@@ -155,7 +160,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
 
     public void OnAddInsUpdate(ref Array custom) { }
     public void OnStartupComplete(ref Array custom) => SyncAllOpenPresentations(showOpenToastForSavedActive: true);
-    public void OnBeginShutdown(ref Array custom) { }
+    public void OnBeginShutdown(ref Array custom) => CleanupRuntimeResources();
 
     private static string GetPresentationKey(MSPowerPoint.Presentation pres)
     {
@@ -222,50 +227,20 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (pptApp == null) return;
-            var openKeys = new List<string>();
-            MSPowerPoint.Presentation? activePres = null;
-            string? activeKey = null;
-            try
-            {
-                if (pptApp.Presentations.Count > 0)
-                {
-                    activePres = pptApp.ActivePresentation;
-                    if (activePres != null) activeKey = GetPresentationKey(activePres);
-                }
-            }
-            catch { }
-
+            var openPres = new List<MSPowerPoint.Presentation>();
             foreach (MSPowerPoint.Presentation pres in pptApp.Presentations)
-            {
-                var key = GetPresentationKey(pres);
-                if (string.IsNullOrWhiteSpace(key)) continue;
-                openKeys.Add(key);
+                openPres.Add(pres);
 
-                if (!string.Equals(key, activeKey, StringComparison.OrdinalIgnoreCase))
-                {
-                    var saved = NetworkPolicyManager.LoadFromCustomXmlParts(pres);
-                    NetworkPolicyManager.RegisterDocumentState(key, saved ?? false);
-                }
-            }
+            MSPowerPoint.Presentation? activePres = null;
+            try { if (pptApp.Presentations.Count > 0) activePres = pptApp.ActivePresentation; } catch { }
 
-            NetworkPolicyManager.PruneClosedDocuments(openKeys);
-
-            if (activePres != null && !string.IsNullOrWhiteSpace(activeKey))
-            {
-                var saved = NetworkPolicyManager.LoadFromCustomXmlParts(activePres);
-                bool hasDiskPath = false;
-                try { hasDiskPath = !string.IsNullOrWhiteSpace(activePres.Path); } catch { }
-                NetworkPolicyManager.ActivateDocument(
-                    activeKey!,
-                    GetPresentationDisplayName(activePres),
-                    storedOnlineState: saved ?? false,
-                    forceReplaceState: false,
-                    showOpenToastIfOnline: showOpenToastForSavedActive && hasDiskPath && saved == true);
-            }
-            else
-            {
-                NetworkPolicyManager.SetNoActiveDocument();
-            }
+            DocumentPolicySyncHelper.SyncAllOpen(
+                openPres,
+                activePres,
+                getKey: GetPresentationKey,
+                getDisplayName: GetPresentationDisplayName,
+                hasDiskPath: pres => !string.IsNullOrWhiteSpace(pres.Path),
+                showOpenToastForSavedActive: showOpenToastForSavedActive);
         }
         catch { }
     }
@@ -275,13 +250,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (pres == null) return;
-            NetworkPolicyManager.PruneClosedDocuments(CollectOpenPresentationKeys());
-            NetworkPolicyManager.ActivateDocument(
-                GetPresentationKey(pres),
-                GetPresentationDisplayName(pres),
-                storedOnlineState: false,
-                forceReplaceState: true,
-                showOpenToastIfOnline: false);
+            DocumentPolicySyncHelper.HandleNewDocument(CollectOpenPresentationKeys(), GetPresentationKey(pres), GetPresentationDisplayName(pres));
         }
         catch { }
     }
@@ -291,14 +260,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (pres == null) return;
-            NetworkPolicyManager.PruneClosedDocuments(CollectOpenPresentationKeys());
-            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(pres);
-            NetworkPolicyManager.ActivateDocument(
-                GetPresentationKey(pres),
-                GetPresentationDisplayName(pres),
-                storedOnlineState: saved ?? false,
-                forceReplaceState: true,
-                showOpenToastIfOnline: saved == true);
+            DocumentPolicySyncHelper.HandleOpenedDocument(CollectOpenPresentationKeys(), pres, GetPresentationKey(pres), GetPresentationDisplayName(pres));
         }
         catch { }
     }
@@ -308,14 +270,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (pres == null) return;
-            NetworkPolicyManager.PruneClosedDocuments(CollectOpenPresentationKeys());
-            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(pres);
-            NetworkPolicyManager.ActivateDocument(
-                GetPresentationKey(pres),
-                GetPresentationDisplayName(pres),
-                storedOnlineState: saved,
-                forceReplaceState: false,
-                showOpenToastIfOnline: false);
+            DocumentPolicySyncHelper.HandleActivatedDocument(CollectOpenPresentationKeys(), pres, GetPresentationKey(pres), GetPresentationDisplayName(pres));
         }
         catch { }
     }
@@ -335,20 +290,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (pres == null) return;
-            var newKey = GetPresentationKey(pres);
-            var newName = GetPresentationDisplayName(pres);
-            if (!string.IsNullOrWhiteSpace(_savingPresentationKey) &&
-                !string.Equals(_savingPresentationKey, newKey, StringComparison.OrdinalIgnoreCase))
-            {
-                NetworkPolicyManager.RenameDocumentState(_savingPresentationKey, newKey, newName);
-            }
-            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(pres);
-            NetworkPolicyManager.ActivateDocument(
-                newKey,
-                newName,
-                storedOnlineState: saved,
-                forceReplaceState: false,
-                showOpenToastIfOnline: false);
+            DocumentPolicySyncHelper.HandleSavedDocument(pres, _savingPresentationKey, GetPresentationKey(pres), GetPresentationDisplayName(pres));
         }
         catch { }
         finally
@@ -398,20 +340,10 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     }
 
     public bool ExecuteRibbonAction(string actionName)
-    {
-        var method = GetType().GetMethod(actionName, BindingFlags.Public | BindingFlags.Instance);
-        if (method == null) return false;
-        method.Invoke(this, new object?[] { null });
-        return true;
-    }
+        => RibbonOnlineLookupHelper.TryInvokeRibbonAction(this, actionName, new object?[] { null });
 
     public bool ExecuteRibbonToggleAction(string actionName, bool pressed)
-    {
-        var method = GetType().GetMethod(actionName, BindingFlags.Public | BindingFlags.Instance);
-        if (method == null) return false;
-        method.Invoke(this, new object?[] { null, pressed });
-        return true;
-    }
+        => RibbonOnlineLookupHelper.TryInvokeRibbonAction(this, actionName, null, pressed);
 
     public bool IsOnlineLookupEnabled() => NetworkPolicyManager.IsOnlineEnabled;
     public string GetOnlineLookupRibbonLabel() => NetworkPolicyManager.GetRibbonLabel();
@@ -426,119 +358,29 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
                     insertSupertip: "Open Ketcher web editor to draw chemical structures and insert into the current slide.",
                     molstarScreentip: "Mol* 3D Molecular Viewer",
                     molstarSupertip: "Open Mol* 3D Web Viewer to visualize macromolecules, load PDB structures, and insert 2D pictures or interactive 3D models into the active slide.",
-                    quickInsertScreentip: "Paste Structure from TextBox or Clipboard",
-                    quickInsertSupertip: "Convert selected TextBox or clipboard SMILES, InChI, CDXML, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
-                RibbonXmlBuilder.BuildRibbonStructureToolsGroup(new StructureToolsGroupSpec
-                {
-                    AppTag = "Ppt",
-                    CopySmilesScreentip = "Copy SMILES of Selected Molecule",
-                    CopySmilesSupertip = "Extract SMILES string from the selected molecule and copy it to the clipboard.",
-                    CopyInchiSupertip = "Extract or convert the selected molecular structure into an IUPAC InChI string and copy to clipboard.",
-                    CopyCdxmlSupertip = "Converts the selected molecular structure or reaction into ChemDraw XML (CDXML) and copies it to the clipboard.",
-                    CopyKetSupertip = "Extracts or converts the selected molecule image into native Ketcher JSON (KET) and copies it to the clipboard.",
-                    CopySvgBtnId = "btnPptCopySvg",
-                    CopySvgScreentip = "Copy Vector Graphic (SVG)",
-                    CopySvgSupertip = "Renders the selected molecule as a scalable vector graphic (SVG) and copies it to the clipboard for Illustrator or Inkscape.",
-                    BatchStyle = new BatchStyleMenuSpec
-                    {
-                        MenuId = "menuRibbonPptBatchStyle",
-                        Screentip = "Batch Style Normalizer",
-                        Supertip = "Convert all molecule images in the active presentation to a unified publication style (Color, B&W, White BG, or Dark Mode).",
-                        ColorBtnId = "btnPptBatchColorTrans",
-                        BwBtnId = "btnPptBatchBw",
-                        WhiteBgBtnId = "btnPptBatchWhiteBg",
-                        DarkBtnId = "btnPptBatchDark"
-                    }
-                }),
+                    pasteStructureScreentip: "Paste Structure from TextBox or Clipboard",
+                    pasteStructureSupertip: "Convert selected TextBox or clipboard SMILES, InChI, CDXML, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                RibbonXmlBuilder.BuildStandardStructureToolsGroup(
+                    appTag: "Ppt",
+                    copySvgScreentip: "Copy Vector Graphic (SVG)",
+                    copySvgSupertip: "Renders the selected molecule as a scalable vector graphic (SVG) and copies it to the clipboard for Illustrator or Inkscape."),
                 RibbonXmlBuilder.BuildRibbonNetworkGroup("grpPptNetwork"),
                 RibbonXmlBuilder.BuildRibbonAboutGroup("grpPptAbout", "btnPptOpenDocs", "btnPptAbout", "PowerPoint")
             ],
             contextMenus:
             [
-                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuPicture",
-                    MenuId = "menuContextPptPicture",
-                    BtnPrefix = "btnContextPptPicture",
-                    SepPrefix = "sepContextPptPicture",
-                    InfoMenuId = "menuContextPptPictureMoleculeInfo",
-                    InfoPrefix = "PptPicture",
-                    OuterSeparatorId = "sepContextPptPicture"
-                }),
-                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuShape",
-                    MenuId = "menuContextPptShape",
-                    BtnPrefix = "btnContextPptShape",
-                    SepPrefix = "sepContextPptShape",
-                    InfoMenuId = "menuContextPptShapeMoleculeInfo",
-                    InfoPrefix = "PptShape",
-                    OuterSeparatorId = "sepContextPptShape"
-                }),
+                RibbonXmlBuilder.BuildObjectContextMenu(ContextMenuSpec.CreateStandard("ContextMenuPicture", "Ppt", "Picture")),
+                RibbonXmlBuilder.BuildObjectContextMenu(ContextMenuSpec.CreateStandard("ContextMenuShape", "Ppt", "Shape")),
                 RibbonXmlBuilder.BuildPptFrameContextMenu(),
-                RibbonXmlBuilder.BuildTextOrTableContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuText",
-                    MenuId = "menuContextPptText",
-                    BtnPrefix = "btnContextPptText",
-                    SepPrefix = "sepContextPptText",
-                    InfoMenuId = "menuContextPptTextMoleculeInfo",
-                    InfoPrefix = "PptText",
-                    OuterSeparatorId = "sepContextPptText"
-                }),
-                RibbonXmlBuilder.BuildTextOrTableContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuTable",
-                    MenuId = "menuContextPptTable",
-                    BtnPrefix = "btnContextPptTable",
-                    SepPrefix = "sepContextPptTable",
-                    InfoMenuId = "menuContextPptTableMoleculeInfo",
-                    InfoPrefix = "PptTable",
-                    OuterSeparatorId = "sepContextPptTable"
-                })
+                RibbonXmlBuilder.BuildTextOrTableContextMenu(ContextMenuSpec.CreateStandard("ContextMenuText", "Ppt", "Text")),
+                RibbonXmlBuilder.BuildTextOrTableContextMenu(ContextMenuSpec.CreateStandard("ContextMenuTable", "Ppt", "Table"))
             ]);
     }
 
     public void OnRibbonLoad(IRibbonUI ribbonUI)
     {
-        _ribbon = ribbonUI;
-        try
-        {
-            if (_uiMarshalControl == null)
-            {
-                _uiMarshalControl = new Control();
-                _ = _uiMarshalControl.Handle;
-            }
-        }
-        catch { }
-
-        NetworkPolicyManager.EnsureWatcherStarted();
-        if (!_policySubscribed)
-        {
-            _policySubscribed = true;
-            NetworkPolicyManager.PolicyChanged += OnNetworkPolicyChanged;
-        }
+        _ribbonPolicy.Attach(ribbonUI);
         SyncAllOpenPresentations(showOpenToastForSavedActive: true);
-    }
-
-    private void OnNetworkPolicyChanged(bool isOnlineNow, bool transitionedToOnline)
-    {
-        void InvalidateToggle()
-        {
-            try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
-        }
-
-        try
-        {
-            var marshal = _uiMarshalControl;
-            if (marshal != null && !marshal.IsDisposed && marshal.IsHandleCreated && marshal.InvokeRequired)
-            {
-                marshal.BeginInvoke((Action)InvalidateToggle);
-                return;
-            }
-        }
-        catch { }
-        InvalidateToggle();
     }
 
     public bool GetOnlineLookupPressed(IRibbonControl control) => NetworkPolicyManager.IsOnlineEnabled;
@@ -548,39 +390,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     public string GetOnlineLookupSupertip(IRibbonControl control) => NetworkPolicyManager.GetRibbonSupertip();
 
     public void OnToggleOnlineLookup(IRibbonControl control, bool pressed)
-    {
-        try
-        {
-            if (NetworkPolicyManager.IsPolicyLocked)
-            {
-                try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
-                Smiles2Img.UI.MoleculeNotification.NotifyWarning("Online Lookup Locked", NetworkPolicyManager.PolicyLockReason);
-                return;
-            }
-
-            NetworkPolicyManager.SetOnlineLookupEnabled(pressed, out bool persistedToFile);
-            try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
-
-            if (pressed)
-            {
-                Smiles2Img.UI.MoleculeNotification.NotifyInfo(
-                    "Online Lookup: ON",
-                    persistedToFile
-                        ? "Saved in this presentation — PubChem & Mol* lookups enabled"
-                        : "Enabled for this session — PubChem & Mol* lookups active");
-            }
-            else
-            {
-                Smiles2Img.UI.MoleculeNotification.NotifyWarning(
-                    "Online Lookup: OFF",
-                    "Offline Mode active for this presentation (external lookups blocked)");
-            }
-        }
-        catch (Exception ex)
-        {
-            DiagnosticLog.Error("PowerPointAddIn", "Online Lookup toggle error: " + ex.Message);
-        }
-    }
+        => _ribbonPolicy.HandleToggle(pressed, "presentation", "PowerPointAddIn");
 
     private void RunSafe(Action<MSPowerPoint.Application> action)
     {
@@ -590,17 +400,20 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     }
 
     public void OnInsertMolecule(IRibbonControl control) => RunSafe(PowerPointStructureManager.InsertMolecule);
-    public void OnQuickInsert(IRibbonControl control) => RunSafe(PowerPointStructureManager.QuickInsertFromClipboard);
+    public void OnPasteStructure(IRibbonControl control) => RunSafe(PowerPointStructureManager.PasteStructureFromClipboard);
     public void OnCopySmiles(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeSmiles);
     public void OnCopyInchi(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeInchi);
     public void OnCopyCdxml(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeCdxml);
     public void OnCopyKet(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeKet);
     public void OnCopySvg(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeSvg);
 
-    public void OnBatchStyleColorTrans(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyBatchStyle(a, BatchStylePresets.ColorTrans));
-    public void OnBatchStyleBw(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyBatchStyle(a, BatchStylePresets.Bw));
-    public void OnBatchStyleWhiteBg(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyBatchStyle(a, BatchStylePresets.WhiteBg));
-    public void OnBatchStyleDark(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyBatchStyle(a, BatchStylePresets.Dark));
+    public void OnOpenStyleEditor(IRibbonControl control) => RunSafe(PowerPointStructureManager.OpenStyleEditor);
+    public void OnStylePresetStandard(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.StandardColor));
+    public void OnStylePresetAcs(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Acs));
+    public void OnStylePresetPatent(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Patent));
+    public void OnStylePresetSlide(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Slide));
+    public void OnStylePresetDarkMono(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.DarkMono));
+    public void OnStylePresetDark(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Dark));
 
     public void OnCopyMoleculeInfo(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeInfo);
     public void OnCopySubstanceName(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedSubstanceName);

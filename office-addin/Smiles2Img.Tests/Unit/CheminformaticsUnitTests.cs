@@ -49,18 +49,24 @@ internal static class CheminformaticsUnitTests
         Check(Equals(Functions.SmilesInchiKey("CCO"), "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"), "Functions.SmilesInchiKey works for CCO");
 
         Check(MoleculeRenderer.TryConvertToSmiles(ethanolInchi!) == "CCO", "TryConvertToSmiles converts ethanol InChI to CCO");
-        Check(Equals(Functions.InchiFormula(ethanolInchi!), "C2H6O"), "Functions.InchiFormula for ethanol InChI is C2H6O");
-        Check(Equals(Functions.InchiMW(ethanolInchi!), 46.07), "Functions.InchiMW for ethanol InChI is 46.07");
         Check(Equals(Functions.InchiKey(ethanolInchi!), "LFQSCWFLJHTTHZ-UHFFFAOYSA-N"), "Functions.InchiKey from InChI string");
         Check(Equals(Functions.InchiSmiles(ethanolInchi!), "CCO"), "Functions.InchiSmiles from InChI string");
+        var ethanolInchiInfo = MoleculeRenderer.TryGetMoleculeInfo(ethanolInchi!)!;
+        Check(ethanolInchiInfo.Formula == "C2H6O" && Math.Abs(ethanolInchiInfo.MolecularWeight - 46.07) < 0.05,
+            "Core MoleculeRenderer.TryGetMoleculeInfo parses InChI directly");
 
-        var pureLocalInfo = MoleculeRenderer.TryGetMoleculeInfo("CCO", resolvePubChem: false);
+        var pureLocalInfo = MoleculeRenderer.TryGetMoleculeInfo("CCO");
         Check(pureLocalInfo != null && pureLocalInfo.Formula == "C2H6O" && pureLocalInfo.MolecularWeight > 46.0 && pureLocalInfo.CompoundName == "",
-            "TryGetMoleculeInfo with resolvePubChem: false computes local properties without PubChem");
+            "MoleculeRenderer.TryGetMoleculeInfo computes pure offline RDKit properties without PubChem");
+        var enrichedLocalInfo = CompoundInfoResolver.AttachLocalCompoundName(pureLocalInfo!);
+        Check(!ReferenceEquals(enrichedLocalInfo, pureLocalInfo) &&
+              string.Equals(enrichedLocalInfo.CompoundName, "Ethanol", StringComparison.OrdinalIgnoreCase) &&
+              pureLocalInfo!.CompoundName == "",
+            "CompoundInfoResolver.AttachLocalCompoundName clones MoleculeInfo with offline catalog name without mutating cached DTO");
         Check(ReferenceEquals(
-            MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: false),
-            MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: false)),
-            "TryGetMoleculeInfo _infoCache returns identical cached instance for resolvePubChem=false");
+            MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O"),
+            MoleculeRenderer.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O")),
+            "MoleculePropertyCalculator LRU cache returns identical cached instance for offline descriptors");
 
         PassSuite("Unit: Core Molecular Properties, InChI/InChIKey & Thread-Safe Cache");
     }
@@ -74,7 +80,7 @@ internal static class CheminformaticsUnitTests
         Check(aspirinInfo.Tpsa > 50 && aspirinInfo.Tpsa < 80, $"Aspirin TPSA in expected range, got: {aspirinInfo.Tpsa}");
 
         Check(Functions.SmilesExactMass("CCO") is double em1 && Math.Abs(em1 - 46.0419) < 0.01, "SMILES2EXACTMASS for CCO");
-        Check(Functions.InchiExactMass(ethanolInchi) is double em2 && Math.Abs(em2 - 46.0419) < 0.01, "INCHI2EXACTMASS for ethanol");
+        Check(Functions.SmilesExactMass((string)Functions.InchiSmiles(ethanolInchi)) is double em2 && Math.Abs(em2 - 46.0419) < 0.01, "SMILES2EXACTMASS(INCHI2SMILES) for ethanol");
         Check(Functions.SmilesLogP("CC(=O)Oc1ccccc1C(=O)O") is double lp && lp > 0.5, "SMILES2LOGP for Aspirin");
         Check(Functions.SmilesTpsa("CC(=O)Oc1ccccc1C(=O)O") is double tpsa && tpsa > 50, "SMILES2TPSA for Aspirin");
 
@@ -109,12 +115,13 @@ internal static class CheminformaticsUnitTests
             Check(Functions.SmilesTpsa(cafSmiles) is double ctpsa && Math.Abs(ctpsa - 61.82) < 0.05,
                 $"Caffeine TPSA consistent (~ 61.82) across SMILES representations, got: {Functions.SmilesTpsa(cafSmiles)}");
         }
-        Check(Functions.InchiLogP(cafInchi) is double cInchiLp && Math.Abs(cInchiLp - (-1.03)) < 0.05, "Caffeine INCHI2LOGP consistent (~ -1.03)");
-        Check(Functions.InchiTpsa(cafInchi) is double cInchiTpsa && Math.Abs(cInchiTpsa - 61.82) < 0.05, "Caffeine INCHI2TPSA consistent (~ 61.82)");
-        var cafKetInfo = MoleculeRenderer.TryGetMoleculeInfo(cafKet, resolvePubChem: false)!;
+        var cafBridged = (string)Functions.InchiSmiles(cafInchi);
+        Check(Functions.SmilesLogP(cafBridged) is double cInchiLp && Math.Abs(cInchiLp - (-1.03)) < 0.05, "Caffeine SMILES2LOGP(INCHI2SMILES) consistent (~ -1.03)");
+        Check(Functions.SmilesTpsa(cafBridged) is double cInchiTpsa && Math.Abs(cInchiTpsa - 61.82) < 0.05, "Caffeine SMILES2TPSA(INCHI2SMILES) consistent (~ 61.82)");
+        var cafKetInfo = MoleculeRenderer.TryGetMoleculeInfo(cafKet)!;
         Check(Math.Abs(cafKetInfo.LogP - (-1.03)) < 0.05 && Math.Abs(cafKetInfo.Tpsa - 61.82) < 0.05,
             "Caffeine KET core MoleculeInfo consistent with RDKit SMILES");
-        var cafCdxmlInfo = MoleculeRenderer.TryGetMoleculeInfo(cafCdxml, resolvePubChem: false)!;
+        var cafCdxmlInfo = MoleculeRenderer.TryGetMoleculeInfo(cafCdxml)!;
         Check(Math.Abs(cafCdxmlInfo.LogP - (-1.03)) < 0.05 && Math.Abs(cafCdxmlInfo.Tpsa - 61.82) < 0.05,
             "Caffeine CDXML core MoleculeInfo consistent with RDKit SMILES");
 
@@ -125,20 +132,11 @@ internal static class CheminformaticsUnitTests
               Math.Abs(tpsaPyr1 - tpsaPyr2) < 0.01 && Math.Abs(tpsaPyr1 - 12.89) < 0.05,
             "Pyridine TPSA consistent between aromatic and Kekule SMILES");
 
-        // Regression: strict SMILES2* & INCHI2* format enforcement (SMILES2* rejects InChI/KET/CDXML; INCHI2* rejects non-InChI)
+        // Regression: strict SMILES2* & INCHI2* bridge format enforcement (SMILES2* rejects InChI/KET/CDXML; INCHI2SMILES/INCHI2INCHIKEY reject non-InChI)
         Check(Equals(Functions.InchiSmiles("hello world"), ExcelError.ExcelErrorValue), "INCHI2SMILES rejects non-InChI input");
-        Check(Equals(Functions.InchiMW("CCO"), ExcelError.ExcelErrorValue), "INCHI2MW rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiFormula("CCO"), ExcelError.ExcelErrorValue), "INCHI2FORMULA rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiExactMass("CCO"), ExcelError.ExcelErrorValue), "INCHI2EXACTMASS rejects non-InChI SMILES");
+        Check(Equals(Functions.InchiSmiles("CCO"), ExcelError.ExcelErrorValue), "INCHI2SMILES rejects non-InChI SMILES");
         Check(Equals(Functions.InchiKey("CCO"), ExcelError.ExcelErrorValue), "INCHI2INCHIKEY rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiName("CCO"), ExcelError.ExcelErrorValue), "INCHI2NAME rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiLogP("CCO"), ExcelError.ExcelErrorValue), "INCHI2LOGP rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiTpsa("CCO"), ExcelError.ExcelErrorValue), "INCHI2TPSA rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiHeavy("CCO"), ExcelError.ExcelErrorValue), "INCHI2HEAVY rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiRings("CCO"), ExcelError.ExcelErrorValue), "INCHI2RINGS rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiAromatic("CCO"), ExcelError.ExcelErrorValue), "INCHI2AROMATIC rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiFsp3("CCO"), ExcelError.ExcelErrorValue), "INCHI2FSP3 rejects non-InChI SMILES");
-        Check(Equals(Functions.InchiMatch("CCO", "CO"), ExcelError.ExcelErrorValue), "INCHI.MATCH rejects non-InChI target");
+        Check(Equals(Functions.InchiKey("hello world"), ExcelError.ExcelErrorValue), "INCHI2INCHIKEY rejects non-InChI input");
 
         foreach (var nonSmiles in new[] { ethanolInchi, cafKet, cafCdxml, "KET:" + RenderingUnitTests.SampleKet })
         {
@@ -188,7 +186,7 @@ internal static class CheminformaticsUnitTests
             $"SMILES2TPSA(include_sp=\"sp\") strictly rejects string flag with #VALUE!, got: {Functions.SmilesTpsa(amoxicillin, "sp")}");
 
         // Core KET -> MoleculeInfo parity (used by Word/PowerPoint MoleculeInfo & Copy actions)
-        var amoxKetInfo = MoleculeRenderer.TryGetMoleculeInfo(amoxKet, resolvePubChem: false)!;
+        var amoxKetInfo = MoleculeRenderer.TryGetMoleculeInfo(amoxKet)!;
         Check(amoxKetInfo != null && amoxKetInfo.Formula == "C16H19N3O5S" &&
               Math.Abs(Math.Round(amoxKetInfo.LogP, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesLogP(amoxicillin)) < 0.01 &&
               Math.Abs(Math.Round(amoxKetInfo.Tpsa, 2, MidpointRounding.AwayFromZero) - (double)Functions.SmilesTpsa(amoxicillin)) < 0.01 &&
@@ -199,24 +197,25 @@ internal static class CheminformaticsUnitTests
             "Amoxicillin KET core MoleculeInfo matches SMILES RDKit descriptors");
         Check(MoleculeRenderer.IsSubstructureMatch(amoxKet, "c1ccc(O)cc1") == true, "Core KET SMARTS finds phenol ring in Amoxicillin KET");
 
-        // Full INCHI2* parity against Ibuprofen (non-tautomeric chiral aromatic carboxylic acid) + Amoxicillin S/P TPSA toggle
+        // Full INCHI2SMILES bridge parity against Ibuprofen (non-tautomeric chiral aromatic carboxylic acid) + Amoxicillin S/P TPSA toggle
         const string ibuprofen = "CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O";
         var ibuInchi = MoleculeRenderer.TryConvertToInchi(ibuprofen)!;
-        Check(Equals(Functions.InchiLogP(ibuInchi), Functions.SmilesLogP(ibuprofen)), "INCHI2LOGP matches SMILES2LOGP on Ibuprofen");
-        Check(Equals(Functions.InchiTpsa(ibuInchi), Functions.SmilesTpsa(ibuprofen)), "INCHI2TPSA matches SMILES2TPSA on Ibuprofen");
-        Check(Equals(Functions.InchiHeavy(ibuInchi), Functions.SmilesHeavy(ibuprofen)), "INCHI2HEAVY matches SMILES2HEAVY on Ibuprofen");
-        Check(Equals(Functions.InchiRings(ibuInchi), Functions.SmilesRings(ibuprofen)), "INCHI2RINGS matches SMILES2RINGS on Ibuprofen");
-        Check(Equals(Functions.InchiAromatic(ibuInchi), Functions.SmilesAromatic(ibuprofen)), "INCHI2AROMATIC matches SMILES2AROMATIC on Ibuprofen");
-        Check(Equals(Functions.InchiFsp3(ibuInchi), Functions.SmilesFsp3(ibuprofen)), "INCHI2FSP3 matches SMILES2FSP3 on Ibuprofen");
-        Check(Equals(Functions.InchiMatch(ibuInchi, "c1ccccc1"), true), "INCHI.MATCH finds benzene ring in Ibuprofen InChI");
-        Check(Functions.InchiTpsa(amoxInchi, true) is double iSp && Functions.InchiTpsa(amoxInchi) is double iNoSp && iSp > iNoSp + 20.0,
-            "INCHI2TPSA(include_sp=true) adds sulfur PSA contribution over default Ertl N/O");
-        Check(Equals(Functions.InchiTpsa(amoxInchi, "sp"), ExcelError.ExcelErrorValue),
-            "INCHI2TPSA strictly rejects string include_sp flag with #VALUE!");
-        Check(Equals(Functions.InchiMatch(ethanolInchi, "c1ccccc1"), false), "INCHI.MATCH returns false for benzene in Ethanol InChI");
+        var ibuBridged = (string)Functions.InchiSmiles(ibuInchi);
+        var amoxBridged = (string)Functions.InchiSmiles(amoxInchi);
+        var ethBridged = (string)Functions.InchiSmiles(ethanolInchi);
+        Check(Equals(Functions.SmilesLogP(ibuBridged), Functions.SmilesLogP(ibuprofen)), "SMILES2LOGP(INCHI2SMILES) matches SMILES2LOGP on Ibuprofen");
+        Check(Equals(Functions.SmilesTpsa(ibuBridged), Functions.SmilesTpsa(ibuprofen)), "SMILES2TPSA(INCHI2SMILES) matches SMILES2TPSA on Ibuprofen");
+        Check(Equals(Functions.SmilesHeavy(ibuBridged), Functions.SmilesHeavy(ibuprofen)), "SMILES2HEAVY(INCHI2SMILES) matches SMILES2HEAVY on Ibuprofen");
+        Check(Equals(Functions.SmilesRings(ibuBridged), Functions.SmilesRings(ibuprofen)), "SMILES2RINGS(INCHI2SMILES) matches SMILES2RINGS on Ibuprofen");
+        Check(Equals(Functions.SmilesAromatic(ibuBridged), Functions.SmilesAromatic(ibuprofen)), "SMILES2AROMATIC(INCHI2SMILES) matches SMILES2AROMATIC on Ibuprofen");
+        Check(Equals(Functions.SmilesFsp3(ibuBridged), Functions.SmilesFsp3(ibuprofen)), "SMILES2FSP3(INCHI2SMILES) matches SMILES2FSP3 on Ibuprofen");
+        Check(Equals(Functions.SmilesMatch(ibuBridged, "c1ccccc1"), true), "SMILES.MATCH(INCHI2SMILES) finds benzene ring in Ibuprofen");
+        Check(Functions.SmilesTpsa(amoxBridged, true) is double iSp && Functions.SmilesTpsa(amoxBridged) is double iNoSp && iSp > iNoSp + 20.0,
+            "SMILES2TPSA(INCHI2SMILES, include_sp=true) adds sulfur PSA contribution over default Ertl N/O");
+        Check(Equals(Functions.SmilesMatch(ethBridged, "c1ccccc1"), false), "SMILES.MATCH(INCHI2SMILES) returns false for benzene in Ethanol");
         Check(MoleculeRenderer.IsSubstructureMatch(RenderingUnitTests.SampleKet, "c1ccccc1") == false, "Core KET SMARTS returns false for benzene in Methanol KET");
 
-        PassSuite("Unit: Physicochemical Descriptors & Cross-Notation Parity (SMILES / InChI / Core KET & CDXML)");
+        PassSuite("Unit: Physicochemical Descriptors & Cross-Notation Parity (SMILES / INCHI2SMILES / Core KET & CDXML)");
     }
 
     private static void RunStructuralComplexityTests()
@@ -260,7 +259,7 @@ internal static class CheminformaticsUnitTests
         var hlPng = MoleculeRenderer.Render("CC(=O)Oc1ccccc1C(=O)O", hlOpts);
         Check(hlPng != null && hlPng.Length > 200, "Substructure highlighted PNG rendered");
 
-        PassSuite("Unit: Substructure Search (SMILES.MATCH / INCHI.MATCH) & Highlighting");
+        PassSuite("Unit: Substructure Search (SMILES.MATCH) & Highlighting");
     }
 
     private static void RunPubChemAndNameResolutionTests()
@@ -282,7 +281,7 @@ internal static class CheminformaticsUnitTests
 
     private static void RunMultiFormatSummariesTests()
     {
-        var ccoInfo = MoleculeRenderer.TryGetMoleculeInfo("CCO", resolvePubChem: true)!;
+        var ccoInfo = CompoundInfoResolver.TryGetMoleculeInfo("CCO", resolvePubChem: true)!;
         string ccoSummary = ccoInfo.FormatClipboardSummary();
         Check(!string.IsNullOrWhiteSpace(ccoSummary), "CCO summary formatted");
 
@@ -322,7 +321,7 @@ internal static class CheminformaticsUnitTests
         Check(dirtyTsv.Split('\t').Length == 12, $"Dirty TSV row maintains exactly 12 columns, got: {dirtyTsv.Split('\t').Length}");
 
         // Regression: query/R-group structures and unavailable LogP/TPSA must not emit fake 0.00 values
-        var queryInfo = MoleculeRenderer.TryGetMoleculeInfo("*c1ccccc1", resolvePubChem: false)!;
+        var queryInfo = MoleculeRenderer.TryGetMoleculeInfo("*c1ccccc1")!;
         Check(queryInfo != null && queryInfo.HasQueryOrDummyAtoms, "R-group *c1ccccc1 sets HasQueryOrDummyAtoms=true");
         Check(!queryInfo!.FormatCompactOneLine().Contains("LogP:") && !queryInfo.FormatCompactOneLine().Contains("MW:"),
             "Query compact summary omits fake MW/LogP/TPSA");

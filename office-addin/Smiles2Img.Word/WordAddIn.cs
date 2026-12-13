@@ -24,14 +24,14 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
     private MSWord.ApplicationEvents4_Event? wordEvents;
     private object? addInInst;
     private ThreadMouseDoubleClickHook? mouseHook;
-    private IRibbonUI? _ribbon;
-    private Control? _uiMarshalControl;
-    private bool _policySubscribed;
+    private readonly RibbonPolicyBridge _ribbonPolicy = new();
+    private int _runtimeCleanedUp;
 
     public void OnConnection(object Application, ext_ConnectMode ConnectMode, object AddInInst, ref Array custom)
     {
         try
         {
+            System.Threading.Interlocked.Exchange(ref _runtimeCleanedUp, 0);
             wordApp = (MSWord.Application)Application;
             addInInst = AddInInst;
             try
@@ -49,6 +49,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
             wordEvents.DocumentOpen += OnDocumentOpen;
             wordEvents.DocumentChange += OnDocumentChange;
             wordEvents.WindowActivate += OnWindowActivate;
+            MoleculeNotification.AttachToNetworkPolicy();
             NetworkPolicyManager.RegisterActiveDocumentProvider(GetActiveDocumentContext);
             mouseHook = new ThreadMouseDoubleClickHook(() =>
                 wordApp != null ? WordStructureManager.TryPrepareFloatingDoubleClickAction(wordApp) : null, "_WwG");
@@ -60,23 +61,14 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
         }
     }
 
-    public void OnDisconnection(ext_DisconnectMode RemoveMode, ref Array custom)
+    private void CleanupRuntimeResources()
     {
+        if (System.Threading.Interlocked.Exchange(ref _runtimeCleanedUp, 1) != 0)
+            return;
+
         try
         {
-            NetworkPolicyManager.RegisterActiveDocumentProvider(null);
-            if (_policySubscribed)
-            {
-                _policySubscribed = false;
-                NetworkPolicyManager.PolicyChanged -= OnNetworkPolicyChanged;
-            }
-            try { _uiMarshalControl?.Dispose(); } catch { }
-            _uiMarshalControl = null;
-            _ribbon = null;
-            try { PooledWebView2DialogForm.DisposeAllPooled(); } catch { }
-            try { Smiles2Img.Network.PubChemResolver.FlushDirtyCaches(); } catch { }
-
-            mouseHook?.Dispose();
+            try { mouseHook?.Dispose(); } catch { }
             mouseHook = null;
 
             if (wordEvents != null)
@@ -88,6 +80,19 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
                 try { wordEvents.WindowActivate -= OnWindowActivate; } catch { }
                 wordEvents = null;
             }
+
+            try { _ribbonPolicy.Dispose(); } catch { }
+            OfficeRuntimeShutdown.CleanupCommon();
+        }
+        catch { }
+    }
+
+    public void OnDisconnection(ext_DisconnectMode RemoveMode, ref Array custom)
+    {
+        try
+        {
+            CleanupRuntimeResources();
+
             if (addInInst != null)
             {
                 try { ((dynamic)addInInst).Object = null; } catch { }
@@ -105,7 +110,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
 
     public void OnAddInsUpdate(ref Array custom) { }
     public void OnStartupComplete(ref Array custom) => SyncAllOpenDocuments(showOpenToastForSavedActive: true);
-    public void OnBeginShutdown(ref Array custom) { }
+    public void OnBeginShutdown(ref Array custom) => CleanupRuntimeResources();
 
     private static string GetDocumentKey(MSWord.Document doc)
     {
@@ -169,50 +174,20 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (wordApp == null) return;
-            var openKeys = new List<string>();
-            MSWord.Document? activeDoc = null;
-            string? activeKey = null;
-            try
-            {
-                if (wordApp.Documents.Count > 0)
-                {
-                    activeDoc = wordApp.ActiveDocument;
-                    if (activeDoc != null) activeKey = GetDocumentKey(activeDoc);
-                }
-            }
-            catch { }
-
+            var openDocs = new List<MSWord.Document>();
             foreach (MSWord.Document doc in wordApp.Documents)
-            {
-                var key = GetDocumentKey(doc);
-                if (string.IsNullOrWhiteSpace(key)) continue;
-                openKeys.Add(key);
+                openDocs.Add(doc);
 
-                if (!string.Equals(key, activeKey, StringComparison.OrdinalIgnoreCase))
-                {
-                    var saved = NetworkPolicyManager.LoadFromCustomXmlParts(doc);
-                    NetworkPolicyManager.RegisterDocumentState(key, saved ?? false);
-                }
-            }
+            MSWord.Document? activeDoc = null;
+            try { if (wordApp.Documents.Count > 0) activeDoc = wordApp.ActiveDocument; } catch { }
 
-            NetworkPolicyManager.PruneClosedDocuments(openKeys);
-
-            if (activeDoc != null && !string.IsNullOrWhiteSpace(activeKey))
-            {
-                var saved = NetworkPolicyManager.LoadFromCustomXmlParts(activeDoc);
-                bool hasDiskPath = false;
-                try { hasDiskPath = !string.IsNullOrWhiteSpace(activeDoc.Path); } catch { }
-                NetworkPolicyManager.ActivateDocument(
-                    activeKey!,
-                    GetDocumentDisplayName(activeDoc),
-                    storedOnlineState: saved ?? false,
-                    forceReplaceState: false,
-                    showOpenToastIfOnline: showOpenToastForSavedActive && hasDiskPath && saved == true);
-            }
-            else
-            {
-                NetworkPolicyManager.SetNoActiveDocument();
-            }
+            DocumentPolicySyncHelper.SyncAllOpen(
+                openDocs,
+                activeDoc,
+                getKey: GetDocumentKey,
+                getDisplayName: GetDocumentDisplayName,
+                hasDiskPath: doc => !string.IsNullOrWhiteSpace(doc.Path),
+                showOpenToastForSavedActive: showOpenToastForSavedActive);
         }
         catch { }
     }
@@ -222,13 +197,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (doc == null) return;
-            NetworkPolicyManager.PruneClosedDocuments(CollectOpenDocumentKeys());
-            NetworkPolicyManager.ActivateDocument(
-                GetDocumentKey(doc),
-                GetDocumentDisplayName(doc),
-                storedOnlineState: false,
-                forceReplaceState: true,
-                showOpenToastIfOnline: false);
+            DocumentPolicySyncHelper.HandleNewDocument(CollectOpenDocumentKeys(), GetDocumentKey(doc), GetDocumentDisplayName(doc));
         }
         catch { }
     }
@@ -238,14 +207,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (doc == null) return;
-            NetworkPolicyManager.PruneClosedDocuments(CollectOpenDocumentKeys());
-            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(doc);
-            NetworkPolicyManager.ActivateDocument(
-                GetDocumentKey(doc),
-                GetDocumentDisplayName(doc),
-                storedOnlineState: saved ?? false,
-                forceReplaceState: true,
-                showOpenToastIfOnline: saved == true);
+            DocumentPolicySyncHelper.HandleOpenedDocument(CollectOpenDocumentKeys(), doc, GetDocumentKey(doc), GetDocumentDisplayName(doc));
         }
         catch { }
     }
@@ -255,25 +217,21 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (wordApp == null) return;
-            NetworkPolicyManager.PruneClosedDocuments(CollectOpenDocumentKeys());
+            var openKeys = CollectOpenDocumentKeys();
             if (wordApp.Documents.Count == 0)
             {
+                NetworkPolicyManager.PruneClosedDocuments(openKeys);
                 NetworkPolicyManager.SetNoActiveDocument();
                 return;
             }
             var doc = wordApp.ActiveDocument;
             if (doc == null)
             {
+                NetworkPolicyManager.PruneClosedDocuments(openKeys);
                 NetworkPolicyManager.SetNoActiveDocument();
                 return;
             }
-            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(doc);
-            NetworkPolicyManager.ActivateDocument(
-                GetDocumentKey(doc),
-                GetDocumentDisplayName(doc),
-                storedOnlineState: saved,
-                forceReplaceState: false,
-                showOpenToastIfOnline: false);
+            DocumentPolicySyncHelper.HandleActivatedDocument(openKeys, doc, GetDocumentKey(doc), GetDocumentDisplayName(doc));
         }
         catch { }
     }
@@ -283,33 +241,16 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
         try
         {
             if (doc == null) return;
-            NetworkPolicyManager.PruneClosedDocuments(CollectOpenDocumentKeys());
-            var saved = NetworkPolicyManager.LoadFromCustomXmlParts(doc);
-            NetworkPolicyManager.ActivateDocument(
-                GetDocumentKey(doc),
-                GetDocumentDisplayName(doc),
-                storedOnlineState: saved,
-                forceReplaceState: false,
-                showOpenToastIfOnline: false);
+            DocumentPolicySyncHelper.HandleActivatedDocument(CollectOpenDocumentKeys(), doc, GetDocumentKey(doc), GetDocumentDisplayName(doc));
         }
         catch { }
     }
 
     public bool ExecuteRibbonAction(string actionName)
-    {
-        var method = GetType().GetMethod(actionName, BindingFlags.Public | BindingFlags.Instance);
-        if (method == null) return false;
-        method.Invoke(this, new object?[] { null });
-        return true;
-    }
+        => RibbonOnlineLookupHelper.TryInvokeRibbonAction(this, actionName, new object?[] { null });
 
     public bool ExecuteRibbonToggleAction(string actionName, bool pressed)
-    {
-        var method = GetType().GetMethod(actionName, BindingFlags.Public | BindingFlags.Instance);
-        if (method == null) return false;
-        method.Invoke(this, new object?[] { null, pressed });
-        return true;
-    }
+        => RibbonOnlineLookupHelper.TryInvokeRibbonAction(this, actionName, null, pressed);
 
     public bool IsOnlineLookupEnabled() => NetworkPolicyManager.IsOnlineEnabled;
     public string GetOnlineLookupRibbonLabel() => NetworkPolicyManager.GetRibbonLabel();
@@ -324,128 +265,26 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
                     insertSupertip: "Open Ketcher web editor to draw chemical structures and insert into the document.",
                     molstarScreentip: "Mol* 3D Macromolecular Viewer",
                     molstarSupertip: "Open Mol* 3D viewer to render macromolecular structures (PDB/AlphaFold/CIF/SDF) as interactive 3D models or publication images.",
-                    quickInsertScreentip: "Paste Structure from Selection or Clipboard",
-                    quickInsertSupertip: "Convert highlighted or clipboard SMILES, InChI, CDXML, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
-                RibbonXmlBuilder.BuildRibbonStructureToolsGroup(new StructureToolsGroupSpec
-                {
-                    AppTag = "Word",
-                    CopySmilesScreentip = "Copy SMILES of Selected Molecule",
-                    CopySmilesSupertip = "Extract SMILES string from the selected molecule and copy it to the clipboard.",
-                    CopyInchiSupertip = "Extract or convert the selected molecular structure into an IUPAC InChI string and copy to clipboard.",
-                    CopyCdxmlSupertip = "Converts the selected molecular structure or reaction into ChemDraw XML (CDXML) and copies it to the clipboard.",
-                    CopyKetSupertip = "Extracts or converts the selected molecule image into native Ketcher JSON (KET) and copies it to the clipboard.",
-                    CopySvgBtnId = "btnWordCopySvg",
-                    CopySvgScreentip = "Copy Scalable Vector Graphics (SVG)",
-                    CopySvgSupertip = "Renders the selected molecule or reaction into crisp vector SVG and copies it to the clipboard for Office 365, Illustrator, Inkscape, or HTML.",
-                    BatchStyle = new BatchStyleMenuSpec
-                    {
-                        MenuId = "menuRibbonWordBatchStyle",
-                        Screentip = "Batch Normalize Document Molecule Styles",
-                        Supertip = "Convert all molecular structures in the active Word document to a unified style preset.",
-                        ColorBtnId = "btnWordBatchStyleColorTrans",
-                        BwBtnId = "btnWordBatchStyleBw",
-                        WhiteBgBtnId = "btnWordBatchStyleWhiteBg",
-                        DarkBtnId = "btnWordBatchStyleDark"
-                    }
-                }),
+                    pasteStructureScreentip: "Paste Structure from Selection or Clipboard",
+                    pasteStructureSupertip: "Convert highlighted or clipboard SMILES, InChI, CDXML, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                RibbonXmlBuilder.BuildStandardStructureToolsGroup("Word"),
                 RibbonXmlBuilder.BuildRibbonNetworkGroup("grpWordNetwork"),
                 RibbonXmlBuilder.BuildRibbonAboutGroup("grpWordAbout", "btnWordOpenDocs", "btnWordAbout", "Word")
             ],
             contextMenus:
             [
-                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuInlinePicture",
-                    MenuId = "menuContextWordInline",
-                    BtnPrefix = "btnContextInline",
-                    SepPrefix = "sepContextWordInline",
-                    InfoMenuId = "menuContextInlineMoleculeInfo",
-                    InfoPrefix = "Inline",
-                    OuterSeparatorId = "sepContextInline"
-                }),
-                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuPicture",
-                    MenuId = "menuContextWordPicture",
-                    BtnPrefix = "btnContextPicture",
-                    SepPrefix = "sepContextWordPicture",
-                    InfoMenuId = "menuContextPictureMoleculeInfo",
-                    InfoPrefix = "Picture",
-                    OuterSeparatorId = "sepContextPicture"
-                }),
-                RibbonXmlBuilder.BuildObjectContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuShape",
-                    MenuId = "menuContextWordShape",
-                    BtnPrefix = "btnContextShape",
-                    SepPrefix = "sepContextWordShape",
-                    InfoMenuId = "menuContextShapeMoleculeInfo",
-                    InfoPrefix = "Shape",
-                    OuterSeparatorId = "sepContextShape"
-                }),
-                RibbonXmlBuilder.BuildTextOrTableContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuText",
-                    MenuId = "menuContextWordText",
-                    BtnPrefix = "btnContextText",
-                    SepPrefix = "sepContextWordText",
-                    InfoMenuId = "menuContextWordTextMoleculeInfo",
-                    InfoPrefix = "Text",
-                    OuterSeparatorId = "sepContextText"
-                }),
-                RibbonXmlBuilder.BuildTextOrTableContextMenu(new ContextMenuSpec
-                {
-                    ContextMenuIdMso = "ContextMenuTable",
-                    MenuId = "menuContextWordTable",
-                    BtnPrefix = "btnContextTable",
-                    SepPrefix = "sepContextWordTable",
-                    InfoMenuId = "menuContextWordTableMoleculeInfo",
-                    InfoPrefix = "Table",
-                    OuterSeparatorId = "sepContextTable"
-                })
+                RibbonXmlBuilder.BuildObjectContextMenu(ContextMenuSpec.CreateStandard("ContextMenuInlinePicture", "Word", "Inline")),
+                RibbonXmlBuilder.BuildObjectContextMenu(ContextMenuSpec.CreateStandard("ContextMenuPicture", "Word", "Picture")),
+                RibbonXmlBuilder.BuildObjectContextMenu(ContextMenuSpec.CreateStandard("ContextMenuShape", "Word", "Shape")),
+                RibbonXmlBuilder.BuildTextOrTableContextMenu(ContextMenuSpec.CreateStandard("ContextMenuText", "Word", "Text")),
+                RibbonXmlBuilder.BuildTextOrTableContextMenu(ContextMenuSpec.CreateStandard("ContextMenuTable", "Word", "Table"))
             ]);
     }
 
     public void OnRibbonLoad(IRibbonUI ribbonUI)
     {
-        _ribbon = ribbonUI;
-        try
-        {
-            if (_uiMarshalControl == null)
-            {
-                _uiMarshalControl = new Control();
-                _ = _uiMarshalControl.Handle;
-            }
-        }
-        catch { }
-
-        NetworkPolicyManager.EnsureWatcherStarted();
-        if (!_policySubscribed)
-        {
-            _policySubscribed = true;
-            NetworkPolicyManager.PolicyChanged += OnNetworkPolicyChanged;
-        }
+        _ribbonPolicy.Attach(ribbonUI);
         SyncAllOpenDocuments(showOpenToastForSavedActive: true);
-    }
-
-    private void OnNetworkPolicyChanged(bool isOnlineNow, bool transitionedToOnline)
-    {
-        void InvalidateToggle()
-        {
-            try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
-        }
-
-        try
-        {
-            var marshal = _uiMarshalControl;
-            if (marshal != null && !marshal.IsDisposed && marshal.IsHandleCreated && marshal.InvokeRequired)
-            {
-                marshal.BeginInvoke((Action)InvalidateToggle);
-                return;
-            }
-        }
-        catch { }
-        InvalidateToggle();
     }
 
     public bool GetOnlineLookupPressed(IRibbonControl control) => NetworkPolicyManager.IsOnlineEnabled;
@@ -455,39 +294,7 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
     public string GetOnlineLookupSupertip(IRibbonControl control) => NetworkPolicyManager.GetRibbonSupertip();
 
     public void OnToggleOnlineLookup(IRibbonControl control, bool pressed)
-    {
-        try
-        {
-            if (NetworkPolicyManager.IsPolicyLocked)
-            {
-                try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
-                Smiles2Img.UI.MoleculeNotification.NotifyWarning("Online Lookup Locked", NetworkPolicyManager.PolicyLockReason);
-                return;
-            }
-
-            NetworkPolicyManager.SetOnlineLookupEnabled(pressed, out bool persistedToFile);
-            try { _ribbon?.InvalidateControl(RibbonXmlBuilder.OnlineLookupToggleId); } catch { }
-
-            if (pressed)
-            {
-                Smiles2Img.UI.MoleculeNotification.NotifyInfo(
-                    "Online Lookup: ON",
-                    persistedToFile
-                        ? "Saved in this document — PubChem & Mol* lookups enabled"
-                        : "Enabled for this session — PubChem & Mol* lookups active");
-            }
-            else
-            {
-                Smiles2Img.UI.MoleculeNotification.NotifyWarning(
-                    "Online Lookup: OFF",
-                    "Offline Mode active for this document (external lookups blocked)");
-            }
-        }
-        catch (Exception ex)
-        {
-            DiagnosticLog.Error("WordAddIn", "Online Lookup toggle error: " + ex.Message);
-        }
-    }
+        => _ribbonPolicy.HandleToggle(pressed, "document", "WordAddIn");
 
     private void RunSafe(Action<MSWord.Application> action)
     {
@@ -498,17 +305,20 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
 
     public void OnInsertMolecule(IRibbonControl control) => RunSafe(WordStructureManager.InsertMolecule);
     public void OnInsertMolstar(IRibbonControl control) => RunSafe(WordStructureManager.InsertMolstarStructure);
-    public void OnQuickInsert(IRibbonControl control) => RunSafe(WordStructureManager.QuickInsertFromSelectionOrClipboard);
+    public void OnPasteStructure(IRibbonControl control) => RunSafe(WordStructureManager.PasteStructureFromSelectionOrClipboard);
     public void OnCopySmiles(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeSmiles);
     public void OnCopyInchi(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeInchi);
     public void OnCopyCdxml(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeCdxml);
     public void OnCopyKet(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeKet);
     public void OnCopySvg(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeSvg);
 
-    public void OnBatchStyleColorTrans(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyBatchStyle(a, BatchStylePresets.ColorTrans));
-    public void OnBatchStyleBw(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyBatchStyle(a, BatchStylePresets.Bw));
-    public void OnBatchStyleWhiteBg(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyBatchStyle(a, BatchStylePresets.WhiteBg));
-    public void OnBatchStyleDark(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyBatchStyle(a, BatchStylePresets.Dark));
+    public void OnOpenStyleEditor(IRibbonControl control) => RunSafe(WordStructureManager.OpenStyleEditor);
+    public void OnStylePresetStandard(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.StandardColor));
+    public void OnStylePresetAcs(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Acs));
+    public void OnStylePresetPatent(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Patent));
+    public void OnStylePresetSlide(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Slide));
+    public void OnStylePresetDarkMono(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.DarkMono));
+    public void OnStylePresetDark(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Dark));
 
     public void OnCopyMoleculeInfo(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeInfo);
     public void OnCopySubstanceName(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedSubstanceName);
