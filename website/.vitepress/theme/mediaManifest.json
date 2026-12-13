@@ -30,7 +30,7 @@
                            "vttEn":  "/media/excel-overview/captions.en.vtt",
                            "vttKo":  "/media/excel-overview/captions.ko.vtt",
                            "version":  "2.0.0-preview.4",
-                           "capturedAt":  "2026-12-12",
+                           "capturedAt":  "2026-12-13",
                            "width":  1920,
                            "height":  1280,
                            "durationSec":  3
@@ -48,7 +48,7 @@
                                 "vttEn":  "/media/excel-formula-table/captions.en.vtt",
                                 "vttKo":  "/media/excel-formula-table/captions.ko.vtt",
                                 "version":  "2.0.0-preview.4",
-                                "capturedAt":  "2026-12-12",
+                                "capturedAt":  "2026-12-13",
                                 "width":  1920,
                                 "height":  1280,
                                 "durationSec":  3.2
@@ -66,7 +66,7 @@
                            "vttEn":  "/media/excel-name-cas/captions.en.vtt",
                            "vttKo":  "/media/excel-name-cas/captions.ko.vtt",
                            "version":  "2.0.0-preview.4",
-                           "capturedAt":  "2026-12-12",
+                           "capturedAt":  "2026-12-13",
                            "width":  1920,
                            "height":  1280,
                            "durationSec":  3
@@ -84,7 +84,7 @@
                                "vttEn":  "/media/excel-style-matrix/captions.en.vtt",
                                "vttKo":  "/media/excel-style-matrix/captions.ko.vtt",
                                "version":  "2.0.0-preview.4",
-                               "capturedAt":  "2026-12-12",
+                               "capturedAt":  "2026-12-13",
                                "width":  1920,
                                "height":  1280,
                                "durationSec":  3
@@ -102,16 +102,16 @@
                                 "vttEn":  "/media/excel-reactions-ket/captions.en.vtt",
                                 "vttKo":  "/media/excel-reactions-ket/captions.ko.vtt",
                                 "version":  "2.0.0-preview.4",
-                                "capturedAt":  "2026-12-12",
+                                "capturedAt":  "2026-12-13",
                                 "width":  1920,
                                 "height":  1280,
-                                "durationSec":  4.8
+                                "durationSec":  3
                             },
     "excel-ribbon-tools":  {
                                "id":  "excel-ribbon-tools",
                                "host":  "excel",
-                               "titleEn":  "Excel Ribbon Tools: Copy SVG, Batch Style \u0026 About func_SMILES2IMG",
-                               "titleKo":  "Excel 리본 도구: SVG 복사, Batch Style, About func_SMILES2IMG",
+                               "titleEn":  "Excel Ribbon Tools: Copy SVG, Style Presets \u0026 About func_SMILES2IMG",
+                               "titleKo":  "Excel 리본 도구: SVG 복사, Style Presets, About func_SMILES2IMG",
                                "shot":  "/media/excel-ribbon-tools/shot.webp",
                                "webm":  "/media/excel-ribbon-tools/clip.webm",
                                "mp4":  "/media/excel-ribbon-tools/clip.mp4",
@@ -120,10 +120,10 @@
                                "vttEn":  "/media/excel-ribbon-tools/captions.en.vtt",
                                "vttKo":  "/media/excel-ribbon-tools/captions.ko.vtt",
                                "version":  "2.0.0-preview.4",
-                               "capturedAt":  "2026-12-12",
+                               "capturedAt":  "2026-12-13",
                                "width":  1920,
                                "height":  1280,
-                               "durationSec":  7.1
+                               "durationSec":  4.8
                            },
     "excel-legacy-float":  {
                                "id":  "excel-legacy-float",
@@ -138,7 +138,7 @@
                                "vttEn":  "/media/excel-legacy-float/captions.en.vtt",
                                "vttKo":  "/media/excel-legacy-float/captions.ko.vtt",
                                "version":  "2.0.0-preview.4",
-                               "capturedAt":  "2026-12-12",
+                               "capturedAt":  "2026-12-13",
                                "width":  1920,
                                "height":  1280,
                                "durationSec":  3
@@ -156,7 +156,7 @@
                                   "vttEn":  "/media/excel-cheminformatics/captions.en.vtt",
                                   "vttKo":  "/media/excel-cheminformatics/captions.ko.vtt",
                                   "version":  "2.0.0-preview.4",
-                                  "capturedAt":  "2026-12-12",
+                                  "capturedAt":  "2026-12-13",
                                   "width":  1920,
                                   "height":  1280,
                                   "durationSec":  3
@@ -174,7 +174,7 @@
                                 "vttEn":  "/media/excel-sar-screening/captions.en.vtt",
                                 "vttKo":  "/media/excel-sar-screening/captions.ko.vtt",
                                 "version":  "2.0.0-preview.4",
-                                "capturedAt":  "2026-12-12",
+                                "capturedAt":  "2026-12-13",
                                 "width":  1920,
                                 "height":  1280,
                                 "durationSec":  3
@@ -187,12 +187,12 @@
                               "shot":  "/media/excel-conversions/shot.webp",
                               "webm":  "/media/excel-conversions/clip.webm",
                               "mp4":  "/media/excel-conversions/clip.mp4",
-                              "captionEn":  "Cross-convert chemical identifiers and render structures directly from InChI strings.",
-                              "captionKo":  "CAS 번호, SMILES, InChI, InChIKey를 상호 변환하고 =INCHI2IMG로 렌더링합니다.",
+                              "captionEn":  "Cross-convert chemical identifiers and bridge IUPAC InChI strings cleanly via INCHI2SMILES and INCHI2INCHIKEY.",
+                              "captionKo":  "CAS 번호, SMILES, InChI, InChIKey를 상호 변환하고 INCHI2SMILES 브리지로 구조식을 렌더링합니다.",
                               "vttEn":  "/media/excel-conversions/captions.en.vtt",
                               "vttKo":  "/media/excel-conversions/captions.ko.vtt",
                               "version":  "2.0.0-preview.4",
-                              "capturedAt":  "2026-12-12",
+                              "capturedAt":  "2026-12-13",
                               "width":  1920,
                               "height":  1280,
                               "durationSec":  3
@@ -210,7 +210,7 @@
                                             "vttEn":  "/media/excel-usecase-eln-stoichiometry/captions.en.vtt",
                                             "vttKo":  "/media/excel-usecase-eln-stoichiometry/captions.ko.vtt",
                                             "version":  "2.0.0-preview.4",
-                                            "capturedAt":  "2026-12-12",
+                                            "capturedAt":  "2026-12-13",
                                             "width":  1920,
                                             "height":  1280,
                                             "durationSec":  3
@@ -228,7 +228,7 @@
                                         "vttEn":  "/media/excel-usecase-deduplication/captions.en.vtt",
                                         "vttKo":  "/media/excel-usecase-deduplication/captions.ko.vtt",
                                         "version":  "2.0.0-preview.4",
-                                        "capturedAt":  "2026-12-12",
+                                        "capturedAt":  "2026-12-13",
                                         "width":  1920,
                                         "height":  1280,
                                         "durationSec":  3
@@ -246,7 +246,7 @@
                                              "vttEn":  "/media/excel-usecase-rgroup-enumeration/captions.en.vtt",
                                              "vttKo":  "/media/excel-usecase-rgroup-enumeration/captions.ko.vtt",
                                              "version":  "2.0.0-preview.4",
-                                             "capturedAt":  "2026-12-12",
+                                             "capturedAt":  "2026-12-13",
                                              "width":  1920,
                                              "height":  1280,
                                              "durationSec":  3
@@ -264,7 +264,7 @@
                                          "vttEn":  "/media/excel-usecase-dynamic-filter/captions.en.vtt",
                                          "vttKo":  "/media/excel-usecase-dynamic-filter/captions.ko.vtt",
                                          "version":  "2.0.0-preview.4",
-                                         "capturedAt":  "2026-12-12",
+                                         "capturedAt":  "2026-12-13",
                                          "width":  1920,
                                          "height":  1280,
                                          "durationSec":  3
@@ -282,7 +282,7 @@
                                      "vttEn":  "/media/excel-diagnostics-dialog/captions.en.vtt",
                                      "vttKo":  "/media/excel-diagnostics-dialog/captions.ko.vtt",
                                      "version":  "2.0.0-preview.4",
-                                     "capturedAt":  "2026-12-12",
+                                     "capturedAt":  "2026-12-13",
                                      "width":  1920,
                                      "height":  1280,
                                      "durationSec":  3.1
@@ -300,10 +300,10 @@
                                     "vttEn":  "/media/word-ch1-insert-ketcher/captions.en.vtt",
                                     "vttKo":  "/media/word-ch1-insert-ketcher/captions.ko.vtt",
                                     "version":  "2.0.0-preview.4",
-                                    "capturedAt":  "2026-12-09",
+                                    "capturedAt":  "2026-12-13",
                                     "width":  1920,
                                     "height":  1280,
-                                    "durationSec":  3.5
+                                    "durationSec":  3
                                 },
     "word-ch2-quick-insert":  {
                                   "id":  "word-ch2-quick-insert",
@@ -318,7 +318,7 @@
                                   "vttEn":  "/media/word-ch2-quick-insert/captions.en.vtt",
                                   "vttKo":  "/media/word-ch2-quick-insert/captions.ko.vtt",
                                   "version":  "2.0.0-preview.4",
-                                  "capturedAt":  "2026-12-09",
+                                  "capturedAt":  "2026-12-13",
                                   "width":  1920,
                                   "height":  1280,
                                   "durationSec":  3
@@ -336,10 +336,10 @@
                                     "vttEn":  "/media/word-ch3-compound-table/captions.en.vtt",
                                     "vttKo":  "/media/word-ch3-compound-table/captions.ko.vtt",
                                     "version":  "2.0.0-preview.4",
-                                    "capturedAt":  "2026-12-09",
+                                    "capturedAt":  "2026-12-13",
                                     "width":  1920,
                                     "height":  1280,
-                                    "durationSec":  3.5
+                                    "durationSec":  3
                                 },
     "word-overview":  {
                           "id":  "word-overview",
@@ -354,7 +354,7 @@
                           "vttEn":  "/media/word-overview/captions.en.vtt",
                           "vttKo":  "/media/word-overview/captions.ko.vtt",
                           "version":  "2.0.0-preview.4",
-                          "capturedAt":  "2026-12-09",
+                          "capturedAt":  "2026-12-13",
                           "width":  1920,
                           "height":  1280,
                           "durationSec":  3
@@ -372,10 +372,10 @@
                                      "vttEn":  "/media/word-ch4-reaction-scheme/captions.en.vtt",
                                      "vttKo":  "/media/word-ch4-reaction-scheme/captions.ko.vtt",
                                      "version":  "2.0.0-preview.4",
-                                     "capturedAt":  "2026-12-09",
+                                     "capturedAt":  "2026-12-13",
                                      "width":  1920,
                                      "height":  1280,
-                                     "durationSec":  3.2
+                                     "durationSec":  3
                                  },
     "word-ch5-edit-and-molstar":  {
                                       "id":  "word-ch5-edit-and-molstar",
@@ -390,16 +390,16 @@
                                       "vttEn":  "/media/word-ch5-edit-and-molstar/captions.en.vtt",
                                       "vttKo":  "/media/word-ch5-edit-and-molstar/captions.ko.vtt",
                                       "version":  "2.0.0-preview.4",
-                                      "capturedAt":  "2026-12-09",
+                                      "capturedAt":  "2026-12-13",
                                       "width":  1920,
                                       "height":  1280,
-                                      "durationSec":  3.8
+                                      "durationSec":  3
                                   },
     "word-ch6-publication-finish":  {
                                         "id":  "word-ch6-publication-finish",
                                         "host":  "word",
-                                        "titleEn":  "Word Ch. 6: Pre-Submission ACS B\u0026W Batch Style \u0026 Vector SVG",
-                                        "titleKo":  "Word 6장: 투고 전 ACS 흑백 일괄 통일(Batch Style) \u0026 SVG 복사",
+                                        "titleEn":  "Word Ch. 6: Pre-Submission ACS B\u0026W Style Presets \u0026 Vector SVG",
+                                        "titleKo":  "Word 6장: 투고 전 ACS 흑백 통일(Style Presets) \u0026 SVG 복사",
                                         "shot":  "/media/word-ch6-publication-finish/shot.webp",
                                         "webm":  "/media/word-ch6-publication-finish/clip.webm",
                                         "mp4":  "/media/word-ch6-publication-finish/clip.mp4",
@@ -408,7 +408,7 @@
                                         "vttEn":  "/media/word-ch6-publication-finish/captions.en.vtt",
                                         "vttKo":  "/media/word-ch6-publication-finish/captions.ko.vtt",
                                         "version":  "2.0.0-preview.4",
-                                        "capturedAt":  "2026-12-09",
+                                        "capturedAt":  "2026-12-13",
                                         "width":  1920,
                                         "height":  1280,
                                         "durationSec":  3
@@ -416,8 +416,8 @@
     "word-ribbon-tools":  {
                               "id":  "word-ribbon-tools",
                               "host":  "word",
-                              "titleEn":  "Word Ribbon: [SMILES] Insert, Copy SVG, Molecule Info \u0026 Batch Style",
-                              "titleKo":  "Word 리본: [SMILES] 구조 삽입 · SVG 복사 · 물성 · 일괄 스타일",
+                              "titleEn":  "Word Ribbon: [SMILES] Insert, Copy SVG, Molecule Info \u0026 Style Presets",
+                              "titleKo":  "Word 리본: [SMILES] 구조 삽입 · SVG 복사 · 물성 · 스타일 프리셋",
                               "shot":  "/media/word-ribbon-tools/shot.webp",
                               "webm":  "/media/word-ribbon-tools/clip.webm",
                               "mp4":  "/media/word-ribbon-tools/clip.mp4",
@@ -426,7 +426,7 @@
                               "vttEn":  "/media/word-ribbon-tools/captions.en.vtt",
                               "vttKo":  "/media/word-ribbon-tools/captions.ko.vtt",
                               "version":  "2.0.0-preview.4",
-                              "capturedAt":  "2026-12-09",
+                              "capturedAt":  "2026-12-13",
                               "width":  1920,
                               "height":  1280,
                               "durationSec":  4.3
@@ -444,7 +444,7 @@
                                          "vttEn":  "/media/word-usecase-thesis-captions/captions.en.vtt",
                                          "vttKo":  "/media/word-usecase-thesis-captions/captions.ko.vtt",
                                          "version":  "2.0.0-preview.4",
-                                         "capturedAt":  "2026-12-09",
+                                         "capturedAt":  "2026-12-13",
                                          "width":  1920,
                                          "height":  1280,
                                          "durationSec":  3
@@ -462,7 +462,7 @@
                                             "vttEn":  "/media/powerpoint-slide-candidate-grid/captions.en.vtt",
                                             "vttKo":  "/media/powerpoint-slide-candidate-grid/captions.ko.vtt",
                                             "version":  "2.0.0-preview.4",
-                                            "capturedAt":  "2026-12-09",
+                                            "capturedAt":  "2026-12-13",
                                             "width":  1920,
                                             "height":  1280,
                                             "durationSec":  3
@@ -480,7 +480,7 @@
                                        "vttEn":  "/media/powerpoint-slide-dark-mode/captions.en.vtt",
                                        "vttKo":  "/media/powerpoint-slide-dark-mode/captions.ko.vtt",
                                        "version":  "2.0.0-preview.4",
-                                       "capturedAt":  "2026-12-09",
+                                       "capturedAt":  "2026-12-13",
                                        "width":  1920,
                                        "height":  1280,
                                        "durationSec":  3
@@ -498,10 +498,10 @@
                                       "vttEn":  "/media/powerpoint-slide-reaction/captions.en.vtt",
                                       "vttKo":  "/media/powerpoint-slide-reaction/captions.ko.vtt",
                                       "version":  "2.0.0-preview.4",
-                                      "capturedAt":  "2026-12-09",
+                                      "capturedAt":  "2026-12-13",
                                       "width":  1920,
                                       "height":  1280,
-                                      "durationSec":  3.5
+                                      "durationSec":  3
                                   },
     "powerpoint-slide-molstar-3d":  {
                                         "id":  "powerpoint-slide-molstar-3d",
@@ -516,10 +516,10 @@
                                         "vttEn":  "/media/powerpoint-slide-molstar-3d/captions.en.vtt",
                                         "vttKo":  "/media/powerpoint-slide-molstar-3d/captions.ko.vtt",
                                         "version":  "2.0.0-preview.4",
-                                        "capturedAt":  "2026-12-09",
+                                        "capturedAt":  "2026-12-13",
                                         "width":  1920,
                                         "height":  1280,
-                                        "durationSec":  3.8
+                                        "durationSec":  3
                                     },
     "powerpoint-slide-textbox-quick-insert":  {
                                                   "id":  "powerpoint-slide-textbox-quick-insert",
@@ -534,7 +534,7 @@
                                                   "vttEn":  "/media/powerpoint-slide-textbox-quick-insert/captions.en.vtt",
                                                   "vttKo":  "/media/powerpoint-slide-textbox-quick-insert/captions.ko.vtt",
                                                   "version":  "2.0.0-preview.4",
-                                                  "capturedAt":  "2026-12-09",
+                                                  "capturedAt":  "2026-12-13",
                                                   "width":  1920,
                                                   "height":  1280,
                                                   "durationSec":  3
@@ -552,25 +552,25 @@
                                           "vttEn":  "/media/powerpoint-slide-live-qa-info/captions.en.vtt",
                                           "vttKo":  "/media/powerpoint-slide-live-qa-info/captions.ko.vtt",
                                           "version":  "2.0.0-preview.4",
-                                          "capturedAt":  "2026-12-09",
+                                          "capturedAt":  "2026-12-13",
                                           "width":  1920,
                                           "height":  1280,
-                                          "durationSec":  3.2
+                                          "durationSec":  3
                                       },
     "powerpoint-slide-batch-style":  {
                                          "id":  "powerpoint-slide-batch-style",
                                          "host":  "powerpoint",
-                                         "titleEn":  "PowerPoint Gallery: Switch Deck Theme with Batch Style",
-                                         "titleKo":  "PowerPoint 갤러리: Batch Style로 슬라이드 테마 일괄 전환",
+                                         "titleEn":  "PowerPoint Gallery: Switch Deck Theme with Style Presets",
+                                         "titleKo":  "PowerPoint 갤러리: Style Presets로 슬라이드 테마 일괄 전환",
                                          "shot":  "/media/powerpoint-slide-batch-style/shot.webp",
                                          "webm":  "/media/powerpoint-slide-batch-style/clip.webm",
                                          "mp4":  "/media/powerpoint-slide-batch-style/clip.mp4",
-                                         "captionEn":  "Cycle a slide deck between White Background, Publication B\u0026W, and Dark Mode.",
-                                         "captionKo":  "흰색 배경, 논문용 흑백, 다크 모드로 슬라이드 전체를 일괄 전환합니다.",
+                                         "captionEn":  "Cycle a slide deck between Presentation (Bold Color), ACS Journal (1996 B\u0026W), and Dark Slide presets.",
+                                         "captionKo":  "발표용 굵은 컬러, ACS 논문 흑백, 다크 슬라이드 프리셋으로 덱 전체를 일괄 전환합니다.",
                                          "vttEn":  "/media/powerpoint-slide-batch-style/captions.en.vtt",
                                          "vttKo":  "/media/powerpoint-slide-batch-style/captions.ko.vtt",
                                          "version":  "2.0.0-preview.4",
-                                         "capturedAt":  "2026-12-09",
+                                         "capturedAt":  "2026-12-13",
                                          "width":  1920,
                                          "height":  1280,
                                          "durationSec":  3
@@ -588,7 +588,7 @@
                                 "vttEn":  "/media/powerpoint-overview/captions.en.vtt",
                                 "vttKo":  "/media/powerpoint-overview/captions.ko.vtt",
                                 "version":  "2.0.0-preview.4",
-                                "capturedAt":  "2026-12-09",
+                                "capturedAt":  "2026-12-13",
                                 "width":  1920,
                                 "height":  1280,
                                 "durationSec":  3
@@ -606,7 +606,7 @@
                                            "vttEn":  "/media/powerpoint-slide-svg-animation/captions.en.vtt",
                                            "vttKo":  "/media/powerpoint-slide-svg-animation/captions.ko.vtt",
                                            "version":  "2.0.0-preview.4",
-                                           "capturedAt":  "2026-12-09",
+                                           "capturedAt":  "2026-12-13",
                                            "width":  1920,
                                            "height":  1280,
                                            "durationSec":  3
@@ -624,10 +624,10 @@
                               "vttEn":  "/media/common-ketcher-2d/captions.en.vtt",
                               "vttKo":  "/media/common-ketcher-2d/captions.ko.vtt",
                               "version":  "2.0.0-preview.4",
-                              "capturedAt":  "2026-12-09",
+                              "capturedAt":  "2026-12-13",
                               "width":  1920,
                               "height":  1280,
-                              "durationSec":  4.2
+                              "durationSec":  3
                           },
     "common-molecule-info":  {
                                  "id":  "common-molecule-info",
@@ -642,10 +642,10 @@
                                  "vttEn":  "/media/common-molecule-info/captions.en.vtt",
                                  "vttKo":  "/media/common-molecule-info/captions.ko.vtt",
                                  "version":  "2.0.0-preview.4",
-                                 "capturedAt":  "2026-12-09",
+                                 "capturedAt":  "2026-12-13",
                                  "width":  1920,
                                  "height":  1280,
-                                 "durationSec":  4.2
+                                 "durationSec":  3
                              },
     "common-about-dialog":  {
                                 "id":  "common-about-dialog",
@@ -660,10 +660,10 @@
                                 "vttEn":  "/media/common-about-dialog/captions.en.vtt",
                                 "vttKo":  "/media/common-about-dialog/captions.ko.vtt",
                                 "version":  "2.0.0-preview.4",
-                                "capturedAt":  "2026-12-09",
+                                "capturedAt":  "2026-12-13",
                                 "width":  1920,
                                 "height":  1280,
-                                "durationSec":  4.8
+                                "durationSec":  3
                             },
     "common-molstar-3d":  {
                               "id":  "common-molstar-3d",
@@ -678,9 +678,9 @@
                               "vttEn":  "/media/common-molstar-3d/captions.en.vtt",
                               "vttKo":  "/media/common-molstar-3d/captions.ko.vtt",
                               "version":  "2.0.0-preview.4",
-                              "capturedAt":  "2026-12-09",
+                              "capturedAt":  "2026-12-13",
                               "width":  1920,
                               "height":  1280,
-                              "durationSec":  4.2
+                              "durationSec":  3
                           }
 }

@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Captures genuine live-driven screenshots (.png), usage videos (.webm + .mp4),
     bilingual WebVTT captions (.en.vtt / .ko.vtt), and hero GIF directly from running
@@ -522,7 +522,7 @@ function Show-LiveMolstarOverHost {
 
 function Show-LiveMoleculeInfoOverHost {
     param([IntPtr]$OwnerHwnd, [string]$SmilesOrKet, [int]$HoldMs = 2000)
-    $info = [Smiles2Img.Rendering.MoleculeRenderer]::TryGetMoleculeInfo($SmilesOrKet, $true)
+    $info = [Smiles2Img.Network.CompoundInfoResolver]::TryGetMoleculeInfo($SmilesOrKet, $true)
     $dlg = New-Object Smiles2Img.UI.MoleculeInfoDialog($info, 'Molecule Info & Chemical Properties')
     $owner = New-Object Smiles2Img.UI.Win32Window($OwnerHwnd)
     $t = New-Object System.Windows.Forms.Timer
@@ -590,12 +590,12 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         [void][LiveCaptureEngine]::SelectRibbonTab($xHwnd, 'SMILES')
         Start-Sleep -Milliseconds 600
 
-        $ptInsertSmiles = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Insert / Edit (SMILES)', 'Insert / Edit'))
+        $ptInsertSmiles = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Insert / Edit Structure', 'Insert / Edit'))
         $ptMolstar      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('3D Structure (Mol*)'))
         $ptPaste        = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Paste Structure'))
         $ptCopySvg      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Copy SVG'))
         $ptMolInfo      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Molecule Info'))
-        $ptBatch        = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Batch Style'))
+        $ptBatch        = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Style Presets'))
         $ptDiag         = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Diagnostics'))
         $ptAbout        = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('About func_SMILES2IMG'))
 
@@ -733,9 +733,9 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $styleMols = @($aspirinSmiles, $caffeineSmiles, $ibuprofenSmiles, $nicotineSmiles)
         $styleDefs = @(
             @{ Label = 'Standard Color';        Style = '';                       Hl = '';         Dark = $false; Display = '=SMILES2IMG(smiles)' },
-            @{ Label = 'ACS Publication B&W';   Style = 'theme=bw';               Hl = '';         Dark = $false; Display = '=SMILES2IMG(smiles, "theme=bw")' },
-            @{ Label = 'Highlight Benzene';     Style = '';                       Hl = 'c1ccccc1'; Dark = $false; Display = '=SMILES2IMG(smiles, , "c1ccccc1")' },
-            @{ Label = 'Dark Mode (White Ink)'; Style = 'theme=dark bg=#1E293B';  Hl = '';         Dark = $true;  Display = '=SMILES2IMG(smiles, "theme=dark bg=#1E293B")' },
+            @{ Label = 'ACS Journal (1996 B&W)'; Style = 'preset=acs';              Hl = '';         Dark = $false; Display = '=SMILES2IMG(smiles, "preset=acs")' },
+            @{ Label = 'Highlight Benzene';        Style = '';                        Hl = 'c1ccccc1'; Dark = $false; Display = '=SMILES2IMG(smiles, , "c1ccccc1")' },
+            @{ Label = 'Dark Slide (Pastel)';      Style = 'preset=dark bg=#1E293B';  Hl = '';         Dark = $true;  Display = '=SMILES2IMG(smiles, "preset=dark bg=#1E293B")' },
             @{ Label = 'NMR Atom # & Stereo';   Style = 'label=num,stereo';       Hl = '';         Dark = $false; Display = '=SMILES2IMG(smiles, "label=num,stereo")' }
         )
         for ($rIdx = 0; $rIdx -lt $styleDefs.Count; $rIdx++) {
@@ -820,8 +820,8 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         # --- 1.6 excel-ribbon-tools ---
         Select-ExcelCell $excel $ws 'C2' 350
         $c = Start-FeatureClip -Id 'excel-ribbon-tools' -HostApp 'excel' -MainHwnd $xHwnd -OfficePid $xPid `
-            -TitleEn 'Excel Ribbon Tools: Copy SVG, Batch Style & About func_SMILES2IMG' `
-            -TitleKo 'Excel 리본 도구: SVG 복사, Batch Style, About func_SMILES2IMG' `
+            -TitleEn 'Excel Ribbon Tools: Copy SVG, Style Presets & About func_SMILES2IMG' `
+            -TitleKo 'Excel 리본 도구: SVG 복사, Style Presets, About func_SMILES2IMG' `
             -CaptionEn 'Restyle sheet structures to ACS B&W, copy vector SVG, or inspect diagnostics and About.' `
             -CaptionKo '시트 전체를 ACS 흑백 스타일로 일괄 전환하고 SVG 복사와 정보 창을 확인합니다.'
         $c.Snap(4, $ptCopySvg.X, $ptCopySvg.Y)
@@ -829,8 +829,8 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         [void]$excel.Run('CopySelectedMoleculeSvgCommand')
         Start-Sleep -Milliseconds 400
         $c.Snap(4, $ptCopySvg.X, $ptCopySvg.Y)
-        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Click Batch Style -> Publication B&W to restyle the sheet.', 'Batch Style -> Publication B&W로 시트 전체를 흑백 변환합니다.')
-        [void]$excel.Run('BatchStyleBwCommand')
+        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Click Style Presets -> ACS Journal (1996 B&W) to restyle the sheet.', 'Style Presets -> ACS Journal (1996 B&W)로 시트 전체를 흑백 변환합니다.')
+        [void]$excel.Run('StylePresetAcsCommand')
         Start-Sleep -Seconds 2
         $c.CaptureShot(@())
         $c.Snap(6, (Scale-RefX $xHwnd 520), (Scale-RefY $xHwnd 520))
@@ -842,7 +842,7 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         Complete-FeatureClip $c
         # Restore color on sheet 1
         $ws.Range('C2:C5').Select()
-        [void]$excel.Run('BatchStyleColorTransCommand')
+        [void]$excel.Run('StylePresetStandardCommand')
         Start-Sleep -Seconds 1
 
         # --- 1.7 excel-legacy-float ---
@@ -980,13 +980,13 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         # --- 1.10 excel-conversions ---
         $wsConv = $wb.Worksheets.Add()
         $wsConv.Name = 'Conversions'
-        $wsConv.Range('A1:E1').Value2 = @('Input Name/CAS', 'SMILES (=NAME2SMILES)', 'Standard InChI (=SMILES2INCHI)', 'InChIKey (=SMILES2INCHIKEY)', 'From InChI (=INCHI2IMG)')
+        $wsConv.Range('A1:E1').Value2 = @('Input Name/CAS', 'SMILES (=NAME2SMILES)', 'Standard InChI (=SMILES2INCHI)', 'InChIKey (=INCHI2INCHIKEY)', 'Bridge (=SMILES2IMG(INCHI2SMILES))')
         $wsConv.Range('A1:E1').Font.Bold = $true
         $wsConv.Columns.Item(1).ColumnWidth = 14
         $wsConv.Columns.Item(2).ColumnWidth = 22
         $wsConv.Columns.Item(3).ColumnWidth = 34
         $wsConv.Columns.Item(4).ColumnWidth = 28
-        $wsConv.Columns.Item(5).ColumnWidth = 17
+        $wsConv.Columns.Item(5).ColumnWidth = 19
         $wsConv.Range('C:D').Font.Size = 9
         $wsConv.Range('C:D').WrapText = $true
         $wsConv.Range('A2').Value2 = '50-78-2'
@@ -996,16 +996,16 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $c = Start-FeatureClip -Id 'excel-conversions' -HostApp 'excel' -MainHwnd $xHwnd -OfficePid $xPid `
             -TitleEn 'Recipe: Convert Between Name, CAS, SMILES, InChI & InChIKey' `
             -TitleKo '레시피: 이름 · CAS · SMILES · InChI · InChIKey 상호 변환' `
-            -CaptionEn 'Cross-convert chemical identifiers and render structures directly from InChI strings.' `
-            -CaptionKo 'CAS 번호, SMILES, InChI, InChIKey를 상호 변환하고 =INCHI2IMG로 렌더링합니다.'
+            -CaptionEn 'Cross-convert chemical identifiers and bridge IUPAC InChI strings cleanly via INCHI2SMILES and INCHI2INCHIKEY.' `
+            -CaptionKo 'CAS 번호, SMILES, InChI, InChIKey를 상호 변환하고 INCHI2SMILES 브리지로 구조식을 렌더링합니다.'
         Select-ExcelCell $excel $wsConv 'B2' 350
         $c.Snap(4, (Scale-RefX $xHwnd 480), (Scale-RefY $xHwnd 500))
         $c.AddCue(1.8, 'Convert CAS 50-78-2, Ibuprofen & Caffeine into SMILES, InChI & InChIKey.', 'CAS 50-78-2, Ibuprofen, Caffeine을 SMILES·InChI·InChIKey로 순차 변환합니다.')
         for ($r = 2; $r -le 4; $r++) {
             $wsConv.Range("B$r").Formula2 = "=NAME2SMILES(A$r)"
             $wsConv.Range("C$r").Formula2 = "=SMILES2INCHI(B$r)"
-            $wsConv.Range("D$r").Formula2 = "=SMILES2INCHIKEY(B$r)"
-            $wsConv.Range("E$r").Formula2 = "=INCHI2IMG(C$r)"
+            $wsConv.Range("D$r").Formula2 = "=INCHI2INCHIKEY(C$r)"
+            $wsConv.Range("E$r").Formula2 = "=SMILES2IMG(INCHI2SMILES(C$r))"
             Start-Sleep -Milliseconds 600
             $c.Snap(4, (Scale-RefX $xHwnd 780), (Scale-RefY $xHwnd (490 + ($r - 2) * 90)))
         }
@@ -1374,7 +1374,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         $ptPaste    = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Paste Structure'))
         $ptCopySvg  = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Copy SVG'))
         $ptMolInfo  = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Molecule Info'))
-        $ptBatch    = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Batch Style'))
+        $ptBatch    = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Style Presets'))
 
         if ($Section -eq 'All' -or $Section -eq 'Word') {
         # --- Helper to build manuscript section cleanly ---
@@ -1415,7 +1415,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         [void][Smiles2Img.Office.SafeClipboard]::SetText($aspirinSmiles)
         $rCh1Ins = $doc.Range($doc.Content.End - 1, $doc.Content.End - 1)
         $rCh1Ins.Select()
-        [void]$wordObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$wordObj.ExecuteRibbonAction('OnPasteStructure')
         if ($doc.InlineShapes.Count -gt 0) {
             $picCh1 = $doc.InlineShapes.Item($doc.InlineShapes.Count)
             $picCh1.LockAspectRatio = -1
@@ -1445,7 +1445,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         $word.ActiveWindow.VerticalPercentScrolled = 0
         $c.Snap(6, $ptPaste.X, $ptPaste.Y)
         $c.ClickAt($ptPaste.X, $ptPaste.Y, 'Highlight the SMILES string and click [Paste Structure].', '선택된 SMILES 상태에서 [Paste Structure]를 클릭합니다.')
-        [void]$wordObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$wordObj.ExecuteRibbonAction('OnPasteStructure')
         if ($doc.InlineShapes.Count -gt 0) {
             $picCh2 = $doc.InlineShapes.Item($doc.InlineShapes.Count)
             $picCh2.LockAspectRatio = -1
@@ -1479,7 +1479,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         $rC2 = $tbl.Cell(2, 2).Range
         $rC2.End = $rC2.End - 1
         $rC2.Select()
-        [void]$wordObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$wordObj.ExecuteRibbonAction('OnPasteStructure')
         if ($tbl.Cell(2, 2).Range.InlineShapes.Count -gt 0) {
             $picT2 = $tbl.Cell(2, 2).Range.InlineShapes.Item(1)
             $picT2.LockAspectRatio = -1
@@ -1492,7 +1492,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         $rC3 = $tbl.Cell(3, 2).Range
         $rC3.End = $rC3.End - 1
         $rC3.Select()
-        [void]$wordObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$wordObj.ExecuteRibbonAction('OnPasteStructure')
         if ($tbl.Cell(3, 2).Range.InlineShapes.Count -gt 0) {
             $picT3 = $tbl.Cell(3, 2).Range.InlineShapes.Item(1)
             $picT3.LockAspectRatio = -1
@@ -1550,7 +1550,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
             Show-LiveKetcherOverHost -OwnerHwnd $wHwnd -Context 'Word' -InitialInput $sampleReactionKet -HoldMs 2000
         }, 'Apply Scheme 1 inline into Word with lossless KET metadata.', '적용(Apply)을 눌러 KET 좌표가 보존된 Scheme 1을 본문에 삽입합니다.')
         [void][Smiles2Img.Office.SafeClipboard]::SetText("KET:$sampleReactionKet")
-        [void]$wordObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$wordObj.ExecuteRibbonAction('OnPasteStructure')
         if ($doc.InlineShapes.Count -gt 0) {
             $picRxnW = $doc.InlineShapes.Item($doc.InlineShapes.Count)
             $picRxnW.LockAspectRatio = -1
@@ -1605,19 +1605,19 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         $c.Snap(8, -1, -1)
         Complete-FeatureClip $c
 
-        # --- 2.6 Ch.6 Batch Style ACS B&W & Copy SVG ---
+        # --- 2.6 Ch.6 Style Presets ACS B&W & Copy SVG ---
         $doc.Range($pCh3.Range.Start, $pCh3.Range.Start).Select()
         $word.ActiveWindow.ScrollIntoView($pCh3.Range, $true)
         $word.ActiveWindow.VerticalPercentScrolled = 12
         Start-Sleep -Milliseconds 400
         $c = Start-FeatureClip -Id 'word-ch6-publication-finish' -HostApp 'word' -MainHwnd $wHwnd -OfficePid $wPid `
-            -TitleEn 'Word Ch. 6: Pre-Submission ACS B&W Batch Style & Vector SVG' `
-            -TitleKo 'Word 6장: 투고 전 ACS 흑백 일괄 통일(Batch Style) & SVG 복사' `
+            -TitleEn 'Word Ch. 6: Pre-Submission ACS B&W Style Presets & Vector SVG' `
+            -TitleKo 'Word 6장: 투고 전 ACS 흑백 통일(Style Presets) & SVG 복사' `
             -CaptionEn 'Convert every structure in the manuscript to ACS monochrome B&W and copy vector SVG.' `
             -CaptionKo '원고 전체 구조식을 ACS 흑백 선화로 일괄 전환하고 SVG 벡터를 복사합니다.'
         $c.Snap(5, $ptBatch.X, $ptBatch.Y)
-        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Run [Batch Style -> Publication B&W] across the entire Word manuscript.', '[Batch Style -> Publication B&W]를 실행해 문서 전체를 흑백 선화로 변환합니다.')
-        [void]$wordObj.ExecuteRibbonAction('OnBatchStyleBw')
+        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Run [Style Presets -> ACS Journal (1996 B&W)] across the entire Word manuscript.', '[Style Presets -> ACS Journal (1996 B&W)]를 실행해 문서 전체를 흑백 선화로 변환합니다.')
+        [void]$wordObj.ExecuteRibbonAction('OnStylePresetAcs')
         $doc.Range($pCh3.Range.Start, $pCh3.Range.Start).Select()
         $word.ActiveWindow.ScrollIntoView($pCh3.Range, $true)
         $word.ActiveWindow.VerticalPercentScrolled = 15
@@ -1632,15 +1632,15 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
 
         # --- 2.7 Word Ribbon Tools Tour ---
         $ptAboutW = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('About func_SMILES2IMG'))
-        [void]$wordObj.ExecuteRibbonAction('OnBatchStyleColorTrans')
+        [void]$wordObj.ExecuteRibbonAction('OnStylePresetStandard')
         Start-Sleep -Milliseconds 600
         $doc.Range($p1.Range.Start, $p1.Range.Start).Select()
         $word.ActiveWindow.ScrollIntoView($p1.Range, $true)
         $word.ActiveWindow.VerticalPercentScrolled = 0
         Start-Sleep -Milliseconds 400
         $c = Start-FeatureClip -Id 'word-ribbon-tools' -HostApp 'word' -MainHwnd $wHwnd -OfficePid $wPid `
-            -TitleEn 'Word Ribbon: [SMILES] Insert, Copy SVG, Molecule Info & Batch Style' `
-            -TitleKo 'Word 리본: [SMILES] 구조 삽입 · SVG 복사 · 물성 · 일괄 스타일' `
+            -TitleEn 'Word Ribbon: [SMILES] Insert, Copy SVG, Molecule Info & Style Presets' `
+            -TitleKo 'Word 리본: [SMILES] 구조 삽입 · SVG 복사 · 물성 · 스타일 프리셋' `
             -CaptionEn 'Explore every command on the Microsoft Word [SMILES] ribbon tab.' `
             -CaptionKo 'Microsoft Word 상단 [SMILES] 리본 탭의 주요 도구를 한눈에 확인합니다.'
         $c.Snap(4, $ptInsert.X, $ptInsert.Y)
@@ -1651,7 +1651,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         $c.AddCue(1.2, 'Paste Structure converts selected SMILES or clipboard data in place.', 'Paste Structure로 선택 텍스트나 클립보드 SMILES를 제자리에서 구조식으로 변환합니다.')
         $c.MoveTo($ptCopySvg.X, $ptCopySvg.Y, 6)
         $c.MoveTo($ptMolInfo.X, $ptMolInfo.Y, 6)
-        $c.AddCue(1.2, 'Copy SVG, Molecule Info, Batch Style, and About func_SMILES2IMG.', 'Copy SVG, Molecule Info, Batch Style, About func_SMILES2IMG를 바로 실행합니다.')
+        $c.AddCue(1.2, 'Copy SVG, Molecule Info, Style Presets, and About func_SMILES2IMG.', 'Copy SVG, Molecule Info, Style Presets, About func_SMILES2IMG를 바로 실행합니다.')
         $c.MoveTo($ptBatch.X, $ptBatch.Y, 6)
         $c.MoveTo($ptAboutW.X, $ptAboutW.Y, 6)
         $c.CaptureShot(@())
@@ -1674,7 +1674,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         Start-Sleep -Milliseconds 500
         [void][LiveCaptureEngine]::SelectRibbonTab($wHwndT, 'SMILES')
         Start-Sleep -Milliseconds 400
-        $ptBatchT = [LiveCaptureEngine]::FindControlRelativeCenter($wHwndT, @('Batch Style'))
+        $ptBatchT = [LiveCaptureEngine]::FindControlRelativeCenter($wHwndT, @('Style Presets'))
 
         $pThTitle = $docThesis.Paragraphs.Add()
         $pThTitle.Range.Text = 'Chapter 3. Synthesis & Structural Verification of Acetylsalicylic Acid'
@@ -1700,7 +1700,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
 
         $docThesis.Range($docThesis.Content.End - 1, $docThesis.Content.End - 1).Select()
         [void][Smiles2Img.Office.SafeClipboard]::SetText($sampleReactionKet)
-        [void]$wordObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$wordObj.ExecuteRibbonAction('OnPasteStructure')
         if ($docThesis.InlineShapes.Count -ge 1) {
             $picTh1 = $docThesis.InlineShapes.Item($docThesis.InlineShapes.Count)
             $picTh1.LockAspectRatio = -1
@@ -1727,7 +1727,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
 
         $docThesis.Range($docThesis.Content.End - 1, $docThesis.Content.End - 1).Select()
         [void][Smiles2Img.Office.SafeClipboard]::SetText($aspirinSmiles)
-        [void]$wordObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$wordObj.ExecuteRibbonAction('OnPasteStructure')
         if ($docThesis.InlineShapes.Count -ge 2) {
             $picTh2 = $docThesis.InlineShapes.Item($docThesis.InlineShapes.Count)
             $picTh2.LockAspectRatio = -1
@@ -1755,8 +1755,8 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
             -CaptionEn 'Switch a multi-section thesis draft from color PDF to ACS B&W print copy without disturbing Word captions or anchors.' `
             -CaptionKo '학위논문 초안의 컬러 구조식과 반응식을 캡션 번호·문단 앵커 손상 없이 인쇄용 ACS 흑백으로 일괄 전환합니다.'
         $c.Snap(8, $ptBatchT.X, $ptBatchT.Y)
-        $c.ClickAt($ptBatchT.X, $ptBatchT.Y, 'Color thesis master with Scheme 3.1 & Figure 3.1. Run [Batch Style -> Publication B&W].', 'Scheme 3.1과 Figure 3.1 캡션이 연결된 컬러 논문 초안에서 [Batch Style -> Publication B&W]를 실행합니다.')
-        [void]$wordObj.ExecuteRibbonAction('OnBatchStyleBw')
+        $c.ClickAt($ptBatchT.X, $ptBatchT.Y, 'Color thesis master with Scheme 3.1 & Figure 3.1. Run [Style Presets -> ACS Journal (1996 B&W)].', 'Scheme 3.1과 Figure 3.1 캡션이 연결된 컬러 논문 초안에서 [Style Presets -> ACS Journal (1996 B&W)]를 실행합니다.')
+        [void]$wordObj.ExecuteRibbonAction('OnStylePresetAcs')
         $docThesis.Range($pThBody1.Range.Start, $pThBody1.Range.Start).Select()
         $word.ActiveWindow.ScrollIntoView($pThTitle.Range, $true)
         $word.ActiveWindow.VerticalPercentScrolled = 0
@@ -1821,7 +1821,7 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
         $ptPaste   = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Paste Structure'))
         $ptMolInfo = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Molecule Info'))
         $ptCopySvgP = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Copy SVG'))
-        $ptBatch   = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Batch Style'))
+        $ptBatch   = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Style Presets'))
 
         function New-DarkSlide($presObj, $titleText, $subText) {
             $s = $presObj.Slides.Add($presObj.Slides.Count + 1, 12)
@@ -1880,7 +1880,7 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
             $tbMol = $sGrid.Shapes.AddTextbox(1, $cx + 12, 180, 184, 40)
             $tbMol.TextFrame.TextRange.Text = $card.Smiles
             $tbMol.Select()
-            [void]$pptObj.ExecuteRibbonAction('OnQuickInsert')
+            [void]$pptObj.ExecuteRibbonAction('OnPasteStructure')
             try { $tbMol.Delete() } catch {}
             $pic = $sGrid.Shapes.Item($sGrid.Shapes.Count)
             $pic.LockAspectRatio = -1
@@ -1889,7 +1889,7 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
             $pic.Left = $cx + 14 + ((180 - $pic.Width) / 2)
             $pic.Top = 185 + ((180 - $pic.Height) / 2)
             $pic.Select()
-            [void]$pptObj.ExecuteRibbonAction('OnBatchStyleDark')
+            [void]$pptObj.ExecuteRibbonAction('OnStylePresetDark')
             $cGrid.Snap(5, (Scale-RefX $pHwnd (520 + $i * 360)), (Scale-RefY $pHwnd 650))
         }
         $sGrid.Shapes.Item($sGrid.Shapes.Count).Select()
@@ -1907,13 +1907,13 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
             -CaptionEn 'Switch inserted slide molecules to white ink over dark backgrounds.' `
             -CaptionKo '어두운 슬라이드 배경에 맞춰 흰색 잉크 다크 모드로 일괄 전환합니다.'
         [void][Smiles2Img.Office.SafeClipboard]::SetText($aspirinSmiles)
-        [void]$pptObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$pptObj.ExecuteRibbonAction('OnPasteStructure')
         $picDark = $sDark.Shapes.Item($sDark.Shapes.Count)
         $picDark.Select()
         Start-Sleep -Milliseconds 400
         $c.Snap(5, $ptBatch.X, $ptBatch.Y)
-        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Click [Batch Style -> Dark Mode] to convert bonds to crisp white ink.', '[Batch Style -> Dark Mode]를 눌러 흰색 결합선으로 전환합니다.')
-        [void]$pptObj.ExecuteRibbonAction('OnBatchStyleDark')
+        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Click [Style Presets -> Dark Mode] to convert bonds to crisp white ink.', '[Style Presets -> Dark Mode]를 눌러 흰색 결합선으로 전환합니다.')
+        [void]$pptObj.ExecuteRibbonAction('OnStylePresetDark')
         Start-Sleep -Milliseconds 900
         $c.CaptureShot(@())
         $c.Snap(8, -1, -1)
@@ -1936,7 +1936,7 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
             Show-LiveKetcherOverHost -OwnerHwnd $pHwnd -Context 'PowerPoint' -InitialInput $sampleReactionKet -HoldMs 2000
         }, 'Apply reaction scheme onto the active slide without overflowing bounds.', 'Apply를 눌러 카드 안에 반응식을 깔끔하게 배치합니다.')
         [void][Smiles2Img.Office.SafeClipboard]::SetText("KET:$sampleReactionKet")
-        [void]$pptObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$pptObj.ExecuteRibbonAction('OnPasteStructure')
         $rxnPic = $sRxn.Shapes.Item($sRxn.Shapes.Count)
         $rxnPic.LockAspectRatio = -1
         $rxnPic.Width = 700
@@ -1990,11 +1990,11 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
             -CaptionKo 'SMILES가 적힌 텍스트 상자를 선택하고 [Paste Structure]를 누르면 그 자리에서 도형으로 변환됩니다.'
         $c.Snap(6, $ptPaste.X, $ptPaste.Y)
         $c.ClickAt($ptPaste.X, $ptPaste.Y, 'Click [Paste Structure] while the SMILES TextBox is selected.', 'SMILES 텍스트 상자가 선택된 상태에서 [Paste Structure]를 클릭합니다.')
-        [void]$pptObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$pptObj.ExecuteRibbonAction('OnPasteStructure')
         try { $tbDemo.Delete() } catch {}
         $picTb = $sTb.Shapes.Item($sTb.Shapes.Count)
         $picTb.Select()
-        [void]$pptObj.ExecuteRibbonAction('OnBatchStyleDark')
+        [void]$pptObj.ExecuteRibbonAction('OnStylePresetDark')
         Start-Sleep -Milliseconds 800
         $c.CaptureShot(@())
         $c.Snap(8, -1, -1)
@@ -2017,25 +2017,25 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
         Complete-FeatureClip $c
 
         # --- 3.7 powerpoint-slide-batch-style ---
-        $sBatch = New-DarkSlide $pres 'Slide Deck Batch Style Switcher' 'Toggle between Standard Color, Publication B&W, White Background & Dark Mode'
+        $sBatch = New-DarkSlide $pres 'Slide Deck Style Presets Switcher' 'Toggle between Standard Color, ACS B&W, Patent, Presentation & Dark Slide Presets'
         $sBatch.Select()
         [void][Smiles2Img.Office.SafeClipboard]::SetText($ibuprofenSmiles)
-        [void]$pptObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$pptObj.ExecuteRibbonAction('OnPasteStructure')
         $picBatch = $sBatch.Shapes.Item($sBatch.Shapes.Count)
         $picBatch.Select()
         $c = Start-FeatureClip -Id 'powerpoint-slide-batch-style' -HostApp 'powerpoint' -MainHwnd $pHwnd -OfficePid $pPid `
-            -TitleEn 'PowerPoint Gallery: Switch Deck Theme with Batch Style' `
-            -TitleKo 'PowerPoint 갤러리: Batch Style로 슬라이드 테마 일괄 전환' `
-            -CaptionEn 'Cycle a slide deck between White Background, Publication B&W, and Dark Mode.' `
-            -CaptionKo '흰색 배경, 논문용 흑백, 다크 모드로 슬라이드 전체를 일괄 전환합니다.'
+            -TitleEn 'PowerPoint Gallery: Switch Deck Theme with Style Presets' `
+            -TitleKo 'PowerPoint 갤러리: Style Presets로 슬라이드 테마 일괄 전환' `
+            -CaptionEn 'Cycle a slide deck between Presentation (Bold Color), ACS Journal (1996 B&W), and Dark Slide presets.' `
+            -CaptionKo '발표용 굵은 컬러, ACS 논문 흑백, 다크 슬라이드 프리셋으로 덱 전체를 일괄 전환합니다.'
         $c.Snap(4, $ptBatch.X, $ptBatch.Y)
-        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Apply White Background card style for mixed slide themes.', '먼저 White Background 스타일을 적용합니다.')
-        [void]$pptObj.ExecuteRibbonAction('OnBatchStyleWhiteBg')
+        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Apply Presentation (Bold Color) style for bright slides and posters.', '먼저 밝은 슬라이드용 Presentation (Bold Color) 프리셋을 적용합니다.')
+        [void]$pptObj.ExecuteRibbonAction('OnStylePresetSlide')
         $sBatch.Shapes.Item($sBatch.Shapes.Count).Select()
         Start-Sleep -Milliseconds 600
         $c.Snap(6, $ptBatch.X, $ptBatch.Y)
-        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Switch to Dark Mode (White Ink) for dark conference slides.', '이어서 다크 테마 슬라이드용 Dark Mode (White Ink)로 전환합니다.')
-        [void]$pptObj.ExecuteRibbonAction('OnBatchStyleDark')
+        $c.ClickAt($ptBatch.X, $ptBatch.Y, 'Switch to Dark Slide (Pastel Color) for dark conference slides.', '이어서 다크 테마 슬라이드용 Dark Slide (Pastel Color)로 전환합니다.')
+        [void]$pptObj.ExecuteRibbonAction('OnStylePresetDark')
         Start-Sleep -Milliseconds 900
         $c.CaptureShot(@())
         $c.Snap(8, -1, -1)
@@ -2109,7 +2109,7 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
         Start-Sleep -Milliseconds 400
 
         [void][Smiles2Img.Office.SafeClipboard]::SetText($sampleReactionKet)
-        [void]$pptObj.ExecuteRibbonAction('OnQuickInsert')
+        [void]$pptObj.ExecuteRibbonAction('OnPasteStructure')
         $picOrig = $sSvg.Shapes.Item($sSvg.Shapes.Count)
         $picOrig.LockAspectRatio = -1
         $picOrig.Height = 106

@@ -17,6 +17,24 @@ public static class LiveCaptureEngine
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT { public int L, T, R, B; }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct INPUT
+    {
+        public uint type;
+        public MOUSEINPUT mi;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MOUSEINPUT
+    {
+        public int dx;
+        public int dy;
+        public uint mouseData;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
     [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr val);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
@@ -27,10 +45,14 @@ public static class LiveCaptureEngine
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc f, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumWindowsProc f, IntPtr l);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int c);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int c);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
 
     public static void InitDpi()
     {
@@ -244,7 +266,7 @@ public static class LiveCaptureEngine
         GetWindowText(h, titleSb, 256);
         string title = titleSb.ToString();
 
-        // Skip borderless WinForms CopiedToast banners from polluting Office screenshots/videos
+        // Skip borderless WinForms FloatingToast banners from polluting Office screenshots/videos
         if (cls.IndexOf("WindowsForms10", StringComparison.OrdinalIgnoreCase) >= 0 && string.IsNullOrWhiteSpace(title))
             return false;
 
@@ -624,5 +646,117 @@ public static class LiveCaptureEngine
         }
         catch { }
         return false;
+    }
+
+    public static void RightClickScreen(int screenX, int screenY)
+    {
+        SetCursorPos(screenX, screenY);
+        var inputs = new INPUT[2];
+        inputs[0] = new INPUT { type = 0, mi = new MOUSEINPUT { dwFlags = 0x0008 } }; // RIGHTDOWN
+        inputs[1] = new INPUT { type = 0, mi = new MOUSEINPUT { dwFlags = 0x0010 } }; // RIGHTUP
+        SendInput(2, inputs, Marshal.SizeOf(typeof(INPUT)));
+    }
+
+    public static IntPtr FindChildByClassPrefix(IntPtr parent, string prefix)
+    {
+        IntPtr found = IntPtr.Zero;
+        EnumChildWindows(parent, (h, _) =>
+        {
+            if (!IsWindowVisible(h)) return true;
+            var sb = new StringBuilder(128);
+            GetClassName(h, sb, 128);
+            if (sb.ToString().StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                found = h;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    public static int CaptureWithPopups(IntPtr mainHwnd, uint pid, string[] outPaths)
+    {
+        RECT mr;
+        GetWindowRect(mainHwnd, out mr);
+        int mw = ((mr.R - mr.L) / 2) * 2;
+        int mh = ((mr.B - mr.T) / 2) * 2;
+        if (mw <= 0 || mh <= 0) return 0;
+
+        var wins = new List<IntPtr>();
+        EnumWindows((h, _) =>
+        {
+            if (h == mainHwnd || !IsWindowVisible(h)) return true;
+            uint p;
+            GetWindowThreadProcessId(h, out p);
+            if (p == pid) wins.Add(h);
+            return true;
+        }, IntPtr.Zero);
+
+        var popupItems = new List<Tuple<IntPtr, RECT>>();
+        int outW = mw;
+        int outH = mh;
+        for (int i = wins.Count - 1; i >= 0; i--)
+        {
+            var sb = new StringBuilder(128);
+            GetClassName(wins[i], sb, 128);
+            string cls = sb.ToString();
+            bool isOfficePopup = cls.StartsWith("Net UI", StringComparison.OrdinalIgnoreCase) ||
+                                 cls.IndexOf("MsoCommandBar", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 cls == "#32768";
+            if (!isOfficePopup) continue;
+
+            RECT pr;
+            GetWindowRect(wins[i], out pr);
+            int pw = pr.R - pr.L, ph = pr.B - pr.T;
+            if (pw < 80 || ph < 80) continue;
+
+            popupItems.Add(Tuple.Create(wins[i], pr));
+            outW = Math.Max(outW, (((pr.R - mr.L) + 28) / 2) * 2);
+            outH = Math.Max(outH, (((pr.B - mr.T) + 28) / 2) * 2);
+        }
+
+        int popupCount = popupItems.Count;
+        using (var bmp = new Bitmap(outW, outH))
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.Clear(Color.FromArgb(38, 38, 38));
+            using (var mainBmp = new Bitmap(mw, mh))
+            {
+                using (var mg = Graphics.FromImage(mainBmp))
+                {
+                    var hdc = mg.GetHdc();
+                    PrintWindow(mainHwnd, hdc, 2);
+                    mg.ReleaseHdc(hdc);
+                }
+                SanitizeTitleBar(mainBmp, GetWindowDpiScale(mainHwnd));
+                g.DrawImage(mainBmp, 0, 0, mw, mh);
+            }
+
+            foreach (var item in popupItems)
+            {
+                IntPtr phwnd = item.Item1;
+                RECT pr = item.Item2;
+                int pw = pr.R - pr.L, ph = pr.B - pr.T;
+                using (var pbmp = new Bitmap(pw, ph))
+                {
+                    using (var pg = Graphics.FromImage(pbmp))
+                    {
+                        var phdc = pg.GetHdc();
+                        PrintWindow(phwnd, phdc, 2);
+                        pg.ReleaseHdc(phdc);
+                    }
+                    g.DrawImage(pbmp, pr.L - mr.L, pr.T - mr.T, pw, ph);
+                }
+            }
+
+            foreach (var p in outPaths)
+            {
+                var dir = Path.GetDirectoryName(p);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                bmp.Save(p, ImageFormat.Png);
+            }
+        }
+        return popupCount;
     }
 }

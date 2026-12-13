@@ -7,5 +7,5 @@ Insert / Edit Structure(Ketcher 2D)와 3D Structure(Mol*)로 2D·3D 구조를 �
 Paste Structure로 선택 텍스트나 클립보드 SMILES를 제자리에서 구조식으로 변환합니다.
 
 00:00:02.833 --> 00:00:04.033
-Copy SVG, Molecule Info, Batch Style, About func_SMILES2IMG를 바로 실행합니다.
+Copy SVG, Molecule Info, Style Presets, About func_SMILES2IMG를 바로 실행합니다.
 
