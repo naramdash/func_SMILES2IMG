@@ -105,6 +105,7 @@ public static class PasteStructureWorkflow
 
         if (trimmed.StartsWith("SMILES:", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("KET:", StringComparison.OrdinalIgnoreCase) ||
+            trimmed.StartsWith("CDX:", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("CDXML:", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("InChI=", StringComparison.OrdinalIgnoreCase) ||
             trimmed.StartsWith("1S/", StringComparison.OrdinalIgnoreCase) ||
@@ -138,6 +139,8 @@ public static class PasteStructureWorkflow
         if (input.StartsWith("{", StringComparison.Ordinal) ||
             input.StartsWith("<", StringComparison.Ordinal) ||
             input.StartsWith("=", StringComparison.Ordinal) ||
+            input.StartsWith("CDX:", StringComparison.OrdinalIgnoreCase) ||
+            input.StartsWith("CDXML:", StringComparison.OrdinalIgnoreCase) ||
             input.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
             input.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             return false;
@@ -178,7 +181,7 @@ public static class PasteStructureWorkflow
         if (string.IsNullOrWhiteSpace(rawInput))
             return false;
 
-        var trimmed = rawInput!.Trim();
+        var trimmed = MoleculeRenderer.IsMolBlock(rawInput) ? rawInput!.TrimEnd() : rawInput!.Trim();
         if (MoleculeRenderer.TryRenderStructure(trimmed, options, out var pngBytes, out var ket, out var smiles) &&
             pngBytes != null)
         {
@@ -393,7 +396,8 @@ public static class PasteStructureWorkflow
 
         foreach (var item in candidates)
         {
-            var text = item.ResolveRawText()?.Trim();
+            var rawText = item.ResolveRawText();
+            var text = rawText == null ? null : (MoleculeRenderer.IsMolBlock(rawText) ? rawText.TrimEnd() : rawText.Trim());
             if (string.IsNullOrEmpty(text) || !seen.Add(text!))
                 continue;
 

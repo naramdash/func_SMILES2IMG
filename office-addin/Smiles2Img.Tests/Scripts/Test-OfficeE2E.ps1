@@ -573,6 +573,11 @@ try {
     $ws.Range("E3").Formula = "=SMILES2HEAVY(INCHI2SMILES(F1))"
     $ws.Range("F3").Formula = "=SMILES2LOGP(INCHI2SMILES(F1))"
     $ws.Range("G3").Formula = "=SMILES.MATCH(INCHI2SMILES(F1), ""c1ccccc1"")"
+    $ws.Range("H3").Formula = "=SMILES2CAS(A1)"
+    $ws.Range("I3").Formula = "=CAS2SMILES(H3)"
+    $ws.Range("J3").Formula = "=CAS2NAME(H3)"
+    $ws.Range("K3").Formula = "=NAME2CAS(J3)"
+    $ws.Range("L3").Formula = "=CAS2SMILES(""50-78-3"")"
     Start-Sleep -Seconds 1
 
     $mwVal = [double]$ws.Range("D1").Value2
@@ -595,6 +600,11 @@ try {
     $inchiHeavyVal = [int]$ws.Range("E3").Value2
     $inchiLogpVal = [double]$ws.Range("F3").Value2
     $inchiMatchVal = [bool]$ws.Range("G3").Value2
+    $smiles2CasVal = $ws.Range("H3").Text
+    $cas2SmilesVal = $ws.Range("I3").Text
+    $cas2NameVal = $ws.Range("J3").Text
+    $name2CasVal = $ws.Range("K3").Text
+    $badCasErrVal = $ws.Range("L3").Text
 
     if ([math]::Abs($mwVal - 180.16) -gt 0.2) { throw "Excel =SMILES2MW(A1) mismatch: $mwVal" }
     if ($formulaVal -ne "C9H8O4") { throw "Excel =SMILES2FORMULA(A1) mismatch: $formulaVal" }
@@ -615,7 +625,10 @@ try {
     if ($inchiFormVal -ne "C9H8O4" -or $inchiHeavyVal -ne 13 -or [string]::IsNullOrWhiteSpace($inchiSmilesVal)) {
         throw "Excel INCHI2SMILES bridge UDF mismatch: Formula=$inchiFormVal, Heavy=$inchiHeavyVal, Smiles=$inchiSmilesVal"
     }
-    Write-Host "  [PASS] Excel Live Worksheet UDFs (20 UDFs: Core + Strict Isolation + INCHI2SMILES/INCHI2INCHIKEY Bridge + SMARTS) verified" -ForegroundColor Green
+    if ($smiles2CasVal -ne "50-78-2" -or $cas2SmilesVal -ne $aspirinSmiles -or $cas2NameVal -ne "Aspirin" -or $name2CasVal -ne "50-78-2" -or $badCasErrVal -ne "#VALUE!") {
+        throw "Excel CAS bridge UDF mismatch: SMILES2CAS='$smiles2CasVal', CAS2SMILES='$cas2SmilesVal', CAS2NAME='$cas2NameVal', NAME2CAS='$name2CasVal', BadCAS='$badCasErrVal'"
+    }
+    Write-Host "  [PASS] Excel Live Worksheet UDFs (22 UDFs: Core + Strict Isolation + CAS/Name/InChI Bridges + SMARTS) verified" -ForegroundColor Green
 
     # Test 3C: Lossless Selection-Scoped StylePresetAcsCommand in Excel (preserves rot=90 and 3rd arg [highlight])
     Invoke-ComRetry { $ws.Range("A2").Value2 = "CCO" }
@@ -660,17 +673,17 @@ try {
     if (-not [OfficeE2EWindow]::DialogDetected) { throw "Excel CopySelectedMoleculeInfoCommand modal UI dialog did not appear on screen!" }
     Write-Host "  [PASS] Excel Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
-    # Test 3E: Live =NAME2IMG.FLOAT("Caffeine") floating picture creation
+    # Test 3E: Live =SMILES2IMG.FLOAT(CAS2SMILES("58-08-2")) floating picture creation
     $shapesBeforeNameImg = [int](Invoke-ComRetry { $ws.Shapes.Count })
     Invoke-ComRetry { $ws.Range("B4").RowHeight = 90 }
     Invoke-ComRetry { $ws.Range("B4").ColumnWidth = 24 }
-    Invoke-ComRetry { $ws.Range("B4").Formula = '=NAME2IMG.FLOAT("Caffeine")' }
+    Invoke-ComRetry { $ws.Range("B4").Formula = '=SMILES2IMG.FLOAT(CAS2SMILES("58-08-2"))' }
     Start-Sleep -Seconds 2
     $shapesAfterNameImg = [int](Invoke-ComRetry { $ws.Shapes.Count })
     if ($shapesAfterNameImg -le $shapesBeforeNameImg) {
-        throw "Excel =NAME2IMG.FLOAT(""Caffeine"") failed to create floating picture! Shapes before=$shapesBeforeNameImg, after=$shapesAfterNameImg"
+        throw "Excel =SMILES2IMG.FLOAT(CAS2SMILES(""58-08-2"")) failed to create floating picture! Shapes before=$shapesBeforeNameImg, after=$shapesAfterNameImg"
     }
-    Write-Host "  [PASS] Excel =NAME2IMG.FLOAT(""Caffeine"") rendered live floating picture (Shapes=$shapesBeforeNameImg -> $shapesAfterNameImg)" -ForegroundColor Green
+    Write-Host "  [PASS] Excel =SMILES2IMG.FLOAT(CAS2SMILES(""58-08-2"")) rendered live floating picture (Shapes=$shapesBeforeNameImg -> $shapesAfterNameImg)" -ForegroundColor Green
 
     # Test 3F: Live =SMILES2IMG() and =SMILES2IMG.FLOAT() Reaction SMILES (>>) rendering
     $shapesBeforeRxn = [int](Invoke-ComRetry { $ws.Shapes.Count })
@@ -759,6 +772,8 @@ try {
         Invoke-ComRetry { $freeShape.Title = [Smiles2Img.Office.StructureMetadata]::FormatTitle("CO") }
         Invoke-ComRetry { $freeShape.Placement = 3 } # xlFreeFloating
         Invoke-ComRetry { $freeShape.LockAspectRatio = -1 } # msoTrue
+        # Allow Excel 365's post-AddPicture async drawing commit (~100-500ms) to settle before selecting the shape.
+        Start-Sleep -Milliseconds 600
         Invoke-ComRetry { [void]$freeShape.Select() }
     } finally {
         if (Test-Path $tmpKetPng) { Remove-Item -LiteralPath $tmpKetPng -Force -ErrorAction SilentlyContinue }
@@ -769,10 +784,12 @@ try {
     $copiedFreeKet = [Smiles2Img.Office.SafeClipboard]::GetText()
     if (-not $copiedFreeKet -or -not $copiedFreeKet.Contains('"mol0"')) { throw "CopySelectedMoleculeKetCommand on Excel Freeform 2D Picture failed! Got: $copiedFreeKet" }
     try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
+    Invoke-ComRetry { [void]$freeShape.Select() }
     Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeSmilesCommand") }
     Start-Sleep -Milliseconds 300
     $copiedFreeSmiles = [Smiles2Img.Office.SafeClipboard]::GetText()
     if ($copiedFreeSmiles -ne "CO") { throw "CopySelectedMoleculeSmilesCommand on Excel Freeform 2D Picture expected 'CO', got: '$copiedFreeSmiles'" }
+    Invoke-ComRetry { [void]$freeShape.Select() }
     Invoke-ComRetry { [void]$excel.Run("StylePresetAcsCommand") }
     Start-Sleep -Milliseconds 500
     $restyleFound = $false

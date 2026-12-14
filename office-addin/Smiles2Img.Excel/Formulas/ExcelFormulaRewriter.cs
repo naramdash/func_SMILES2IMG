@@ -14,9 +14,84 @@ public enum FormulaRewriteStatus
     SkippedComposite = 2
 }
 
+public enum InCellEditMode
+{
+    InsertNewImageFormula = 0,
+    EditImageFormulaLiteral = 1,
+    EditReferencedSourceCell = 2,
+    EditPlainTextString = 3,
+    EditStringLiteralFormula = 4,
+    Blocked = 5
+}
+
+public enum ReferencedCellWriteKind
+{
+    None = 0,
+    PlainText = 1,
+    StringLiteralFormula = 2
+}
+
+public readonly struct ReferencedCellSnapshot
+{
+    public bool Found { get; }
+    public bool IsSameCell { get; }
+    public string DisplayAddress { get; }
+    public string Formula { get; }
+    public string Value { get; }
+
+    public ReferencedCellSnapshot(
+        bool found,
+        bool isSameCell,
+        string displayAddress,
+        string formula,
+        string value)
+    {
+        Found = found;
+        IsSameCell = isSameCell;
+        DisplayAddress = displayAddress ?? "";
+        Formula = formula ?? "";
+        Value = value ?? "";
+    }
+}
+
+public sealed class InCellEditPlan
+{
+    public InCellEditMode Mode { get; set; }
+    public string InitialInput { get; set; } = "";
+    public string? ReferencedAddress { get; set; }
+    public string? ReferencedDisplayAddress { get; set; }
+    public ReferencedCellWriteKind ReferencedWriteKind { get; set; }
+    public string? BlockMessage { get; set; }
+    public bool PreserveFloat { get; set; }
+}
+
+public readonly struct InCellEditWriteResult
+{
+    public bool WriteToReferencedCell { get; }
+    public bool WriteFormula { get; }
+    public string Content { get; }
+    public string? UpdatedCallerFormula { get; }
+    public bool AutoResizeCell { get; }
+
+    public InCellEditWriteResult(
+        bool writeToReferencedCell,
+        bool writeFormula,
+        string content,
+        string? updatedCallerFormula,
+        bool autoResizeCell)
+    {
+        WriteToReferencedCell = writeToReferencedCell;
+        WriteFormula = writeFormula;
+        Content = content ?? "";
+        UpdatedCallerFormula = updatedCallerFormula;
+        AutoResizeCell = autoResizeCell;
+    }
+}
+
 /// <summary>
-/// Lossless Excel formula argument parser and v2 key=value style rewriter for 3-arg SMILES/NAME image UDFs.
-/// Preserves argument 1 (including nested calls such as INCHI2SMILES(A2) and cell references),
+/// Lossless Excel formula argument parser and v2 key=value style rewriter for 3-arg SMILES image UDFs
+/// (SMILES2IMG and SMILES2IMG.FLOAT).
+/// Preserves argument 1 (including nested bridge calls such as NAME2SMILES(A2), INCHI2SMILES(A2), and cell references),
 /// non-theme style tokens (label=, weight=, size=, rot=, align=, hl-color=), dynamic style expressions,
 /// and argument 3 ([highlight]). Omits default Standard Color style cleanly.
 /// </summary>
@@ -25,26 +100,28 @@ public static class ExcelFormulaRewriter
     private static readonly HashSet<string> ImageFunctionNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "SMILES2IMG",
-        "NAME2IMG",
-        "SMILES2IMG.FLOAT",
-        "NAME2IMG.FLOAT"
+        "SMILES2IMG.FLOAT"
     };
 
     private static readonly Regex CompositeImageCallRegex = new(
-        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:SMILES2IMG|NAME2IMG)(?:\.FLOAT)?\s*\(",
+        @"(?<![A-Za-z0-9_.])(?:_xll\.)?SMILES2IMG(?:\.FLOAT)?\s*\(",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex NameLookupCallRegex = new(
-        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:NAME2IMG(?:\.FLOAT)?|NAME2SMILES|SMILES2NAME)\s*\(",
+        @"(?<![A-Za-z0-9_.])(?:_xll\.)?(?:NAME2SMILES|SMILES2NAME|CAS2SMILES|SMILES2CAS|CAS2NAME|NAME2CAS)\s*\(",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex DynamicStylePrefixWrapRegex = new(
         @"^(?<quoted>""(?:""""|[^""])+"")\s*&\s*\((?<inner>[\s\S]*)\)$",
         RegexOptions.Compiled);
 
+    private static readonly Regex SingleCellReferenceRegex = new(
+        @"^(?:(?:(?:'(?:''|[^'\[\]])+')|(?:[^\s'""()+\-*/&=<>,:\[\]!^%;{}\\]+))!)?\$?(?<col>[A-Za-z]{1,3})\$?(?<row>[1-9][0-9]{0,6})$",
+        RegexOptions.Compiled);
+
     /// <summary>
-    /// Returns true when the Excel formula invokes any 2D image UDF (SMILES2IMG / NAME2IMG
-    /// or their .FLOAT variants) outside string literals and quoted sheet names.
+    /// Returns true when the Excel formula invokes any 2D image UDF (SMILES2IMG
+    /// or SMILES2IMG.FLOAT) outside string literals and quoted sheet names.
     /// </summary>
     public static bool ContainsImageFormula(string? formula)
     {
@@ -55,7 +132,8 @@ public static class ExcelFormulaRewriter
 
     /// <summary>
     /// Returns true when the Excel formula invokes any PubChem-capable name/CAS lookup UDF
-    /// (NAME2IMG, NAME2IMG.FLOAT, NAME2SMILES, SMILES2NAME) outside string literals.
+    /// (NAME2SMILES, SMILES2NAME, CAS2SMILES, SMILES2CAS, CAS2NAME, NAME2CAS — including
+    /// composed =SMILES2IMG(NAME2SMILES(...)) / =SMILES2IMG(CAS2SMILES(...))) outside string literals.
     /// </summary>
     public static bool IsNameLookupFormula(string? formula)
     {
@@ -169,7 +247,7 @@ public static class ExcelFormulaRewriter
 
     /// <summary>
     /// Extracts top-level function name and raw argument expressions (up to 3 args) from a standalone
-    /// SMILES2IMG / NAME2IMG (or .FLOAT) formula for WYSIWYG Copy SVG and Style Editor preload.
+    /// SMILES2IMG (or SMILES2IMG.FLOAT) formula for WYSIWYG Copy SVG and Style Editor preload.
     /// </summary>
     public static bool TryExtractTopLevelArgs(
         string? formula,
@@ -193,9 +271,9 @@ public static class ExcelFormulaRewriter
     }
 
     /// <summary>
-    /// Unwraps a nested single-argument bridge call such as <c>INCHI2SMILES(A2)</c> or <c>NAME2SMILES("Aspirin")</c>
-    /// passed as argument 1 of an image formula, enabling Copy / Molecule Info / Style Editor resolution
-    /// without mutating the upstream source cell.
+    /// Unwraps a nested single-argument bridge call such as <c>INCHI2SMILES(A2)</c>, <c>NAME2SMILES("Aspirin")</c>,
+    /// or <c>CAS2SMILES("50-78-2")</c> passed as argument 1 of an image formula, enabling Copy / Molecule Info /
+    /// Style Editor resolution without mutating the upstream source cell.
     /// </summary>
     public static bool TryUnwrapNestedBridgeCall(
         string? argExpression,
@@ -212,7 +290,8 @@ public static class ExcelFormulaRewriter
             return false;
 
         if (!fn.Equals("INCHI2SMILES", StringComparison.OrdinalIgnoreCase) &&
-            !fn.Equals("NAME2SMILES", StringComparison.OrdinalIgnoreCase))
+            !fn.Equals("NAME2SMILES", StringComparison.OrdinalIgnoreCase) &&
+            !fn.Equals("CAS2SMILES", StringComparison.OrdinalIgnoreCase))
             return false;
 
         int openParenIdx = openParenInPrefixed - 1;
@@ -680,4 +759,415 @@ public static class ExcelFormulaRewriter
 
     internal static string QuoteExcelString(string text) =>
         "\"" + (text ?? "").Replace("\"", "\"\"") + "\"";
+
+    /// <summary>
+    /// Parses a pure Excel string literal expression (a single quoted string or <c>&amp;</c>-concatenated
+    /// string literals such as <c>"chunk1"&amp;"chunk2"</c>). Returns false when any cell reference,
+    /// function call, or non-string token is present.
+    /// </summary>
+    internal static bool TryParseExcelStringExpression(string? expression, out string value)
+    {
+        value = "";
+        if (string.IsNullOrWhiteSpace(expression))
+            return false;
+
+        var text = expression!.Trim();
+        int i = 0;
+        int chunkCount = 0;
+        var sb = new StringBuilder(text.Length);
+
+        while (i < text.Length)
+        {
+            if (chunkCount > 0)
+            {
+                while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
+                if (i >= text.Length || text[i] != '&')
+                    return false;
+                i++;
+                while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
+            }
+
+            if (i >= text.Length || text[i] != '"')
+                return false;
+            i++;
+
+            bool closed = false;
+            while (i < text.Length)
+            {
+                char ch = text[i++];
+                if (ch == '"')
+                {
+                    if (i < text.Length && text[i] == '"')
+                    {
+                        sb.Append('"');
+                        i++;
+                        continue;
+                    }
+                    closed = true;
+                    break;
+                }
+                sb.Append(ch);
+            }
+
+            if (!closed)
+                return false;
+
+            chunkCount++;
+            while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
+        }
+
+        if (chunkCount == 0)
+            return false;
+
+        value = sb.ToString();
+        return true;
+    }
+
+    /// <summary>
+    /// Returns true when the cell formula is a pure string-literal formula such as <c>="CCO"</c>
+    /// or <c>="chunk1"&amp;"chunk2"</c>.
+    /// </summary>
+    internal static bool TryParseStringLiteralFormula(string? formula, out string value)
+    {
+        value = "";
+        if (string.IsNullOrWhiteSpace(formula))
+            return false;
+
+        var trimmed = formula!.Trim();
+        if (!trimmed.StartsWith("=", StringComparison.Ordinal))
+            return false;
+
+        return TryParseExcelStringExpression(trimmed.Substring(1), out value);
+    }
+
+    /// <summary>
+    /// Returns true when <paramref name="expression"/> is strictly a single A1 cell reference
+    /// within the current workbook (e.g. <c>A2</c>, <c>$A$2</c>, <c>Sheet1!A2</c>, <c>'Sheet 1'!$B$12</c>),
+    /// rejecting ranges, operators, function calls, and external workbook references.
+    /// </summary>
+    internal static bool IsSingleCellReference(string? expression)
+    {
+        if (string.IsNullOrWhiteSpace(expression))
+            return false;
+
+        var trimmed = expression!.Trim();
+        var m = SingleCellReferenceRegex.Match(trimmed);
+        if (!m.Success)
+            return false;
+
+        var colText = m.Groups["col"].Value;
+        int colNum = 0;
+        for (int i = 0; i < colText.Length; i++)
+        {
+            char upper = char.ToUpperInvariant(colText[i]);
+            colNum = (colNum * 26) + (upper - 'A' + 1);
+        }
+        if (colNum < 1 || colNum > 16384) // Excel max column XFD = 16384
+            return false;
+
+        if (!int.TryParse(m.Groups["row"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int rowNum) ||
+            rowNum < 1 || rowNum > 1048576) // Excel max row = 1,048,576
+            return false;
+
+        return true;
+    }
+
+    /// <summary>
+    /// Classifies an Excel cell before launching the Ketcher in-cell editor so that:
+    /// - Empty cells insert a new =SMILES2IMG("...") formula;
+    /// - Plain text cells (e.g. CCO) and ="..." string formulas edit their string value in place without converting to =SMILES2IMG;
+    /// - Standalone =SMILES2IMG("...") edits its literal 1st argument in place;
+    /// - Standalone =SMILES2IMG(A2) edits editable A2 cells (plain/empty/="...") while blocking formula-calculated A2 cells;
+    /// - Nested conversion bridges (INCHI2SMILES, NAME2SMILES, CAS2SMILES) and all other calculated/composite formulas are blocked upfront with a warning.
+    /// </summary>
+    internal static InCellEditPlan PlanInCellEdit(
+        string? cellFormula,
+        string? cellValue,
+        Func<string, ReferencedCellSnapshot>? resolveCellRef = null)
+    {
+        var formula = (cellFormula ?? "").Trim();
+        var value = (cellValue ?? "").Trim();
+
+        // 1. Empty cell -> insert a new =SMILES2IMG("...") (or .FLOAT) formula.
+        if (string.IsNullOrEmpty(formula) && string.IsNullOrEmpty(value))
+        {
+            return new InCellEditPlan
+            {
+                Mode = InCellEditMode.InsertNewImageFormula,
+                InitialInput = ""
+            };
+        }
+
+        // 2. Non-formula plain text cell (e.g. CCO) -> edit as plain text string in place.
+        if (!formula.StartsWith("=", StringComparison.Ordinal))
+        {
+            return new InCellEditPlan
+            {
+                Mode = InCellEditMode.EditPlainTextString,
+                InitialInput = value
+            };
+        }
+
+        // 3. Pure string-literal formula (e.g. ="CCO", ="chunk1"&"chunk2", ="") -> edit string formula in place.
+        if (TryParseStringLiteralFormula(formula, out var literalFormulaValue))
+        {
+            return new InCellEditPlan
+            {
+                Mode = InCellEditMode.EditStringLiteralFormula,
+                InitialInput = literalFormulaValue.Trim()
+            };
+        }
+
+        // 4. Standalone =SMILES2IMG(...) or =SMILES2IMG.FLOAT(...)
+        if (TryExtractTopLevelArgs(formula, out var funcName, out var arg1, out _, out _))
+        {
+            bool preserveFloat = funcName.IndexOf(".FLOAT", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            // 4a. Literal SMILES argument: =SMILES2IMG("CCO", [style], [highlight])
+            if (TryParseExcelStringExpression(arg1, out var literalArgValue))
+            {
+                return new InCellEditPlan
+                {
+                    Mode = InCellEditMode.EditImageFormulaLiteral,
+                    InitialInput = literalArgValue.Trim(),
+                    PreserveFloat = preserveFloat
+                };
+            }
+
+            // 4b. Single cell reference: =SMILES2IMG(A2, [style], [highlight])
+            if (IsSingleCellReference(arg1))
+            {
+                if (resolveCellRef == null)
+                {
+                    return new InCellEditPlan
+                    {
+                        Mode = InCellEditMode.EditReferencedSourceCell,
+                        ReferencedAddress = arg1,
+                        ReferencedDisplayAddress = arg1,
+                        ReferencedWriteKind = ReferencedCellWriteKind.PlainText,
+                        PreserveFloat = preserveFloat
+                    };
+                }
+
+                var refSnap = resolveCellRef(arg1);
+                if (!refSnap.Found)
+                {
+                    return new InCellEditPlan
+                    {
+                        Mode = InCellEditMode.Blocked,
+                        BlockMessage =
+                            $"Cannot edit this cell in place because referenced cell '{arg1}' could not be resolved.\n\n" +
+                            "Edit the source cell directly, or replace this cell with a standalone =SMILES2IMG(\"...\") formula."
+                    };
+                }
+
+                if (refSnap.IsSameCell)
+                {
+                    return new InCellEditPlan
+                    {
+                        Mode = InCellEditMode.Blocked,
+                        BlockMessage =
+                            $"Cannot edit this cell in place because '{arg1}' refers to the cell itself (circular reference).\n\n" +
+                            "Fix the formula reference or use a direct =SMILES2IMG(\"...\") literal."
+                    };
+                }
+
+                var refFormulaTrim = (refSnap.Formula ?? "").Trim();
+                var refDisplay = string.IsNullOrWhiteSpace(refSnap.DisplayAddress) ? arg1 : refSnap.DisplayAddress;
+
+                if (refFormulaTrim.StartsWith("=", StringComparison.Ordinal))
+                {
+                    if (TryParseStringLiteralFormula(refFormulaTrim, out var refLiteralVal))
+                    {
+                        return new InCellEditPlan
+                        {
+                            Mode = InCellEditMode.EditReferencedSourceCell,
+                            InitialInput = refLiteralVal.Trim(),
+                            ReferencedAddress = arg1,
+                            ReferencedDisplayAddress = refDisplay,
+                            ReferencedWriteKind = ReferencedCellWriteKind.StringLiteralFormula,
+                            PreserveFloat = preserveFloat
+                        };
+                    }
+
+                    return new InCellEditPlan
+                    {
+                        Mode = InCellEditMode.Blocked,
+                        BlockMessage =
+                            $"Cannot edit this cell in place because referenced cell {refDisplay} is calculated by a formula ({TruncateForMessage(refFormulaTrim, 60)}).\n\n" +
+                            "Editing here would overwrite that formula.\n" +
+                            "Edit the upstream source cell directly, or replace this cell with a standalone =SMILES2IMG(\"...\") formula."
+                    };
+                }
+
+                return new InCellEditPlan
+                {
+                    Mode = InCellEditMode.EditReferencedSourceCell,
+                    InitialInput = (refSnap.Value ?? "").Trim(),
+                    ReferencedAddress = arg1,
+                    ReferencedDisplayAddress = refDisplay,
+                    ReferencedWriteKind = ReferencedCellWriteKind.PlainText,
+                    PreserveFloat = preserveFloat
+                };
+            }
+
+            // 4c. Nested conversion bridge: =SMILES2IMG(INCHI2SMILES(...)) / NAME2SMILES(...) / CAS2SMILES(...)
+            if (TryUnwrapNestedBridgeCall(arg1, out var bridgeFunc, out _))
+            {
+                return new InCellEditPlan
+                {
+                    Mode = InCellEditMode.Blocked,
+                    BlockMessage =
+                        $"Cannot edit this cell in place because it uses the conversion formula {bridgeFunc}(...).\n\n" +
+                        "Editing here would break the link to the upstream source cell.\n" +
+                        "Edit the source cell directly, or replace this cell with a standalone =SMILES2IMG(\"...\") formula."
+                };
+            }
+
+            // 4d. Any other calculated / composite 1st argument (e.g. TRIM(A2), A2 & "O", IF(...), A2:B2)
+            return new InCellEditPlan
+            {
+                Mode = InCellEditMode.Blocked,
+                BlockMessage =
+                    $"Cannot edit this cell in place because the first argument ({TruncateForMessage(arg1, 60)}) is a calculated expression rather than a literal SMILES or single cell reference.\n\n" +
+                    "Edit the upstream source cell directly, or replace this cell with a standalone =SMILES2IMG(\"...\") formula."
+            };
+        }
+
+        // 5. Composite formula wrapping SMILES2IMG (e.g. =IF(A2="", "", SMILES2IMG(A2)), =IFERROR(SMILES2IMG("CCO"), ""))
+        if (ContainsImageFormula(formula))
+        {
+            return new InCellEditPlan
+            {
+                Mode = InCellEditMode.Blocked,
+                BlockMessage =
+                    "Cannot edit this composite formula in place because SMILES2IMG is wrapped inside another Excel function.\n\n" +
+                    "Edit the referenced source cell directly, or use a standalone =SMILES2IMG(...) formula."
+            };
+        }
+
+        // 6. All other calculated/conversion formulas (e.g. =CAS2SMILES(A2), =SMILES2CAS(A2), =CAS2NAME(A2),
+        //    =NAME2CAS(A2), =NAME2SMILES(A2), =INCHI2SMILES(A2), =SMILES2MW(A2), =TRIM(A2), =A2)
+        return new InCellEditPlan
+        {
+            Mode = InCellEditMode.Blocked,
+            BlockMessage =
+                $"Cannot edit this cell in place because it contains a calculated formula ({TruncateForMessage(formula, 60)}).\n\n" +
+                "In-cell Ketcher editing supports empty cells, plain SMILES text cells, =\"...\" string cells, and standalone =SMILES2IMG(\"...\") or =SMILES2IMG(cell) formulas."
+        };
+    }
+
+    /// <summary>
+    /// Computes the exact Excel cell write operation (value vs. formula, target cell vs. caller cell)
+    /// for a validated SMILES result produced by Ketcher for the supplied <see cref="InCellEditPlan"/>.
+    /// </summary>
+    internal static bool TryBuildInCellEditWrite(
+        InCellEditPlan plan,
+        string originalFormula,
+        string validatedSmiles,
+        bool nativeImagesUnsupported,
+        Func<string, (bool Ok, string Expr)> buildStringExpression,
+        out InCellEditWriteResult result)
+    {
+        result = default;
+        if (plan == null || plan.Mode == InCellEditMode.Blocked || string.IsNullOrEmpty(validatedSmiles))
+            return false;
+
+        bool useFloat = plan.PreserveFloat || nativeImagesUnsupported;
+        var funcName = useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
+        var origFormula = originalFormula ?? "";
+
+        switch (plan.Mode)
+        {
+            case InCellEditMode.InsertNewImageFormula:
+            {
+                var (ok, expr) = buildStringExpression(validatedSmiles);
+                if (!ok) return false;
+                result = new InCellEditWriteResult(
+                    writeToReferencedCell: false,
+                    writeFormula: true,
+                    content: $"={funcName}({expr})",
+                    updatedCallerFormula: null,
+                    autoResizeCell: true);
+                return true;
+            }
+            case InCellEditMode.EditImageFormulaLiteral:
+            {
+                var (ok, expr) = buildStringExpression(validatedSmiles);
+                if (!ok) return false;
+                var rewritten = TryRewriteImageFirstArgument(origFormula, expr, out var rw, overrideFuncName: funcName)
+                    ? rw
+                    : $"={funcName}({expr})";
+                result = new InCellEditWriteResult(
+                    writeToReferencedCell: false,
+                    writeFormula: true,
+                    content: rewritten,
+                    updatedCallerFormula: null,
+                    autoResizeCell: false);
+                return true;
+            }
+            case InCellEditMode.EditReferencedSourceCell:
+            {
+                bool writeRefFormula = plan.ReferencedWriteKind == ReferencedCellWriteKind.StringLiteralFormula;
+                string refContent;
+                if (writeRefFormula)
+                {
+                    var (ok, refExpr) = buildStringExpression(validatedSmiles);
+                    if (!ok) return false;
+                    refContent = "=" + refExpr;
+                }
+                else
+                {
+                    refContent = validatedSmiles;
+                }
+
+                string? updatedCaller = null;
+                if (!string.IsNullOrWhiteSpace(plan.ReferencedAddress) &&
+                    TryRewriteImageFirstArgument(origFormula, plan.ReferencedAddress!, out var rewrittenRef, overrideFuncName: funcName) &&
+                    !string.Equals(rewrittenRef, origFormula, StringComparison.Ordinal))
+                {
+                    updatedCaller = rewrittenRef;
+                }
+
+                result = new InCellEditWriteResult(
+                    writeToReferencedCell: true,
+                    writeFormula: writeRefFormula,
+                    content: refContent,
+                    updatedCallerFormula: updatedCaller,
+                    autoResizeCell: false);
+                return true;
+            }
+            case InCellEditMode.EditPlainTextString:
+            {
+                result = new InCellEditWriteResult(
+                    writeToReferencedCell: false,
+                    writeFormula: false,
+                    content: validatedSmiles,
+                    updatedCallerFormula: null,
+                    autoResizeCell: false);
+                return true;
+            }
+            case InCellEditMode.EditStringLiteralFormula:
+            {
+                var (ok, expr) = buildStringExpression(validatedSmiles);
+                if (!ok) return false;
+                result = new InCellEditWriteResult(
+                    writeToReferencedCell: false,
+                    writeFormula: true,
+                    content: "=" + expr,
+                    updatedCallerFormula: null,
+                    autoResizeCell: false);
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
+    private static string TruncateForMessage(string text, int maxLen)
+    {
+        if (string.IsNullOrEmpty(text) || text.Length <= maxLen)
+            return text;
+        return text.Substring(0, maxLen - 3) + "...";
+    }
 }

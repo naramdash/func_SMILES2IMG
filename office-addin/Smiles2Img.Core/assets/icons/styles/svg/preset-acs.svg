@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <path d="M4.4 1.4 H15.4 L20.6 6.6 V21.4 a1.2 1.2 0 0 1 -1.2 1.2 H4.4 a1.2 1.2 0 0 1 -1.2 -1.2 V2.6 a1.2 1.2 0 0 1 1.2 -1.2 Z" fill="#FFFFFF" stroke="#B0BECE" stroke-width="1.15" stroke-linejoin="round"/>
+  <path d="M15.4 1.5 V6.6 H20.5" fill="none" stroke="#B0BECE" stroke-width="1.15" stroke-linejoin="round"/>
+  <polygon points="9.30,8.95 13.70,11.47 13.70,16.52 9.30,19.05 4.90,16.52 4.90,11.47" fill="none" stroke="#111827" stroke-width="0.95" stroke-linejoin="miter"/>
+  <line x1="6.75" y1="12.38" x2="6.75" y2="15.62" stroke="#111827" stroke-width="0.8" stroke-linecap="butt"/>
+  <line x1="9.17" y1="11.01" x2="11.99" y2="12.63" stroke="#111827" stroke-width="0.8" stroke-linecap="butt"/>
+  <line x1="11.99" y1="15.37" x2="9.17" y2="16.99" stroke="#111827" stroke-width="0.8" stroke-linecap="butt"/>
+  <line x1="13.70" y1="11.47" x2="14.91" y2="10.89" stroke="#111827" stroke-width="0.95" stroke-linecap="butt"/>
+  <line x1="14.91" y1="10.89" x2="16.11" y2="10.31" stroke="#111827" stroke-width="0.95" stroke-linecap="butt"/>
+  <circle cx="17.60" cy="9.60" r="1.65" fill="none" stroke="#111827" stroke-width="0.95"/>
+  <line display="none" x1="13.70" y1="16.52" x2="16.40" y2="17.04" stroke="#111827" stroke-width="0.95" stroke-linecap="butt"/>
+  <line display="none" x1="16.40" y1="17.04" x2="19.10" y2="17.55" stroke="#111827" stroke-width="0.95" stroke-linecap="butt"/>
+</svg>

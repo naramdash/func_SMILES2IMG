@@ -94,7 +94,7 @@ public static partial class PowerPointStructureManager
             var existingStyle = meta.ResolveStyle();
             var existingHighlight = meta.ResolveHighlight();
 
-            using var form = KetcherForm.Rent("PowerPoint", currentStructure ?? "");
+            using var form = KetcherForm.Rent("PowerPoint", currentStructure ?? "", existingStyle);
             var result = DialogHelper.ShowModalDialog(form, GetHwnd(app));
 
             if (result == DialogResult.OK && (!string.IsNullOrWhiteSpace(form.ResultKet) || !string.IsNullOrWhiteSpace(form.ResultSmiles)))
@@ -648,11 +648,11 @@ public static partial class PowerPointStructureManager
             GetSelectedShapeOrText(app, out var selectedShape, out var selectedText);
             bool canReplaceTextShape = isShapeSelection && IsReplaceableTextShape(selectedShape);
 
-            var candidates = new PasteStructureCandidate<bool>[]
+            var candidates = new System.Collections.Generic.List<PasteStructureCandidate<bool>>(5)
             {
-                new(selectedText, tag: canReplaceTextShape),
-                new(() => SafeClipboard.ContainsText() ? SafeClipboard.GetText() : null, tag: false)
+                new(selectedText, tag: canReplaceTextShape)
             };
+            SafeClipboard.AppendPasteStructureClipboardCandidates(candidates, clipboardTag: false);
 
             var outcome = PasteStructureWorkflow.ResolveCandidates(
                 candidates, RenderOptions.Default, hwnd, out var res, out bool replaceShape);
@@ -677,7 +677,7 @@ public static partial class PowerPointStructureManager
             if (outcome == PasteStructureOutcome.NotFound)
             {
                 DialogHelper.ShowInfo(
-                    "No valid SMILES, InChI, CDXML, KET, or chemical name/CAS found in clipboard or selected text.\nPlease select a TextBox or copy a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) first.",
+                    "No valid SMILES, InChI, ChemDraw (CDX/CDXML), KET, or chemical name/CAS found in clipboard or selected text.\nPlease select a TextBox or copy a ChemDraw structure (Ctrl+C), SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) first.",
                     hwnd);
             }
         }

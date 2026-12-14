@@ -266,7 +266,8 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
                     molstarScreentip: "Mol* 3D Macromolecular Viewer",
                     molstarSupertip: "Open Mol* 3D viewer to render macromolecular structures (PDB/AlphaFold/CIF/SDF) as interactive 3D models or publication images.",
                     pasteStructureScreentip: "Paste Structure from Selection or Clipboard",
-                    pasteStructureSupertip: "Convert highlighted or clipboard SMILES, InChI, CDXML, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                    pasteStructureSupertip: "Convert highlighted or clipboard ChemDraw (CDX/CDXML), SMILES, InChI, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                RibbonXmlBuilder.BuildRibbonStylesGroup("Word"),
                 RibbonXmlBuilder.BuildStandardStructureToolsGroup("Word"),
                 RibbonXmlBuilder.BuildRibbonNetworkGroup("grpWordNetwork"),
                 RibbonXmlBuilder.BuildRibbonAboutGroup("grpWordAbout", "btnWordOpenDocs", "btnWordAbout", "Word")
@@ -313,9 +314,14 @@ public class WordAddIn : IDTExtensibility2, IRibbonExtensibility
     public void OnCopySvg(IRibbonControl control) => RunSafe(WordStructureManager.CopySelectedMoleculeSvg);
 
     public void OnOpenStyleEditor(IRibbonControl control) => RunSafe(WordStructureManager.OpenStyleEditor);
+    public object? GetStylePresetImage(IRibbonControl control) => RibbonPictureHelper.GetStylePresetPicture(control?.Tag, control?.Id);
+    public object? GetStructureRibbonImage(IRibbonControl control) => RibbonPictureHelper.GetStructureRibbonPicture(control?.Tag, control?.Id);
     public void OnStylePresetStandard(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.StandardColor));
     public void OnStylePresetAcs(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Acs));
+    public void OnStylePresetAcsColor(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.AcsColor));
     public void OnStylePresetPatent(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Patent));
+    public void OnStylePresetTextbook(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Textbook));
+    public void OnStylePresetExpanded(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Expanded));
     public void OnStylePresetSlide(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Slide));
     public void OnStylePresetDarkMono(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.DarkMono));
     public void OnStylePresetDark(IRibbonControl control) => RunSafe(a => WordStructureManager.ApplyStylePreset(a, StylePresets.Dark));

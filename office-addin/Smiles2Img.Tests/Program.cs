@@ -201,6 +201,7 @@ internal static class Program
         "PensGallery",
         "TextBoxInsert",
         "SmartArtInsert",
+        "SmartArtEditIn2D",
         "Insert3DModelFromFile",
         "Paste",
         "Copy",
@@ -273,6 +274,7 @@ internal static class Program
                 ("getScreentip", typeof(string)),
                 ("getSupertip", typeof(string)),
                 ("getImageMso", typeof(string)),
+                ("getImage", typeof(object)),
                 ("getPressed", typeof(bool)),
                 ("getEnabled", typeof(bool))
             })
@@ -282,6 +284,18 @@ internal static class Program
                 var m = addInType.GetMethod(cb!, BindingFlags.Public | BindingFlags.Instance);
                 Check(m != null && m!.GetParameters().Length == 1 && m.ReturnType == expectedRet,
                     $"{appName} {attrName} callback '{cb}' must exist on {addInType.Name} returning {expectedRet.Name}");
+            }
+
+            Check(!(el.Attribute("imageMso") != null && el.Attribute("getImage") != null),
+                $"{appName} control '{(string?)el.Attribute("id")}' must not specify both imageMso and getImage");
+
+            if (el.Name.LocalName == "box")
+            {
+                foreach (var childBtn in el.Elements().Where(c => c.Name.LocalName == "button"))
+                {
+                    Check(childBtn.Attribute("size") == null,
+                        $"{appName} <box> child button '{(string?)childBtn.Attribute("id")}' must not set 'size' attribute (CT_ButtonRegular schema rule)");
+                }
             }
         }
 

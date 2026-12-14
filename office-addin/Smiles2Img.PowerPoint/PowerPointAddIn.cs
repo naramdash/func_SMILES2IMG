@@ -359,7 +359,8 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
                     molstarScreentip: "Mol* 3D Molecular Viewer",
                     molstarSupertip: "Open Mol* 3D Web Viewer to visualize macromolecules, load PDB structures, and insert 2D pictures or interactive 3D models into the active slide.",
                     pasteStructureScreentip: "Paste Structure from TextBox or Clipboard",
-                    pasteStructureSupertip: "Convert selected TextBox or clipboard SMILES, InChI, CDXML, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                    pasteStructureSupertip: "Convert selected TextBox or clipboard ChemDraw (CDX/CDXML), SMILES, InChI, KET, or chemical names/CAS (e.g. Aspirin) directly into a molecular structure image without opening the editor."),
+                RibbonXmlBuilder.BuildRibbonStylesGroup("Ppt"),
                 RibbonXmlBuilder.BuildStandardStructureToolsGroup(
                     appTag: "Ppt",
                     copySvgScreentip: "Copy Vector Graphic (SVG)",
@@ -408,9 +409,14 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
     public void OnCopySvg(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeSvg);
 
     public void OnOpenStyleEditor(IRibbonControl control) => RunSafe(PowerPointStructureManager.OpenStyleEditor);
+    public object? GetStylePresetImage(IRibbonControl control) => RibbonPictureHelper.GetStylePresetPicture(control?.Tag, control?.Id);
+    public object? GetStructureRibbonImage(IRibbonControl control) => RibbonPictureHelper.GetStructureRibbonPicture(control?.Tag, control?.Id);
     public void OnStylePresetStandard(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.StandardColor));
     public void OnStylePresetAcs(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Acs));
+    public void OnStylePresetAcsColor(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.AcsColor));
     public void OnStylePresetPatent(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Patent));
+    public void OnStylePresetTextbook(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Textbook));
+    public void OnStylePresetExpanded(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Expanded));
     public void OnStylePresetSlide(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Slide));
     public void OnStylePresetDarkMono(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.DarkMono));
     public void OnStylePresetDark(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Dark));

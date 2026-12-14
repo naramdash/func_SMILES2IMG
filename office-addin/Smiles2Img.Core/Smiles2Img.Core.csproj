@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="assets/ketcher.zip" LogicalName="Smiles2Img.Ketcher.zip" />
+    <EmbeddedResource Include="assets/icons/styles/png/*.png" LogicalName="Smiles2Img.StyleIcons.%(Filename)%(Extension)" />
     <EmbeddedResource Include="assets/molstar.zip" LogicalName="Smiles2Img.Molstar.zip" />
     <EmbeddedResource Include="$(PkgIndigo_Net)/runtimes/win-x64/native/*.dll"
                       Exclude="$(PkgIndigo_Net)/runtimes/win-x64/native/bingo-nosql.dll"

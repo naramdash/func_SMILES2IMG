@@ -16,9 +16,9 @@ using Smiles2Img.Excel.Editors;
 namespace Smiles2Img.Tests.Unit.Strict;
 
 /// <summary>
-/// Functional Unit 6: Excel Formula Rewriter (Lossless Batch Style across all 4 image UDFs &amp; nested bridge calls),
+/// Functional Unit 6: Excel Formula Rewriter (Lossless Batch Style across both SMILES image UDFs &amp; nested bridge calls),
 /// FloatingPictures Geometry/Title/Aspect Helpers, CellImages.Key Determinism,
-/// and All 20 Excel-DNA [ExcelFunction] Registration &amp; Tooltip Contracts.
+/// and All 22 Excel-DNA [ExcelFunction] Registration &amp; Tooltip Contracts.
 /// </summary>
 internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
 {
@@ -28,8 +28,13 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
 
         string[] imageFuncs =
         [
-            "SMILES2IMG", "NAME2IMG",
-            "SMILES2IMG.FLOAT", "NAME2IMG.FLOAT"
+            "SMILES2IMG",
+            "SMILES2IMG.FLOAT"
+        ];
+        string[] arg1Variants =
+        [
+            "A2",
+            "NAME2SMILES(A2)"
         ];
         string[] presets =
         [
@@ -41,47 +46,50 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             "preset=dark"
         ];
 
-        // 1. All 4 image UDFs x 6 Style Presets x 5 arg shapes = 120 strict cases
+        // 1. Both image UDFs x 2 arg1 forms (direct & NAME2SMILES bridge) x 6 Style Presets x 5 arg shapes = 120 strict cases
         foreach (var fn in imageFuncs)
         {
-            foreach (var st in presets)
+            foreach (var a1 in arg1Variants)
             {
-                var exp1 = string.IsNullOrEmpty(st) ? $"={fn}(A2)" : $"={fn}(A2, \"{st}\")";
-                var exp2 = string.IsNullOrEmpty(st) ? $"={fn}(A2)" : $"={fn}(A2, \"{st}\")";
-                var exp3 = string.IsNullOrEmpty(st)
-                    ? $"={fn}(A2, \"label=num,stereo\", \"c1ccccc1\")"
-                    : $"={fn}(A2, \"{st} label=num,stereo\", \"c1ccccc1\")";
-                var exp4 = string.IsNullOrEmpty(st)
-                    ? $"={fn}(A2, \"label=h rot=90\")"
-                    : $"={fn}(A2, \"{st} label=h rot=90\")";
-                var exp5 = string.IsNullOrEmpty(st)
-                    ? $"={fn}(A2, , $B$3)"
-                    : $"={fn}(A2, \"{st}\", $B$3)";
+                foreach (var st in presets)
+                {
+                    var exp1 = string.IsNullOrEmpty(st) ? $"={fn}({a1})" : $"={fn}({a1}, \"{st}\")";
+                    var exp2 = string.IsNullOrEmpty(st) ? $"={fn}({a1})" : $"={fn}({a1}, \"{st}\")";
+                    var exp3 = string.IsNullOrEmpty(st)
+                        ? $"={fn}({a1}, \"label=num,stereo\", \"c1ccccc1\")"
+                        : $"={fn}({a1}, \"{st} label=num,stereo\", \"c1ccccc1\")";
+                    var exp4 = string.IsNullOrEmpty(st)
+                        ? $"={fn}({a1}, \"label=h rot=90\")"
+                        : $"={fn}({a1}, \"{st} label=h rot=90\")";
+                    var exp5 = string.IsNullOrEmpty(st)
+                        ? $"={fn}({a1}, , $B$3)"
+                        : $"={fn}({a1}, \"{st}\", $B$3)";
 
-                // 1-arg
-                var s1 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2)", st, out var r1);
-                Check(s1 == FormulaRewriteStatus.Updated && r1 == exp1, $"1-arg {fn} -> '{st}': expected '{exp1}', got '{r1}'");
-                cases++;
+                    // 1-arg
+                    var s1 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}({a1})", st, out var r1);
+                    Check(s1 == FormulaRewriteStatus.Updated && r1 == exp1, $"1-arg {fn}({a1}) -> '{st}': expected '{exp1}', got '{r1}'");
+                    cases++;
 
-                // 2-arg theme-only
-                var s2 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"preset=acs\")", st, out var r2);
-                Check(s2 == FormulaRewriteStatus.Updated && r2 == exp2, $"2-arg {fn} -> '{st}': expected '{exp2}', got '{r2}'");
-                cases++;
+                    // 2-arg theme-only
+                    var s2 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}({a1}, \"preset=acs\")", st, out var r2);
+                    Check(s2 == FormulaRewriteStatus.Updated && r2 == exp2, $"2-arg {fn}({a1}) -> '{st}': expected '{exp2}', got '{r2}'");
+                    cases++;
 
-                // 3-arg with structural tokens & highlight preserved
-                var s3 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"bg=white theme=bw label=num,stereo\", \"c1ccccc1\")", st, out var r3);
-                Check(s3 == FormulaRewriteStatus.Updated && r3 == exp3, $"3-arg {fn} -> '{st}': expected '{exp3}', got '{r3}'");
-                cases++;
+                    // 3-arg with structural tokens & highlight preserved
+                    var s3 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}({a1}, \"bg=white theme=bw label=num,stereo\", \"c1ccccc1\")", st, out var r3);
+                    Check(s3 == FormulaRewriteStatus.Updated && r3 == exp3, $"3-arg {fn}({a1}) -> '{st}': expected '{exp3}', got '{r3}'");
+                    cases++;
 
-                // 2-arg with rot= preserved and preset-owned carbon= replaced cleanly
-                var s4 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, \"bg=#0F172A theme=dark carbon=all label=h rot=90\")", st, out var r4);
-                Check(s4 == FormulaRewriteStatus.Updated && r4 == exp4, $"rot {fn} -> '{st}': expected '{exp4}', got '{r4}'");
-                cases++;
+                    // 2-arg with rot= preserved and preset-owned carbon= replaced cleanly
+                    var s4 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}({a1}, \"bg=#0F172A theme=dark carbon=all label=h rot=90\")", st, out var r4);
+                    Check(s4 == FormulaRewriteStatus.Updated && r4 == exp4, $"rot {fn}({a1}) -> '{st}': expected '{exp4}', got '{r4}'");
+                    cases++;
 
-                // 3-arg with blank 2nd arg & cell-ref highlight
-                var s5 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}(A2, , $B$3)", st, out var r5);
-                Check(s5 == FormulaRewriteStatus.Updated && r5 == exp5, $"hl-only {fn} -> '{st}': expected '{exp5}', got '{r5}'");
-                cases++;
+                    // 3-arg with blank 2nd arg & cell-ref highlight
+                    var s5 = ExcelFormulaRewriter.TryRewriteImageStyle($"={fn}({a1}, , $B$3)", st, out var r5);
+                    Check(s5 == FormulaRewriteStatus.Updated && r5 == exp5, $"hl-only {fn}({a1}) -> '{st}': expected '{exp5}', got '{r5}'");
+                    cases++;
+                }
             }
         }
 
@@ -89,7 +97,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
         string[] prefixes = ["@", "_xll.", "@_xll.", "  ", "@_XLL."];
         foreach (var pfx in prefixes)
         {
-            foreach (var fn in new[] { "SMILES2IMG", "smiles2img.float", "Name2Img", "name2img.float" })
+            foreach (var fn in new[] { "SMILES2IMG", "smiles2img.float", "Smiles2Img", "SMILES2IMG.FLOAT" })
             {
                 var input = $"={pfx}{fn}(B5, \"bg=white ink=#1E40AF label=num rot=180\", \"c1ccccc1\")";
                 var st1 = ExcelFormulaRewriter.TryRewriteImageStyle(input, "theme=bw", out var out1);
@@ -191,11 +199,12 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
 
             Check(ExcelFormulaRewriter.ContainsImageFormula("=SMILES2IMG(A1)"), "ContainsImageFormula standalone");
             Check(ExcelFormulaRewriter.ContainsImageFormula("=IF(A1<>\"\", SMILES2IMG.FLOAT(A1), \"\")"), "ContainsImageFormula composite");
-            Check(ExcelFormulaRewriter.ContainsImageFormula("=_xll.NAME2IMG(A1)"), "ContainsImageFormula _xll prefix");
+            Check(ExcelFormulaRewriter.ContainsImageFormula("=_xll.SMILES2IMG(NAME2SMILES(A1))"), "ContainsImageFormula _xll prefix with NAME2SMILES bridge");
+            Check(!ExcelFormulaRewriter.ContainsImageFormula("=_xll.NAME2IMG(A1)"), "ContainsImageFormula rejects removed NAME2IMG");
             Check(!ExcelFormulaRewriter.ContainsImageFormula("=\"SMILES2IMG(A1)\""), "ContainsImageFormula ignores string literal");
             Check(!ExcelFormulaRewriter.ContainsImageFormula("='SMILES2IMG'!A1"), "ContainsImageFormula ignores quoted sheet name");
             Check(!ExcelFormulaRewriter.ContainsImageFormula("=SUM(A1:A5)"), "ContainsImageFormula rejects non-image formula");
-            cases += 6;
+            cases += 7;
 
             // StyleBatchRenderer: explicit StyleMergeMode (QuickPreset / PreservePerItemGeometry / OverwriteAll) + cache identity
             var quickBatch = new StyleBatchRenderer("preset=acs", null, StyleMergeMode.QuickPreset);
@@ -265,6 +274,7 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             "INCHI2SMILES(A2)",
             "INCHI2SMILES(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\")",
             "NAME2SMILES(\"Aspirin\")",
+            "CAS2SMILES(\"50-78-2\")",
             "Sheet1!A2"
         ];
         foreach (var a1 in complexArg1s)
@@ -288,6 +298,10 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
                   bf2 == "INCHI2SMILES" && bi2 == "'Sheet 1'!B5", "Unwrap _xll.INCHI2SMILES(sheet ref)");
             Check(ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("NAME2SMILES(\"Aspirin\")", out var bf3, out var bi3) &&
                   bf3 == "NAME2SMILES" && bi3 == "\"Aspirin\"", "Unwrap NAME2SMILES literal");
+            Check(ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("CAS2SMILES(\"50-78-2\")", out var bf4, out var bi4) &&
+                  bf4 == "CAS2SMILES" && bi4 == "\"50-78-2\"", "Unwrap CAS2SMILES literal");
+            Check(ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("_xll.CAS2SMILES(C5)", out var bf5, out var bi5) &&
+                  bf5 == "CAS2SMILES" && bi5 == "C5", "Unwrap _xll.CAS2SMILES cell ref");
             Check(!ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("A2", out _, out _), "Plain cell ref is not a nested bridge call");
             Check(!ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("TRIM(A2)", out _, out _), "Unrelated Excel function is not unwrapped");
             Check(!ExcelFormulaRewriter.TryUnwrapNestedBridgeCall("INCHI2SMILES(A2, B2)", out _, out _), "Multi-arg call is rejected");
@@ -297,22 +311,240 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
                   rwArg1 == "=SMILES2IMG(\"CCO\", \"theme=bw rot=90\", \"c1ccccc1\")",
                 $"TryRewriteImageFirstArgument preserves style & highlight: got '{rwArg1}'");
             Check(ExcelFormulaRewriter.TryRewriteImageFirstArgument(
-                      "=NAME2IMG.FLOAT(A2, \"preset=acs\")", "\"CCO\"", out var rwArg2, overrideFuncName: "SMILES2IMG.FLOAT") &&
-                  rwArg2 == "=SMILES2IMG.FLOAT(\"CCO\", \"preset=acs\")",
+                      "=SMILES2IMG.FLOAT(NAME2SMILES(A2), \"preset=acs\")", "\"CCO\"", out var rwArg2, overrideFuncName: "SMILES2IMG") &&
+                  rwArg2 == "=SMILES2IMG(\"CCO\", \"preset=acs\")",
                 $"TryRewriteImageFirstArgument overrides funcName cleanly: got '{rwArg2}'");
-            cases += 8;
+            cases += 10;
         }
 
-        // 5. Composite formulas -> SkippedComposite; non-image formulas & quoted sheet names -> NotApplicable (25 cases)
+        // 4c. In-cell Ketcher edit planner & writer contracts (empty, literal, cell-ref, ="...", plain text,
+        //     nested INCHI2SMILES/NAME2SMILES/CAS2SMILES bridges, CAS2*/SMILES2CAS/NAME2CAS/CAS2NAME & composite blocking)
+        {
+            static (bool Ok, string Expr) BuildExpr(string s)
+                => ExcelStructureManager.TryBuildFormulaStringExpression(s, out var e, showWarning: false)
+                    ? (true, e)
+                    : (false, "");
+
+            // String-literal expression & formula parsing
+            Check(ExcelFormulaRewriter.TryParseExcelStringExpression("\"CCO\"", out var pe1) && pe1 == "CCO", "Parse quoted literal");
+            Check(ExcelFormulaRewriter.TryParseExcelStringExpression("\"CC\" & \"O\"", out var pe2) && pe2 == "CCO", "Parse chunked literal");
+            Check(ExcelFormulaRewriter.TryParseExcelStringExpression("\"a\"\"b\"", out var pe3) && pe3 == "a\"b", "Parse escaped quote literal");
+            Check(ExcelFormulaRewriter.TryParseExcelStringExpression("\"\"", out var pe4) && pe4 == "", "Parse empty string literal");
+            Check(!ExcelFormulaRewriter.TryParseExcelStringExpression("\"CCO\" & A2", out _), "Reject mixed string + cell ref");
+            Check(!ExcelFormulaRewriter.TryParseExcelStringExpression("A2", out _), "Reject plain cell ref as string expr");
+            Check(ExcelFormulaRewriter.TryParseStringLiteralFormula("=\"CCO\"", out var lf1) && lf1 == "CCO", "Parse =\"CCO\" formula");
+            Check(ExcelFormulaRewriter.TryParseStringLiteralFormula("= \"CC\" & \"O\"", out var lf2) && lf2 == "CCO", "Parse chunked =\"...\"&\"...\" formula");
+            Check(ExcelFormulaRewriter.TryParseStringLiteralFormula("=\"\"", out var lf3) && lf3 == "", "Parse =\"\" formula");
+            Check(!ExcelFormulaRewriter.TryParseStringLiteralFormula("CCO", out _), "Plain text is not a string-literal formula");
+            Check(!ExcelFormulaRewriter.TryParseStringLiteralFormula("=\"CCO\" & A2", out _), "Mixed concat is not a pure string-literal formula");
+            Check(!ExcelFormulaRewriter.TryParseStringLiteralFormula("=SMILES2IMG(\"CCO\")", out _), "Image formula is not a string-literal formula");
+            cases += 12;
+
+            // Single cell reference validation
+            foreach (var validRef in new[] { "A2", "$A$2", "$A2", "A$2", "XFD1048576", "Sheet1!A2", "'Sheet 1'!$B$12", "'Bob''s Sheet'!C5", "시트1!A2", "Data.2026!Z9" })
+            {
+                Check(ExcelFormulaRewriter.IsSingleCellReference(validRef), $"Expected valid single cell ref: '{validRef}'");
+                cases++;
+            }
+            foreach (var invalidRef in new[] { "", "A2:B2", "A:A", "2:2", "XFE1", "A0", "A1048577", "'[Book1.xlsx]Sheet1'!A2", "A2 & \"O\"", "A2&\"O\"", "TRIM(A2)", "INCHI2SMILES(A2)", "CAS2SMILES(A2)", "NAME2SMILES(A2)", "\"CCO\"" })
+            {
+                Check(!ExcelFormulaRewriter.IsSingleCellReference(invalidRef), $"Expected rejected cell ref: '{invalidRef}'");
+                cases++;
+            }
+
+            // Case 0: Empty cell -> InsertNewImageFormula (=SMILES2IMG / .FLOAT + auto resize)
+            var emptyPlan = ExcelFormulaRewriter.PlanInCellEdit("", "");
+            Check(emptyPlan.Mode == InCellEditMode.InsertNewImageFormula && emptyPlan.InitialInput == "", "Empty cell plan");
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(emptyPlan, "", "CCCO", nativeImagesUnsupported: false, BuildExpr, out var emptyWrite365) &&
+                  !emptyWrite365.WriteToReferencedCell && emptyWrite365.WriteFormula && emptyWrite365.AutoResizeCell &&
+                  emptyWrite365.Content == "=SMILES2IMG(\"CCCO\")",
+                $"Empty cell write (365): '{emptyWrite365.Content}'");
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(emptyPlan, "", "CCCO", nativeImagesUnsupported: true, BuildExpr, out var emptyWriteLegacy) &&
+                  emptyWriteLegacy.Content == "=SMILES2IMG.FLOAT(\"CCCO\")" && emptyWriteLegacy.AutoResizeCell,
+                $"Empty cell write (legacy): '{emptyWriteLegacy.Content}'");
+            cases += 3;
+
+            // Case 3: =smiles2img("CCO"), styled/highlighted literal, chunked literal, and .FLOAT literal
+            var litPlan = ExcelFormulaRewriter.PlanInCellEdit("=smiles2img(\"CCO\")", "");
+            Check(litPlan.Mode == InCellEditMode.EditImageFormulaLiteral && litPlan.InitialInput == "CCO" && !litPlan.PreserveFloat, "Literal image formula plan");
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(litPlan, "=smiles2img(\"CCO\")", "CCCO", false, BuildExpr, out var litWrite) &&
+                  !litWrite.WriteToReferencedCell && litWrite.WriteFormula && !litWrite.AutoResizeCell &&
+                  litWrite.Content == "=SMILES2IMG(\"CCCO\")",
+                $"Literal image formula write: '{litWrite.Content}'");
+
+            const string styledLitFormula = "=SMILES2IMG(\"CC\" & \"O\", \"theme=bw rot=90\", \"CO\")";
+            var styledLitPlan = ExcelFormulaRewriter.PlanInCellEdit(styledLitFormula, "");
+            Check(styledLitPlan.Mode == InCellEditMode.EditImageFormulaLiteral && styledLitPlan.InitialInput == "CCO", "Chunked styled literal plan");
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(styledLitPlan, styledLitFormula, "CCCO", false, BuildExpr, out var styledLitWrite) &&
+                  styledLitWrite.Content == "=SMILES2IMG(\"CCCO\", \"theme=bw rot=90\", \"CO\")",
+                $"Styled literal write preserves style & highlight: '{styledLitWrite.Content}'");
+
+            const string floatLitFormula = "=SMILES2IMG.FLOAT(\"CCO\", , $B$3)";
+            var floatLitPlan = ExcelFormulaRewriter.PlanInCellEdit(floatLitFormula, "");
+            Check(floatLitPlan.Mode == InCellEditMode.EditImageFormulaLiteral && floatLitPlan.PreserveFloat, "Float literal plan");
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(floatLitPlan, floatLitFormula, "CCCO", false, BuildExpr, out var floatLitWrite) &&
+                  floatLitWrite.Content == "=SMILES2IMG.FLOAT(\"CCCO\", , $B$3)",
+                $"Float literal preserves .FLOAT & 3rd-arg ref: '{floatLitWrite.Content}'");
+            cases += 6;
+
+            // Case 4: ="CCO" and plain text "CCO" stay strings (never converted into =SMILES2IMG(...))
+            var strFormulaPlan = ExcelFormulaRewriter.PlanInCellEdit("=\"CCO\"", "CCO");
+            Check(strFormulaPlan.Mode == InCellEditMode.EditStringLiteralFormula && strFormulaPlan.InitialInput == "CCO", "=\"CCO\" plan");
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(strFormulaPlan, "=\"CCO\"", "CCCO", false, BuildExpr, out var strFormulaWrite) &&
+                  !strFormulaWrite.WriteToReferencedCell && strFormulaWrite.WriteFormula && !strFormulaWrite.AutoResizeCell &&
+                  strFormulaWrite.Content == "=\"CCCO\"",
+                $"=\"CCO\" write keeps string-literal formula: '{strFormulaWrite.Content}'");
+
+            var longSmiles = new string('C', 260);
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(strFormulaPlan, "=\"CCO\"", longSmiles, false, BuildExpr, out var longStrFormulaWrite) &&
+                  longStrFormulaWrite.WriteFormula && longStrFormulaWrite.Content.StartsWith("=\"", StringComparison.Ordinal) &&
+                  longStrFormulaWrite.Content.Contains("\"&\"") &&
+                  ExcelFormulaRewriter.TryParseStringLiteralFormula(longStrFormulaWrite.Content, out var roundTrippedLong) &&
+                  roundTrippedLong == longSmiles,
+                "=\"...\" chunks >240-char SMILES cleanly while staying a pure string formula");
+
+            var plainTextPlan = ExcelFormulaRewriter.PlanInCellEdit("CCO", "CCO");
+            Check(plainTextPlan.Mode == InCellEditMode.EditPlainTextString && plainTextPlan.InitialInput == "CCO", "Plain text CCO plan");
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(plainTextPlan, "CCO", "CCCO", false, BuildExpr, out var plainTextWrite) &&
+                  !plainTextWrite.WriteToReferencedCell && !plainTextWrite.WriteFormula && !plainTextWrite.AutoResizeCell &&
+                  plainTextWrite.Content == "CCCO",
+                $"Plain text write stays plain text: '{plainTextWrite.Content}'");
+            cases += 5;
+
+            // Case 1: =smiles2img(A2) -> edits A2 when A2 is plain text, empty, or ="...", blocks when A2 is a calculated formula
+            var refPlainPlan = ExcelFormulaRewriter.PlanInCellEdit(
+                "=smiles2img(A2)", "",
+                addr => new ReferencedCellSnapshot(true, false, addr, "CCO", "CCO"));
+            Check(refPlainPlan.Mode == InCellEditMode.EditReferencedSourceCell &&
+                  refPlainPlan.InitialInput == "CCO" &&
+                  refPlainPlan.ReferencedWriteKind == ReferencedCellWriteKind.PlainText,
+                "Cell-ref plain A2 plan");
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(refPlainPlan, "=smiles2img(A2)", "CCCO", false, BuildExpr, out var refPlainWrite) &&
+                  refPlainWrite.WriteToReferencedCell && !refPlainWrite.WriteFormula &&
+                  refPlainWrite.Content == "CCCO" && refPlainWrite.UpdatedCallerFormula == "=SMILES2IMG(A2)",
+                $"Cell-ref plain A2 write: content='{refPlainWrite.Content}', caller='{refPlainWrite.UpdatedCallerFormula}'");
+
+            var refStyledPlan = ExcelFormulaRewriter.PlanInCellEdit(
+                "=SMILES2IMG(A2, \"theme=bw\", \"CO\")", "",
+                addr => new ReferencedCellSnapshot(true, false, addr, "=\"CCO\"", "CCO"));
+            Check(refStyledPlan.Mode == InCellEditMode.EditReferencedSourceCell &&
+                  refStyledPlan.InitialInput == "CCO" &&
+                  refStyledPlan.ReferencedWriteKind == ReferencedCellWriteKind.StringLiteralFormula,
+                "Cell-ref =\"CCO\" A2 plan");
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(refStyledPlan, "=SMILES2IMG(A2, \"theme=bw\", \"CO\")", "CCCO", false, BuildExpr, out var refStrFormulaWrite) &&
+                  refStrFormulaWrite.WriteToReferencedCell && refStrFormulaWrite.WriteFormula &&
+                  refStrFormulaWrite.Content == "=\"CCCO\"" && refStrFormulaWrite.UpdatedCallerFormula == null,
+                $"Cell-ref =\"CCO\" A2 preserves string formula & leaves caller intact: content='{refStrFormulaWrite.Content}', caller='{refStrFormulaWrite.UpdatedCallerFormula}'");
+
+            var refLegacyPlan = ExcelFormulaRewriter.PlanInCellEdit(
+                "=SMILES2IMG(A2)", "",
+                addr => new ReferencedCellSnapshot(true, false, addr, "", ""));
+            Check(ExcelFormulaRewriter.TryBuildInCellEditWrite(refLegacyPlan, "=SMILES2IMG(A2)", "CCCO", nativeImagesUnsupported: true, BuildExpr, out var refLegacyWrite) &&
+                  refLegacyWrite.WriteToReferencedCell && refLegacyWrite.Content == "CCCO" &&
+                  refLegacyWrite.UpdatedCallerFormula == "=SMILES2IMG.FLOAT(A2)",
+                $"Cell-ref legacy upgrades caller to .FLOAT: '{refLegacyWrite.UpdatedCallerFormula}'");
+
+            // Blocked referenced A2 formulas (including all CAS/Name/InChI conversions & general formulas)
+            foreach (var upstreamFormula in new[]
+            {
+                "=CAS2SMILES(Z2)",
+                "=NAME2SMILES(Z2)",
+                "=INCHI2SMILES(Z2)",
+                "=CAS2NAME(Z2)",
+                "=NAME2CAS(Z2)",
+                "=SMILES2CAS(Z2)",
+                "=TRIM(Z2)",
+                "=Z2 & \"O\""
+            })
+            {
+                var blockedRefPlan = ExcelFormulaRewriter.PlanInCellEdit(
+                    "=SMILES2IMG(A2)", "",
+                    addr => new ReferencedCellSnapshot(true, false, addr, upstreamFormula, "CCO"));
+                Check(blockedRefPlan.Mode == InCellEditMode.Blocked &&
+                      !string.IsNullOrWhiteSpace(blockedRefPlan.BlockMessage) &&
+                      blockedRefPlan.BlockMessage!.Contains("A2") &&
+                      blockedRefPlan.BlockMessage!.Contains(upstreamFormula),
+                    $"Referenced calculated cell '{upstreamFormula}' must be blocked with informative warning");
+                cases++;
+            }
+
+            var selfRefPlan = ExcelFormulaRewriter.PlanInCellEdit(
+                "=SMILES2IMG(B2)", "",
+                addr => new ReferencedCellSnapshot(true, true, addr, "=SMILES2IMG(B2)", ""));
+            Check(selfRefPlan.Mode == InCellEditMode.Blocked && selfRefPlan.BlockMessage!.Contains("circular"), "Self-reference blocked");
+            var missingRefPlan = ExcelFormulaRewriter.PlanInCellEdit(
+                "=SMILES2IMG(NoSheet!A2)", "",
+                addr => new ReferencedCellSnapshot(false, false, addr, "", ""));
+            Check(missingRefPlan.Mode == InCellEditMode.Blocked, "Unresolvable cell ref blocked");
+            cases += 7;
+
+            // Case 2: Blocked nested conversion bridges (INCHI2SMILES, NAME2SMILES, CAS2SMILES), composite formulas,
+            //         and all non-image chemical/CAS/general formulas
+            (string Formula, string ExpectedKeyword)[] blockedFormulaCases =
+            [
+                ("=smiles2img(inchi2smiles(A2))", "INCHI2SMILES"),
+                ("=SMILES2IMG(INCHI2SMILES(\"InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3\"), \"theme=bw\")", "INCHI2SMILES"),
+                ("=SMILES2IMG(NAME2SMILES(A2))", "NAME2SMILES"),
+                ("=SMILES2IMG(CAS2SMILES(A2))", "CAS2SMILES"),
+                ("=SMILES2IMG.FLOAT(CAS2SMILES(\"50-78-2\"), \"preset=acs\")", "CAS2SMILES"),
+                ("=SMILES2IMG(TRIM(A2), \"theme=bw\")", "TRIM(A2)"),
+                ("=SMILES2IMG(A2 & \"O\")", "A2 & \"O\""),
+                ("=SMILES2IMG(A2:B2)", "A2:B2"),
+                ("=IF(A2=\"\", \"\", SMILES2IMG(A2))", "wrapped"),
+                ("=IFERROR(SMILES2IMG(\"CCO\"), \"\")", "wrapped"),
+                ("=CAS2SMILES(A2)", "CAS2SMILES"),
+                ("=CAS2SMILES(\"50-78-2\")", "CAS2SMILES"),
+                ("=SMILES2CAS(A2)", "SMILES2CAS"),
+                ("=SMILES2CAS(\"CCO\")", "SMILES2CAS"),
+                ("=CAS2NAME(A2)", "CAS2NAME"),
+                ("=CAS2NAME(\"50-78-2\")", "CAS2NAME"),
+                ("=NAME2CAS(A2)", "NAME2CAS"),
+                ("=NAME2CAS(\"Aspirin\")", "NAME2CAS"),
+                ("=NAME2SMILES(A2)", "NAME2SMILES"),
+                ("=SMILES2NAME(A2)", "SMILES2NAME"),
+                ("=INCHI2SMILES(A2)", "INCHI2SMILES"),
+                ("=INCHI2INCHIKEY(A2)", "INCHI2INCHIKEY"),
+                ("=SMILES2INCHI(A2)", "SMILES2INCHI"),
+                ("=SMILES2INCHIKEY(A2)", "SMILES2INCHIKEY"),
+                ("=SMILES2MW(A2)", "SMILES2MW"),
+                ("=SMILES2MW(\"CCO\")", "SMILES2MW"),
+                ("=SMILES.MATCH(A2, \"c1ccccc1\")", "SMILES.MATCH"),
+                ("=TRIM(A2)", "TRIM"),
+                ("=A2", "=A2")
+            ];
+            foreach (var (bf, expectedKeyword) in blockedFormulaCases)
+            {
+                var bp = ExcelFormulaRewriter.PlanInCellEdit(bf, "CCO");
+                Check(bp.Mode == InCellEditMode.Blocked &&
+                      !string.IsNullOrWhiteSpace(bp.BlockMessage) &&
+                      bp.BlockMessage!.IndexOf(expectedKeyword, StringComparison.OrdinalIgnoreCase) >= 0,
+                    $"Expected Blocked with '{expectedKeyword}' for '{bf}', got mode={bp.Mode}, msg='{bp.BlockMessage}'");
+                Check(!ExcelFormulaRewriter.TryBuildInCellEditWrite(bp, bf, "CCCO", false, BuildExpr, out _),
+                    $"TryBuildInCellEditWrite must reject Blocked plan for '{bf}'");
+                cases++;
+            }
+
+            // Preload helper preserves short valid SMILES (CO, O, CCO), InChI, and strips SMILES: prefix while skipping non-SMILES text
+            Check(ExcelStructureManager.ResolveKetcherPreloadFromCellText("CCO") == "CCO", "Preload CCO");
+            Check(ExcelStructureManager.ResolveKetcherPreloadFromCellText("CO") == "CO", "Preload short valid SMILES CO");
+            Check(ExcelStructureManager.ResolveKetcherPreloadFromCellText("SMILES:CCO") == "CCO", "Preload SMILES: prefix");
+            Check(ExcelStructureManager.ResolveKetcherPreloadFromCellText("InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3") == "CCO", "Preload InChI -> SMILES");
+            Check(ExcelStructureManager.ResolveKetcherPreloadFromCellText("Hello World") == "", "Skip plain text note on preload");
+            Check(ExcelStructureManager.ResolveKetcherPreloadFromCellText("50-78-2") == "", "Skip raw CAS text on preload");
+            Check(ExcelStructureManager.ResolveKetcherPreloadFromCellText("12345") == "", "Skip number text on preload");
+            cases += 7;
+        }
+
+        // 5. Composite formulas -> SkippedComposite; non-image formulas & quoted sheet names -> NotApplicable
         string[] compositeFormulas =
         [
             "=IF(A2<>\"\", SMILES2IMG(A2), \"\")",
             "=IFERROR(SMILES2IMG(A2, \"theme=bw\"), \"\")",
             "=LET(s, A2, SMILES2IMG(s))",
-            "=SWITCH(B2, 1, SMILES2IMG(A2), 2, NAME2IMG(A2))",
-            "=IF(A2>0, SMILES2IMG(B2), NAME2IMG(C2))",
+            "=SWITCH(B2, 1, SMILES2IMG(A2), 2, SMILES2IMG(NAME2SMILES(A2)))",
+            "=IF(A2>0, SMILES2IMG(B2), SMILES2IMG(NAME2SMILES(C2)))",
             "=IF(A2>0, SMILES2IMG.FLOAT(B2), \"\")",
-            "=IFNA(NAME2IMG(\"Aspirin\"), \"N/A\")",
+            "=IFNA(SMILES2IMG(NAME2SMILES(\"Aspirin\")), \"N/A\")",
             "=CHOOSE(1, SMILES2IMG(A2))"
         ];
         foreach (var comp in compositeFormulas)
@@ -334,13 +566,21 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             "=INCHI2INCHIKEY(A2)",
             "=INCHI2IMG(A2)",
             "=INCHI2IMG.FLOAT(A2)",
+            "=NAME2IMG(A2)",
+            "=NAME2IMG.FLOAT(A2)",
+            "=CAS2IMG(A2)",
+            "=CAS2IMG.FLOAT(A2)",
+            "=CAS2SMILES(\"50-78-2\")",
+            "=SMILES2CAS(A2)",
+            "=CAS2NAME(\"50-78-2\")",
+            "=NAME2CAS(\"Aspirin\")",
             "=KET2IMG(A2)",
             "=KET2FORMULA(A2)",
             "=NAME2SMILES(\"Aspirin\")",
             "=\"SMILES2IMG(A2)\"",
             "=IF(A2=\"SMILES2IMG(B2)\", 1, 0)",
             "='SMILES2IMG(1)'!A1",
-            "=SUM('NAME2IMG(2)'!B2:B10)"
+            "=SUM('SMILES2IMG(2)'!B2:B10)"
         ];
         foreach (var nonImg in nonImageFormulas)
         {
@@ -422,14 +662,14 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             }
         }
 
-        // 7. All 20 Excel-DNA [ExcelFunction] registration, category, tooltip (<255 char), MacroType & argument contracts (21 cases)
+        // 7. All 22 Excel-DNA [ExcelFunction] registration, category, tooltip (<255 char), MacroType & argument contracts (23 cases)
         var allFunctions = typeof(Functions).GetMethods(BindingFlags.Public | BindingFlags.Static)
             .Concat(typeof(FloatFunctions).GetMethods(BindingFlags.Public | BindingFlags.Static))
             .Select(m => (Method: m, Attr: m.GetCustomAttribute<ExcelFunctionAttribute>()))
             .Where(x => x.Attr != null)
             .ToList();
 
-        Check(allFunctions.Count == 20, $"Expected exact 20 registered Excel UDFs, found {allFunctions.Count}");
+        Check(allFunctions.Count == 22, $"Expected exact 22 registered Excel UDFs, found {allFunctions.Count}");
         Check(!allFunctions.Any(f => f.Attr!.Name!.StartsWith("KET", StringComparison.OrdinalIgnoreCase)),
             "No legacy KET2* or KET.MATCH Excel UDFs remain registered");
         var registeredInchiUdfs = allFunctions
@@ -439,6 +679,20 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             .ToArray();
         Check(registeredInchiUdfs.SequenceEqual(["INCHI2INCHIKEY", "INCHI2SMILES"]),
             "Only INCHI2SMILES and INCHI2INCHIKEY bridge UDFs are registered, got: " + string.Join(", ", registeredInchiUdfs));
+        var registeredNameUdfs = allFunctions
+            .Select(f => f.Attr!.Name!)
+            .Where(n => n.IndexOf("NAME", StringComparison.OrdinalIgnoreCase) >= 0)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        Check(registeredNameUdfs.SequenceEqual(["CAS2NAME", "NAME2CAS", "NAME2SMILES", "SMILES2NAME"]),
+            "Only CAS2NAME, NAME2CAS, NAME2SMILES, and SMILES2NAME UDFs are registered (no NAME2IMG), got: " + string.Join(", ", registeredNameUdfs));
+        var registeredCasUdfs = allFunctions
+            .Select(f => f.Attr!.Name!)
+            .Where(n => n.IndexOf("CAS", StringComparison.OrdinalIgnoreCase) >= 0)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        Check(registeredCasUdfs.SequenceEqual(["CAS2NAME", "CAS2SMILES", "NAME2CAS", "SMILES2CAS"]),
+            "Only CAS2NAME, CAS2SMILES, NAME2CAS, and SMILES2CAS UDFs are registered (no CAS2IMG / CAS.VALID), got: " + string.Join(", ", registeredCasUdfs));
         cases++;
 
         var imgFnSet = new HashSet<string>(imageFuncs, StringComparer.OrdinalIgnoreCase);
@@ -556,6 +810,6 @@ internal static class ExcelFormulaRewriterAndUtilitiesStrictTests
             }
         }
 
-        PassStrictUnitSuite("Strict Unit 6: Excel FormulaRewriter, Geometry/Cache Helpers & 20 UDF Contracts", cases, 300);
+        PassStrictUnitSuite("Strict Unit 6: Excel FormulaRewriter, Geometry/Cache Helpers & 22 UDF Contracts", cases, 300);
     }
 }

@@ -153,6 +153,22 @@ internal static class ExcelIdentifiersAndCatalogStrictTests
             var (cname, iupac) = PubChemResolver.ResolveCompound(smKey, timeoutMs: 1);
             Check(!string.IsNullOrWhiteSpace(cname) && !string.IsNullOrWhiteSpace(iupac),
                 $"BuiltInSmilesKey '{smKey}' resolves offline name '{cname}' / '{iupac}'");
+            var resolvedCas = PubChemResolver.ResolveSmilesToCasOffline(smKey);
+            Check(!string.IsNullOrWhiteSpace(resolvedCas) && PubChemResolver.IsValidCasNumber(resolvedCas),
+                $"BuiltInSmilesKey '{smKey}' resolves valid offline CAS '{resolvedCas}'");
+            cases++;
+        }
+
+        // 5b. Full offline bidirectional CAS catalog verification (CAS2SMILES, CAS2NAME, NAME2CAS, SMILES2CAS)
+        foreach (var casKey in PubChemResolver.BuiltInCasKeys)
+        {
+            Check(PubChemResolver.IsValidCasNumber(casKey), $"BuiltInCasKey '{casKey}' passes check digit");
+            var smRes = Functions.CasSmiles(casKey);
+            var nmRes = Functions.CasName(casKey);
+            Check(smRes is string smStr && !string.IsNullOrWhiteSpace(smStr), $"CAS2SMILES('{casKey}') resolves offline");
+            Check(nmRes is string nmStr && !string.IsNullOrWhiteSpace(nmStr), $"CAS2NAME('{casKey}') resolves offline");
+            Check(Functions.NameCas((string)nmRes!) is string backCas && PubChemResolver.IsValidCasNumber(backCas),
+                $"NAME2CAS('{nmRes}') resolves valid CAS offline");
             cases++;
         }
 
@@ -177,6 +193,9 @@ internal static class ExcelIdentifiersAndCatalogStrictTests
             Check(!PubChemResolver.IsValidCasNumber(badCheck), $"Corrupted check-digit CAS '{badCheck}' ({name}) MUST fail");
             Check(PubChemResolver.ResolveNameToSmilesOffline(badCheck) == null, $"Corrupted CAS '{badCheck}' offline returns null");
             Check(Equals(Functions.NameSmiles(badCheck), ExcelError.ExcelErrorNA), $"NAME2SMILES('{badCheck}') rejects locally as #N/A");
+            Check(Equals(Functions.CasSmiles(badCheck), ExcelError.ExcelErrorValue), $"CAS2SMILES('{badCheck}') rejects invalid check digit as #VALUE!");
+            Check(Equals(Functions.CasName(badCheck), ExcelError.ExcelErrorValue), $"CAS2NAME('{badCheck}') rejects invalid check digit as #VALUE!");
+            Check(Equals(Functions.NameCas(badCheck), ExcelError.ExcelErrorNA), $"NAME2CAS('{badCheck}') rejects invalid check digit locally as #N/A");
             cases++;
 
             // Corrupt first body digit by +1 mod 10 (avoiding leading zero change to invalid length)
@@ -199,25 +218,44 @@ internal static class ExcelIdentifiersAndCatalogStrictTests
             cases++;
         }
 
-        // 7. Strict format & query/reaction error guardrails on conversion UDFs (18 cases)
+        // 7. Strict format & query/reaction error guardrails on conversion UDFs (incl. CAS2* / SMILES2CAS / synonym parser)
         foreach (var bad in new[] { "CCO", "Aspirin", "" })
         {
             Check(Equals(Functions.InchiSmiles(bad), ExcelError.ExcelErrorValue), $"INCHI2SMILES('{bad}') -> #VALUE!");
             Check(Equals(Functions.InchiKey(bad), ExcelError.ExcelErrorValue), $"INCHI2INCHIKEY('{bad}') -> #VALUE!");
-            cases += 2;
+            Check(Equals(Functions.CasSmiles(bad), ExcelError.ExcelErrorValue), $"CAS2SMILES('{bad}') -> #VALUE!");
+            Check(Equals(Functions.CasName(bad), ExcelError.ExcelErrorValue), $"CAS2NAME('{bad}') -> #VALUE!");
+            cases += 4;
         }
+        Check(Equals(Functions.NameCas(""), ExcelError.ExcelErrorValue), "NAME2CAS('') -> #VALUE!");
+        Check(Equals(Functions.NameCas("50-78-2"), "50-78-2"), "NAME2CAS passes through valid CAS cleanly");
+        cases += 2;
         foreach (var nonSmiles in new[] { MoleculeRenderer.TryConvertToInchi("CCO")!, MoleculeRenderer.TryConvertToKet("CCO")!, MoleculeRenderer.TryConvertToCdxml("CCO")! })
         {
             Check(Equals(Functions.SmilesInchi(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2INCHI rejects non-SMILES -> #VALUE!");
             Check(Equals(Functions.SmilesInchiKey(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2INCHIKEY rejects non-SMILES -> #VALUE!");
-            cases += 2;
+            Check(Equals(Functions.SmilesCas(nonSmiles), ExcelError.ExcelErrorValue), "SMILES2CAS rejects non-SMILES -> #VALUE!");
+            cases += 3;
         }
         foreach (var rxnOrQuery in new[] { "*c1ccccc1", "CC(=O)O.OCC>>CC(=O)OCC.O" })
         {
             Check(Equals(Functions.SmilesInchi(rxnOrQuery), ExcelError.ExcelErrorNA), $"SMILES2INCHI('{rxnOrQuery}') -> #N/A");
             Check(Equals(Functions.SmilesInchiKey(rxnOrQuery), ExcelError.ExcelErrorNA), $"SMILES2INCHIKEY('{rxnOrQuery}') -> #N/A");
-            cases += 2;
+            Check(Equals(Functions.SmilesCas(rxnOrQuery), ExcelError.ExcelErrorNA), $"SMILES2CAS('{rxnOrQuery}') -> #N/A");
+            cases += 3;
         }
+
+        // PubChem /synonyms/JSON CAS extraction parser checks (skip bad checksums, prefer bare CAS, fallback CAS-prefix)
+        Check(PubChemResolver.ExtractFirstValidCasFromSynonymsJson(
+            "{\"InformationList\":{\"Information\":[{\"CID\":2244,\"Synonym\":[\"aspirin\",\"50-78-3\",\"50-78-2\",\"CAS-58-08-2\"]}]}}") == "50-78-2",
+            "Synonym parser skips invalid checksum 50-78-3 and picks bare 50-78-2");
+        Check(PubChemResolver.ExtractFirstValidCasFromSynonymsJson(
+            "{\"InformationList\":{\"Information\":[{\"CID\":2244,\"Synonym\":[\"aspirin\",\"CAS-50-78-2\"]}]}}") == "50-78-2",
+            "Synonym parser falls back to CAS-prefixed token when no bare CAS exists");
+        Check(PubChemResolver.ExtractFirstValidCasFromSynonymsJson(
+            "{\"InformationList\":{\"Information\":[{\"CID\":2244,\"Synonym\":[\"aspirin\",\"50-78-3\",\"not-a-cas\"]}]}}") == null,
+            "Synonym parser returns null when no valid CAS synonym exists");
+        cases += 3;
 
         PassStrictUnitSuite("Strict Unit 5: Identifiers, Standard InChI/InChIKey, Offline Catalog & CAS Checksum", cases, 300);
     }

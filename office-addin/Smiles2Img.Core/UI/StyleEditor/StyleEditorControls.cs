@@ -128,7 +128,8 @@ internal sealed class ColorSwatchButton : Button
 
 /// <summary>
 /// Interactive double-buffered 2D preview canvas supporting checkerboard/light/dark backdrops,
-/// hover halos, single-atom click, double-click ring selection, and marquee drag selection.
+/// atom &amp; bond hover halos, instant pending-selection feedback, single-atom/bond click,
+/// double-click ring toggle, and Shift/Alt marquee drag selection.
 /// </summary>
 internal sealed class PreviewCanvasPanel : Panel
 {
@@ -139,6 +140,8 @@ internal sealed class PreviewCanvasPanel : Panel
     private string? _statusOverlay;
 
     private int _hoverAtomIndex = -1;
+    private PreviewBondInfo? _hoverBond;
+    private HashSet<int>? _pendingSelectedAtoms;
     private bool _isMouseDown;
     private bool _isDragging;
     private bool _suppressNextMouseUp;
@@ -146,8 +149,9 @@ internal sealed class PreviewCanvasPanel : Panel
     private Point _dragCurrent;
 
     public event Action<int>? AtomClicked;
-    public event Action<int, bool>? AtomDoubleClicked;
-    public event Action<List<int>, bool>? AtomsMarqueeSelected;
+    public event Action<int, int>? BondClicked;
+    public event Action<int, CanvasSelectionOp>? AtomDoubleClicked;
+    public event Action<List<int>, CanvasSelectionOp>? AtomsMarqueeSelected;
 
     public PreviewCanvasPanel(float dpi)
     {
@@ -163,6 +167,12 @@ internal sealed class PreviewCanvasPanel : Panel
         set { if (_backdrop != value) { _backdrop = value; Invalidate(); } }
     }
 
+    public void SetPendingSelection(IEnumerable<int>? atomIndices)
+    {
+        _pendingSelectedAtoms = atomIndices != null ? new HashSet<int>(atomIndices) : null;
+        Invalidate();
+    }
+
     public void SetPreviewImage(Image? image, InteractivePreviewMap? map = null, string? statusOverlay = null)
     {
         var prev = _image;
@@ -170,6 +180,8 @@ internal sealed class PreviewCanvasPanel : Panel
         _map = map;
         _statusOverlay = statusOverlay;
         _hoverAtomIndex = -1;
+        _hoverBond = null;
+        _pendingSelectedAtoms = null;
         prev?.Dispose();
         Cursor = _map != null ? Cursors.Cross : Cursors.Default;
         Invalidate();
@@ -205,8 +217,27 @@ internal sealed class PreviewCanvasPanel : Panel
             return -1;
 
         var imgPt = new PointF((pt.X - drawX) / scale, (pt.Y - drawY) / scale);
-        float radiusImg = Math.Max(10f, (15f * _dpi) / scale);
+        float radiusImg = Math.Max(10f, (14f * _dpi) / scale);
         return _map.HitTestAtom(imgPt, radiusImg);
+    }
+
+    private PreviewBondInfo? HitTestCanvasBond(Point pt)
+    {
+        if (_map == null || !TryGetImageTransform(out var drawX, out var drawY, out var scale))
+            return null;
+
+        var imgPt = new PointF((pt.X - drawX) / scale, (pt.Y - drawY) / scale);
+        float distImg = Math.Max(7f, (9f * _dpi) / scale);
+        return _map.HitTestBond(imgPt, distImg);
+    }
+
+    private static CanvasSelectionOp GetModifierSelectionOp()
+    {
+        if ((ModifierKeys & Keys.Alt) != 0)
+            return CanvasSelectionOp.Remove;
+        if ((ModifierKeys & Keys.Shift) != 0)
+            return CanvasSelectionOp.Add;
+        return CanvasSelectionOp.Replace;
     }
 
     private RectangleF GetCanvasMarqueeRect()
@@ -259,6 +290,7 @@ internal sealed class PreviewCanvasPanel : Panel
             {
                 _isDragging = true;
                 _hoverAtomIndex = -1;
+                _hoverBond = null;
                 Cursor = Cursors.Cross;
             }
             if (_isDragging)
@@ -266,11 +298,14 @@ internal sealed class PreviewCanvasPanel : Panel
             return;
         }
 
-        int hit = HitTestCanvasPoint(e.Location);
-        if (hit != _hoverAtomIndex)
+        int hitAtom = HitTestCanvasPoint(e.Location);
+        PreviewBondInfo? hitBond = hitAtom >= 0 ? null : HitTestCanvasBond(e.Location);
+        bool bondChanged = !ReferenceEquals(hitBond, _hoverBond);
+        if (hitAtom != _hoverAtomIndex || bondChanged)
         {
-            _hoverAtomIndex = hit;
-            Cursor = hit >= 0 ? Cursors.Hand : Cursors.Cross;
+            _hoverAtomIndex = hitAtom;
+            _hoverBond = hitBond;
+            Cursor = (hitAtom >= 0 || hitBond != null) ? Cursors.Hand : Cursors.Cross;
             Invalidate();
         }
     }
@@ -288,11 +323,19 @@ internal sealed class PreviewCanvasPanel : Panel
         Invalidate();
 
         int hit = HitTestCanvasPoint(e.Location);
-        if (hit >= 0)
+        if (hit < 0)
         {
-            bool additive = (ModifierKeys & Keys.Shift) != 0;
-            AtomDoubleClicked?.Invoke(hit, additive);
+            var bond = HitTestCanvasBond(e.Location);
+            if (bond != null)
+            {
+                if (_map.TryGetAtom(bond.AtomA, out var atomA) && atomA.RingIds.Length > 0)
+                    hit = bond.AtomA;
+                else if (_map.TryGetAtom(bond.AtomB, out var atomB) && atomB.RingIds.Length > 0)
+                    hit = bond.AtomB;
+            }
         }
+        if (hit >= 0)
+            AtomDoubleClicked?.Invoke(hit, GetModifierSelectionOp());
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -325,26 +368,32 @@ internal sealed class PreviewCanvasPanel : Panel
             var hits = GetAtomsInCurrentMarquee();
             Invalidate();
             if (hits.Count > 0)
-            {
-                bool additive = (ModifierKeys & Keys.Shift) != 0;
-                AtomsMarqueeSelected?.Invoke(hits, additive);
-            }
+                AtomsMarqueeSelected?.Invoke(hits, GetModifierSelectionOp());
         }
         else
         {
             int hit = HitTestCanvasPoint(e.Location);
-            Invalidate();
             if (hit >= 0)
+            {
+                Invalidate();
                 AtomClicked?.Invoke(hit);
+                return;
+            }
+
+            var hitBond = HitTestCanvasBond(e.Location);
+            Invalidate();
+            if (hitBond != null)
+                BondClicked?.Invoke(hitBond.AtomA, hitBond.AtomB);
         }
     }
 
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        if (!_isDragging && _hoverAtomIndex >= 0)
+        if (!_isDragging && (_hoverAtomIndex >= 0 || _hoverBond != null))
         {
             _hoverAtomIndex = -1;
+            _hoverBond = null;
             Invalidate();
         }
     }
@@ -391,15 +440,24 @@ internal sealed class PreviewCanvasPanel : Panel
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             g.DrawImage(_image, drawX, drawY, drawW, drawH);
 
-            // Draw interactive hover halo or real-time marquee drag selection overlay
+            // Draw instant pending-selection feedback, real-time marquee overlay, or hover halo
             if (_map != null)
             {
                 float r = Math.Max(7f, 9f * _dpi);
+
+                if (_pendingSelectedAtoms != null && _pendingSelectedAtoms.Count > 0 && !_isDragging)
+                {
+                    DrawSubgraphOverlay(g, _pendingSelectedAtoms, drawX, drawY, scale, r * 0.85f,
+                        Color.FromArgb(45, 37, 99, 235), Color.FromArgb(160, 37, 99, 235), 2.5f * _dpi);
+                }
+
                 if (_isDragging)
                 {
+                    bool isRemove = (ModifierKeys & Keys.Alt) != 0;
+                    var accent = isRemove ? Color.FromArgb(220, 38, 38) : Color.FromArgb(37, 99, 235);
                     var mr = GetCanvasMarqueeRect();
-                    using (var brFill = new SolidBrush(Color.FromArgb(34, 37, 99, 235)))
-                    using (var penBox = new Pen(Color.FromArgb(210, 37, 99, 235), 1.5f) { DashStyle = DashStyle.Dash })
+                    using (var brFill = new SolidBrush(Color.FromArgb(34, accent)))
+                    using (var penBox = new Pen(Color.FromArgb(215, accent), 1.5f) { DashStyle = DashStyle.Dash })
                     {
                         g.FillRectangle(brFill, mr);
                         g.DrawRectangle(penBox, mr.X, mr.Y, mr.Width, mr.Height);
@@ -408,31 +466,49 @@ internal sealed class PreviewCanvasPanel : Panel
                     var hitSet = new HashSet<int>(GetAtomsInCurrentMarquee());
                     if (hitSet.Count > 0)
                     {
-                        using var brAtom = new SolidBrush(Color.FromArgb(90, 37, 99, 235));
-                        using var penAtom = new Pen(Color.FromArgb(220, 37, 99, 235), 1.6f);
-                        foreach (var a in _map.Atoms)
-                        {
-                            if (!hitSet.Contains(a.Index)) continue;
-                            float cx = drawX + a.ImageX * scale;
-                            float cy = drawY + a.ImageY * scale;
-                            g.FillEllipse(brAtom, cx - r, cy - r, r * 2, r * 2);
-                            g.DrawEllipse(penAtom, cx - r, cy - r, r * 2, r * 2);
-                        }
+                        DrawSubgraphOverlay(g, hitSet, drawX, drawY, scale, r,
+                            Color.FromArgb(90, accent), Color.FromArgb(220, accent), 3.4f * _dpi);
                     }
                 }
-                else if (_hoverAtomIndex >= 0)
+                else if (_hoverAtomIndex >= 0 && _map.TryGetAtom(_hoverAtomIndex, out var hoveredAtom))
                 {
-                    foreach (var a in _map.Atoms)
+                    float cx = drawX + hoveredAtom.ImageX * scale;
+                    float cy = drawY + hoveredAtom.ImageY * scale;
+                    bool isSelected = _pendingSelectedAtoms != null
+                        ? _pendingSelectedAtoms.Contains(_hoverAtomIndex)
+                        : hoveredAtom.IsHighlighted;
+                    var hoverAccent = isSelected ? Color.FromArgb(220, 38, 38) : Color.FromArgb(37, 99, 235);
+                    using var brAtom = new SolidBrush(Color.FromArgb(65, hoverAccent));
+                    using var penAtom = new Pen(Color.FromArgb(210, hoverAccent), 1.6f);
+                    g.FillEllipse(brAtom, cx - r, cy - r, r * 2, r * 2);
+                    g.DrawEllipse(penAtom, cx - r, cy - r, r * 2, r * 2);
+                }
+                else if (_hoverBond != null &&
+                         _map.TryGetAtom(_hoverBond.AtomA, out var ba) &&
+                         _map.TryGetAtom(_hoverBond.AtomB, out var bb))
+                {
+                    float ax = drawX + ba.ImageX * scale;
+                    float ay = drawY + ba.ImageY * scale;
+                    float bx = drawX + bb.ImageX * scale;
+                    float by = drawY + bb.ImageY * scale;
+                    bool bothSelected = _pendingSelectedAtoms != null
+                        ? (_pendingSelectedAtoms.Contains(ba.Index) && _pendingSelectedAtoms.Contains(bb.Index))
+                        : (ba.IsHighlighted && bb.IsHighlighted);
+                    var bondAccent = bothSelected ? Color.FromArgb(220, 38, 38) : Color.FromArgb(37, 99, 235);
+                    using var penBond = new Pen(Color.FromArgb(145, bondAccent), Math.Max(4f, 5f * _dpi))
                     {
-                        if (a.Index != _hoverAtomIndex) continue;
-                        float cx = drawX + a.ImageX * scale;
-                        float cy = drawY + a.ImageY * scale;
-                        using var brAtom = new SolidBrush(Color.FromArgb(65, 37, 99, 235));
-                        using var penAtom = new Pen(Color.FromArgb(200, 37, 99, 235), 1.5f);
-                        g.FillEllipse(brAtom, cx - r, cy - r, r * 2, r * 2);
-                        g.DrawEllipse(penAtom, cx - r, cy - r, r * 2, r * 2);
-                        break;
-                    }
+                        StartCap = LineCap.Round,
+                        EndCap = LineCap.Round
+                    };
+                    g.DrawLine(penBond, ax, ay, bx, by);
+
+                    float er = r * 0.7f;
+                    using var brEnd = new SolidBrush(Color.FromArgb(75, bondAccent));
+                    using var penEnd = new Pen(Color.FromArgb(200, bondAccent), 1.4f);
+                    g.FillEllipse(brEnd, ax - er, ay - er, er * 2, er * 2);
+                    g.DrawEllipse(penEnd, ax - er, ay - er, er * 2, er * 2);
+                    g.FillEllipse(brEnd, bx - er, by - er, er * 2, er * 2);
+                    g.DrawEllipse(penEnd, bx - er, by - er, er * 2, er * 2);
                 }
             }
         }
@@ -449,6 +525,48 @@ internal sealed class PreviewCanvasPanel : Panel
                 sz.Height + 12);
             g.FillRectangle(brBg, box);
             g.DrawString(_statusOverlay, Font, brText, new RectangleF(box.X + 10, box.Y + 6, sz.Width + 2, sz.Height + 2));
+        }
+    }
+
+    private void DrawSubgraphOverlay(
+        Graphics g,
+        HashSet<int> atomSet,
+        float drawX,
+        float drawY,
+        float scale,
+        float radius,
+        Color fillColor,
+        Color strokeColor,
+        float bondWidth)
+    {
+        if (_map == null) return;
+
+        if (atomSet.Count >= 2)
+        {
+            using var penBond = new Pen(Color.FromArgb(135, strokeColor), Math.Max(3f, bondWidth))
+            {
+                StartCap = LineCap.Round,
+                EndCap = LineCap.Round
+            };
+            foreach (var b in _map.Bonds)
+            {
+                if (!atomSet.Contains(b.AtomA) || !atomSet.Contains(b.AtomB)) continue;
+                if (!_map.TryGetAtom(b.AtomA, out var a) || !_map.TryGetAtom(b.AtomB, out var c)) continue;
+                g.DrawLine(penBond,
+                    drawX + a.ImageX * scale, drawY + a.ImageY * scale,
+                    drawX + c.ImageX * scale, drawY + c.ImageY * scale);
+            }
+        }
+
+        using var brAtom = new SolidBrush(fillColor);
+        using var penAtom = new Pen(strokeColor, 1.6f);
+        foreach (var a in _map.Atoms)
+        {
+            if (!atomSet.Contains(a.Index)) continue;
+            float cx = drawX + a.ImageX * scale;
+            float cy = drawY + a.ImageY * scale;
+            g.FillEllipse(brAtom, cx - radius, cy - radius, radius * 2, radius * 2);
+            g.DrawEllipse(penAtom, cx - radius, cy - radius, radius * 2, radius * 2);
         }
     }
 

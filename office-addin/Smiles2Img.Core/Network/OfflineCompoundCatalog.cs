@@ -187,61 +187,141 @@ public static class OfflineCompoundCatalog
     ];
 
     private static readonly Dictionary<string, (string CompoundName, string IupacName)> SmilesToCompound;
+    private static readonly Dictionary<string, string> SmilesToCas;
     private static readonly Dictionary<string, string> NameOrCasToSmiles;
-    private static readonly Lazy<Dictionary<string, (string CompoundName, string IupacName)>> CanonicalSmilesToCompound =
-        new(BuildCanonicalMap, LazyThreadSafetyMode.ExecutionAndPublication);
+    private static readonly Dictionary<string, string> NameToCas;
+    private static readonly Dictionary<string, CatalogEntry> CasToEntry;
+    private static readonly Lazy<(Dictionary<string, (string CompoundName, string IupacName)> Compounds, Dictionary<string, string> CasNumbers)> CanonicalSmilesMaps =
+        new(BuildCanonicalMaps, LazyThreadSafetyMode.ExecutionAndPublication);
 
     static OfflineCompoundCatalog()
     {
         SmilesToCompound = new Dictionary<string, (string, string)>(Entries.Length * 2, StringComparer.Ordinal);
-        NameOrCasToSmiles = new Dictionary<string, string>(Entries.Length * 3, StringComparer.OrdinalIgnoreCase);
+        SmilesToCas = new Dictionary<string, string>(Entries.Length * 2, StringComparer.Ordinal);
+        NameOrCasToSmiles = new Dictionary<string, string>(Entries.Length * 4, StringComparer.OrdinalIgnoreCase);
+        NameToCas = new Dictionary<string, string>(Entries.Length * 3, StringComparer.OrdinalIgnoreCase);
+        CasToEntry = new Dictionary<string, CatalogEntry>(Entries.Length * 2, StringComparer.OrdinalIgnoreCase);
 
         foreach (var entry in Entries)
         {
             var pair = (entry.CommonName, entry.IupacName);
             SmilesToCompound[entry.Smiles] = pair;
+            if (!string.IsNullOrWhiteSpace(entry.Cas))
+                SmilesToCas[entry.Smiles] = entry.Cas!;
+
             foreach (var alt in entry.AltSmiles)
+            {
                 SmilesToCompound[alt] = pair;
+                if (!string.IsNullOrWhiteSpace(entry.Cas))
+                    SmilesToCas[alt] = entry.Cas!;
+            }
 
             NameOrCasToSmiles[entry.CommonName] = entry.Smiles;
+            if (!string.IsNullOrWhiteSpace(entry.IupacName) && !NameOrCasToSmiles.ContainsKey(entry.IupacName))
+                NameOrCasToSmiles[entry.IupacName] = entry.Smiles;
+
             if (!string.IsNullOrWhiteSpace(entry.Cas))
-                NameOrCasToSmiles[entry.Cas!] = entry.Smiles;
+            {
+                var cas = entry.Cas!;
+                NameOrCasToSmiles[cas] = entry.Smiles;
+                CasToEntry[cas] = entry;
+                NameToCas[entry.CommonName] = cas;
+                if (!string.IsNullOrWhiteSpace(entry.IupacName) && !NameToCas.ContainsKey(entry.IupacName))
+                    NameToCas[entry.IupacName] = cas;
+            }
+
             foreach (var alias in entry.Aliases)
+            {
                 NameOrCasToSmiles[alias] = entry.Smiles;
+                if (IsValidCasNumber(alias))
+                {
+                    if (!CasToEntry.ContainsKey(alias))
+                        CasToEntry[alias] = entry;
+                }
+                else if (!string.IsNullOrWhiteSpace(entry.Cas) && !NameToCas.ContainsKey(alias))
+                {
+                    NameToCas[alias] = entry.Cas!;
+                }
+            }
         }
     }
 
-    private static Dictionary<string, (string CompoundName, string IupacName)> BuildCanonicalMap()
+    private static (Dictionary<string, (string CompoundName, string IupacName)> Compounds, Dictionary<string, string> CasNumbers) BuildCanonicalMaps()
     {
-        var map = new Dictionary<string, (string CompoundName, string IupacName)>(Entries.Length * 2, StringComparer.Ordinal);
+        var compounds = new Dictionary<string, (string CompoundName, string IupacName)>(Entries.Length * 2, StringComparer.Ordinal);
+        var casMap = new Dictionary<string, string>(Entries.Length * 2, StringComparer.Ordinal);
         foreach (var entry in Entries)
         {
             var pair = (entry.CommonName, entry.IupacName);
             var rawCan = StructureConverter.TryConvertToSmiles(entry.Smiles);
             if (!string.IsNullOrWhiteSpace(rawCan))
-                map[rawCan!] = pair;
+            {
+                compounds[rawCan!] = pair;
+                if (!string.IsNullOrWhiteSpace(entry.Cas))
+                    casMap[rawCan!] = entry.Cas!;
+            }
             var aromCan = StructureConverter.TryGetAromatizedCanonicalSmiles(entry.Smiles);
             if (!string.IsNullOrWhiteSpace(aromCan))
-                map[aromCan!] = pair;
+            {
+                compounds[aromCan!] = pair;
+                if (!string.IsNullOrWhiteSpace(entry.Cas))
+                    casMap[aromCan!] = entry.Cas!;
+            }
         }
-        return map;
+        return (compounds, casMap);
     }
 
     public static IEnumerable<string> NameOrCasKeys => NameOrCasToSmiles.Keys;
     public static IEnumerable<string> SmilesKeys => SmilesToCompound.Keys;
+    public static IEnumerable<string> CasKeys => CasToEntry.Keys;
 
     public static bool TryResolveSmiles(string smiles, out (string CompoundName, string IupacName) result)
     {
         if (SmilesToCompound.TryGetValue(smiles, out result))
             return true;
-        if (CanonicalSmilesToCompound.Value.TryGetValue(smiles, out result))
+        if (CanonicalSmilesMaps.Value.Compounds.TryGetValue(smiles, out result))
             return true;
         result = default;
         return false;
     }
 
+    public static bool TryResolveSmilesToCas(string smiles, out string cas)
+    {
+        if (SmilesToCas.TryGetValue(smiles, out cas!))
+            return true;
+        if (CanonicalSmilesMaps.Value.CasNumbers.TryGetValue(smiles, out cas!))
+            return true;
+        cas = "";
+        return false;
+    }
+
     public static bool TryResolveNameOrCas(string query, out string smiles)
         => NameOrCasToSmiles.TryGetValue(query, out smiles!);
+
+    public static bool TryResolveCasToSmiles(string cas, out string smiles)
+    {
+        if (IsValidCasNumber(cas) && CasToEntry.TryGetValue(cas.Trim(), out var entry))
+        {
+            smiles = entry.Smiles;
+            return true;
+        }
+        smiles = "";
+        return false;
+    }
+
+    public static bool TryResolveCasToCompound(string cas, out (string CompoundName, string IupacName) result)
+    {
+        if (IsValidCasNumber(cas) && CasToEntry.TryGetValue(cas.Trim(), out var entry))
+        {
+            result = (entry.CommonName, entry.IupacName);
+            return true;
+        }
+        result = default;
+        return false;
+    }
+
+    public static bool TryResolveNameToCas(string name, out string cas)
+        => NameToCas.TryGetValue(name, out cas!);
 
     internal static bool IsNumericTriplet(string? input) =>
         !string.IsNullOrWhiteSpace(input) && AnyNumericTripletPattern.IsMatch(input!.Trim());

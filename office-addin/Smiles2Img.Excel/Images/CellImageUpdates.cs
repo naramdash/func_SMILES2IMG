@@ -15,7 +15,7 @@ namespace Smiles2Img.Excel.Images;
 internal static class CellImageUpdates
 {
     private static readonly Regex FormulaPattern = new(
-        @"(?:^=\s*@?|!|\b)(?:_xll\.)?(?:SMILES2IMG|NAME2IMG)\s*\((?!\.FLOAT)",
+        @"(?:^=\s*@?|!|\b)(?:_xll\.)?SMILES2IMG\s*\((?!\.FLOAT)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private readonly struct PendingUpdate(ExcelReference caller, string key, string smiles, byte[] png)

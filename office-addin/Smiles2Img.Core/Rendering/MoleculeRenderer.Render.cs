@@ -486,6 +486,17 @@ public static partial class MoleculeRenderer
         if (string.IsNullOrWhiteSpace(input)) return null;
         options ??= RenderOptions.Default;
 
+        if (HasCdxPrefix(input))
+        {
+            if (TryConvertCdxBase64ToKetAndSmiles(input, out var cdxKet, out var cdxSmiles))
+            {
+                var target = !string.IsNullOrWhiteSpace(cdxKet) ? cdxKet : cdxSmiles;
+                if (!string.IsNullOrWhiteSpace(target))
+                    return RenderSvg(target, options);
+            }
+            return null;
+        }
+
         if (IsCdxml(input))
         {
             if (TryConvertCdxmlToKetAndSmiles(input, out var cdxmlKet, out var cdxmlSmiles))
@@ -506,6 +517,17 @@ public static partial class MoleculeRenderer
                     return Encoding.UTF8.GetString(bytes);
             }
             catch { }
+            return null;
+        }
+
+        if (IsMolBlock(input))
+        {
+            if (StructureConverter.TryConvertMolBlockToKetAndSmiles(input, out var molKet, out var molSmiles))
+            {
+                var target = !string.IsNullOrWhiteSpace(molKet) ? molKet : molSmiles;
+                if (!string.IsNullOrWhiteSpace(target))
+                    return RenderSvg(target, options);
+            }
             return null;
         }
 
@@ -567,20 +589,24 @@ public static partial class MoleculeRenderer
 
         options ??= RenderOptions.Default;
 
-        // 0. Check if input is ChemDraw XML (CDXML)
-        if (IsCdxml(input))
+        // 0. Check if input is binary ChemDraw CDX (CDX:<base64>) or ChemDraw XML (CDXML)
+        if (HasCdxPrefix(input) || IsCdxml(input))
         {
-            if (TryConvertCdxmlToKetAndSmiles(input, out var cdxmlKet, out var cdxmlSmiles))
+            bool converted = HasCdxPrefix(input)
+                ? TryConvertCdxBase64ToKetAndSmiles(input, out var chemDrawKet, out var chemDrawSmiles)
+                : TryConvertCdxmlToKetAndSmiles(input, out chemDrawKet, out chemDrawSmiles);
+
+            if (converted)
             {
-                if (!string.IsNullOrWhiteSpace(cdxmlKet))
+                if (!string.IsNullOrWhiteSpace(chemDrawKet))
                 {
                     try
                     {
-                        pngBytes = RenderKetCore(cdxmlKet!, options, "png", capturePreviewMap, out previewMap);
+                        pngBytes = RenderKetCore(chemDrawKet!, options, "png", capturePreviewMap, out previewMap);
                         if (pngBytes != null && pngBytes.Length > 0)
                         {
-                            ket = cdxmlKet;
-                            smiles = !string.IsNullOrWhiteSpace(embeddedSmiles) ? embeddedSmiles : (cdxmlSmiles ?? "");
+                            ket = chemDrawKet;
+                            smiles = !string.IsNullOrWhiteSpace(embeddedSmiles) ? embeddedSmiles : (chemDrawSmiles ?? "");
                             return true;
                         }
                     }
@@ -588,15 +614,15 @@ public static partial class MoleculeRenderer
                     catch { }
                 }
 
-                if (!string.IsNullOrWhiteSpace(cdxmlSmiles))
+                if (!string.IsNullOrWhiteSpace(chemDrawSmiles))
                 {
                     try
                     {
-                        pngBytes = RenderCore(cdxmlSmiles!, options, "png", capturePreviewMap, out previewMap);
+                        pngBytes = RenderCore(chemDrawSmiles!, options, "png", capturePreviewMap, out previewMap);
                         if (pngBytes != null && pngBytes.Length > 0)
                         {
-                            ket = cdxmlKet;
-                            smiles = cdxmlSmiles;
+                            ket = chemDrawKet;
+                            smiles = chemDrawSmiles;
                             return true;
                         }
                     }
@@ -626,6 +652,46 @@ public static partial class MoleculeRenderer
             catch { }
         }
 
+        // 1.5. Check if input is an MDL Molfile / RXN block (e.g. decoded from Windows clipboard MDLCT)
+        if (IsMolBlock(input))
+        {
+            if (StructureConverter.TryConvertMolBlockToKetAndSmiles(input, out var molKet, out var molSmiles))
+            {
+                if (!string.IsNullOrWhiteSpace(molKet))
+                {
+                    try
+                    {
+                        pngBytes = RenderKetCore(molKet!, options, "png", capturePreviewMap, out previewMap);
+                        if (pngBytes != null && pngBytes.Length > 0)
+                        {
+                            ket = molKet;
+                            smiles = !string.IsNullOrWhiteSpace(embeddedSmiles) ? embeddedSmiles : (molSmiles ?? "");
+                            return true;
+                        }
+                    }
+                    catch (InvalidSmilesException ex) { errorMessage = ex.Message; return false; }
+                    catch { }
+                }
+
+                if (!string.IsNullOrWhiteSpace(molSmiles))
+                {
+                    try
+                    {
+                        pngBytes = RenderCore(molSmiles!, options, "png", capturePreviewMap, out previewMap);
+                        if (pngBytes != null && pngBytes.Length > 0)
+                        {
+                            ket = molKet;
+                            smiles = molSmiles;
+                            return true;
+                        }
+                    }
+                    catch (InvalidSmilesException ex) { errorMessage = ex.Message; return false; }
+                    catch { }
+                }
+            }
+            return false;
+        }
+
         // 2. Try standard SMILES / InChI / Reaction SMILES rendering
         try
         {
@@ -647,7 +713,7 @@ public static partial class MoleculeRenderer
         }
         catch { }
 
-        // 3. Fallback for Molfile / non-standard canvases via RenderKet
+        // 3. Fallback for non-standard canvases via RenderKet
         try
         {
             pngBytes = RenderKetCore(input, options, "png", capturePreviewMap, out previewMap);
@@ -668,20 +734,24 @@ public static partial class MoleculeRenderer
         var result = new Dictionary<int, HashSet<int>>();
         if (options.HighlightQueries.Count == 0) return result;
         int compIdx = 0;
+        int atomIndexOffset = 0;
         foreach (IndigoObject component in rxn.iterateMolecules())
         {
             using (component)
             {
-                var hl = ApplySubstructureHighlight(session, component, options);
+                int compAtoms = 0;
+                try { compAtoms = component.countAtoms(); } catch { }
+                var hl = ApplySubstructureHighlight(session, component, options, atomIndexOffset);
                 if (hl.Count > 0)
                     result[compIdx] = hl;
+                atomIndexOffset += compAtoms;
                 compIdx++;
             }
         }
         return result;
     }
 
-    private static HashSet<int> ApplySubstructureHighlight(IndigoSession session, IndigoObject molecule, RenderOptions options)
+    private static HashSet<int> ApplySubstructureHighlight(IndigoSession session, IndigoObject molecule, RenderOptions options, int atomIndexOffset = 0)
     {
         var highlightedAtoms = new HashSet<int>();
         if (options.HighlightQueries.Count == 0) return highlightedAtoms;
@@ -701,59 +771,129 @@ public static partial class MoleculeRenderer
             }
             indigo.setOption("render-highlight-thickness-enabled", true);
 
-            // Match on a cloned molecule so aromatization never disturbs Kekulé bonds or CIP flags on the rendered object.
-            using var matchTarget = molecule.clone();
-            try { matchTarget.dearomatize(); } catch { }
-            try { matchTarget.aromatize(); } catch { }
-
-            using var matcher = indigo.substructureMatcher(matchTarget);
+            HashSet<int>? globalExactIndices = null;
+            List<string>? smartsQueries = null;
             foreach (var rawQuery in options.HighlightQueries)
             {
                 if (string.IsNullOrWhiteSpace(rawQuery)) continue;
-                var queryObj = session.GetOrLoadCachedQuery(rawQuery.Trim());
-                if (queryObj == null)
+                var trimmed = rawQuery.Trim();
+                if (RenderOptions.IsAtomIndexToken(trimmed))
                 {
-                    var msg = $"Invalid highlight SMARTS/SMILES query: '{rawQuery}'";
-                    DiagnosticLog.Warn("Highlight", msg);
-                    throw new InvalidSmilesException(msg);
+                    if (!RenderOptions.TryParseAtomIndexToken(trimmed, out var parsedIndices, out var atomErr))
+                    {
+                        var msg = atomErr ?? $"Invalid atom highlight selector: '{rawQuery}'";
+                        DiagnosticLog.Warn("Highlight", msg);
+                        throw new InvalidSmilesException(msg);
+                    }
+                    globalExactIndices ??= new HashSet<int>();
+                    foreach (var idx in parsedIndices)
+                        globalExactIndices.Add(idx);
+                }
+                else
+                {
+                    smartsQueries ??= new List<string>();
+                    smartsQueries.Add(trimmed);
+                }
+            }
+
+            // 1. Exact 1-based atom selection (@1-6,12) -> highlights ONLY selected atoms and bonds connecting them.
+            if (globalExactIndices != null && globalExactIndices.Count > 0)
+            {
+                int atomCount = 0;
+                try { atomCount = molecule.countAtoms(); } catch { }
+                var localExactAtoms = new HashSet<int>();
+                foreach (var globalIdx in globalExactIndices)
+                {
+                    int localIdx = globalIdx - atomIndexOffset;
+                    if (localIdx < 0 || localIdx >= atomCount) continue;
+                    try
+                    {
+                        using var origAtom = molecule.getAtom(localIdx);
+                        if (origAtom != null)
+                        {
+                            origAtom.highlight();
+                            localExactAtoms.Add(localIdx);
+                            highlightedAtoms.Add(localIdx);
+                        }
+                    }
+                    catch { }
                 }
 
-                foreach (IndigoObject m in matcher.iterateMatches(queryObj))
+                if (localExactAtoms.Count >= 2)
                 {
-                    using (m)
+                    foreach (IndigoObject bond in molecule.iterateBonds())
                     {
-                        foreach (IndigoObject qa in queryObj.iterateAtoms())
+                        using (bond)
                         {
-                            using (qa)
+                            try
                             {
-                                try
-                                {
-                                    using var mappedAtom = m.mapAtom(qa);
-                                    if (mappedAtom != null)
-                                    {
-                                        int idx = mappedAtom.index();
-                                        using var origAtom = molecule.getAtom(idx);
-                                        origAtom?.highlight();
-                                        highlightedAtoms.Add(idx);
-                                    }
-                                }
-                                catch { }
+                                using var s = bond.source();
+                                using var d = bond.destination();
+                                if (localExactAtoms.Contains(s.index()) && localExactAtoms.Contains(d.index()))
+                                    bond.highlight();
                             }
+                            catch { }
                         }
-                        foreach (IndigoObject qb in queryObj.iterateBonds())
+                    }
+                }
+            }
+
+            // 2. SMARTS / SMILES substructure pattern queries -> highlights all matching occurrences.
+            if (smartsQueries != null && smartsQueries.Count > 0)
+            {
+                // Match on a cloned molecule so aromatization never disturbs Kekulé bonds or CIP flags on the rendered object.
+                using var matchTarget = molecule.clone();
+                try { matchTarget.dearomatize(); } catch { }
+                try { matchTarget.aromatize(); } catch { }
+
+                using var matcher = indigo.substructureMatcher(matchTarget);
+                foreach (var queryStr in smartsQueries)
+                {
+                    var queryObj = session.GetOrLoadCachedQuery(queryStr);
+                    if (queryObj == null)
+                    {
+                        var msg = $"Invalid highlight SMARTS/SMILES query: '{queryStr}'";
+                        DiagnosticLog.Warn("Highlight", msg);
+                        throw new InvalidSmilesException(msg);
+                    }
+
+                    foreach (IndigoObject m in matcher.iterateMatches(queryObj))
+                    {
+                        using (m)
                         {
-                            using (qb)
+                            foreach (IndigoObject qa in queryObj.iterateAtoms())
                             {
-                                try
+                                using (qa)
                                 {
-                                    using var mappedBond = m.mapBond(qb);
-                                    if (mappedBond != null)
+                                    try
                                     {
-                                        using var origBond = molecule.getBond(mappedBond.index());
-                                        origBond?.highlight();
+                                        using var mappedAtom = m.mapAtom(qa);
+                                        if (mappedAtom != null)
+                                        {
+                                            int idx = mappedAtom.index();
+                                            using var origAtom = molecule.getAtom(idx);
+                                            origAtom?.highlight();
+                                            highlightedAtoms.Add(idx);
+                                        }
                                     }
+                                    catch { }
                                 }
-                                catch { }
+                            }
+                            foreach (IndigoObject qb in queryObj.iterateBonds())
+                            {
+                                using (qb)
+                                {
+                                    try
+                                    {
+                                        using var mappedBond = m.mapBond(qb);
+                                        if (mappedBond != null)
+                                        {
+                                            using var origBond = molecule.getBond(mappedBond.index());
+                                            origBond?.highlight();
+                                        }
+                                    }
+                                    catch { }
+                                }
                             }
                         }
                     }

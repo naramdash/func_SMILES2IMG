@@ -338,11 +338,25 @@ internal static class NetworkPolicyUnitTests
                 {
                     Interlocked.Increment(ref httpCalls);
                     var uri = req.RequestUri?.AbsoluteUri ?? "";
+                    if (uri.Contains("/synonyms/"))
+                    {
+                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            Content = new StringContent("{\"InformationList\":{\"Information\":[{\"CID\":5212,\"Synonym\":[\"TestCompoundX\",\"999-99-8\",\"139755-83-2\",\"CAS-139755-83-2\"]}]}}", Encoding.UTF8, "application/json")
+                        });
+                    }
                     if (uri.Contains("/smiles/"))
                     {
                         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                         {
                             Content = new StringContent("{\"PropertyTable\":{\"Properties\":[{\"Title\":\"TestCompoundX\",\"IUPACName\":\"test-iupac-x\"}]}}", Encoding.UTF8, "application/json")
+                        });
+                    }
+                    if (uri.Contains("/name/") && uri.Contains("/property/Title,IUPACName"))
+                    {
+                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            Content = new StringContent("{\"PropertyTable\":{\"Properties\":[{\"Title\":\"Sildenafil\",\"IUPACName\":\"sildenafil-iupac\"}]}}", Encoding.UTF8, "application/json")
                         });
                     }
                     if (uri.Contains("/name/"))
@@ -358,10 +372,14 @@ internal static class NetworkPolicyUnitTests
                     });
                 };
 
-                // 1. Offline (default): built-in offline catalog works with 0 HTTP calls (including Indigo canonical SMILES)
+                // 1. Offline (default): built-in offline catalog works with 0 HTTP calls (including Indigo canonical SMILES & CAS)
                 Check(PubChemResolver.ResolveNameToSmiles("Aspirin") == "CC(=O)Oc1ccccc1C(=O)O", "Built-in Aspirin resolves offline");
                 Check(PubChemResolver.ResolveCompound("CC(=O)Oc1ccccc1C(=O)O").CompoundName == "Aspirin", "Built-in Aspirin SMILES resolves offline");
                 Check(Equals(Functions.SmilesName("CN1CCC[C@H]1c2cccnc2"), "Nicotine"), "SMILES2NAME resolves Nicotine offline via Indigo canonical SMILES");
+                Check(Equals(Functions.CasSmiles("50-78-2"), "CC(=O)Oc1ccccc1C(=O)O"), "CAS2SMILES resolves 50-78-2 offline");
+                Check(Equals(Functions.SmilesCas("CC(=O)Oc1ccccc1C(=O)O"), "50-78-2"), "SMILES2CAS resolves Aspirin offline");
+                Check(Equals(Functions.CasName("50-78-2"), "Aspirin"), "CAS2NAME resolves 50-78-2 offline");
+                Check(Equals(Functions.NameCas("Aspirin"), "50-78-2"), "NAME2CAS resolves Aspirin offline");
                 foreach (var builtInSmiles in PubChemResolver.BuiltInSmilesKeys)
                 {
                     var nameRes = Functions.SmilesName(builtInSmiles);
@@ -373,6 +391,7 @@ internal static class NetworkPolicyUnitTests
                 // 2. Offline (default): unlisted compounds & UDFs MUST issue 0 HTTP calls and return #N/A / blocked
                 const string unlistedName = "UnlistedProprietaryDrugTestXYZ991";
                 const string unlistedSmiles = "CC(C)(C)c1cc(Br)c(F)c(Cl)c1";
+                const string unlistedCas = "139755-83-2";
                 const string unlistedPdb = "9ZZ1";
 
                 Check(PubChemResolver.ResolveNameToSmiles(unlistedName) == null, "Offline unlisted name returns null");
@@ -380,6 +399,10 @@ internal static class NetworkPolicyUnitTests
                 Check(RcsbPdbClient.ResolvePdb(unlistedPdb).Title == "", "Offline unlisted PDB returns empty");
                 Check(Equals(Functions.NameSmiles(unlistedName), ExcelError.ExcelErrorNA), "Offline NAME2SMILES returns #N/A");
                 Check(Equals(Functions.SmilesName(unlistedSmiles), ExcelError.ExcelErrorNA), "Offline SMILES2NAME returns #N/A");
+                Check(Equals(Functions.CasSmiles(unlistedCas), ExcelError.ExcelErrorNA), "Offline CAS2SMILES returns #N/A");
+                Check(Equals(Functions.SmilesCas(unlistedSmiles), ExcelError.ExcelErrorNA), "Offline SMILES2CAS returns #N/A");
+                Check(Equals(Functions.CasName(unlistedCas), ExcelError.ExcelErrorNA), "Offline CAS2NAME returns #N/A");
+                Check(Equals(Functions.NameCas(unlistedName), ExcelError.ExcelErrorNA), "Offline NAME2CAS returns #N/A");
                 Check(!PasteStructureWorkflow.TryResolveInput(unlistedName, RenderOptions.Default, out _, out bool blocked) && blocked,
                     "Offline PasteStructure flags blockedByOffline=true for unlisted compound name");
                 Check(httpCalls == 0, $"Offline mode issued ZERO HTTP requests (actual: {httpCalls})");
@@ -395,7 +418,15 @@ internal static class NetworkPolicyUnitTests
                     "Immediate SMILES->Name resolution after Offline -> Online");
                 Check(RcsbPdbClient.ResolvePdb(unlistedPdb).Title == "Mock Protein",
                     "Immediate PDB resolution after Offline -> Online");
-                Check(httpCalls == 3, $"Expected exactly 3 HTTP calls after Online ON, got {httpCalls}");
+                Check(Equals(Functions.CasSmiles(unlistedCas), "CC(C)(C)C(=O)O"),
+                    "Immediate CAS2SMILES resolution after Offline -> Online");
+                Check(Equals(Functions.SmilesCas(unlistedSmiles), "139755-83-2"),
+                    "Immediate SMILES2CAS resolution after Offline -> Online (skips bad checksum 999-99-8)");
+                Check(Equals(Functions.CasName(unlistedCas), "Sildenafil"),
+                    "Immediate CAS2NAME resolution after Offline -> Online");
+                Check(Equals(Functions.NameCas(unlistedName), "139755-83-2"),
+                    "Immediate NAME2CAS resolution after Offline -> Online");
+                Check(httpCalls == 7, $"Expected exactly 7 HTTP calls after Online ON, got {httpCalls}");
 
                 // 4. HTTP 503 exponential backoff retry (2x 503 then 200 -> succeeds!)
                 int attempts503 = 0;
@@ -467,7 +498,11 @@ internal static class NetworkPolicyUnitTests
                 // 8. ClearLocalDiskCache clears cached remote results without touching built-in 115-compound catalog
                 PubChemResolver.ClearLocalDiskCache();
                 Check(PubChemResolver.ResolveNameToSmilesOffline(unlistedName) == null, "ClearLocalDiskCache evicted cached remote name");
+                Check(PubChemResolver.ResolveSmilesToCasOffline(unlistedSmiles) == null, "ClearLocalDiskCache evicted cached remote SMILES->CAS");
+                Check(PubChemResolver.ResolveCasToNameOffline(unlistedCas) == null, "ClearLocalDiskCache evicted cached remote CAS->Name");
+                Check(PubChemResolver.ResolveNameToCasOffline(unlistedName) == null, "ClearLocalDiskCache evicted cached remote Name->CAS");
                 Check(PubChemResolver.ResolveNameToSmilesOffline("Aspirin") == "CC(=O)Oc1ccccc1C(=O)O", "Built-in catalog intact after ClearLocalDiskCache");
+                Check(PubChemResolver.ResolveCasToNameOffline("50-78-2") == "Aspirin", "Built-in CAS catalog intact after ClearLocalDiskCache");
             }
         }
         finally
@@ -486,12 +521,19 @@ internal static class NetworkPolicyUnitTests
     {
         string[] shouldMatch =
         [
-            "=NAME2IMG(A2)",
-            "=NAME2IMG(\"Aspirin\", \"bg=white\")",
-            "=NAME2IMG.FLOAT(A2)",
-            "=@_xll.NAME2IMG.FLOAT(A2)",
             "=NAME2SMILES(B5)",
             "=SMILES2NAME(C5)",
+            "=CAS2SMILES(A2)",
+            "=SMILES2CAS(B2)",
+            "=CAS2NAME(A2)",
+            "=NAME2CAS(C2)",
+            "=SMILES2IMG(NAME2SMILES(A2))",
+            "=SMILES2IMG(CAS2SMILES(A2))",
+            "=SMILES2IMG(NAME2SMILES(\"Aspirin\"), \"bg=white\")",
+            "=SMILES2IMG.FLOAT(NAME2SMILES(A2))",
+            "=SMILES2IMG.FLOAT(CAS2SMILES(A2))",
+            "=@_xll.SMILES2IMG.FLOAT(_xll.NAME2SMILES(A2))",
+            "=@_xll.SMILES2IMG(_xll.CAS2SMILES(A2))",
             "=IFERROR(NAME2SMILES(A2), \"Pending\")",
             "=IF(A2<>\"\", SMILES2NAME(A2), \"\")"
         ];
@@ -501,7 +543,12 @@ internal static class NetworkPolicyUnitTests
         string[] shouldNotMatch =
         [
             "",
-            "NAME2IMG(A2)",
+            "NAME2SMILES(A2)",
+            "CAS2SMILES(A2)",
+            "=NAME2IMG(A2)",
+            "=NAME2IMG.FLOAT(A2)",
+            "=CAS2IMG(A2)",
+            "=CAS2IMG.FLOAT(A2)",
             "=SMILES2IMG(A2)",
             "=SMILES2MW(A2)",
             "=INCHI2SMILES(A2)",
@@ -510,7 +557,9 @@ internal static class NetworkPolicyUnitTests
             "=KET2NAME(E5)",
             "=SUM(A1:A10)",
             "=IF(A1=\"NAME2SMILES(\", 1, 2)",
-            "='NAME2IMG(1)'!A1"
+            "=IF(A1=\"CAS2SMILES(\", 1, 2)",
+            "='NAME2SMILES(1)'!A1",
+            "='CAS2SMILES(1)'!A1"
         ];
         foreach (var f in shouldNotMatch)
             Check(!ExcelFormulaRewriter.IsNameLookupFormula(f), $"IsNameLookupFormula MUST NOT match: {f}");

@@ -112,4 +112,22 @@ public static class KetcherResultHelper
 
         return PubChemResolver.ResolveNameToSmilesOffline(trimmed) ?? "";
     }
+
+    /// <summary>
+    /// Prepares a structure payload for loading into the Ketcher 2D canvas.
+    /// Preserves existing KET 2D geometry verbatim, while converting plain SMILES / InChI /
+    /// reaction SMILES / CDXML into Indigo's dearomatized horizontal-layout KET so the Ketcher
+    /// canvas matches the exact Kekule bonds and orientation shown by Excel in-cell formulas.
+    /// </summary>
+    public static string PrepareInitialStructureForCanvas(string? structure)
+    {
+        if (string.IsNullOrWhiteSpace(structure)) return "";
+        var trimmed = structure!.Trim();
+
+        if (MoleculeRenderer.IsKet(trimmed))
+            return MoleculeRenderer.CleanKet(trimmed);
+
+        var ket = StructureConverter.TryConvertToKet(trimmed);
+        return !string.IsNullOrWhiteSpace(ket) ? ket! : trimmed;
+    }
 }

@@ -200,9 +200,21 @@ public static partial class ExcelStructureManager
     public static void StylePresetAcsCommand()
         => ApplyStylePreset(StylePresets.Acs);
 
+    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Style Presets: ACS Journal (1996 Color)")]
+    public static void StylePresetAcsColorCommand()
+        => ApplyStylePreset(StylePresets.AcsColor);
+
     [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Style Presets: Patent (Bold B&W)")]
     public static void StylePresetPatentCommand()
         => ApplyStylePreset(StylePresets.Patent);
+
+    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Style Presets: Textbook (All-C Color)")]
+    public static void StylePresetTextbookCommand()
+        => ApplyStylePreset(StylePresets.Textbook);
+
+    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Style Presets: Exam / Expanded (Full H B&W)")]
+    public static void StylePresetExpandedCommand()
+        => ApplyStylePreset(StylePresets.Expanded);
 
     [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Style Presets: Presentation (Bold Color)")]
     public static void StylePresetSlideCommand()

@@ -45,6 +45,21 @@ internal enum PreviewBackdrop
     DarkNavy = 2
 }
 
+public enum HighlightPickMode
+{
+    /// <summary>Highlights ONLY the exact clicked/dragged atoms &amp; connecting bonds via 1-based @indices (e.g., @5-10).</summary>
+    ExactAtoms = 0,
+    /// <summary>Extracts a chemical SMILES/SMARTS substructure pattern matching all identical groups across molecules.</summary>
+    SubstructureSmarts = 1
+}
+
+internal enum CanvasSelectionOp
+{
+    Replace = 0,
+    Add = 1,
+    Remove = 2
+}
+
 public sealed partial class StyleEditorDialog
 {
     public const string DefaultPreviewSampleSmiles = "CC(C)Cc1ccc(cc1)[C@H](C)C(=O)O"; // (S)-Ibuprofen

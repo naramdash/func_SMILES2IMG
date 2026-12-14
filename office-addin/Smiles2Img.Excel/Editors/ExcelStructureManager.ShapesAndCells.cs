@@ -23,7 +23,7 @@ namespace Smiles2Img.Excel.Editors;
 public static partial class ExcelStructureManager
 {
     private static readonly Regex FormulaRefPattern = new(
-        @"(?<func>SMILES[A-Z0-9_.]*|INCHI2(?:SMILES|INCHIKEY)|NAME2(?:IMG(?:\.FLOAT)?|SMILES))\s*\(\s*(?:(?<literal>""(?:""""|[^""])*""(?:\s*&\s*""(?:""""|[^""])*"")*)|(?<ref>(?:'[^']+'!)?[^,)\s]+))",
+        @"(?<func>SMILES[A-Z0-9_.]*|INCHI2(?:SMILES|INCHIKEY)|NAME2(?:SMILES|CAS)|CAS2(?:SMILES|NAME))\s*\(\s*(?:(?<literal>""(?:""""|[^""])*""(?:\s*&\s*""(?:""""|[^""])*"")*)|(?<ref>(?:'[^']+'!)?[^,)\s]+))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex FormulaStringChunkPattern = new(
@@ -81,16 +81,37 @@ public static partial class ExcelStructureManager
                 return;
             }
 
-            var currentStructure = ExtractStructure(targetShape);
-            if (string.IsNullOrEmpty(currentStructure)) return;
-
             string? shapeTitle = null, shapeAlt = null;
             try { shapeTitle = targetShape.Title; } catch { }
             try { shapeAlt = targetShape.AlternativeText; } catch { }
+
+            // Formula-bound SMILES2IMG.FLOAT pictures belong to their underlying formula cell;
+            // route double-click / Edit Structure through OpenEditor so the cell formula (or its
+            // referenced source cell) is edited and conversion-bridge guardrails apply consistently.
+            if (!string.IsNullOrEmpty(shapeTitle) && FloatingPictures.TryParseTitle(shapeTitle, out _, out _))
+            {
+                try
+                {
+                    if (targetShape.Parent is MSExcel.Worksheet ownerSheet)
+                    {
+                        var anchorCell = FloatingPictures.Anchor(targetShape);
+                        if (anchorCell != null && FloatingPictures.HasFormula(anchorCell))
+                        {
+                            OpenEditor(ownerSheet, anchorCell.Address);
+                            return;
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            var currentStructure = ExtractStructure(targetShape);
+            if (string.IsNullOrEmpty(currentStructure)) return;
+
             var existingStyle = StructureMetadata.ExtractStyle(shapeTitle, shapeAlt);
             var existingHighlight = StructureMetadata.ExtractHighlight(shapeTitle, shapeAlt);
 
-            using var form = KetcherForm.Rent("Canvas", currentStructure ?? "");
+            using var form = KetcherForm.Rent("Canvas", currentStructure ?? "", existingStyle);
             var result = DialogHelper.ShowModalDialog(form, ExcelDnaUtil.WindowHandle);
 
             if (result == DialogResult.OK && (!string.IsNullOrWhiteSpace(form.ResultKet) || !string.IsNullOrWhiteSpace(form.ResultSmiles)))
@@ -539,33 +560,132 @@ public static partial class ExcelStructureManager
         }
     }
 
+    internal static string ResolveKetcherPreloadFromCellText(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return "";
+
+        var trimmed = raw!.Trim();
+        if (trimmed.StartsWith("SMILES:", StringComparison.OrdinalIgnoreCase))
+            trimmed = trimmed.Substring(7).Trim();
+        if (string.IsNullOrEmpty(trimmed))
+            return "";
+
+        if (MoleculeRenderer.IsLikelySmiles(trimmed))
+            return trimmed;
+
+        if (MoleculeRenderer.IsInchi(trimmed))
+            return MoleculeRenderer.TryConvertToSmiles(trimmed) ?? trimmed;
+
+        if (MoleculeRenderer.IsKet(trimmed) || MoleculeRenderer.IsCdxml(trimmed))
+            return MoleculeRenderer.TryConvertToSmiles(trimmed) ?? "";
+
+        return "";
+    }
+
+    private static bool IsSameWorksheetCell(MSExcel.Range a, MSExcel.Range b)
+    {
+        try
+        {
+            if (a.Row != b.Row || a.Column != b.Column)
+                return false;
+            var wsA = a.Parent as MSExcel.Worksheet;
+            var wsB = b.Parent as MSExcel.Worksheet;
+            if (wsA == null || wsB == null || !string.Equals(wsA.Name, wsB.Name, StringComparison.OrdinalIgnoreCase))
+                return false;
+            var wbA = wsA.Parent as MSExcel.Workbook;
+            var wbB = wsB.Parent as MSExcel.Workbook;
+            return string.Equals(wbA?.Name ?? "", wbB?.Name ?? "", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string ReadCellDisplayValue(MSExcel.Range targetCell)
+    {
+        try
+        {
+            var rawVal = targetCell.Value2;
+            if (rawVal == null || rawVal is int) // int is Excel COM CVErr (#VALUE!, #N/A, etc.)
+                return "";
+            return Convert.ToString(rawVal) ?? "";
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
     internal static void OpenEditor(MSExcel.Worksheet sheet, string address)
     {
         try
         {
             var cell = (MSExcel.Range)sheet.Range[address];
             string formula = Convert.ToString((object?)cell.Formula) ?? "";
-            string val = Convert.ToString((object?)cell.Value2) ?? "";
+            string val = ReadCellDisplayValue(cell);
 
-            var targetCellToWrite = cell;
-            var initialSmiles = "";
-            var isFormulaLiteral = false;
-            var isCompositeArg = false;
+            MSExcel.Range? resolvedRefCell = null;
+            var plan = ExcelFormulaRewriter.PlanInCellEdit(
+                formula,
+                val,
+                refAddr =>
+                {
+                    try
+                    {
+                        var app = (MSExcel.Application)sheet.Application;
+                        var refCell = ResolveSingleRefCell(app, sheet, refAddr);
+                        resolvedRefCell = refCell;
+                        string refFormula = Convert.ToString((object?)refCell.Formula) ?? "";
+                        string refVal = ReadCellDisplayValue(refCell);
+                        string displayAddr = refCell.get_Address(false, false);
+                        if (refCell.Parent is MSExcel.Worksheet refWs &&
+                            !string.Equals(refWs.Name, sheet.Name, StringComparison.OrdinalIgnoreCase))
+                        {
+                            displayAddr = $"{refWs.Name}!{displayAddr}";
+                        }
+                        return new ReferencedCellSnapshot(
+                            found: true,
+                            isSameCell: IsSameWorksheetCell(cell, refCell),
+                            displayAddress: displayAddr,
+                            formula: refFormula,
+                            value: refVal);
+                    }
+                    catch
+                    {
+                        resolvedRefCell = null;
+                        return new ReferencedCellSnapshot(false, false, refAddr, "", "");
+                    }
+                });
 
-            if (TryResolveFormulaArgument(cell, formula, out var resolvedTargetCell, out var extractedArg, out isFormulaLiteral, out isCompositeArg))
+            if (plan.Mode == InCellEditMode.Blocked)
             {
-                targetCellToWrite = resolvedTargetCell;
-                initialSmiles = extractedArg ?? "";
-            }
-            else
-            {
-                initialSmiles = val;
+                DialogHelper.ShowWarning(
+                    plan.BlockMessage ?? "This cell cannot be edited directly in Ketcher.",
+                    ExcelDnaUtil.WindowHandle);
+                return;
             }
 
-            bool hasExistingFormula = formula.StartsWith("=", StringComparison.Ordinal);
+            var targetCellToWrite = plan.Mode == InCellEditMode.EditReferencedSourceCell && resolvedRefCell != null
+                ? resolvedRefCell
+                : cell;
+            var editorLabel = plan.Mode == InCellEditMode.EditReferencedSourceCell && !string.IsNullOrWhiteSpace(plan.ReferencedDisplayAddress)
+                ? plan.ReferencedDisplayAddress!
+                : targetCellToWrite.Address;
+            var initialSmiles = ResolveKetcherPreloadFromCellText(plan.InitialInput);
+            string? existingFormulaStyle = null;
+            if (ExcelFormulaRewriter.TryExtractTopLevelArgs(formula, out _, out _, out var styleArg, out _) &&
+                ExcelFormulaRewriter.TryUnquoteExcelString(styleArg, out var unquotedStyle) &&
+                !string.IsNullOrWhiteSpace(unquotedStyle))
+            {
+                existingFormulaStyle = unquotedStyle.Trim();
+            }
+
+            bool hasExistingFormula = formula.TrimStart().StartsWith("=", StringComparison.Ordinal);
             bool fallbackToFloatingShape = false;
 
-            using var form = KetcherForm.Rent(targetCellToWrite.Address, initialSmiles);
+            using var form = KetcherForm.Rent(editorLabel, initialSmiles, existingFormulaStyle);
             form.BeforeAcceptConfirm = (smilesCandidate, ketCandidate, ownerHandle) =>
             {
                 fallbackToFloatingShape = false;
@@ -626,50 +746,37 @@ public static partial class ExcelStructureManager
                     return;
                 }
 
-                bool preserveFloat = formula.IndexOf(".FLOAT", StringComparison.OrdinalIgnoreCase) >= 0;
-                bool useFloat = preserveFloat || CellImages.NativeImagesUnsupported;
-                var funcName = useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
+                if (!ExcelFormulaRewriter.TryBuildInCellEditWrite(
+                        plan,
+                        formula,
+                        dataToWrite!,
+                        CellImages.NativeImagesUnsupported,
+                        s => TryBuildFormulaStringExpression(s, out var e) ? (true, e) : (false, ""),
+                        out var writeResult))
+                {
+                    return;
+                }
 
-                if (isCompositeArg)
+                if (writeResult.AutoResizeCell)
                 {
-                    if (!TryBuildFormulaStringExpression(dataToWrite!, out var expr)) return;
-                    if (ExcelFormulaRewriter.TryRewriteImageFirstArgument(formula, expr, out var rewrittenComposite, overrideFuncName: funcName))
-                        cell.Formula = rewrittenComposite;
-                    else
-                        cell.Formula = $"={funcName}({expr})";
-                }
-                else if (targetCellToWrite != cell)
-                {
-                    targetCellToWrite.Value2 = dataToWrite;
-                    var updatedFormula = FormulaRefPattern.Replace(formula, m =>
-                    {
-                        var refText = m.Groups["ref"].Success ? m.Groups["ref"].Value : targetCellToWrite.Address;
-                        return $"{funcName}({refText}";
-                    }, 1);
-                    if (formula.IndexOf("2IMG", StringComparison.OrdinalIgnoreCase) >= 0) cell.Formula = updatedFormula;
-                }
-                else if (isFormulaLiteral)
-                {
-                    if (!TryBuildFormulaStringExpression(dataToWrite!, out var expr)) return;
-                    var updatedFormula = FormulaRefPattern.Replace(formula, _ => $"{funcName}({expr}", 1);
-                    if (formula.IndexOf("2IMG", StringComparison.OrdinalIgnoreCase) >= 0) cell.Formula = updatedFormula;
-                }
-                else
-                {
-                    if (!TryBuildFormulaStringExpression(dataToWrite!, out var expr)) return;
-
                     try
                     {
-                        if (string.IsNullOrEmpty(formula) && targetCellToWrite == cell)
-                        {
-                            if (Convert.ToDouble(cell.RowHeight) < 85) cell.RowHeight = 95;
-                            if (Convert.ToDouble(cell.ColumnWidth) < 16) cell.ColumnWidth = 20;
-                        }
+                        if (Convert.ToDouble(cell.RowHeight) < 85) cell.RowHeight = 95;
+                        if (Convert.ToDouble(cell.ColumnWidth) < 16) cell.ColumnWidth = 20;
                     }
                     catch { }
-
-                    cell.Formula = $"={funcName}({expr})";
                 }
+
+                var writeTarget = writeResult.WriteToReferencedCell ? resolvedRefCell : cell;
+                if (writeTarget == null) return;
+
+                if (writeResult.WriteFormula)
+                    writeTarget.Formula = writeResult.Content;
+                else
+                    writeTarget.Value2 = writeResult.Content;
+
+                if (!string.IsNullOrEmpty(writeResult.UpdatedCallerFormula))
+                    cell.Formula = writeResult.UpdatedCallerFormula;
             }
         }
         catch (Exception ex)
@@ -684,35 +791,25 @@ public static partial class ExcelStructureManager
         out MSExcel.Range targetCell,
         out string? rawData,
         out bool isLiteral)
-        => TryResolveFormulaArgument(cell, formula, out targetCell, out rawData, out isLiteral, out _);
-
-    private static bool TryResolveFormulaArgument(
-        MSExcel.Range cell,
-        string formula,
-        out MSExcel.Range targetCell,
-        out string? rawData,
-        out bool isLiteral,
-        out bool isCompositeArg)
     {
         targetCell = cell;
         rawData = null;
         isLiteral = false;
-        isCompositeArg = false;
 
         if (string.IsNullOrEmpty(formula) ||
             (formula.IndexOf("SMILES", StringComparison.OrdinalIgnoreCase) < 0 &&
              formula.IndexOf("INCHI", StringComparison.OrdinalIgnoreCase) < 0 &&
-             formula.IndexOf("NAME2", StringComparison.OrdinalIgnoreCase) < 0))
+             formula.IndexOf("NAME2", StringComparison.OrdinalIgnoreCase) < 0 &&
+             formula.IndexOf("CAS2", StringComparison.OrdinalIgnoreCase) < 0))
         {
             return false;
         }
 
-        // Support composed image formulas such as =SMILES2IMG(INCHI2SMILES(A2), "theme=bw")
-        // or =SMILES2IMG(NAME2SMILES(A2)) without letting Ketcher overwrite the source InChI/Name cell.
+        // Support composed image formulas such as =SMILES2IMG(INCHI2SMILES(A2), "theme=bw"),
+        // =SMILES2IMG(NAME2SMILES(A2)), or =SMILES2IMG(CAS2SMILES(A2)) for read-only Copy / Info / Style preview.
         if (ExcelFormulaRewriter.TryExtractTopLevelArgs(formula, out _, out var topArg1, out _, out _) &&
             ExcelFormulaRewriter.TryUnwrapNestedBridgeCall(topArg1, out var bridgeFunc, out var innerArg))
         {
-            isCompositeArg = true;
             string? innerRaw = null;
             if (innerArg.StartsWith("\"", StringComparison.Ordinal))
             {
@@ -740,9 +837,12 @@ public static partial class ExcelStructureManager
 
             if (!string.IsNullOrWhiteSpace(innerRaw))
             {
-                rawData = bridgeFunc.Equals("NAME2SMILES", StringComparison.OrdinalIgnoreCase)
-                    ? (PubChemResolver.ResolveNameToSmiles(innerRaw!) ?? innerRaw)
-                    : (MoleculeRenderer.TryConvertToSmiles(innerRaw!) ?? innerRaw);
+                if (bridgeFunc.Equals("CAS2SMILES", StringComparison.OrdinalIgnoreCase))
+                    rawData = PubChemResolver.ResolveCasToSmiles(innerRaw!) ?? innerRaw;
+                else if (bridgeFunc.Equals("NAME2SMILES", StringComparison.OrdinalIgnoreCase))
+                    rawData = PubChemResolver.ResolveNameToSmiles(innerRaw!) ?? innerRaw;
+                else
+                    rawData = MoleculeRenderer.TryConvertToSmiles(innerRaw!) ?? innerRaw;
             }
             return true;
         }
@@ -772,10 +872,12 @@ public static partial class ExcelStructureManager
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(rawData) &&
-            formula.IndexOf("NAME2", StringComparison.OrdinalIgnoreCase) >= 0)
+        if (!string.IsNullOrWhiteSpace(rawData))
         {
-            rawData = PubChemResolver.ResolveNameToSmiles(rawData) ?? rawData;
+            if (formula.IndexOf("CAS2", StringComparison.OrdinalIgnoreCase) >= 0)
+                rawData = PubChemResolver.ResolveCasToSmiles(rawData) ?? rawData;
+            else if (formula.IndexOf("NAME2", StringComparison.OrdinalIgnoreCase) >= 0)
+                rawData = PubChemResolver.ResolveNameToSmiles(rawData) ?? rawData;
         }
 
         return true;

@@ -26,6 +26,10 @@ public sealed partial class StyleEditorDialog : Form
     private RenderOptions _currentOptions = new();
     private InteractivePreviewMap? _previewMap;
     private HashSet<int> _interactiveSelectedAtoms = new();
+    private HashSet<int>? _preSingleClickSelection;
+    private int _lastSingleClickAtom = -1;
+    private int _lastSingleClickTickMs;
+    private HighlightPickMode _highlightPickMode = HighlightPickMode.ExactAtoms;
     private bool _selectionFromCanvas;
     private bool _preserveInteractiveSelectionOnNextRender;
     private bool _suppressEvents;
@@ -46,7 +50,9 @@ public sealed partial class StyleEditorDialog : Form
     private CheckBox _chkAtomNum = null!;
     private CheckBox _chkHydrogens = null!;
     private CheckBox _chkAbs = null!;
-    private TextBox _txtHighlight = null!;
+    private RadioButton _rbModeExact = null!;
+    private RadioButton _rbModeSmarts = null!;
+    private HintTextBox _txtHighlight = null!;
     private Button _btnClearHighlight = null!;
     private Button _btnMotifs = null!;
     private ColorSwatchButton _btnHlColorPick = null!;
@@ -94,6 +100,7 @@ public sealed partial class StyleEditorDialog : Form
     public StyleEditorResult? Result { get; private set; }
     public string CurrentStyleText => _txtStyle.Text.Trim();
     public string CurrentHighlightText => _txtHighlight.Text.Trim();
+    public HighlightPickMode CurrentHighlightMode => _highlightPickMode;
     public string CurrentAlignText => _txtAlign.Text.Trim();
     public InteractivePreviewMap? CurrentPreviewMap => _previewMap;
     public bool HasValidPreview => _hasValidPreview;
@@ -186,6 +193,8 @@ public sealed partial class StyleEditorDialog : Form
 
         _suppressEvents = true;
         _txtHighlight.Text = (_request.InitialHighlight ?? "").Trim();
+        var initialMode = ResolveInitialHighlightMode(_txtHighlight.Text);
+        SetHighlightPickMode(initialMode, convertCurrentSelection: false);
         if (RenderOptions.TryParse(_request.InitialStyle, _request.InitialHighlight, out var initialOpts, out _))
         {
             _currentOptions = initialOpts;
@@ -198,6 +207,7 @@ public sealed partial class StyleEditorDialog : Form
         }
         SyncControlsFromOptions();
         UpdateQueryActionButtons();
+        UpdatePreviewHintText();
         AutoSelectBackdropForOptions();
         _suppressEvents = false;
     }
@@ -238,13 +248,15 @@ public sealed partial class StyleEditorDialog : Form
 
         var presetLayout = new (StylePresetId Id, string Label, string Tip, int Row, int Col)[]
         {
-            (StylePresetId.Default,  "Standard",    "Default IUPAC CPK color on transparent background", 0, 0),
-            (StylePresetId.Acs,      "ACS 1996",    "ACS Document 1996 pure B&W (thin 1.0, 18% spacing)", 0, 1),
-            (StylePresetId.Wiley,    "Wiley",       "Wiley / Angewandte Chemie B&W (1.25 thickness, 18% spacing)", 0, 2),
-            (StylePresetId.Patent,   "Patent",      "USPTO/EPO/KIPO bold B&W (1.8 thickness, 20% spacing, terminal CH3)", 1, 0),
-            (StylePresetId.Slide,    "Slide Bold",  "Bold CPK color (2.0) for bright slides & posters", 1, 1),
-            (StylePresetId.Dark,     "Dark Pastel", "High-contrast pastel CPK + white carbon bonds for dark slides", 2, 0),
-            (StylePresetId.DarkMono, "Dark White",  "Pure white monochrome + bold bonds for projectors & dark slides", 2, 1)
+            (StylePresetId.Default,  "Standard",      "Default IUPAC CPK color on transparent background (weight 1.5)", 0, 0),
+            (StylePresetId.Acs,      "ACS 1996",      "ACS Document 1996 pure B&W (thin 1.0, 18% spacing) for journal submissions", 0, 1),
+            (StylePresetId.AcsColor, "ACS Color",     "ACS Document 1996 thin geometry (1.0) with CPK heteroatom colors for theses, TOCs & color journals", 0, 2),
+            (StylePresetId.Patent,   "Patent",        "USPTO/EPO/KIPO bold B&W (1.8 thickness, 20% spacing, terminal CH3)", 1, 0),
+            (StylePresetId.Textbook, "Textbook",      "Classroom & general chemistry CPK color with all carbons/CH3/CH2 shown (carbon=all)", 1, 1),
+            (StylePresetId.Expanded, "Exam / Full H", "High-school exam & general chemistry expanded B&W (1.4 thickness, all C & explicit -H bonds)", 1, 2),
+            (StylePresetId.Slide,    "Slide Bold",    "Bold CPK color (2.0) for bright slides & posters", 2, 0),
+            (StylePresetId.Dark,     "Dark Pastel",   "High-contrast pastel CPK + white carbon bonds for dark slides", 2, 1),
+            (StylePresetId.DarkMono, "Dark White",    "Pure white monochrome + bold bonds for projectors & chalkboards", 2, 2)
         };
         foreach (var def in presetLayout)
         {
@@ -371,22 +383,61 @@ public sealed partial class StyleEditorDialog : Form
         grpLabels.Controls.Add(lblGrid);
         basicPanel.Controls.Add(grpLabels, 0, 2);
 
-        // 1D. Substructure Highlight
+        // 1D. Structure Highlight (Exact Atoms @indices & Substructure SMARTS Dual Mode)
         var grpHighlight = new GroupBox
         {
-            Text = "Substructure Highlight",
+            Text = "Structure Highlight",
             Dock = DockStyle.Top,
             AutoSize = true,
             Padding = new Padding((int)(8 * dpi), (int)(5 * dpi), (int)(8 * dpi), (int)(6 * dpi))
         };
-        var hlGrid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 2 };
+        var hlGrid = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 1, RowCount = 3 };
         hlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+
+        var hlModeRow = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Margin = new Padding(0, 0, 0, 4) };
+        hlModeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, (int)(54 * dpi)));
+        hlModeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+        hlModeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+        hlModeRow.Controls.Add(MakeFieldLabel("Pick:", smallFont), 0, 0);
+
+        _rbModeExact = new RadioButton
+        {
+            Appearance = Appearance.Button,
+            AutoCheck = false,
+            UseVisualStyleBackColor = true,
+            Text = "Exact Atoms (@)",
+            TextAlign = ContentAlignment.MiddleCenter,
+            Font = smallFont,
+            Dock = DockStyle.Fill,
+            Height = Math.Max(24, (int)(24 * dpi)),
+            Margin = new Padding(0, 0, 2, 0)
+        };
+        _toolTip.SetToolTip(_rbModeExact, "Highlight ONLY the exact atoms & bonds you click or drag (e.g., @5-10, matching label=num). Never matches other spots.");
+        _rbModeExact.Click += (_, _) => SetHighlightPickMode(HighlightPickMode.ExactAtoms, convertCurrentSelection: true);
+
+        _rbModeSmarts = new RadioButton
+        {
+            Appearance = Appearance.Button,
+            AutoCheck = false,
+            UseVisualStyleBackColor = true,
+            Text = "Pattern (SMARTS)",
+            TextAlign = ContentAlignment.MiddleCenter,
+            Font = smallFont,
+            Dock = DockStyle.Fill,
+            Height = Math.Max(24, (int)(24 * dpi)),
+            Margin = new Padding(2, 0, 0, 0)
+        };
+        _toolTip.SetToolTip(_rbModeSmarts, "Extract a chemical SMILES/SMARTS substructure pattern matching all identical groups across this molecule or an entire sheet.");
+        _rbModeSmarts.Click += (_, _) => SetHighlightPickMode(HighlightPickMode.SubstructureSmarts, convertCurrentSelection: true);
+
+        hlModeRow.Controls.Add(_rbModeExact, 1, 0);
+        hlModeRow.Controls.Add(_rbModeSmarts, 2, 0);
 
         var hlInputRow = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 0, 0, 4) };
         hlInputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
         hlInputRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, (int)(54 * dpi)));
-        _txtHighlight = new HintTextBox { Dock = DockStyle.Fill, Font = monoFont, Placeholder = "Click/drag preview or enter SMILES" };
-        _toolTip.SetToolTip(_txtHighlight, "Click or drag on Live Preview, pick Motifs, or enter space-separated SMILES/SMARTS queries.");
+        _txtHighlight = new HintTextBox { Dock = DockStyle.Fill, Font = monoFont, Placeholder = "Click/drag preview (@1-6) or SMARTS" };
+        _toolTip.SetToolTip(_txtHighlight, "Click/drag on Live Preview, pick Motifs, or enter space-separated @atom indices (e.g., @1-6,12) and/or SMARTS queries.");
         _txtHighlight.TextChanged += (_, _) =>
         {
             if (!_selectionFromCanvas)
@@ -396,6 +447,7 @@ public sealed partial class StyleEditorDialog : Form
                     _interactiveSelectedAtoms.Clear();
             }
             UpdateQueryActionButtons();
+            UpdatePreviewHintText();
             if (!_suppressEvents) SchedulePreviewRender();
         };
         _btnClearHighlight = MakeStandardButton("Clear", smallFont, (int)(24 * dpi));
@@ -403,6 +455,9 @@ public sealed partial class StyleEditorDialog : Form
         _btnClearHighlight.Click += (_, _) =>
         {
             _interactiveSelectedAtoms.Clear();
+            _preSingleClickSelection = null;
+            _lastSingleClickAtom = -1;
+            _previewCanvas.SetPendingSelection(null);
             _txtHighlight.Text = "";
         };
         hlInputRow.Controls.Add(_txtHighlight, 0, 0);
@@ -440,8 +495,9 @@ public sealed partial class StyleEditorDialog : Form
         hlToolRow.Controls.Add(_btnHlColorPick, 1, 0);
         hlToolRow.Controls.Add(_btnHlColorReset, 2, 0);
 
-        hlGrid.Controls.Add(hlInputRow, 0, 0);
-        hlGrid.Controls.Add(hlToolRow, 0, 1);
+        hlGrid.Controls.Add(hlModeRow, 0, 0);
+        hlGrid.Controls.Add(hlInputRow, 0, 1);
+        hlGrid.Controls.Add(hlToolRow, 0, 2);
         grpHighlight.Controls.Add(hlGrid);
         basicPanel.Controls.Add(grpHighlight, 0, 3);
         tabBasic.Controls.Add(basicPanel);
@@ -636,6 +692,7 @@ public sealed partial class StyleEditorDialog : Form
             ColumnCount = 1,
             RowCount = 6
         };
+        rightPane.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
         rightPane.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         rightPane.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         rightPane.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
@@ -660,17 +717,20 @@ public sealed partial class StyleEditorDialog : Form
 
         _lblPreviewHint = new Label
         {
-            Text = "Click atom, double-click ring, or drag box to highlight (Shift+drag adds)",
+            Text = "Exact (@): Click atom/bond, dbl-click ring, drag (Shift+ add, Alt+ remove)",
             Font = smallFont,
             ForeColor = SystemColors.GrayText,
             Dock = DockStyle.Top,
-            AutoSize = true,
+            AutoSize = false,
+            AutoEllipsis = true,
+            Height = Math.Max(16, (int)(17 * dpi)),
             Margin = new Padding(0, 0, 0, 4)
         };
         rightPane.Controls.Add(_lblPreviewHint, 0, 1);
 
         _previewCanvas = new PreviewCanvasPanel(dpi) { Dock = DockStyle.Fill, MinimumSize = new Size((int)(280 * dpi), (int)(190 * dpi)) };
         _previewCanvas.AtomClicked += OnCanvasAtomClicked;
+        _previewCanvas.BondClicked += OnCanvasBondClicked;
         _previewCanvas.AtomDoubleClicked += OnCanvasAtomDoubleClicked;
         _previewCanvas.AtomsMarqueeSelected += OnCanvasAtomsMarqueeSelected;
         rightPane.Controls.Add(_previewCanvas, 0, 2);
@@ -712,6 +772,7 @@ public sealed partial class StyleEditorDialog : Form
         };
         _rbScopeSelected.CheckedChanged += (_, _) => UpdatePreserveCheckboxState();
         _rbScopeAll.CheckedChanged += (_, _) => UpdatePreserveCheckboxState();
+        _chkPreservePerItem.CheckedChanged += (_, _) => UpdatePreviewHintText();
 
         scopePanel.Controls.Add(_rbScopeSelected);
         scopePanel.Controls.Add(_rbScopeAll);

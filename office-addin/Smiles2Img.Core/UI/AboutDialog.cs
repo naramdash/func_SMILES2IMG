@@ -387,8 +387,8 @@ public sealed class AboutDialog : Form
 
         var rdkitVer = GetRuntimeRdkitVersion();
         var (scrollHost, _) = DialogHelper.CreateScrollableWrappedLabel(
-            "func_SMILES2IMG integrates chemical structure sketching, 20 strict worksheet formulas, and 3D macromolecular visualization directly inside Excel, Word, and PowerPoint.\r\n\r\n" +
-            "• Microsoft Excel: In-cell (=SMILES2IMG, =NAME2IMG), floating (.FLOAT), SMILES property/complexity/search UDFs (=SMILES2MW, =SMILES2LOGP, =SMILES2TPSA, =SMILES2FSP3, =SMILES.MATCH), and InChI bridges (=INCHI2SMILES, =INCHI2INCHIKEY).\r\n" +
+            "func_SMILES2IMG integrates chemical structure sketching, 22 strict worksheet formulas, and 3D macromolecular visualization directly inside Excel, Word, and PowerPoint.\r\n\r\n" +
+            "• Microsoft Excel: In-cell (=SMILES2IMG), floating (=SMILES2IMG.FLOAT), SMILES property/complexity/search UDFs (=SMILES2MW, =SMILES2LOGP, =SMILES2TPSA, =SMILES2FSP3, =SMILES.MATCH), and Name/CAS/InChI bridges (=NAME2SMILES, =SMILES2NAME, =CAS2SMILES, =SMILES2CAS, =CAS2NAME, =NAME2CAS, =INCHI2SMILES, =INCHI2INCHIKEY).\r\n" +
             "• Microsoft Word: Inline and floating high-resolution structure images, lossless Vector SVG / CDXML / KET copy, Style Presets, and live KET metadata round-trip editing.\r\n" +
             "• Microsoft PowerPoint: Slide shapes with KET metadata, 3D Mol* (.glb / 2D) models, Style Presets, and property export.\r\n" +
             $"• Built-in Offline Engines: Native Clang RDKit {rdkitVer}, EPAM Indigo C++ Toolkit, EPAM Ketcher, Mol* 3D Viewer, and IUPAC InChI {GetRuntimeInchiVersion()} running locally without external servers.");

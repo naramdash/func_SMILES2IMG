@@ -37,11 +37,11 @@ public static partial class ExcelStructureManager
                     activeCellText = cellVal;
             }
 
-            var candidates = new PasteStructureCandidate[]
+            var candidates = new List<PasteStructureCandidate>(5)
             {
-                new(activeCellText),
-                new(() => SafeClipboard.ContainsText() ? SafeClipboard.GetText() : null)
+                new(activeCellText)
             };
+            SafeClipboard.AppendPasteStructureClipboardCandidates(candidates);
 
             var outcome = PasteStructureWorkflow.ResolveCandidates(
                 candidates, RenderOptions.Default, ExcelDnaUtil.WindowHandle, out var resolution);
@@ -52,7 +52,7 @@ public static partial class ExcelStructureManager
             if (outcome != PasteStructureOutcome.Resolved || resolution == null || resolution.PngBytes == null || resolution.PngBytes.Length == 0)
             {
                 DialogHelper.ShowInfo(
-                    "No valid SMILES, InChI, CDXML, or chemical name/CAS found in the active cell or on clipboard.\nPlease select a structure cell or copy a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) and try again.",
+                    "No valid SMILES, InChI, ChemDraw (CDX/CDXML), or chemical name/CAS found in the active cell or on clipboard.\nPlease select a structure cell or copy a ChemDraw structure (Ctrl+C), SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) and try again.",
                     ExcelDnaUtil.WindowHandle);
                 return;
             }
@@ -151,10 +151,15 @@ public static partial class ExcelStructureManager
                     var imgFunc = useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
                     formulaToWrite = $"={imgFunc}({cellRef})";
                 }
-                else if (PubChemResolver.IsValidCasNumber(srcVal) || !string.IsNullOrEmpty(PubChemResolver.ResolveNameToSmilesOffline(srcVal)))
+                else if (PubChemResolver.IsValidCasNumber(srcVal))
                 {
-                    var imgFunc = useFloat ? "NAME2IMG.FLOAT" : "NAME2IMG";
-                    formulaToWrite = $"={imgFunc}({cellRef})";
+                    var imgFunc = useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
+                    formulaToWrite = $"={imgFunc}(CAS2SMILES({cellRef}))";
+                }
+                else if (!string.IsNullOrEmpty(PubChemResolver.ResolveNameToSmilesOffline(srcVal)))
+                {
+                    var imgFunc = useFloat ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
+                    formulaToWrite = $"={imgFunc}(NAME2SMILES({cellRef}))";
                 }
 
                 if (formulaToWrite == null)
@@ -212,9 +217,10 @@ public static partial class ExcelStructureManager
     internal const int ExcelErrorNaComCode = unchecked((int)0x800A07FA); // xlErrNA (2042) = -2146826246 (#N/A)
 
     /// <summary>
-    /// Marks all #N/A PubChem-dependent name lookup formula cells (NAME2IMG, NAME2IMG.FLOAT,
-    /// NAME2SMILES, SMILES2NAME) in the active workbook as dirty and triggers
-    /// recalculation when Online Lookup transitions from OFF to ON for that workbook.
+    /// Marks all #N/A PubChem-dependent name/CAS lookup formula cells (NAME2SMILES, SMILES2NAME,
+    /// CAS2SMILES, SMILES2CAS, CAS2NAME, NAME2CAS, including composed =SMILES2IMG(NAME2SMILES(...)) /
+    /// =SMILES2IMG(CAS2SMILES(...))) in the active workbook as dirty and triggers recalculation when
+    /// Online Lookup transitions from OFF to ON for that workbook.
     /// </summary>
     public static int RecalculateBlockedNameFormulas(MSExcel.Application app)
     {

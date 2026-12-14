@@ -32,13 +32,14 @@ public class SmilesRibbon : ExcelRibbon
             tabGroups:
             [
                 RibbonXmlBuilder.BuildOfficeInsertGroup(
-                    insertScreentip: "Insert / Edit Structure (Cell Formula or Selected Shape)",
-                    insertSupertip: "Opens Ketcher to insert/edit a cell formula (=SMILES2IMG) or edit a selected floating 2D picture. Click the arrow to insert a standalone Freeform 2D Picture (KET).",
+                    insertScreentip: "Insert / Edit In-cell Structure (=SMILES2IMG)",
+                    insertSupertip: "Opens Ketcher 2D to insert =SMILES2IMG(...) into an empty cell, edit a =SMILES2IMG / SMILES text cell in place (protecting conversion formulas such as INCHI2SMILES, NAME2SMILES, and CAS2SMILES), or fall back to a floating 2D picture for non-SMILES diagrams.",
                     molstarScreentip: "Mol* 3D Macromolecular Viewer",
                     molstarSupertip: "Opens Mol* 3D viewer to download PDB structures, visualize macromolecules, and insert interactive 3D models (.glb) or 2D images onto the worksheet.",
                     pasteStructureScreentip: "Paste Structure from Clipboard or Cell",
-                    pasteStructureSupertip: "Converts active-cell, multi-cell column, or clipboard SMILES, InChI, CDXML, or chemical names/CAS (e.g. Aspirin) into structure formulas (or offers Freeform 2D Picture fallback for complex KET/CDXML diagrams).",
-                    includeExcelFloating2DSplit: true),
+                    pasteStructureSupertip: "Converts active-cell, multi-cell column, or clipboard ChemDraw (CDX/CDXML), SMILES, InChI, or chemical names/CAS (e.g. Aspirin) into structure formulas (or offers Freeform 2D Picture fallback for complex KET/CDX/CDXML diagrams).",
+                    splitExcelInCellAndFloat: true),
+                RibbonXmlBuilder.BuildRibbonStylesGroup("Excel"),
                 RibbonXmlBuilder.BuildStandardStructureToolsGroup(
                     appTag: "Excel",
                     copySvgBtnId: "btnCopySvg",
@@ -46,7 +47,7 @@ public class SmilesRibbon : ExcelRibbon
                     copySmilesSupertip: "Extracts and copies canonical SMILES from the selected formula cell or molecule image to the clipboard. Click the arrow for InChI and InChIKey.",
                     copyInchiSupertip: "Extracts and copies IUPAC InChI string from the selected formula cell or molecule image to the clipboard.",
                     copyInchiKeySupertip: "Extracts and copies the 27-character Standard InChIKey hash from the selected formula cell or molecule image to the clipboard.",
-                    copyCdxmlSupertip: "Converts the selected formula cell or molecule image into ChemDraw XML (CDXML) and copies it to the clipboard.",
+                    copyCdxmlSupertip: "Converts the selected formula cell or molecule image into native binary ChemDraw CDX + CDXML so you can press Ctrl+V directly in ChemDraw (and still paste CDXML text in editors).",
                     copyKetSupertip: "Extracts or converts the selected formula cell or molecule image into native Ketcher JSON (KET) and copies it to the clipboard."),
                 RibbonXmlBuilder.BuildRibbonNetworkGroup("grpExcelNetwork"),
                 RibbonXmlBuilder.BuildExcelDiagnosticsGroup(),
@@ -161,14 +162,29 @@ public class SmilesRibbon : ExcelRibbon
     public void OnOpenStyleEditor(IRibbonControl control)
         => RunMacroSafe(() => ExcelStructureManager.OpenStyleEditorCommand());
 
+    public object? GetStylePresetImage(IRibbonControl control)
+        => Smiles2Img.Office.Com.RibbonPictureHelper.GetStylePresetPicture(control?.Tag, control?.Id);
+
+    public object? GetStructureRibbonImage(IRibbonControl control)
+        => Smiles2Img.Office.Com.RibbonPictureHelper.GetStructureRibbonPicture(control?.Tag, control?.Id);
+
     public void OnStylePresetStandard(IRibbonControl control)
         => RunMacroSafe(() => ExcelStructureManager.StylePresetStandardCommand());
 
     public void OnStylePresetAcs(IRibbonControl control)
         => RunMacroSafe(() => ExcelStructureManager.StylePresetAcsCommand());
 
+    public void OnStylePresetAcsColor(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.StylePresetAcsColorCommand());
+
     public void OnStylePresetPatent(IRibbonControl control)
         => RunMacroSafe(() => ExcelStructureManager.StylePresetPatentCommand());
+
+    public void OnStylePresetTextbook(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.StylePresetTextbookCommand());
+
+    public void OnStylePresetExpanded(IRibbonControl control)
+        => RunMacroSafe(() => ExcelStructureManager.StylePresetExpandedCommand());
 
     public void OnStylePresetSlide(IRibbonControl control)
         => RunMacroSafe(() => ExcelStructureManager.StylePresetSlideCommand());

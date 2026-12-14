@@ -42,6 +42,9 @@ internal static class WebView2EditorE2ETests
             Check(dr1 == DialogResult.OK, "E2E KetcherForm #1 returned DialogResult.OK");
             Check(form1.Width >= 850 && form1.Height >= 550, $"E2E KetcherForm #1 window size valid ({form1.Width}x{form1.Height})");
             Check(!string.IsNullOrWhiteSpace(form1.ResultKet) && form1.ResultKet!.Contains("\"root\""), "E2E KetcherForm #1 returned valid KET JSON");
+            var compactKet1 = StructureMetadata.CompactKet(form1.ResultKet);
+            Check(!compactKet1.Contains("\"type\":4") && compactKet1.Contains("\"type\":2"),
+                "E2E KetcherForm #1 dearomatized Aspirin benzene ring to Kekule alternating double bonds (no aromatic circle)");
             Check(!string.IsNullOrWhiteSpace(form1.ResultSmiles), "E2E KetcherForm #1 returned non-empty SMILES: " + form1.ResultSmiles);
             Check(form1.ResultBackground == "transparent", "E2E KetcherForm #1 background is transparent");
             Check(form1.ResultPngBytes != null && form1.ResultPngBytes.Length > 500, "E2E KetcherForm #1 captured canvas PNG bytes");
@@ -98,6 +101,78 @@ internal static class WebView2EditorE2ETests
             Check(form3.ResultPngBytes != null && form3.ResultPngBytes.Length > 500, "E2E KetcherForm #3 captured canvas PNG bytes");
             File.WriteAllBytes(SamplePath("e2e_ketcher_caffeine.png"), form3.ResultPngBytes!);
             PassSuite($"E2E UI + WebView2 Ketcher #3: Caffeine KET + Formula {caffeineInfo?.Formula} + MW {caffeineInfo?.MolecularWeight:F2}");
+        }
+
+        // E2E 3B: Live WebView2 + Ketcher 2D Style Sync (preset=acs -> Monochrome B&W Canvas PNG)
+        using (var formAcs = new KetcherForm("Excel", "CC(=O)Oc1ccccc1C(=O)O", "preset=acs")
+        {
+            AutoApplyAfterLoadForTest = true,
+            ToggleWhiteBackgroundForTest = false
+        })
+        {
+            var drAcs = formAcs.ShowDialog();
+            Check(drAcs == DialogResult.OK, "E2E KetcherForm #3B (preset=acs) returned DialogResult.OK");
+            Check(formAcs.ResultPngBytes != null && formAcs.ResultPngBytes.Length > 500, "E2E KetcherForm #3B captured ACS B&W canvas PNG bytes");
+            using (var msAcs = new MemoryStream(formAcs.ResultPngBytes!))
+            using (var bmpAcs = new Bitmap(msAcs))
+            {
+                int coloredPixels = 0;
+                int darkInkPixels = 0;
+                for (int y = 0; y < bmpAcs.Height; y++)
+                {
+                    for (int x = 0; x < bmpAcs.Width; x++)
+                    {
+                        var px = bmpAcs.GetPixel(x, y);
+                        if (px.A < 32) continue;
+                        if (px.R < 200 || px.G < 200 || px.B < 200) darkInkPixels++;
+                        if (Math.Abs(px.R - px.G) > 25 || Math.Abs(px.R - px.B) > 25 || Math.Abs(px.G - px.B) > 25)
+                            coloredPixels++;
+                    }
+                }
+                Check(darkInkPixels > 100 && coloredPixels == 0,
+                    $"E2E KetcherForm #3B (preset=acs) rendered monochrome B&W canvas (darkInk={darkInkPixels}, colored={coloredPixels})");
+            }
+            File.WriteAllBytes(SamplePath("e2e_ketcher_acs_bw.png"), formAcs.ResultPngBytes!);
+            PassSuite($"E2E UI + WebView2 Ketcher #3B: ACS B&W Style Sync ({formAcs.ResultPngBytes!.Length} B, 0 colored px)");
+        }
+
+        // E2E 3C: Live WebView2 + Ketcher ChemDraw Keymap Mode (Default ChemDraw, Toggle, Space, Ctrl+Shift+K, ?/Esc Cheat Sheet, Input Guard)
+        using (var formKeymap = new KetcherForm("Excel", "CC(=O)Oc1ccccc1C(=O)O")
+        {
+            AutoApplyAfterLoadForTest = true,
+            ToggleWhiteBackgroundForTest = false,
+            RunKeymapProbeForTest = true,
+            OpenShortcutsModalForCaptureForTest = true
+        })
+        {
+            var drKm = formKeymap.ShowDialog();
+            Check(drKm == DialogResult.OK, "E2E KetcherForm #3C (ChemDraw Keymap) returned DialogResult.OK");
+            Check(!string.IsNullOrWhiteSpace(formKeymap.ResultKeymapProbeJson),
+                "E2E KetcherForm #3C returned keymap probe diagnostics");
+            var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
+            var probe = serializer.Deserialize<Dictionary<string, object>>(formKeymap.ResultKeymapProbeJson!);
+            Check(probe != null && !probe.ContainsKey("error"),
+                $"E2E KetcherForm #3C keymap probe ran without JS errors (raw={formKeymap.ResultKeymapProbeJson})");
+            Check(Equals(probe!["defaultMode"], "chemdraw") && Equals(probe["defaultLabel"], "Keymap: ChemDraw"),
+                $"Ketcher keymap defaults to ChemDraw mode (mode={probe["defaultMode"]}, label={probe["defaultLabel"]})");
+            Check(Equals(probe["afterToggleToKetcher"], "ketcher") && Equals(probe["ketcherLabel"], "Keymap: Ketcher") &&
+                  Equals(probe["afterToggleBack"], "chemdraw"),
+                "Header keymap button toggles cleanly ChemDraw -> Ketcher -> ChemDraw");
+            Check(Convert.ToBoolean(probe["ketcherModeDidNotToastCleanup"]),
+                "Ctrl+Shift+K is NOT intercepted by ChemDraw Clean Up when switched to Ketcher mode");
+            Check(Convert.ToInt32(probe["spaceSelectedCount"]) >= 13 && Convert.ToInt32(probe["spaceAfterDeselectCount"]) == 0,
+                $"Spacebar selects all Aspirin atoms then deselects cleanly (sel1={probe["spaceSelectedCount"]}, sel2={probe["spaceAfterDeselectCount"]})");
+            Check(Convert.ToBoolean(probe["ctrlShiftKPrevented"]) &&
+                  Convert.ToString(probe["ctrlShiftKToast"])!.Contains("Clean Up Structure"),
+                $"Ctrl+Shift+K triggers Clean Up Structure in ChemDraw mode (toast={probe["ctrlShiftKToast"]})");
+            Check(Convert.ToBoolean(probe["modalOpenedByQuestion"]) && Convert.ToBoolean(probe["modalClosedByEsc"]),
+                "Offline '?' shortcut opens Cheat Sheet modal and Esc closes modal without cancelling editor");
+            Check(Convert.ToBoolean(probe["inputGuardProtected"]),
+                "Typing inside text <input> is fully protected from ChemDraw shortcut interception");
+            Check(formKeymap.ResultUiViewportPngBytes != null && formKeymap.ResultUiViewportPngBytes.Length > 5000,
+                "E2E KetcherForm #3C captured Shortcuts Cheat Sheet modal viewport screenshot");
+            File.WriteAllBytes(SamplePath("e2e_ui_ketcher_shortcuts_modal.png"), formKeymap.ResultUiViewportPngBytes!);
+            PassSuite($"E2E UI + WebView2 Ketcher #3C: ChemDraw Keymap Default + Toggle + Space/Ctrl+Shift+K/?/Esc + Input Guard");
         }
     }
 
@@ -394,6 +469,22 @@ internal static class WebView2EditorE2ETests
             Check(dlg.CurrentStyleText == "preset=wiley label=stereo",
                 $"Wiley preset weight=1.25 preserved when re-checking Stereo CIP (got '{dlg.CurrentStyleText}')");
 
+            // Regression #1B: Expanded preset enables Explicit Hydrogens (H), supports unchecking via label=none, and auto-clears H when switching back to ACS Color / Textbook
+            dlg.SelectPresetForTest(StylePresetId.Expanded);
+            Check(dlg.IsHydrogensCheckedForTest && dlg.CurrentStyleText == "preset=expanded label=stereo",
+                $"Expanded preset auto-checks Explicit Hydrogens while preserving Stereo CIP (got '{dlg.CurrentStyleText}')");
+            dlg.SetHydrogensForTest(false);
+            Check(!dlg.IsHydrogensCheckedForTest && dlg.CurrentStyleText == "preset=expanded label=none,stereo",
+                $"Unchecking Explicit Hydrogens on Expanded preset serializes cleanly via label=none,stereo (got '{dlg.CurrentStyleText}')");
+            dlg.SelectPresetForTest(StylePresetId.Expanded);
+            Check(dlg.IsHydrogensCheckedForTest, "Re-selecting Expanded preset restores Explicit Hydrogens");
+            dlg.SelectPresetForTest(StylePresetId.Textbook);
+            Check(!dlg.IsHydrogensCheckedForTest && dlg.CurrentStyleText == "preset=textbook label=stereo",
+                $"Switching from Expanded to Textbook auto-clears unfolded H while preserving Stereo CIP (got '{dlg.CurrentStyleText}')");
+            dlg.SelectPresetForTest(StylePresetId.AcsColor);
+            Check(dlg.CurrentStyleText == "preset=acs-color label=stereo",
+                $"Switching to ACS Color serializes cleanly (got '{dlg.CurrentStyleText}')");
+
             // Regression #2: Invalid highlight SMARTS disables Apply Style & clears valid preview; fixing SMARTS re-enables it
             var badStartSeq = dlg.CompletedRenderSeq;
             dlg.SetHighlightForTest("[invalid");
@@ -433,14 +524,16 @@ internal static class WebView2EditorE2ETests
             Check(map!.Atoms.All(a => a.ImageX >= 0 && a.ImageX <= map.ImageWidth && a.ImageY >= 0 && a.ImageY <= map.ImageHeight),
                 "InteractivePreviewMap atom pixel coordinates lie within rendered PNG bounds");
 
-            // Double-click already-selected benzene ring -> toggles off (''), double-click again -> selects 'c1ccccc1'
+            // Double-click already-selected benzene ring (including real mouse 1st-click + double-click sequence) -> toggles off (''), then back to 'c1ccccc1'
+            Check(dlg.CurrentHighlightMode == HighlightPickMode.SubstructureSmarts,
+                "Dialog initialized with SMARTS 'c1ccccc1' starts in SubstructureSmarts mode");
             int ringAtom = map.Rings[0][0];
-            dlg.SimulateRingDoubleClickForTest(ringAtom);
+            dlg.SimulateRealMouseDoubleClickForTest(ringAtom);
             Check(dlg.CurrentHighlightText == "",
-                $"Double-clicking already-selected ring toggles it off (got '{dlg.CurrentHighlightText}')");
-            dlg.SimulateRingDoubleClickForTest(ringAtom);
+                $"Real double-click sequence on already-selected ring toggles it off cleanly (got '{dlg.CurrentHighlightText}')");
+            dlg.SimulateRealMouseDoubleClickForTest(ringAtom);
             Check(dlg.CurrentHighlightText == "c1ccccc1",
-                $"Double-clicking ring atom extracts 'c1ccccc1' (got '{dlg.CurrentHighlightText}')");
+                $"Real double-click sequence on ring atom extracts 'c1ccccc1' (got '{dlg.CurrentHighlightText}')");
 
             // Use Highlight copies single-token highlight into Scaffold Alignment
             dlg.UseHighlightForAlignForTest();
@@ -492,7 +585,164 @@ internal static class WebView2EditorE2ETests
             Check(dlg.CurrentAlignText == "c1ccncc1" && dlg.CurrentStyleText.Contains("align=c1ccncc1"),
                 $"Scaffold preset updates align= in style string (got '{dlg.CurrentStyleText}')");
 
+            // Regression #4: Invalid @0 atom selector invalidates preview and disables Apply Style
+            var badAtomSeq = dlg.CompletedRenderSeq;
+            dlg.SetHighlightForTest("@0");
+            var badAtomDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < badAtomDeadline)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(25);
+                if (dlg.CompletedRenderSeq > badAtomSeq && !dlg.HasValidPreview) break;
+            }
+            Check(dlg.CompletedRenderSeq > badAtomSeq && !dlg.HasValidPreview && !dlg.IsApplyEnabled,
+                "Invalid @0 atom selector invalidates preview and disables Apply Style");
+
             dlg.Close();
+        }
+
+        // Regression #5: Single-structure dialog defaults to Exact Atoms (@) mode — pinpoint selection on symmetric Biphenyl + mode conversion
+        using (var dlgExact = new StyleEditorDialog(new StyleEditorRequest
+        {
+            HostApp = "PowerPoint",
+            PreviewStructure = "c1ccc(cc1)c2ccccc2", // Symmetric Biphenyl (2 identical phenyl rings)
+            HasSelection = true,
+            IsMultiSelection = false,
+            SelectionScopeLabel = "Selected shape (1)",
+            AllScopeLabel = "Entire presentation"
+        }))
+        {
+            dlgExact.Show();
+            dlgExact.BringToFront();
+            dlgExact.Refresh();
+            var exactDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (!dlgExact.HasValidPreview && DateTime.UtcNow < exactDeadline)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(25);
+            }
+            Check(dlgExact.HasValidPreview && dlgExact.CurrentPreviewMap != null, "Biphenyl StyleEditor rendered initial preview");
+            Check(dlgExact.CurrentHighlightMode == HighlightPickMode.ExactAtoms,
+                "Fresh single-structure StyleEditor defaults to ExactAtoms (@) mode");
+
+            var bMap = dlgExact.CurrentPreviewMap!;
+            Check(bMap.Rings.Count == 2 && bMap.Atoms.Count == 12,
+                $"Biphenyl map captured 12 atoms & 2 rings (atoms={bMap.Atoms.Count}, rings={bMap.Rings.Count})");
+
+            // Double-click ring 0 -> ONLY ring 0 highlighted (6 atoms, NEVER ring 1!)
+            var seqBeforeRing = dlgExact.CompletedRenderSeq;
+            dlgExact.SimulateRealMouseDoubleClickForTest(bMap.Rings[0][0]);
+            var ringDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < ringDeadline && dlgExact.CompletedRenderSeq <= seqBeforeRing)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(20);
+            }
+            Check(RenderOptions.IsPureAtomIndexHighlight(dlgExact.CurrentHighlightText),
+                $"Exact mode double-click ring produces @atom selector (got '{dlgExact.CurrentHighlightText}')");
+            Check(dlgExact.CurrentPreviewMap!.HighlightedAtoms.Count == 6 &&
+                  bMap.Rings[0].All(a => dlgExact.CurrentPreviewMap.HighlightedAtoms.Contains(a)),
+                $"Exact mode highlights ONLY ring 0 (6 atoms), never ring 1 (got {dlgExact.CurrentPreviewMap.HighlightedAtoms.Count})");
+
+            // Use Highlight for Align STILL extracts chemical SMILES 'c1ccccc1' even from Exact @1-6 selection!
+            dlgExact.UseHighlightForAlignForTest();
+            Check(dlgExact.CurrentAlignText == "c1ccccc1",
+                $"Use Highlight extracts 'c1ccccc1' scaffold from Exact @atom ring selection (got '{dlgExact.CurrentAlignText}')");
+
+            // Shift+Marquee 1 atom on ring 1 -> adds ONLY that 1 atom (total 7, NOT 12!)
+            int extraAtom = bMap.Rings[1][0];
+            var seqBeforeAdd = dlgExact.CompletedRenderSeq;
+            dlgExact.SimulateMarqueeSelectForTest([extraAtom], additive: true);
+            var addDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < addDeadline && dlgExact.CompletedRenderSeq <= seqBeforeAdd)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(20);
+            }
+            Check(dlgExact.CurrentPreviewMap!.HighlightedAtoms.Count == 7 &&
+                  dlgExact.CurrentPreviewMap.HighlightedAtoms.Contains(extraAtom),
+                $"Shift+drag adds ONLY the 1 dragged atom without matching rest of ring 1 (got {dlgExact.CurrentPreviewMap.HighlightedAtoms.Count})");
+
+            // Alt+Marquee removes ONLY that 1 atom (back to 6)
+            dlgExact.SimulateMarqueeRemoveForTest([extraAtom]);
+            Check(!dlgExact.CurrentHighlightText.Contains((extraAtom + 1).ToString()) ||
+                  (RenderOptions.TryParseAtomIndexToken(dlgExact.CurrentHighlightText, out var afterRem, out _) && afterRem.Count == 6 && !afterRem.Contains(extraAtom)),
+                $"Alt+drag cleanly removes only the dragged atom (got '{dlgExact.CurrentHighlightText}')");
+
+            // Bond click adds both endpoints; second bond click removes both endpoints
+            var bondOnRing1 = bMap.Bonds.First(b => bMap.Rings[1].Contains(b.AtomA) && bMap.Rings[1].Contains(b.AtomB));
+            dlgExact.SimulateBondClickForTest(bondOnRing1.AtomA, bondOnRing1.AtomB);
+            Check(RenderOptions.TryParseAtomIndexToken(dlgExact.CurrentHighlightText, out var afterBondAdd, out _) &&
+                  afterBondAdd.Contains(bondOnRing1.AtomA) && afterBondAdd.Contains(bondOnRing1.AtomB) && afterBondAdd.Count == 8,
+                $"Bond click adds both bond endpoints cleanly (got '{dlgExact.CurrentHighlightText}')");
+            dlgExact.SimulateBondClickForTest(bondOnRing1.AtomA, bondOnRing1.AtomB);
+            Check(RenderOptions.TryParseAtomIndexToken(dlgExact.CurrentHighlightText, out var afterBondRem, out _) &&
+                  !afterBondRem.Contains(bondOnRing1.AtomA) && !afterBondRem.Contains(bondOnRing1.AtomB) && afterBondRem.Count == 6,
+                $"Second bond click removes both bond endpoints cleanly (got '{dlgExact.CurrentHighlightText}')");
+
+            // Convert Exact (@1-6) -> SMARTS ('c1ccccc1', matches all 12 on biphenyl) -> back to Exact (@1-12) -> Alt+double-click ring 1 -> '@1-6'
+            var seqBeforeSmarts = dlgExact.CompletedRenderSeq;
+            dlgExact.SetHighlightModeForTest(HighlightPickMode.SubstructureSmarts, convertCurrent: true);
+            var smartsConvDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < smartsConvDeadline && dlgExact.CompletedRenderSeq <= seqBeforeSmarts)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(20);
+            }
+            Check(dlgExact.CurrentHighlightText == "c1ccccc1" && dlgExact.CurrentPreviewMap!.HighlightedAtoms.Count == 12,
+                $"Switching Exact->SMARTS converts ring to 'c1ccccc1' matching all 12 biphenyl atoms (got '{dlgExact.CurrentHighlightText}', matched={dlgExact.CurrentPreviewMap?.HighlightedAtoms.Count})");
+
+            dlgExact.SetHighlightModeForTest(HighlightPickMode.ExactAtoms, convertCurrent: true);
+            Check(RenderOptions.TryParseAtomIndexToken(dlgExact.CurrentHighlightText, out var frozenAll12, out _) && frozenAll12.Count == 12,
+                $"Switching SMARTS->Exact freezes all 12 matched atoms (got '{dlgExact.CurrentHighlightText}')");
+            var seqBeforeRingSub = dlgExact.CompletedRenderSeq;
+            dlgExact.SimulateRingDoubleClickRemoveForTest(bMap.Rings[1][0]);
+            var ringSubDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (DateTime.UtcNow < ringSubDeadline && dlgExact.CompletedRenderSeq <= seqBeforeRingSub)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(20);
+            }
+            Check(RenderOptions.TryParseAtomIndexToken(dlgExact.CurrentHighlightText, out var afterRingSub, out _) &&
+                  afterRingSub.Count == 6 && bMap.Rings[0].All(a => afterRingSub.Contains(a)),
+                $"Alt+double-click ring 1 after SMARTS->Exact freeze isolates ring 0 cleanly (got '{dlgExact.CurrentHighlightText}')");
+            Check(dlgExact.CurrentPreviewMap!.HighlightedAtoms.Count == 6,
+                $"Rendered Biphenyl preview after Alt+double-click ring 1 highlights exactly 6 atoms (got {dlgExact.CurrentPreviewMap.HighlightedAtoms.Count})");
+
+            using (var bmpExact = new Bitmap(dlgExact.Width, dlgExact.Height))
+            {
+                dlgExact.DrawToBitmap(bmpExact, new Rectangle(0, 0, dlgExact.Width, dlgExact.Height));
+                bmpExact.Save(SamplePath("e2e_ui_style_editor_exact_biphenyl.png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+            dlgExact.Close();
+        }
+
+        // Regression #6: Multi-selection defaults to Pattern (SMARTS) & Aspirin single -OH click emits environment-specific [OX2H1]
+        using (var dlgMulti = new StyleEditorDialog(new StyleEditorRequest
+        {
+            HostApp = "Excel",
+            PreviewStructure = "CC(=O)Oc1ccccc1C(=O)O", // Aspirin
+            HasSelection = true,
+            IsMultiSelection = true,
+            SelectionScopeLabel = "Selected cells (5 formulas)",
+            AllScopeLabel = "Entire active sheet (Sheet1)"
+        }))
+        {
+            dlgMulti.Show();
+            var multiDeadline = DateTime.UtcNow.AddSeconds(3);
+            while (!dlgMulti.HasValidPreview && DateTime.UtcNow < multiDeadline)
+            {
+                Application.DoEvents();
+                System.Threading.Thread.Sleep(25);
+            }
+            Check(dlgMulti.CurrentHighlightMode == HighlightPickMode.SubstructureSmarts,
+                "Multi-selection StyleEditor defaults to Pattern (SMARTS) mode");
+            var aspMap = dlgMulti.CurrentPreviewMap!;
+            var ohOxygen = aspMap.Atoms.Single(a => a.Symbol == "O" && a.TotalHydrogens == 1);
+            var ohQuery = aspMap.ExtractHighlightQuery([ohOxygen.Index]);
+            Check(ohQuery == "[OX2H1]",
+                $"Environment-aware SMARTS extracts '[OX2H1]' for Aspirin -OH instead of generic '[O]' (got '{ohQuery}')");
+            dlgMulti.Close();
         }
 
         // Also capture clean Default state (blank style/highlight) to visually verify placeholders, swatches & 3-col presets

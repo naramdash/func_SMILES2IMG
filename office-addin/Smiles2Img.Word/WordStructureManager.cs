@@ -143,7 +143,7 @@ public static partial class WordStructureManager
             var existingStyle = StructureMetadata.ExtractStyle(title, altText);
             var existingHighlight = StructureMetadata.ExtractHighlight(title, altText);
 
-            using var form = KetcherForm.Rent("Word", currentStructure ?? "");
+            using var form = KetcherForm.Rent("Word", currentStructure ?? "", existingStyle);
             var result = DialogHelper.ShowModalDialog(form, GetHwnd(app));
 
             if (result == DialogResult.OK && (!string.IsNullOrWhiteSpace(form.ResultKet) || !string.IsNullOrWhiteSpace(form.ResultSmiles)))
@@ -412,7 +412,7 @@ public static partial class WordStructureManager
 
             var sel = app.Selection;
             var hwnd = GetHwnd(app);
-            var candidates = new System.Collections.Generic.List<PasteStructureCandidate<bool>>(3);
+            var candidates = new System.Collections.Generic.List<PasteStructureCandidate<bool>>(6);
 
             if (sel != null && sel.Start != sel.End)
                 candidates.Add(new PasteStructureCandidate<bool>(CleanWordText(sel.Text), tag: true));
@@ -423,8 +423,7 @@ public static partial class WordStructureManager
                 return CleanWordText(shapeText);
             }, tag: false));
 
-            candidates.Add(new PasteStructureCandidate<bool>(() =>
-                SafeClipboard.ContainsText() ? CleanWordText(SafeClipboard.GetText()) : null, tag: false));
+            SafeClipboard.AppendPasteStructureClipboardCandidates(candidates, clipboardTag: false, plainTextCleaner: CleanWordText);
 
             var outcome = PasteStructureWorkflow.ResolveCandidates(
                 candidates, RenderOptions.Default, hwnd, out var res, out bool clearSelection);
@@ -440,7 +439,7 @@ public static partial class WordStructureManager
             if (outcome == PasteStructureOutcome.NotFound)
             {
                 DialogHelper.ShowInfo(
-                    "No valid SMILES, InChI, CDXML, KET, or chemical name/CAS found in selection or clipboard.\nPlease copy or highlight a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) first.",
+                    "No valid SMILES, InChI, ChemDraw (CDX/CDXML), KET, or chemical name/CAS found in selection or clipboard.\nPlease copy a ChemDraw structure (Ctrl+C) or highlight/copy a SMILES string (e.g. CC(=O)Oc1ccccc1C(=O)O), CAS number (e.g. 50-78-2), or compound name (e.g. Aspirin) first.",
                     hwnd);
             }
         }

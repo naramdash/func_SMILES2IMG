@@ -22,6 +22,9 @@ public sealed class PreviewAtomInfo
     public float ImageY { get; internal set; }
     public bool IsHighlighted { get; internal set; }
     public bool IsAromatic { get; internal set; }
+    public int TotalHydrogens { get; internal set; }
+    public int HeavyDegree { get; internal set; }
+    public int FormalCharge { get; internal set; }
     public int[] RingIds { get; internal set; } = Array.Empty<int>();
 }
 
@@ -167,7 +170,7 @@ public sealed class InteractivePreviewMap
         try
         {
             using var clone = obj.clone();
-            var rawCoords = new Dictionary<int, (double X, double Y, string Symbol, int AtomicNum)>();
+            var rawCoords = new Dictionary<int, (double X, double Y, string Symbol, int AtomicNum, int ImplicitH, int Charge)>();
             double minX = double.MaxValue, maxX = double.MinValue;
             double minY = double.MaxValue, maxY = double.MinValue;
 
@@ -182,10 +185,14 @@ public sealed class InteractivePreviewMap
                     if (z > 1) hasHeavyAtom = true;
                     string sym = "";
                     try { sym = a.symbol() ?? ""; } catch { }
+                    int implicitH = 0;
+                    try { implicitH = Math.Max(0, a.countImplicitHydrogens()); } catch { }
+                    int charge = 0;
+                    try { charge = a.charge() ?? 0; } catch { }
                     var xyz = a.xyz();
                     double x = xyz != null && xyz.Length > 0 ? xyz[0] : 0;
                     double y = xyz != null && xyz.Length > 1 ? xyz[1] : 0;
-                    rawCoords[idx] = (x, y, sym, z);
+                    rawCoords[idx] = (x, y, sym, z, implicitH, charge);
                     if (x < minX) minX = x;
                     if (x > maxX) maxX = x;
                     if (y < minY) minY = y;
@@ -234,6 +241,8 @@ public sealed class InteractivePreviewMap
             try { clone.aromatize(); } catch { }
 
             var aromaticAtoms = new HashSet<int>();
+            var explicitHCounts = new Dictionary<int, int>();
+            var heavyDegrees = new Dictionary<int, int>();
             var bonds = new List<PreviewBondInfo>();
             foreach (IndigoObject b in clone.iterateBonds())
             {
@@ -243,10 +252,19 @@ public sealed class InteractivePreviewMap
                     using var d = b.destination();
                     int idxA = s.index();
                     int idxB = d.index();
-                    if (hasHeavyAtom &&
-                        ((rawCoords.TryGetValue(idxA, out var ca) && ca.AtomicNum == 1) ||
-                         (rawCoords.TryGetValue(idxB, out var cb) && cb.AtomicNum == 1)))
+                    bool aIsH = rawCoords.TryGetValue(idxA, out var ca) && ca.AtomicNum == 1;
+                    bool bIsH = rawCoords.TryGetValue(idxB, out var cb) && cb.AtomicNum == 1;
+                    if (hasHeavyAtom && (aIsH || bIsH))
+                    {
+                        if (aIsH && !bIsH)
+                            explicitHCounts[idxB] = explicitHCounts.TryGetValue(idxB, out var cntB) ? cntB + 1 : 1;
+                        else if (bIsH && !aIsH)
+                            explicitHCounts[idxA] = explicitHCounts.TryGetValue(idxA, out var cntA) ? cntA + 1 : 1;
                         continue;
+                    }
+
+                    heavyDegrees[idxA] = heavyDegrees.TryGetValue(idxA, out var degA) ? degA + 1 : 1;
+                    heavyDegrees[idxB] = heavyDegrees.TryGetValue(idxB, out var degB) ? degB + 1 : 1;
 
                     int order = 1;
                     try { order = b.bondOrder(); } catch { }
@@ -343,6 +361,9 @@ public sealed class InteractivePreviewMap
                 bool isHl = hlSet.Contains(idx);
                 if (isHl) filteredHl.Add(idx);
 
+                int totalH = info.ImplicitH + (explicitHCounts.TryGetValue(idx, out var eh) ? eh : 0);
+                int heavyDeg = heavyDegrees.TryGetValue(idx, out var hd) ? hd : 0;
+
                 atoms.Add(new PreviewAtomInfo
                 {
                     Index = idx,
@@ -352,6 +373,9 @@ public sealed class InteractivePreviewMap
                     ImageY = py,
                     IsHighlighted = isHl,
                     IsAromatic = aromaticAtoms.Contains(idx),
+                    TotalHydrogens = totalH,
+                    HeavyDegree = heavyDeg,
+                    FormalCharge = info.Charge,
                     RingIds = atomRingMap.TryGetValue(idx, out var rList) ? rList.ToArray() : Array.Empty<int>()
                 });
             }
@@ -383,6 +407,106 @@ public sealed class InteractivePreviewMap
             }
         }
         return bestIdx;
+    }
+
+    public bool TryGetAtom(int atomIndex, out PreviewAtomInfo atom)
+        => _atomByIndex.TryGetValue(atomIndex, out atom!);
+
+    /// <summary>
+    /// Returns the bond closest to <paramref name="imagePoint"/> within <paramref name="maxDistancePx"/>, or <c>null</c>.
+    /// </summary>
+    public PreviewBondInfo? HitTestBond(PointF imagePoint, float maxDistancePx)
+    {
+        float bestDistSq = maxDistancePx * maxDistancePx;
+        PreviewBondInfo? bestBond = null;
+        foreach (var b in Bonds)
+        {
+            if (!_atomByIndex.TryGetValue(b.AtomA, out var a) || !_atomByIndex.TryGetValue(b.AtomB, out var c))
+                continue;
+
+            float d2 = PointToSegmentDistanceSq(imagePoint.X, imagePoint.Y, a.ImageX, a.ImageY, c.ImageX, c.ImageY);
+            if (d2 <= bestDistSq)
+            {
+                bestDistSq = d2;
+                bestBond = b;
+            }
+        }
+        return bestBond;
+    }
+
+    private static float PointToSegmentDistanceSq(float px, float py, float ax, float ay, float bx, float by)
+    {
+        float vx = bx - ax;
+        float vy = by - ay;
+        float wx = px - ax;
+        float wy = py - ay;
+        float lenSq = vx * vx + vy * vy;
+        if (lenSq <= 1e-4f)
+            return wx * wx + wy * wy;
+
+        float t = (wx * vx + wy * vy) / lenSq;
+        if (t < 0f) t = 0f;
+        else if (t > 1f) t = 1f;
+
+        float projX = ax + t * vx;
+        float projY = ay + t * vy;
+        float dx = px - projX;
+        float dy = py - projY;
+        return dx * dx + dy * dy;
+    }
+
+    /// <summary>
+    /// Formats the selected atom indices as a compact 1-based exact atom highlight selector (e.g. <c>@5-10,13-15</c>).
+    /// Highlights ONLY those exact atoms and bonds connecting them without matching other occurrences in the molecule.
+    /// </summary>
+    public string FormatExactAtomHighlight(IEnumerable<int> selectedAtomIndices)
+    {
+        var valid = new List<int>();
+        foreach (var idx in selectedAtomIndices)
+        {
+            if (_atomByIndex.ContainsKey(idx))
+                valid.Add(idx);
+        }
+        return RenderOptions.FormatAtomIndexSelector(valid);
+    }
+
+    /// <summary>
+    /// Fast pure-graph check returning true when <paramref name="selectedAtomIndices"/> forms a single connected component of >= 2 atoms.
+    /// </summary>
+    public bool CanExtractAlignmentScaffold(IEnumerable<int> selectedAtomIndices)
+    {
+        var selected = new HashSet<int>();
+        foreach (var idx in selectedAtomIndices)
+        {
+            if (_atomByIndex.ContainsKey(idx))
+                selected.Add(idx);
+        }
+        return selected.Count >= 2 && PartitionConnectedComponents(selected).Count == 1;
+    }
+
+    /// <summary>
+    /// Extracts a single connected SMILES/SMARTS alignment scaffold (>= 2 atoms) from the selected atoms,
+    /// or returns <c>null</c> if the selection has fewer than 2 atoms or spans multiple disconnected fragments.
+    /// </summary>
+    public string? ExtractAlignmentScaffold(IEnumerable<int> selectedAtomIndices)
+    {
+        var selected = new HashSet<int>();
+        foreach (var idx in selectedAtomIndices)
+        {
+            if (_atomByIndex.ContainsKey(idx))
+                selected.Add(idx);
+        }
+        if (selected.Count < 2)
+            return null;
+
+        var components = PartitionConnectedComponents(selected);
+        if (components.Count != 1)
+            return null;
+
+        var query = ExtractHighlightQuery(selected);
+        if (string.IsNullOrWhiteSpace(query) || query.IndexOf(' ') >= 0)
+            return null;
+        return query;
     }
 
     /// <summary>
@@ -510,10 +634,16 @@ public sealed class InteractivePreviewMap
         if (compAtoms.Count == 0)
             return null;
 
-        // 1. Single atom -> crisp element SMARTS ([F], [O], [c], [n], etc.)
+        // 1. Single atom -> environment-aware SMARTS ([OX2H1], [OX1], [CX4H3], [nH1], [F], etc.) verified against parent
         if (compAtoms.Count == 1)
         {
             var atom = _atomByIndex[compAtoms[0]];
+            var refined = FormatContextAwareSingleAtomSmarts(atom);
+            if (!string.IsNullOrEmpty(refined) &&
+                (parentMol == null || VerifySmartsMatchesAtom(session.Indigo, parentMol, refined, atom.Index)))
+            {
+                return refined;
+            }
             return FormatSingleAtomSmarts(atom);
         }
 
@@ -568,6 +698,77 @@ public sealed class InteractivePreviewMap
         {
             return false;
         }
+    }
+
+    private static bool VerifySmartsMatchesAtom(Indigo indigo, IndigoObject parentMol, string query, int targetAtomIndex)
+    {
+        try
+        {
+            using var q = indigo.loadSmarts(query);
+            using var matcher = indigo.substructureMatcher(parentMol);
+            foreach (IndigoObject m in matcher.iterateMatches(q))
+            {
+                using (m)
+                {
+                    foreach (IndigoObject qa in q.iterateAtoms())
+                    {
+                        using (qa)
+                        {
+                            using var mapped = m.mapAtom(qa);
+                            if (mapped != null && mapped.index() == targetAtomIndex)
+                                return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string FormatContextAwareSingleAtomSmarts(PreviewAtomInfo atom)
+    {
+        string chargeSuffix = atom.FormalCharge > 0
+            ? "+" + atom.FormalCharge.ToString(CultureInfo.InvariantCulture)
+            : atom.FormalCharge < 0
+                ? atom.FormalCharge.ToString(CultureInfo.InvariantCulture)
+                : "";
+
+        if (atom.IsAromatic)
+        {
+            string sym = atom.Symbol switch
+            {
+                "C" => "c",
+                "N" => "n",
+                "O" => "o",
+                "S" => "s",
+                "P" => "p",
+                _ => atom.AtomicNumber > 0 ? $"#{atom.AtomicNumber};a" : "a"
+            };
+            if (sym is "c" or "n")
+                return $"[{sym}H{atom.TotalHydrogens.ToString(CultureInfo.InvariantCulture)}{chargeSuffix}]";
+            return $"[{sym}{chargeSuffix}]";
+        }
+
+        if (atom.FormalCharge != 0 && !string.IsNullOrEmpty(atom.Symbol) && atom.AtomicNumber > 0)
+            return $"[{atom.Symbol}{chargeSuffix}]";
+
+        // Halogens with standard valence 1 stay concise ([F], [Cl], [Br], [I])
+        if (atom.Symbol is "F" or "Cl" or "Br" or "I" && atom.HeavyDegree <= 1 && atom.TotalHydrogens == 0)
+            return $"[{atom.Symbol}]";
+
+        int totalConn = atom.HeavyDegree + atom.TotalHydrogens;
+        if (atom.Symbol is "C" or "N" or "O" or "S" or "P" && totalConn > 0)
+        {
+            if (atom.Symbol == "O" && totalConn == 1 && atom.TotalHydrogens == 0)
+                return "[OX1]";
+            return $"[{atom.Symbol}X{totalConn.ToString(CultureInfo.InvariantCulture)}H{atom.TotalHydrogens.ToString(CultureInfo.InvariantCulture)}]";
+        }
+
+        return FormatSingleAtomSmarts(atom);
     }
 
     private static string FormatSingleAtomSmarts(PreviewAtomInfo atom)

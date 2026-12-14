@@ -147,18 +147,35 @@ public static class MoleculeActionHelper
     {
         try
         {
-            var cdxml = StructureConverter.TryConvertToCdxml(targetData);
-            if (string.IsNullOrEmpty(cdxml))
+            if (!StructureConverter.TryConvertToChemDrawPayloads(targetData, out var cdxBytes, out var cdxml, out var mdlctBytes) ||
+                (cdxBytes == null && string.IsNullOrEmpty(cdxml)))
             {
-                MoleculeNotification.NotifyWarning("ChemDraw XML (CDXML)", emptyWarning);
+                MoleculeNotification.NotifyWarning("ChemDraw (CDX / CDXML)", emptyWarning);
                 return;
             }
-            SafeClipboard.SetText(cdxml!);
-            MoleculeNotification.NotifyCopied("ChemDraw XML (CDXML)", $"ChemDraw CDXML copied ({cdxml!.Length:N0} chars)");
+
+            if (!SafeClipboard.SetChemDrawFormats(cdxBytes, cdxml, mdlctBytes))
+            {
+                MoleculeNotification.NotifyWarning("ChemDraw (CDX / CDXML)", "Could not write ChemDraw structure to the clipboard.");
+                return;
+            }
+
+            if (cdxBytes != null)
+            {
+                MoleculeNotification.NotifyCopied(
+                    "ChemDraw (CDX / CDXML)",
+                    $"Ready for Ctrl+V in ChemDraw (CDX {cdxBytes.Length:N0} B + CDXML)");
+            }
+            else
+            {
+                MoleculeNotification.NotifyCopied(
+                    "ChemDraw XML (CDXML)",
+                    $"ChemDraw CDXML copied ({cdxml!.Length:N0} chars)");
+            }
         }
         catch (Exception ex)
         {
-            MoleculeNotification.NotifyWarning("ChemDraw XML (CDXML)", "Error generating CDXML: " + ex.Message);
+            MoleculeNotification.NotifyWarning("ChemDraw (CDX / CDXML)", "Error generating ChemDraw payload: " + ex.Message);
         }
     }
 

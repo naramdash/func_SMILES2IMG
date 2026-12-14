@@ -13,7 +13,10 @@ public enum StylePresetId
     Patent = 3,
     Slide = 4,
     Dark = 5,
-    DarkMono = 6
+    DarkMono = 6,
+    AcsColor = 7,
+    Textbook = 8,
+    Expanded = 9
 }
 
 public enum ColorTheme
@@ -148,9 +151,15 @@ public sealed class RenderOptions
 
     public static void ApplyPresetTo(RenderOptions options, StylePresetId preset, bool resetBackground = false)
     {
+        bool wasExpanded = options.Preset == StylePresetId.Expanded;
         options.Preset = preset;
         if (resetBackground)
             options.Background = "transparent";
+
+        if (preset == StylePresetId.Expanded)
+            options.UnfoldHydrogens = true;
+        else if (wasExpanded)
+            options.UnfoldHydrogens = false;
 
         switch (preset)
         {
@@ -165,6 +174,15 @@ public sealed class RenderOptions
 
             case StylePresetId.Acs:
                 options.Theme = ColorTheme.Bw;
+                options.BaseColor = null;
+                options.RelativeThickness = 1.0;
+                options.BondSpacingPercent = 18.0;
+                options.CarbonMode = null;
+                options.CenterDoubleBondWhenStereoAdjacent = true;
+                break;
+
+            case StylePresetId.AcsColor:
+                options.Theme = ColorTheme.Color;
                 options.BaseColor = null;
                 options.RelativeThickness = 1.0;
                 options.BondSpacingPercent = 18.0;
@@ -188,6 +206,24 @@ public sealed class RenderOptions
                 options.BondSpacingPercent = 20.0;
                 options.CarbonMode = CarbonLabelMode.Methyl;
                 options.CenterDoubleBondWhenStereoAdjacent = true;
+                break;
+
+            case StylePresetId.Textbook:
+                options.Theme = ColorTheme.Color;
+                options.BaseColor = null;
+                options.RelativeThickness = null;
+                options.BondSpacingPercent = 18.0;
+                options.CarbonMode = CarbonLabelMode.All;
+                options.CenterDoubleBondWhenStereoAdjacent = false;
+                break;
+
+            case StylePresetId.Expanded:
+                options.Theme = ColorTheme.Bw;
+                options.BaseColor = null;
+                options.RelativeThickness = 1.4;
+                options.BondSpacingPercent = 18.0;
+                options.CarbonMode = CarbonLabelMode.All;
+                options.CenterDoubleBondWhenStereoAdjacent = false;
                 break;
 
             case StylePresetId.Slide:
@@ -222,8 +258,11 @@ public sealed class RenderOptions
     public static string FormatPresetId(StylePresetId preset) => preset switch
     {
         StylePresetId.Acs => "acs",
+        StylePresetId.AcsColor => "acs-color",
         StylePresetId.Wiley => "wiley",
         StylePresetId.Patent => "patent",
+        StylePresetId.Textbook => "textbook",
+        StylePresetId.Expanded => "expanded",
         StylePresetId.Slide => "slide",
         StylePresetId.Dark => "dark",
         StylePresetId.DarkMono => "dark-mono",
@@ -240,11 +279,20 @@ public sealed class RenderOptions
             case "acs":
                 preset = StylePresetId.Acs;
                 return true;
+            case "acs-color":
+                preset = StylePresetId.AcsColor;
+                return true;
             case "wiley":
                 preset = StylePresetId.Wiley;
                 return true;
             case "patent":
                 preset = StylePresetId.Patent;
+                return true;
+            case "textbook":
+                preset = StylePresetId.Textbook;
+                return true;
+            case "expanded":
+                preset = StylePresetId.Expanded;
                 return true;
             case "slide":
                 preset = StylePresetId.Slide;
@@ -393,10 +441,12 @@ public sealed class RenderOptions
             tokens.Add("carbon=" + FormatCarbonMode(modeToEmit));
         }
 
-        var labels = new List<string>(4);
+        var labels = new List<string>(5);
+        bool needLabelReset = baseline.UnfoldHydrogens && !UnfoldHydrogens;
+        if (needLabelReset) labels.Add("none");
         if (StereoLabels) labels.Add("stereo");
         if (AtomNumbers) labels.Add("num");
-        if (UnfoldHydrogens) labels.Add("h");
+        if (UnfoldHydrogens && !baseline.UnfoldHydrogens) labels.Add("h");
         if (EnhancedStereo) labels.Add("abs");
         if (labels.Count > 0)
             tokens.Add("label=" + string.Join(",", labels));
@@ -490,7 +540,7 @@ public sealed class RenderOptions
                     case "preset":
                         if (!TryParsePresetId(valLower, out var presetId))
                         {
-                            errorMessage = $"Invalid preset value '{rawVal}'. Allowed: default, acs, wiley, patent, slide, dark, dark-mono.";
+                            errorMessage = $"Invalid preset value '{rawVal}'. Allowed: default, acs, acs-color, wiley, patent, textbook, expanded, slide, dark, dark-mono.";
                             return false;
                         }
                         ApplyPresetTo(options, presetId, resetBackground: false);
@@ -718,10 +768,181 @@ public sealed class RenderOptions
         if (!string.IsNullOrWhiteSpace(highlightText))
         {
             foreach (var query in highlightText!.Split(WhitespaceSeparators, StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (IsAtomIndexToken(query) && !TryParseAtomIndexToken(query, out _, out var atomErr))
+                {
+                    errorMessage = atomErr;
+                    return false;
+                }
                 options.AddHighlightQuery(query);
+            }
         }
 
         return true;
+    }
+
+    private const int MaxAtomHighlightIndex = 65536;
+    private const int MaxAtomHighlightRangeSpan = 4096;
+
+    /// <summary>
+    /// Returns true if a single whitespace-delimited highlight token uses exact 1-based atom selection syntax (<c>@1-6,12</c>).
+    /// </summary>
+    public static bool IsAtomIndexToken(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token)) return false;
+        return token!.Trim()[0] == '@';
+    }
+
+    /// <summary>
+    /// Returns true when <paramref name="highlightText"/> contains at least one token and every token is an <c>@</c> atom-index selector.
+    /// </summary>
+    public static bool IsPureAtomIndexHighlight(string? highlightText)
+    {
+        if (string.IsNullOrWhiteSpace(highlightText)) return false;
+        var tokens = highlightText!.Split(WhitespaceSeparators, StringSplitOptions.RemoveEmptyEntries);
+        if (tokens.Length == 0) return false;
+        foreach (var token in tokens)
+        {
+            if (!IsAtomIndexToken(token)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Returns true when <paramref name="highlightText"/> contains at least one <c>@</c> atom-index selector token.
+    /// </summary>
+    public static bool ContainsAtomIndexHighlight(string? highlightText)
+    {
+        if (string.IsNullOrWhiteSpace(highlightText)) return false;
+        foreach (var token in highlightText!.Split(WhitespaceSeparators, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (IsAtomIndexToken(token)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Strictly parses a 1-based exact atom highlight selector token such as <c>@5</c>, <c>@1,2,5</c>, or <c>@1-6,13-15</c>
+    /// into 0-based atom indices matching Indigo's 1-based <c>label=num</c> numbering.
+    /// </summary>
+    public static bool TryParseAtomIndexToken(string? token, out HashSet<int> zeroBasedIndices, out string? errorMessage)
+    {
+        zeroBasedIndices = new HashSet<int>();
+        errorMessage = null;
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            errorMessage = "Empty atom highlight selector.";
+            return false;
+        }
+
+        var trimmed = token!.Trim();
+        if (trimmed.Length < 2 || trimmed[0] != '@')
+        {
+            errorMessage = $"Invalid atom highlight selector '{trimmed}'. Expected 1-based indices such as '@1-6,12'.";
+            return false;
+        }
+
+        var body = trimmed.Substring(1);
+        var parts = body.Split(',');
+        foreach (var rawPart in parts)
+        {
+            if (string.IsNullOrEmpty(rawPart))
+            {
+                errorMessage = $"Invalid empty entry in atom highlight selector '{trimmed}'. Expected 1-based indices such as '@1-6,12'.";
+                return false;
+            }
+
+            int dashIdx = rawPart.IndexOf('-');
+            if (dashIdx < 0)
+            {
+                if (!TryParsePositiveAtomNumber(rawPart, out int oneBased))
+                {
+                    errorMessage = $"Invalid highlight atom index '{rawPart}' in '{trimmed}'. Expected positive 1-based integers (e.g., '@1-6,12').";
+                    return false;
+                }
+                zeroBasedIndices.Add(oneBased - 1);
+            }
+            else
+            {
+                if (dashIdx == 0 || dashIdx == rawPart.Length - 1 || rawPart.IndexOf('-', dashIdx + 1) >= 0)
+                {
+                    errorMessage = $"Invalid highlight atom range '{rawPart}' in '{trimmed}'. Expected 'start-end' (e.g., '@1-6').";
+                    return false;
+                }
+
+                var startStr = rawPart.Substring(0, dashIdx);
+                var endStr = rawPart.Substring(dashIdx + 1);
+                if (!TryParsePositiveAtomNumber(startStr, out int startOneBased) ||
+                    !TryParsePositiveAtomNumber(endStr, out int endOneBased) ||
+                    endOneBased < startOneBased)
+                {
+                    errorMessage = $"Invalid highlight atom range '{rawPart}' in '{trimmed}'. Start must be <= end and >= 1.";
+                    return false;
+                }
+
+                if (endOneBased - startOneBased > MaxAtomHighlightRangeSpan)
+                {
+                    errorMessage = $"Atom highlight range '{rawPart}' exceeds maximum span ({MaxAtomHighlightRangeSpan}).";
+                    return false;
+                }
+
+                for (int n = startOneBased; n <= endOneBased; n++)
+                    zeroBasedIndices.Add(n - 1);
+            }
+        }
+
+        return zeroBasedIndices.Count > 0;
+    }
+
+    private static bool TryParsePositiveAtomNumber(string raw, out int value)
+    {
+        value = 0;
+        if (string.IsNullOrEmpty(raw)) return false;
+        for (int i = 0; i < raw.Length; i++)
+        {
+            if (raw[i] < '0' || raw[i] > '9') return false;
+        }
+        return int.TryParse(raw, NumberStyles.None, CultureInfo.InvariantCulture, out value) &&
+               value >= 1 && value <= MaxAtomHighlightIndex;
+    }
+
+    /// <summary>
+    /// Formats 0-based atom indices into a compact canonical 1-based selector string (e.g., <c>@1,2,5-10</c>).
+    /// Collapses runs of 3 or more consecutive indices into <c>a-b</c> ranges.
+    /// </summary>
+    public static string FormatAtomIndexSelector(IEnumerable<int> zeroBasedIndices)
+    {
+        if (zeroBasedIndices == null) return "";
+        var sorted = zeroBasedIndices.Where(i => i >= 0).Distinct().OrderBy(i => i).ToList();
+        if (sorted.Count == 0) return "";
+
+        var parts = new List<string>();
+        int i = 0;
+        while (i < sorted.Count)
+        {
+            int start = sorted[i] + 1;
+            int end = start;
+            while (i + 1 < sorted.Count && sorted[i + 1] + 1 == end + 1)
+            {
+                i++;
+                end = sorted[i] + 1;
+            }
+
+            if (end - start >= 2)
+                parts.Add($"{start.ToString(CultureInfo.InvariantCulture)}-{end.ToString(CultureInfo.InvariantCulture)}");
+            else if (end == start + 1)
+            {
+                parts.Add(start.ToString(CultureInfo.InvariantCulture));
+                parts.Add(end.ToString(CultureInfo.InvariantCulture));
+            }
+            else
+                parts.Add(start.ToString(CultureInfo.InvariantCulture));
+
+            i++;
+        }
+
+        return "@" + string.Join(",", parts);
     }
 
     /// <summary>
@@ -779,13 +1000,45 @@ public sealed class RenderOptions
     public static string MergeQuickPreset(string? existingStyle, string? presetStyle)
     {
         var kept = new List<string>();
+        bool targetIsExpanded = false;
         if (!string.IsNullOrWhiteSpace(presetStyle))
-            kept.AddRange(ExtractStyleTokens(presetStyle));
+        {
+            var presetTokens = ExtractStyleTokens(presetStyle);
+            kept.AddRange(presetTokens);
+            targetIsExpanded = presetTokens.Any(t => string.Equals(t, "preset=expanded", StringComparison.OrdinalIgnoreCase));
+        }
 
         foreach (var token in ExtractStyleTokens(existingStyle))
         {
-            if (!IsPresetVisualToken(token))
-                kept.Add(token);
+            if (IsPresetVisualToken(token))
+                continue;
+
+            int eqIdx = token.IndexOf('=');
+            if (eqIdx > 0 && string.Equals(token.Substring(0, eqIdx), "label", StringComparison.OrdinalIgnoreCase))
+            {
+                var rawParts = token.Substring(eqIdx + 1).Split(',');
+                var cleanedParts = new List<string>(rawParts.Length);
+                foreach (var p in rawParts)
+                {
+                    var lower = p.Trim().ToLowerInvariant();
+                    if (string.IsNullOrEmpty(lower)) continue;
+                    // Strip stale 'none' prefix carried over from overriding preset=expanded when switching to another preset.
+                    if (lower == "none")
+                    {
+                        cleanedParts.Clear();
+                        continue;
+                    }
+                    // Avoid emitting redundant 'h' when target preset already unfolds hydrogens.
+                    if (targetIsExpanded && lower == "h")
+                        continue;
+                    cleanedParts.Add(lower);
+                }
+                if (cleanedParts.Count > 0)
+                    kept.Add("label=" + string.Join(",", cleanedParts));
+                continue;
+            }
+
+            kept.Add(token);
         }
 
         return string.Join(" ", kept);

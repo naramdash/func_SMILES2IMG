@@ -99,7 +99,7 @@ public static partial class ExcelStructureManager
         }
     }
 
-    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Insert / Edit Cell Formula (=SMILES2IMG)")]
+    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Insert / Edit In-cell")]
     public static void OpenCellFormulaKetcherCommand()
     {
         try
@@ -119,12 +119,27 @@ public static partial class ExcelStructureManager
         }
     }
 
-    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Insert Freeform 2D Picture (KET)")]
+    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Insert / Edit Float")]
     public static void OpenFloating2DKetcherCommand()
     {
         try
         {
             var app = (MSExcel.Application)ExcelDnaUtil.Application;
+            var targetShape = GetSelectedShape(app);
+            if (targetShape != null)
+            {
+                string? alt = null;
+                string? title = null;
+                try { alt = targetShape.AlternativeText; } catch { }
+                try { title = targetShape.Title; } catch { }
+
+                if (!StructureMetadata.IsMolstar(alt, title) && !string.IsNullOrEmpty(ExtractStructure(targetShape)))
+                {
+                    EditShape(app, targetShape);
+                    return;
+                }
+            }
+
             if (app.ActiveSheet is not MSExcel.Worksheet sheet)
             {
                 DialogHelper.ShowInfo("No active Excel worksheet found.", ExcelDnaUtil.WindowHandle);

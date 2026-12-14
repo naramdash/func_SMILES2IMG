@@ -29,6 +29,7 @@ internal static class RenderingUnitTests
         RunParseOptionsAndDomainStyleTests();
         RunKetAndInchiRenderingTests();
         RunStructureMetadataAndMolstarSessionTests();
+        RunChemDrawBinaryCdxAndMdlctTests();
         RunVectorSvgTests();
     }
 
@@ -95,6 +96,30 @@ internal static class RenderingUnitTests
             .Cast<ExcelFunctionAttribute>().Single();
         Check(inchiKeyAttr.Name == "INCHI2INCHIKEY" && !inchiKeyAttr.IsMacroType && inchiKeyAttr.IsThreadSafe, "INCHI2INCHIKEY bridge function registration");
 
+        var nameSmilesAttr = typeof(Functions).GetMethod(nameof(Functions.NameSmiles))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
+            .Cast<ExcelFunctionAttribute>().Single();
+        Check(nameSmilesAttr.Name == "NAME2SMILES" && !nameSmilesAttr.IsMacroType, "NAME2SMILES bridge function registration");
+
+        var smilesNameAttr = typeof(Functions).GetMethod(nameof(Functions.SmilesName))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
+            .Cast<ExcelFunctionAttribute>().Single();
+        Check(smilesNameAttr.Name == "SMILES2NAME" && !smilesNameAttr.IsMacroType, "SMILES2NAME bridge function registration");
+
+        var casSmilesAttr = typeof(Functions).GetMethod(nameof(Functions.CasSmiles))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
+            .Cast<ExcelFunctionAttribute>().Single();
+        Check(casSmilesAttr.Name == "CAS2SMILES" && !casSmilesAttr.IsMacroType, "CAS2SMILES bridge function registration");
+
+        var smilesCasAttr = typeof(Functions).GetMethod(nameof(Functions.SmilesCas))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
+            .Cast<ExcelFunctionAttribute>().Single();
+        Check(smilesCasAttr.Name == "SMILES2CAS" && !smilesCasAttr.IsMacroType, "SMILES2CAS bridge function registration");
+
+        var casNameAttr = typeof(Functions).GetMethod(nameof(Functions.CasName))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
+            .Cast<ExcelFunctionAttribute>().Single();
+        Check(casNameAttr.Name == "CAS2NAME" && !casNameAttr.IsMacroType, "CAS2NAME bridge function registration");
+
+        var nameCasAttr = typeof(Functions).GetMethod(nameof(Functions.NameCas))!.GetCustomAttributes(typeof(ExcelFunctionAttribute), false)
+            .Cast<ExcelFunctionAttribute>().Single();
+        Check(nameCasAttr.Name == "NAME2CAS" && !nameCasAttr.IsMacroType, "NAME2CAS bridge function registration");
+
         var udfCount = 0;
         foreach (var type in new[] { typeof(Functions), typeof(FloatFunctions) })
         {
@@ -122,10 +147,11 @@ internal static class RenderingUnitTests
                     Check(desc.Contains("0.00"),
                         $"ExcelFunction {fnAttr.Name} states 0.00 range / carbon-free convention");
                 if (fnAttr.Name.StartsWith("SMILES2", StringComparison.Ordinal) || fnAttr.Name == "SMILES.MATCH" ||
-                    fnAttr.Name.StartsWith("INCHI2", StringComparison.Ordinal))
+                    fnAttr.Name.StartsWith("INCHI2", StringComparison.Ordinal) || fnAttr.Name.StartsWith("CAS2", StringComparison.Ordinal))
                     Check(desc.Contains("#VALUE!"),
                         $"ExcelFunction {fnAttr.Name} documents #VALUE! strict input validation");
-                if (fnAttr.Name.StartsWith("NAME2", StringComparison.Ordinal) || fnAttr.Name.EndsWith("2NAME", StringComparison.Ordinal))
+                if (fnAttr.Name.StartsWith("NAME2", StringComparison.Ordinal) || fnAttr.Name.EndsWith("2NAME", StringComparison.Ordinal) ||
+                    fnAttr.Name.StartsWith("CAS2", StringComparison.Ordinal) || fnAttr.Name.EndsWith("2CAS", StringComparison.Ordinal))
                     Check(desc.Contains("PubChem"),
                         $"ExcelFunction {fnAttr.Name} documents PubChem lookup behavior");
 
@@ -149,7 +175,7 @@ internal static class RenderingUnitTests
                 }
             }
         }
-        Check(udfCount == 20, $"Expected 20 registered Excel UDFs, found {udfCount}");
+        Check(udfCount == 22, $"Expected 22 registered Excel UDFs, found {udfCount}");
 
         PassSuite("Unit: Excel-DNA Function Registration & Metadata Attributes");
     }
@@ -220,6 +246,27 @@ internal static class RenderingUnitTests
         var optAcsColor = Functions.ParseOptions("preset=acs theme=color label=stereo");
         Check(optAcsColor.Theme == ColorTheme.Color && optAcsColor.Color == true && optAcsColor.RelativeThickness == 1.0 && optAcsColor.StereoLabels,
             "ParseOptions preset=acs theme=color overrides palette while preserving ACS geometry");
+        var optAcsColorPreset = Functions.ParseOptions("preset=acs-color");
+        Check(optAcsColorPreset.Preset == StylePresetId.AcsColor && optAcsColorPreset.Theme == ColorTheme.Color &&
+              optAcsColorPreset.RelativeThickness == 1.0 && optAcsColorPreset.EffectiveBondSpacingPercent == 18.0 &&
+              optAcsColorPreset.CenterDoubleBondWhenStereoAdjacent,
+            "ParseOptions preset=acs-color sets ACS 1996 thin geometry with CPK color");
+        var optTextbook = Functions.ParseOptions("preset=textbook");
+        Check(optTextbook.Preset == StylePresetId.Textbook && optTextbook.Theme == ColorTheme.Color &&
+              optTextbook.EffectiveThickness == RenderOptions.DefaultRelativeThickness &&
+              optTextbook.CarbonMode == CarbonLabelMode.All && !optTextbook.UnfoldHydrogens,
+            "ParseOptions preset=textbook sets all-carbon CPK color textbook style");
+        var optExpanded = Functions.ParseOptions("preset=expanded");
+        Check(optExpanded.Preset == StylePresetId.Expanded && optExpanded.Theme == ColorTheme.Bw &&
+              optExpanded.RelativeThickness == 1.4 && optExpanded.CarbonMode == CarbonLabelMode.All &&
+              optExpanded.UnfoldHydrogens,
+            "ParseOptions preset=expanded sets B&W 1.4 weight + all carbons + unfolded explicit hydrogens");
+        var optExpandedToAcs = Functions.ParseOptions("preset=expanded preset=acs");
+        Check(optExpandedToAcs.Preset == StylePresetId.Acs && !optExpandedToAcs.UnfoldHydrogens && optExpandedToAcs.CarbonMode == null,
+            "ParseOptions preset=expanded preset=acs clears expanded UnfoldHydrogens cleanly");
+        var optManualHKeep = Functions.ParseOptions("label=h preset=acs");
+        Check(optManualHKeep.Preset == StylePresetId.Acs && optManualHKeep.UnfoldHydrogens,
+            "ParseOptions label=h preset=acs preserves explicit user label=h across non-expanded preset");
         var optPatent = Functions.ParseOptions("preset=patent");
         Check(optPatent.Theme == ColorTheme.Bw && optPatent.RelativeThickness == 1.8 && optPatent.EffectiveBondSpacingPercent == 20.0 && optPatent.CarbonMode == CarbonLabelMode.Methyl,
             "ParseOptions preset=patent sets bold B&W + 20% spacing + terminal methyls");
@@ -236,8 +283,10 @@ internal static class RenderingUnitTests
 
         foreach (var rtStyle in new[]
         {
-            "", "preset=acs", "preset=wiley", "preset=patent", "preset=slide", "preset=dark", "preset=dark-mono",
-            "preset=acs label=stereo", "preset=acs theme=color", "preset=patent carbon=skeletal",
+            "", "preset=acs", "preset=acs-color", "preset=wiley", "preset=patent", "preset=textbook", "preset=expanded", "preset=slide", "preset=dark", "preset=dark-mono",
+            "preset=acs label=stereo", "preset=acs theme=color", "preset=acs-color label=stereo", "preset=patent carbon=skeletal",
+            "preset=textbook theme=bw", "preset=textbook carbon=skeletal",
+            "preset=expanded label=stereo", "preset=expanded theme=color", "preset=expanded label=none", "preset=expanded label=none,stereo",
             "preset=dark bg=#0f172a ink=#f1f5f9", "weight=1.25 size=96 spacing=22 margin=12 carbon=methyl label=stereo,num,h,abs rot=45 align=c1ccccc1"
         })
         {
@@ -249,6 +298,27 @@ internal static class RenderingUnitTests
         }
         Check(RenderOptions.Parse("preset=default").ToMinimalStyleString() == "", "Default preset serializes to empty string");
         Check(RenderOptions.Parse("preset=acs").ToMinimalStyleString() == "preset=acs", "ACS preset serializes cleanly to 'preset=acs'");
+        Check(RenderOptions.Parse("preset=acs-color").ToMinimalStyleString() == "preset=acs-color", "ACS Color preset serializes cleanly to 'preset=acs-color'");
+        Check(RenderOptions.Parse("preset=textbook").ToMinimalStyleString() == "preset=textbook", "Textbook preset serializes cleanly to 'preset=textbook'");
+        Check(RenderOptions.Parse("preset=expanded").ToMinimalStyleString() == "preset=expanded", "Expanded preset serializes cleanly to 'preset=expanded'");
+        Check(RenderOptions.Parse("preset=expanded label=stereo").ToMinimalStyleString() == "preset=expanded label=stereo", "Expanded + stereo omits redundant h flag");
+        Check(RenderOptions.Parse("preset=expanded label=none").ToMinimalStyleString() == "preset=expanded label=none", "Expanded with H disabled round-trips via label=none");
+
+        // Verify preset=expanded draws expanded methane structure (distinct from text 'CH4') in pure monochrome
+        var methaneDefaultPng = MoleculeRenderer.Render("C", RenderOptions.Default);
+        var methaneExpandedPng = MoleculeRenderer.Render("C", RenderOptions.Parse("preset=expanded"));
+        Check(methaneExpandedPng.Length > 100 && !methaneExpandedPng.SequenceEqual(methaneDefaultPng),
+            "preset=expanded renders expanded methane (C with 4 explicit -H bonds) distinct from default CH4");
+        using (var msExp = new MemoryStream(methaneExpandedPng))
+        using (var bmpExp = new Bitmap(msExp))
+        {
+            for (int y = 0; y < bmpExp.Height; y++)
+                for (int x = 0; x < bmpExp.Width; x++)
+                {
+                    var p = bmpExp.GetPixel(x, y);
+                    Check(p.R == p.G && p.G == p.B, "preset=expanded must render pure grayscale B&W pixels");
+                }
+        }
 
         // Regression: black background with theme=dark, bracket-aware SMARTS highlight arg, and hashed ToKeyString
         var optBlackBg = Functions.ParseOptions("bg=black theme=dark");
@@ -271,6 +341,51 @@ internal static class RenderingUnitTests
         var hlWildcardKey = Functions.ParseOptions(null, "c1ccccc1*").ToKeyString();
         Check(hlLowerKey != hlUpperKey, "ToKeyString differentiates case-sensitive SMARTS highlights");
         Check(!hlWildcardKey.Contains("*"), "ToKeyString hashes highlight query without Excel wildcard characters");
+
+        // Exact 1-based @atom-index highlight selector parsing, formatting, validation & pinpoint isolation
+        Check(RenderOptions.IsAtomIndexToken("@1-6") && !RenderOptions.IsAtomIndexToken("c1ccccc1"),
+            "IsAtomIndexToken distinguishes @atom selectors from SMARTS");
+        Check(RenderOptions.FormatAtomIndexSelector([0, 1, 4, 5, 6, 7, 8, 9, 13]) == "@1,2,5-10,14",
+            "FormatAtomIndexSelector collapses 3+ runs into ranges and keeps pairs crisp");
+        Check(RenderOptions.TryParseAtomIndexToken("@1,2,5-10,14", out var parsedAtomSet, out _) &&
+              parsedAtomSet.OrderBy(i => i).SequenceEqual([0, 1, 4, 5, 6, 7, 8, 9, 13]),
+            "TryParseAtomIndexToken round-trips formatted selector to exact 0-based indices");
+        foreach (var badAtomHl in new[] { "@", "@0", "@-1", "@abc", "@5-2", "@1,", "@,1", "@1--3", "@1-2-3", "@1-5000" })
+        {
+            Check(!RenderOptions.TryParse("", badAtomHl, out _, out var badAtomErr) && !string.IsNullOrWhiteSpace(badAtomErr),
+                $"Strict TryParse rejects invalid @atom highlight '{badAtomHl}'");
+            Check(!Functions.TryParseOptions("SMILES2IMG", null, badAtomHl, out _, out var badAtomExcelErr) &&
+                  Equals(badAtomExcelErr, ExcelError.ExcelErrorValue),
+                $"TryParseOptions rejects invalid @atom highlight '{badAtomHl}' with #VALUE!");
+        }
+
+        // Biphenyl (two symmetric phenyl rings): SMARTS matches all 12 atoms, whereas @1-6 isolates ONLY ring 1 (6 atoms)
+        const string biphenyl = "c1ccc(cc1)c2ccccc2";
+        Check(MoleculeRenderer.TryRenderInteractivePreview(biphenyl, Functions.ParseOptions("bg=white theme=bw", "c1ccccc1"), out var biphSmartsPng, out var biphSmartsMap, out _) &&
+              biphSmartsMap != null && biphSmartsMap!.HighlightedAtoms.Count == 12,
+            $"SMARTS c1ccccc1 highlights all 12 atoms of biphenyl (got {biphSmartsMap?.HighlightedAtoms.Count})");
+        Check(MoleculeRenderer.TryRenderInteractivePreview(biphenyl, Functions.ParseOptions("bg=white theme=bw", "@1-6"), out var biphExact1Png, out var biphExact1Map, out _) &&
+              biphExact1Map != null && biphExact1Map!.HighlightedAtoms.OrderBy(i => i).SequenceEqual([0, 1, 2, 3, 4, 5]),
+            "Exact @1-6 highlights ONLY ring 1 (6 atoms) of symmetric biphenyl without touching ring 2");
+        Check(MoleculeRenderer.TryRenderInteractivePreview(biphenyl, Functions.ParseOptions("bg=white theme=bw", "@7-12"), out var biphExact2Png, out var biphExact2Map, out _) &&
+              biphExact2Map != null && biphExact2Map!.HighlightedAtoms.OrderBy(i => i).SequenceEqual([6, 7, 8, 9, 10, 11]),
+            "Exact @7-12 highlights ONLY ring 2 (6 atoms) of symmetric biphenyl");
+        Check(biphExact1Png != null && biphExact2Png != null && biphSmartsPng != null &&
+              !biphExact1Png!.SequenceEqual(biphExact2Png!) && !biphExact1Png.SequenceEqual(biphSmartsPng!),
+            "Pinpoint @1-6, @7-12, and SMARTS c1ccccc1 produce distinct biphenyl PNG renders");
+
+        // Mixed SMARTS + @atom union, stereo+H index invariance, out-of-range graceful handling, and reaction @indices
+        Check(MoleculeRenderer.TryRenderInteractivePreview("CC(C)Cc1ccc(cc1)[C@H](C)C(=O)O", Functions.ParseOptions("label=stereo,h", "@5-10"), out _, out var ibuExactStereoMap, out _) &&
+              ibuExactStereoMap != null && ibuExactStereoMap!.HighlightedAtoms.OrderBy(i => i).SequenceEqual([4, 5, 6, 7, 8, 9]),
+            "Exact @5-10 preserves heavy-atom indices cleanly under label=stereo,h");
+        Check(MoleculeRenderer.TryRenderInteractivePreview("CC(C)Cc1ccc(cc1)[C@H](C)C(=O)O", Functions.ParseOptions("", "c1ccccc1 @14,15"), out _, out var ibuMixedMap, out _) &&
+              ibuMixedMap != null && ibuMixedMap!.HighlightedAtoms.OrderBy(i => i).SequenceEqual([4, 5, 6, 7, 8, 9, 13, 14]),
+            "Mixed SMARTS + @atom highlight computes exact union of matched atoms");
+        var ccoBasePng = MoleculeRenderer.Render("CCO", Functions.ParseOptions("bg=white theme=bw"));
+        var ccoOutOfRangePng = MoleculeRenderer.Render("CCO", Functions.ParseOptions("bg=white theme=bw", "@99"));
+        Check(ccoBasePng.SequenceEqual(ccoOutOfRangePng), "Out-of-range @99 gracefully renders cleanly with no highlight");
+        var rxnExactPng = MoleculeRenderer.Render("CC(=O)O.OCC>>CC(=O)OCC.O", Functions.ParseOptions("bg=white theme=bw", "@1-4"));
+        Check(rxnExactPng.Length > 100, "Reaction SMILES renders cleanly with @1-4 exact atom highlight");
 
         var optUltimateSpace = Functions.ParseOptions("bg=white theme=bw carbon=all label=num,stereo,h rot=90");
         Check(optUltimateSpace.Color == false && optUltimateSpace.AtomNumbers == true &&
@@ -456,7 +571,7 @@ internal static class RenderingUnitTests
             ala.layout();
             var realKet = ala.json();
             var ketDefaultPng = MoleculeRenderer.RenderKet(realKet, RenderOptions.Default)!;
-            foreach (var styleToken in new[] { "label=num", "label=stereo", "label=h", "carbon=all", "preset=acs", "preset=dark" })
+            foreach (var styleToken in new[] { "label=num", "label=stereo", "label=h", "carbon=all", "preset=acs", "preset=acs-color", "preset=textbook", "preset=expanded", "preset=dark" })
             {
                 var styledPng = MoleculeRenderer.RenderKet(realKet, Functions.ParseOptions(styleToken));
                 Check(styledPng != null && styledPng.Length > 100 && !ketDefaultPng.SequenceEqual(styledPng),
@@ -625,6 +740,63 @@ internal static class RenderingUnitTests
         Check(KetcherResultHelper.ExtractPreloadForKetcher("CCO") == "CCO", "ExtractPreloadForKetcher preloads valid SMILES");
         Check(KetcherResultHelper.ExtractPreloadForKetcher("Aspirin") == "CC(=O)Oc1ccccc1C(=O)O", "ExtractPreloadForKetcher preloads built-in offline name");
         Check(KetcherResultHelper.ExtractPreloadForKetcher(SampleKet) == SampleKet, "ExtractPreloadForKetcher preloads KET JSON");
+
+        // Phase 2: In-cell parity — SMILES -> KET produces Kekule (no aromatic type=4 bonds) horizontal layout,
+        // and KetcherForm.BuildCanvasOptions syncs ChemDraw defaults + existing style presets cleanly.
+        var aspirinKet = MoleculeRenderer.TryConvertToKet("CC(=O)Oc1ccccc1C(=O)O");
+        Check(!string.IsNullOrEmpty(aspirinKet) &&
+              aspirinKet!.Contains("\"root\"") &&
+              aspirinKet.Contains("\"type\":2") &&
+              !aspirinKet.Contains("\"type\":4"),
+            "TryConvertToKet dearomatizes aromatic SMILES to Kekule alternating double bonds matching in-cell rendering");
+        var preparedFromSmiles = KetcherResultHelper.PrepareInitialStructureForCanvas("CC(=O)Oc1ccccc1C(=O)O");
+        Check(MoleculeRenderer.IsKet(preparedFromSmiles) && !preparedFromSmiles.Contains("\"type\":4"),
+            "PrepareInitialStructureForCanvas converts SMILES preload into dearomatized Indigo horizontal KET");
+        Check(KetcherResultHelper.PrepareInitialStructureForCanvas(SampleKet) == SampleKet,
+            "PrepareInitialStructureForCanvas preserves existing KET geometry verbatim");
+
+        var defaultCanvasOpts = KetcherForm.BuildCanvasOptions(null, out var defaultWhiteBg);
+        Check((bool)defaultCanvasOpts["atomColoring"] &&
+              (bool)defaultCanvasOpts["dearomatize-on-load"] &&
+              !(bool)defaultCanvasOpts["aromaticCircle"] &&
+              !(bool)defaultCanvasOpts["showStereoFlags"] &&
+              !(bool)defaultCanvasOpts["carbonExplicitly"] &&
+              (string)defaultCanvasOpts["showHydrogenLabels"] == "Hetero" &&
+              Convert.ToInt32(defaultCanvasOpts["bondSpacing"]) == 18 &&
+              Math.Abs(Convert.ToDouble(defaultCanvasOpts["bondThickness"]) - 1.5) < 1e-6 &&
+              !defaultWhiteBg,
+            "BuildCanvasOptions default matches ChemDraw proportions + Standard Color + Kekule + Hetero H");
+
+        var acsCanvasOpts = KetcherForm.BuildCanvasOptions("preset=acs", out var acsWhiteBg);
+        Check(!(bool)acsCanvasOpts["atomColoring"] &&
+              Math.Abs(Convert.ToDouble(acsCanvasOpts["bondThickness"]) - 1.2) < 1e-6 &&
+              Convert.ToInt32(acsCanvasOpts["bondSpacing"]) == 18 &&
+              !acsWhiteBg,
+            "BuildCanvasOptions syncs preset=acs to monochrome thin ACS canvas");
+
+        var acsColorOpts = KetcherForm.BuildCanvasOptions("preset=acs-color", out _);
+        Check((bool)acsColorOpts["atomColoring"] &&
+              Math.Abs(Convert.ToDouble(acsColorOpts["bondThickness"]) - 1.2) < 1e-6,
+            "BuildCanvasOptions syncs preset=acs-color to color thin ACS canvas");
+
+        var patentOpts = KetcherForm.BuildCanvasOptions("preset=patent", out _);
+        Check(!(bool)patentOpts["atomColoring"] &&
+              Math.Abs(Convert.ToDouble(patentOpts["bondThickness"]) - 2.0) < 1e-6 &&
+              Convert.ToInt32(patentOpts["bondSpacing"]) == 20 &&
+              (string)patentOpts["showHydrogenLabels"] == "Terminal and Hetero",
+            "BuildCanvasOptions syncs preset=patent to bold B&W methyl-labeled canvas");
+
+        var textbookOpts = KetcherForm.BuildCanvasOptions("preset=textbook", out _);
+        Check((bool)textbookOpts["atomColoring"] &&
+              (bool)textbookOpts["carbonExplicitly"] &&
+              (string)textbookOpts["showHydrogenLabels"] == "On",
+            "BuildCanvasOptions syncs preset=textbook to all-carbon labeled color canvas");
+
+        var customBwWhiteOpts = KetcherForm.BuildCanvasOptions("theme=bw bg=white label=abs", out var customWhiteBg);
+        Check(!(bool)customBwWhiteOpts["atomColoring"] &&
+              (bool)customBwWhiteOpts["showStereoFlags"] &&
+              customWhiteBg,
+            "BuildCanvasOptions syncs bg=white and label=abs enhanced stereo flags");
         Check(KetcherResultHelper.ExtractPreloadForKetcher("Figure 1: Introduction") == "", "ExtractPreloadForKetcher skips non-chemical prose");
         foreach (var ambiguousText in new[] { "I", "C", "N", "O", "CO", "NO", "COP", "POP", "COCO", "ICON" })
         {
@@ -701,6 +873,147 @@ internal static class RenderingUnitTests
             $"FitTextBoxReplacementBounds expands thin single-line TextBox cleanly (h={thinFit.Height}, cx={thinCx}, cy={thinCy})");
 
         PassSuite("Unit: StructureMetadata, Format Conversions & MolstarSessionManager GZip Round-Trip");
+    }
+
+    private static void RunChemDrawBinaryCdxAndMdlctTests()
+    {
+        // 1. Single molecules, stereochemistry, E/Z alkenes, and multi-component salts: binary CDX + CDXML + MDLCT round-trip
+        var moleculeCases = new[]
+        {
+            ("Aspirin", "CC(=O)Oc1ccccc1C(=O)O"),
+            ("Caffeine", "Cn1cnc2c1c(=O)n(C)c(=O)n2C"),
+            ("(S)-Ibuprofen", "CC(C)Cc1ccc([C@@H](C)C(=O)O)cc1"),
+            ("Trans-2-butene", "C/C=C/C"),
+            ("Cis-2-butene", "C/C=C\\C"),
+            ("Sodium acetate", "CC(=O)O.[Na+]")
+        };
+
+        string? aspirinCdxB64 = null;
+        foreach (var (name, smi) in moleculeCases)
+        {
+            Check(MoleculeRenderer.TryConvertToChemDrawPayloads(smi, out var cdxBytes, out var cdxml, out var mdlctBytes),
+                $"TryConvertToChemDrawPayloads succeeds for {name}");
+            Check(MoleculeRenderer.HasCdxMagicHeader(cdxBytes),
+                $"Binary CDX starts with VjCD0100 magic header for {name}");
+            Check(MoleculeRenderer.IsCdxml(cdxml),
+                $"Companion CDXML generated cleanly for {name}");
+            Check(mdlctBytes != null && mdlctBytes.Length >= 20,
+                $"Companion Windows MDLCT bytes generated for {name}");
+
+            var cdxToken = "CDX:" + Convert.ToBase64String(cdxBytes!);
+            if (name == "Aspirin") aspirinCdxB64 = cdxToken;
+
+            Check(MoleculeRenderer.IsCdxBase64(cdxToken), $"IsCdxBase64 accepts {name} binary CDX token");
+            Check(!MoleculeRenderer.IsStrictSmilesFormulaInput(cdxToken), $"IsStrictSmilesFormulaInput rejects CDX token for {name}");
+            Check(!MoleculeRenderer.IsLikelySmiles(cdxToken), $"IsLikelySmiles rejects CDX token for {name}");
+            Check(!PasteStructureWorkflow.IsAmbiguousPlainAlphaSmiles(cdxToken), $"IsAmbiguousPlainAlphaSmiles allows explicit CDX: prefix for {name}");
+
+            Check(MoleculeRenderer.TryConvertCdxBytesToKetAndSmiles(cdxBytes, out var ket, out var rtSmiles),
+                $"TryConvertCdxBytesToKetAndSmiles parses binary CDX for {name}");
+            Check(!string.IsNullOrWhiteSpace(ket) && ket!.Contains("\"root\"") && ket.Contains("\"location\"") && !ket.Contains("\"type\":4"),
+                $"Binary CDX -> KET preserves 2D coordinates and Kekule bonds for {name}");
+            Check(!string.IsNullOrWhiteSpace(rtSmiles), $"Binary CDX -> SMILES populated for {name}");
+
+            var origIk = MoleculeRenderer.TryConvertToInchiKey(smi);
+            var cdxIk = MoleculeRenderer.TryConvertToInchiKey(cdxToken);
+            Check(!string.IsNullOrEmpty(origIk) && origIk == cdxIk,
+                $"Binary CDX round-trip preserves exact InChIKey & stereochemistry for {name} ({origIk} vs {cdxIk})");
+
+            var cdxSvg = MoleculeRenderer.RenderSvg(cdxToken);
+            Check(!string.IsNullOrEmpty(cdxSvg) && cdxSvg!.Contains("<svg") && cdxSvg.Contains("</svg>"),
+                $"RenderSvg renders binary CDX cleanly for {name}");
+
+            Check(PasteStructureWorkflow.TryResolveInput(cdxToken, RenderOptions.Default, out var pRes, resolvePubChem: false) &&
+                  pRes != null &&
+                  pRes.SourceKind == PasteStructureSourceKind.ExplicitStructure &&
+                  !pRes.RequiresConfirmation &&
+                  pRes.PngBytes.Length > 100 &&
+                  !string.IsNullOrWhiteSpace(pRes.Ket) &&
+                  !string.IsNullOrWhiteSpace(pRes.Smiles),
+                $"PasteStructureWorkflow resolves binary CDX without confirmation for {name}");
+
+            Check(MoleculeRenderer.TryValidateExcelFormulaStructure(pRes!.Smiles, pRes.Ket, out var validExcelSmiles, out _) &&
+                  !string.IsNullOrWhiteSpace(validExcelSmiles),
+                $"Excel formula validation accepts single-molecule binary CDX for {name}");
+
+            // MDLCT length-prefixed decode (including trailing Win32 GlobalAlloc zero padding) + 2D render round-trip
+            var paddedMdlct = new byte[mdlctBytes!.Length + 16];
+            Buffer.BlockCopy(mdlctBytes, 0, paddedMdlct, 0, mdlctBytes.Length);
+            Check(MoleculeRenderer.TryDecodeMdlctBytes(paddedMdlct, out var decodedMol) &&
+                  !string.IsNullOrWhiteSpace(decodedMol) &&
+                  decodedMol!.Contains("M  END"),
+                $"TryDecodeMdlctBytes decodes zero-padded MDLCT for {name}");
+            Check(MoleculeRenderer.TryRenderStructure(decodedMol, RenderOptions.Default, out var molPng, out var molKet, out var molSmi) &&
+                  molPng != null && molPng.Length > 100 &&
+                  !string.IsNullOrWhiteSpace(molKet) &&
+                  !string.IsNullOrWhiteSpace(molSmi),
+                $"Decoded MDLCT Molfile renders with preserved KET coordinates and SMILES for {name}");
+        }
+
+        // 2. Reaction binary CDX + MDLCT ($RXN) round-trip
+        const string rxnInput = "CC(=O)O.OCC>>CC(=O)OCC.O";
+        Check(MoleculeRenderer.TryConvertToChemDrawPayloads(rxnInput, out var rxnCdx, out var rxnCdxml, out var rxnMdlct),
+            "TryConvertToChemDrawPayloads succeeds for esterification reaction");
+        Check(MoleculeRenderer.HasCdxMagicHeader(rxnCdx), "Reaction binary CDX has valid VjCD0100 header");
+        Check(MoleculeRenderer.IsCdxml(rxnCdxml), "Reaction CDXML generated cleanly");
+        Check(MoleculeRenderer.TryConvertCdxBytesToKetAndSmiles(rxnCdx, out var rxnKet, out var rxnSmi) &&
+              !string.IsNullOrWhiteSpace(rxnKet) && rxnKet!.Contains("\"arrow\"") &&
+              !string.IsNullOrWhiteSpace(rxnSmi) && rxnSmi!.Contains(">>"),
+            "Reaction binary CDX preserves reaction arrow KET and '>>' SMILES");
+        var rxnCdxToken = "CDX:" + Convert.ToBase64String(rxnCdx!);
+        Check(PasteStructureWorkflow.TryResolveInput(rxnCdxToken, RenderOptions.Default, out var rxnRes, resolvePubChem: false) &&
+              rxnRes != null &&
+              rxnRes.SourceKind == PasteStructureSourceKind.ExplicitStructure &&
+              rxnRes.PngBytes.Length > 100 &&
+              !string.IsNullOrWhiteSpace(rxnRes.Ket) &&
+              !string.IsNullOrWhiteSpace(rxnRes.Smiles) &&
+              MoleculeRenderer.TryValidateExcelFormulaStructure(rxnRes.Smiles, rxnRes.Ket, out _, out _),
+            "PasteStructureWorkflow & Excel formula validation accept simple '>>' reaction binary CDX");
+        Check(rxnMdlct != null &&
+              MoleculeRenderer.TryDecodeMdlctBytes(rxnMdlct, out var decodedRxn) &&
+              decodedRxn!.StartsWith("$RXN", StringComparison.Ordinal) &&
+              MoleculeRenderer.TryRenderStructure(decodedRxn, RenderOptions.Default, out var rxnMolPng, out var rxnMolKet, out _) &&
+              rxnMolPng != null && rxnMolPng.Length > 100 && !string.IsNullOrWhiteSpace(rxnMolKet),
+            "Reaction MDLCT ($RXN) decodes and renders cleanly");
+
+        // 3. Selection-First invariant: valid selected text always beats clipboard binary CDX; prose falls through to CDX
+        var selFirstCandidates = new PasteStructureCandidate<int>[]
+        {
+            new("c1ccccc1", tag: 0),
+            new(aspirinCdxB64, tag: 1)
+        };
+        Check(PasteStructureWorkflow.ResolveCandidates(selFirstCandidates, RenderOptions.Default, IntPtr.Zero, out var selRes, out var selTag) == PasteStructureOutcome.Resolved &&
+              selTag == 0 && selRes != null && selRes.Smiles == "c1ccccc1",
+            "Selection-First priority: valid selected SMILES beats clipboard binary CDX");
+
+        var proseFallbackCandidates = new PasteStructureCandidate<int>[]
+        {
+            new("This is an ordinary manuscript paragraph.", tag: 0),
+            new(aspirinCdxB64, tag: 1)
+        };
+        Check(PasteStructureWorkflow.ResolveCandidates(proseFallbackCandidates, RenderOptions.Default, IntPtr.Zero, out var clipRes, out var clipTag) == PasteStructureOutcome.Resolved &&
+              clipTag == 1 && clipRes != null && !string.IsNullOrWhiteSpace(clipRes.Ket) && clipRes.Smiles == "CC(=O)Oc1ccccc1C(=O)O",
+            "Selection-First fallback: non-chemical selection falls through cleanly to clipboard binary CDX");
+
+        // 4. Malformed / hostile binary CDX & MDLCT guardrails
+        Check(!MoleculeRenderer.HasCdxMagicHeader(null) &&
+              !MoleculeRenderer.HasCdxMagicHeader(new byte[8]) &&
+              !MoleculeRenderer.HasCdxMagicHeader(new byte[32]),
+            "HasCdxMagicHeader rejects null, short, and non-VjCD0100 buffers");
+        var fakeHeader = new byte[24];
+        System.Text.Encoding.ASCII.GetBytes("VjCD0100").CopyTo(fakeHeader, 0);
+        Check(MoleculeRenderer.HasCdxMagicHeader(fakeHeader) &&
+              !MoleculeRenderer.TryConvertCdxBytesToKetAndSmiles(fakeHeader, out _, out _),
+            "Corrupt body behind VjCD0100 header fails safely without throwing");
+        Check(!MoleculeRenderer.IsStrictSmilesFormulaInput("CDX:not_valid_base64!!!") &&
+              !MoleculeRenderer.IsCdxBase64("CDX:not_valid_base64!!!") &&
+              !PasteStructureWorkflow.TryResolveInput("CDX:not_valid_base64!!!", RenderOptions.Default, out _, out var blockedCdx, resolvePubChem: false) &&
+              !blockedCdx,
+            "Invalid CDX: prefix string is rejected strictly without triggering name/PubChem lookup");
+        Check(!MoleculeRenderer.TryDecodeMdlctBytes(new byte[] { 0xFF, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C }, out _),
+            "TryDecodeMdlctBytes rejects corrupt binary garbage safely");
+
+        PassSuite("Unit: ChemDraw Binary CDX (VjCD0100), MDLCT & Selection-First Round-Trip");
     }
 
     private static void RunVectorSvgTests()

@@ -39,12 +39,34 @@ public static class StructureConverter
         var input = MoleculeRenderer.StripStructurePrefixes(rawInput, out var embeddedSmiles);
         if (string.IsNullOrWhiteSpace(input)) return false;
 
+        if (MoleculeRenderer.HasCdxPrefix(input))
+        {
+            if (TryConvertCdxBase64ToKetAndSmiles(input, out var cdxKet, out var cdxSmiles))
+            {
+                ket = cdxKet;
+                smiles = !string.IsNullOrWhiteSpace(embeddedSmiles) ? embeddedSmiles : (cdxSmiles ?? "");
+                return true;
+            }
+            return false;
+        }
+
         if (MoleculeRenderer.IsCdxml(input))
         {
             if (TryConvertCdxmlToKetAndSmiles(input, out var cdxmlKet, out var cdxmlSmiles))
             {
                 ket = cdxmlKet;
                 smiles = !string.IsNullOrWhiteSpace(embeddedSmiles) ? embeddedSmiles : (cdxmlSmiles ?? "");
+                return true;
+            }
+            return false;
+        }
+
+        if (MoleculeRenderer.IsMolBlock(input))
+        {
+            if (TryConvertMolBlockToKetAndSmiles(input, out var molKet, out var molSmiles))
+            {
+                ket = molKet;
+                smiles = !string.IsNullOrWhiteSpace(embeddedSmiles) ? embeddedSmiles : (molSmiles ?? "");
                 return true;
             }
             return false;
@@ -117,10 +139,24 @@ public static class StructureConverter
         var trimmed = MoleculeRenderer.StripStructurePrefixes(input, out _);
         if (string.IsNullOrWhiteSpace(trimmed)) return null;
 
+        if (MoleculeRenderer.HasCdxPrefix(trimmed))
+        {
+            return TryConvertCdxBase64ToKetAndSmiles(trimmed, out _, out var cdxSmiles) && !string.IsNullOrWhiteSpace(cdxSmiles)
+                ? cdxSmiles
+                : null;
+        }
+
         if (MoleculeRenderer.IsCdxml(trimmed))
         {
             return TryConvertCdxmlToKetAndSmiles(trimmed, out _, out var cdxmlSmiles) && !string.IsNullOrWhiteSpace(cdxmlSmiles)
                 ? cdxmlSmiles
+                : null;
+        }
+
+        if (MoleculeRenderer.IsMolBlock(trimmed))
+        {
+            return TryConvertMolBlockToKetAndSmiles(trimmed, out _, out var molSmiles) && !string.IsNullOrWhiteSpace(molSmiles)
+                ? molSmiles
                 : null;
         }
 
@@ -168,10 +204,24 @@ public static class StructureConverter
         var trimmed = MoleculeRenderer.StripStructurePrefixes(input, out _);
         if (string.IsNullOrWhiteSpace(trimmed)) return null;
 
+        if (MoleculeRenderer.HasCdxPrefix(trimmed))
+        {
+            return TryConvertCdxBase64ToKetAndSmiles(trimmed, out var cdxKet, out _) && !string.IsNullOrWhiteSpace(cdxKet)
+                ? cdxKet
+                : null;
+        }
+
         if (MoleculeRenderer.IsCdxml(trimmed))
         {
             return TryConvertCdxmlToKetAndSmiles(trimmed, out var cdxmlKet, out _) && !string.IsNullOrWhiteSpace(cdxmlKet)
                 ? cdxmlKet
+                : null;
+        }
+
+        if (MoleculeRenderer.IsMolBlock(trimmed))
+        {
+            return TryConvertMolBlockToKetAndSmiles(trimmed, out var molKet, out _) && !string.IsNullOrWhiteSpace(molKet)
+                ? molKet
                 : null;
         }
 
@@ -204,15 +254,7 @@ public static class StructureConverter
                     if (!isReaction && MoleculeRenderer.GetBadValenceError(obj) != null)
                         return null;
 
-                    try
-                    {
-                        if (!obj.hasCoord())
-                            obj.layout();
-                    }
-                    catch
-                    {
-                        try { obj.layout(); } catch { }
-                    }
+                    EnsureHorizontalKekuleLayoutIfNeeded(session.Indigo, obj);
 
                     var json = obj.json();
                     if (!string.IsNullOrWhiteSpace(json))
@@ -235,6 +277,15 @@ public static class StructureConverter
         {
             var normalized = MoleculeRenderer.NormalizeInchi(trimmed);
             return NativeRdkit.Validate(normalized, NativeRdkit.FormatInchi) ? normalized : null;
+        }
+
+        if (MoleculeRenderer.HasCdxPrefix(trimmed))
+        {
+            if (!TryConvertCdxBase64ToKetAndSmiles(trimmed, out var cdxKet, out var cdxSmiles))
+                return null;
+            if (!string.IsNullOrWhiteSpace(cdxKet))
+                return TryConvertToInchi(cdxKet);
+            return !string.IsNullOrWhiteSpace(cdxSmiles) ? TryConvertToInchi(cdxSmiles) : null;
         }
 
         if (MoleculeRenderer.IsCdxml(trimmed))
@@ -284,6 +335,15 @@ public static class StructureConverter
         if (MoleculeRenderer.IsInchi(trimmed))
             return NativeRdkit.TryInchiToInchiKey(MoleculeRenderer.NormalizeInchi(trimmed));
 
+        if (MoleculeRenderer.HasCdxPrefix(trimmed))
+        {
+            if (!TryConvertCdxBase64ToKetAndSmiles(trimmed, out var cdxKet, out var cdxSmiles))
+                return null;
+            if (!string.IsNullOrWhiteSpace(cdxKet))
+                return TryConvertToInchiKey(cdxKet);
+            return !string.IsNullOrWhiteSpace(cdxSmiles) ? TryConvertToInchiKey(cdxSmiles) : null;
+        }
+
         if (MoleculeRenderer.IsCdxml(trimmed))
         {
             if (!TryConvertCdxmlToKetAndSmiles(trimmed, out var cdxmlKet, out var cdxmlSmiles))
@@ -321,8 +381,269 @@ public static class StructureConverter
         return !string.IsNullOrEmpty(inchiStr) ? NativeRdkit.TryInchiToInchiKey(inchiStr!) : null;
     }
 
+    private static IndigoObject? TryLoadIndigoObjectForExport(
+        MoleculeRenderer.IndigoSession session,
+        string trimmed,
+        out bool isReaction)
+    {
+        isReaction = false;
+        IndigoObject? obj = null;
+
+        if (MoleculeRenderer.TryDecodeCdxBase64(trimmed, out var cdxBytes) && cdxBytes != null)
+        {
+            obj = TryLoadIndigoMoleculeOrReaction(session.Indigo, cdxBytes, out isReaction);
+        }
+        else if (MoleculeRenderer.IsCdxml(trimmed))
+        {
+            var cleanCdxml = MoleculeRenderer.CleanCdxml(trimmed);
+            obj = TryLoadIndigoMoleculeOrReaction(session.Indigo, cleanCdxml, out isReaction);
+        }
+        else if (MoleculeRenderer.IsKet(trimmed))
+        {
+            var cleanKet = MoleculeRenderer.CleanKet(trimmed);
+            try { obj = session.Indigo.loadMolecule(cleanKet); }
+            catch
+            {
+                try { obj = session.Indigo.loadReaction(cleanKet); isReaction = true; } catch { }
+            }
+        }
+        else if (MoleculeRenderer.IsInchi(trimmed))
+        {
+            obj = session.Inchi.loadMolecule(MoleculeRenderer.NormalizeInchi(trimmed));
+        }
+        else if (MoleculeRenderer.IsReactionSmiles(trimmed))
+        {
+            obj = MoleculeRenderer.ParseReaction(session.Indigo, trimmed, out _);
+            isReaction = true;
+        }
+        else
+        {
+            try { obj = session.Indigo.loadMolecule(trimmed); }
+            catch
+            {
+                try { obj = session.Indigo.loadReaction(trimmed); isReaction = true; } catch { }
+            }
+        }
+
+        if (obj != null && !isReaction && MoleculeRenderer.GetBadValenceError(obj) != null)
+        {
+            obj.Dispose();
+            return null;
+        }
+
+        return obj;
+    }
+
+    private static IndigoObject? TryLoadIndigoMoleculeOrReaction(Indigo indigo, string data, out bool isReaction)
+    {
+        isReaction = false;
+        IndigoObject? obj = null;
+        try
+        {
+            obj = indigo.loadMolecule(data);
+            if (obj.countAtoms() <= 0)
+            {
+                obj.Dispose();
+                obj = null;
+            }
+        }
+        catch
+        {
+            obj?.Dispose();
+            obj = null;
+        }
+
+        if (obj == null)
+        {
+            try
+            {
+                obj = indigo.loadReaction(data);
+                isReaction = true;
+                if (obj.countMolecules() <= 0)
+                {
+                    obj.Dispose();
+                    obj = null;
+                }
+            }
+            catch
+            {
+                obj?.Dispose();
+                obj = null;
+            }
+        }
+
+        return obj;
+    }
+
+    private static IndigoObject? TryLoadIndigoMoleculeOrReaction(Indigo indigo, byte[] data, out bool isReaction)
+    {
+        isReaction = false;
+        IndigoObject? obj = null;
+        try
+        {
+            obj = indigo.loadMolecule(data);
+            if (obj.countAtoms() <= 0)
+            {
+                obj.Dispose();
+                obj = null;
+            }
+        }
+        catch
+        {
+            obj?.Dispose();
+            obj = null;
+        }
+
+        if (obj == null)
+        {
+            try
+            {
+                obj = indigo.loadReaction(data);
+                isReaction = true;
+                if (obj.countMolecules() <= 0)
+                {
+                    obj.Dispose();
+                    obj = null;
+                }
+            }
+            catch
+            {
+                obj?.Dispose();
+                obj = null;
+            }
+        }
+
+        return obj;
+    }
+
+    private static bool TryExtractKetAndSmilesFromLoadedObject(
+        IndigoObject obj,
+        bool isReaction,
+        out string? ket,
+        out string? smiles)
+    {
+        ket = null;
+        smiles = null;
+
+        try
+        {
+            var rawKet = obj.json();
+            if (!string.IsNullOrWhiteSpace(rawKet))
+                ket = CompactKet(rawKet);
+        }
+        catch { }
+
+        if (isReaction)
+        {
+            try { smiles = obj.smiles()?.Trim(); } catch { }
+        }
+        else
+        {
+            try
+            {
+                var molBlock = obj.molfile();
+                if (!string.IsNullOrWhiteSpace(molBlock))
+                    smiles = NativeRdkit.TryToSmiles(molBlock, NativeRdkit.FormatMolBlock);
+            }
+            catch { }
+
+            if (string.IsNullOrWhiteSpace(smiles))
+            {
+                try { smiles = obj.smiles()?.Trim(); } catch { }
+            }
+        }
+
+        return !string.IsNullOrWhiteSpace(ket) || !string.IsNullOrWhiteSpace(smiles);
+    }
+
     /// <summary>
-    /// Converts SMILES, InChI, reaction SMILES, or KET JSON into ChemDraw XML (CDXML) via EPAM Indigo.
+    /// Converts SMILES, InChI, reaction SMILES, KET JSON, CDXML, or binary CDX into native ChemDraw
+    /// payloads simultaneously: binary CDX (VjCD0100), ChemDraw XML (CDXML), and optional Windows MDLCT bytes.
+    /// Automatically applies Kekule + horizontal 2D layout when the input lacks 2D coordinates.
+    /// </summary>
+    public static bool TryConvertToChemDrawPayloads(
+        string? input,
+        out byte[]? cdxBytes,
+        out string? cdxml,
+        out byte[]? mdlctBytes)
+    {
+        cdxBytes = null;
+        cdxml = null;
+        mdlctBytes = null;
+
+        if (string.IsNullOrWhiteSpace(input)) return false;
+        var trimmed = MoleculeRenderer.StripStructurePrefixes(input, out _);
+        if (string.IsNullOrWhiteSpace(trimmed)) return false;
+
+        if (MoleculeRenderer.HasCdxPrefix(trimmed) && !MoleculeRenderer.IsCdxBase64(trimmed))
+            return false;
+
+        if (MoleculeRenderer.IsSingleLineSmilesCandidate(trimmed) && !MoleculeRenderer.HasValidSmilesBrackets(trimmed))
+            return false;
+
+        byte[]? inputCdxBytes = null;
+        if (MoleculeRenderer.TryDecodeCdxBase64(trimmed, out var decodedCdx))
+            inputCdxBytes = decodedCdx;
+
+        string? inputCdxmlFallback = MoleculeRenderer.IsCdxml(trimmed) ? MoleculeRenderer.CleanCdxml(trimmed) : null;
+
+        try
+        {
+            var session = MoleculeRenderer.GetSession();
+            using var obj = TryLoadIndigoObjectForExport(session, trimmed, out _);
+            if (obj != null)
+            {
+                EnsureHorizontalKekuleLayoutIfNeeded(session.Indigo, obj);
+
+                try
+                {
+                    var rawCdxml = obj.cdxml();
+                    if (!string.IsNullOrWhiteSpace(rawCdxml) && rawCdxml.IndexOf("<CDXML", StringComparison.OrdinalIgnoreCase) >= 0)
+                        cdxml = rawCdxml;
+                }
+                catch { }
+
+                if (inputCdxBytes != null)
+                {
+                    cdxBytes = inputCdxBytes;
+                }
+                else
+                {
+                    try
+                    {
+                        var b64 = obj.b64cdx();
+                        if (!string.IsNullOrWhiteSpace(b64))
+                        {
+                            var rawCdx = Convert.FromBase64String(b64);
+                            if (MoleculeRenderer.HasCdxMagicHeader(rawCdx))
+                                cdxBytes = rawCdx;
+                        }
+                    }
+                    catch { }
+                }
+
+                try
+                {
+                    var rawMdlct = obj.mdlct();
+                    if (rawMdlct != null && rawMdlct.Length > 0)
+                        mdlctBytes = rawMdlct;
+                }
+                catch { }
+            }
+        }
+        catch { }
+
+        if (string.IsNullOrWhiteSpace(cdxml) && !string.IsNullOrWhiteSpace(inputCdxmlFallback))
+            cdxml = inputCdxmlFallback;
+
+        if (cdxBytes == null && inputCdxBytes != null)
+            cdxBytes = inputCdxBytes;
+
+        return !string.IsNullOrWhiteSpace(cdxml) || cdxBytes != null;
+    }
+
+    /// <summary>
+    /// Converts SMILES, InChI, reaction SMILES, KET JSON, or binary CDX into ChemDraw XML (CDXML) via EPAM Indigo.
     /// Automatically computes 2D coordinates when the input does not already contain layout geometry.
     /// </summary>
     public static string? TryConvertToCdxml(string? input)
@@ -334,68 +655,88 @@ public static class StructureConverter
         if (MoleculeRenderer.IsCdxml(trimmed))
             return MoleculeRenderer.CleanCdxml(trimmed);
 
+        if (MoleculeRenderer.HasCdxPrefix(trimmed) && !MoleculeRenderer.IsCdxBase64(trimmed))
+            return null;
+
         if (MoleculeRenderer.IsSingleLineSmilesCandidate(trimmed) && !MoleculeRenderer.HasValidSmilesBrackets(trimmed))
             return null;
 
         try
         {
             var session = MoleculeRenderer.GetSession();
-            IndigoObject? obj = null;
-            var isReaction = false;
-
-            if (MoleculeRenderer.IsKet(trimmed))
-            {
-                var cleanKet = MoleculeRenderer.CleanKet(trimmed);
-                try { obj = session.Indigo.loadMolecule(cleanKet); }
-                catch
-                {
-                    try { obj = session.Indigo.loadReaction(cleanKet); isReaction = true; } catch { }
-                }
-            }
-            else if (MoleculeRenderer.IsInchi(trimmed))
-            {
-                obj = session.Inchi.loadMolecule(MoleculeRenderer.NormalizeInchi(trimmed));
-            }
-            else if (MoleculeRenderer.IsReactionSmiles(trimmed))
-            {
-                obj = MoleculeRenderer.ParseReaction(session.Indigo, trimmed, out _);
-                isReaction = true;
-            }
-            else
-            {
-                try { obj = session.Indigo.loadMolecule(trimmed); }
-                catch
-                {
-                    try { obj = session.Indigo.loadReaction(trimmed); isReaction = true; } catch { }
-                }
-            }
-
+            using var obj = TryLoadIndigoObjectForExport(session, trimmed, out _);
             if (obj != null)
             {
-                using (obj)
-                {
-                    if (!isReaction && MoleculeRenderer.GetBadValenceError(obj) != null)
-                        return null;
+                EnsureHorizontalKekuleLayoutIfNeeded(session.Indigo, obj);
 
-                    try
-                    {
-                        if (!obj.hasCoord())
-                            obj.layout();
-                    }
-                    catch
-                    {
-                        try { obj.layout(); } catch { }
-                    }
-
-                    var cdxml = obj.cdxml();
-                    if (!string.IsNullOrWhiteSpace(cdxml) && cdxml.IndexOf("<CDXML", StringComparison.OrdinalIgnoreCase) >= 0)
-                        return cdxml;
-                }
+                var cdxml = obj.cdxml();
+                if (!string.IsNullOrWhiteSpace(cdxml) && cdxml.IndexOf("<CDXML", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return cdxml;
             }
         }
         catch { }
 
         return null;
+    }
+
+    /// <summary>
+    /// Parses a binary ChemDraw CDX buffer (magic header VjCD0100) via EPAM Indigo into compact KET JSON
+    /// (preserving 2D coordinates and reaction arrows) and canonical SMILES (via RDKit when single-molecule).
+    /// </summary>
+    public static bool TryConvertCdxBytesToKetAndSmiles(byte[]? cdxBytes, out string? ket, out string? smiles)
+    {
+        ket = null;
+        smiles = null;
+        if (!MoleculeRenderer.HasCdxMagicHeader(cdxBytes)) return false;
+
+        try
+        {
+            var session = MoleculeRenderer.GetSession();
+            using var obj = TryLoadIndigoMoleculeOrReaction(session.Indigo, cdxBytes!, out bool isReaction);
+            if (obj == null) return false;
+            return TryExtractKetAndSmilesFromLoadedObject(obj, isReaction, out ket, out smiles);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Parses a base64-wrapped binary ChemDraw CDX payload ("CDX:&lt;base64&gt;") into compact KET JSON
+    /// and canonical SMILES.
+    /// </summary>
+    public static bool TryConvertCdxBase64ToKetAndSmiles(string? cdxInput, out string? ket, out string? smiles)
+    {
+        ket = null;
+        smiles = null;
+        if (!MoleculeRenderer.TryDecodeCdxBase64(cdxInput, out var cdxBytes) || cdxBytes == null)
+            return false;
+
+        return TryConvertCdxBytesToKetAndSmiles(cdxBytes, out ket, out smiles);
+    }
+
+    /// <summary>
+    /// Parses an MDL Molfile or RXN block (e.g. decoded from Windows clipboard MDLCT) via EPAM Indigo
+    /// into compact KET JSON (preserving 2D coordinates) and canonical SMILES.
+    /// </summary>
+    public static bool TryConvertMolBlockToKetAndSmiles(string? molInput, out string? ket, out string? smiles)
+    {
+        ket = null;
+        smiles = null;
+        if (!MoleculeRenderer.IsMolBlock(molInput)) return false;
+
+        try
+        {
+            var session = MoleculeRenderer.GetSession();
+            using var obj = TryLoadIndigoMoleculeOrReaction(session.Indigo, molInput!, out bool isReaction);
+            if (obj == null) return false;
+            return TryExtractKetAndSmilesFromLoadedObject(obj, isReaction, out ket, out smiles);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -414,77 +755,9 @@ public static class StructureConverter
         try
         {
             var session = MoleculeRenderer.GetSession();
-            IndigoObject? obj = null;
-            bool isReaction = false;
-
-            try
-            {
-                obj = session.Indigo.loadMolecule(cleanCdxml);
-                if (obj.countAtoms() <= 0)
-                {
-                    obj.Dispose();
-                    obj = null;
-                }
-            }
-            catch
-            {
-                obj?.Dispose();
-                obj = null;
-            }
-
-            if (obj == null)
-            {
-                try
-                {
-                    obj = session.Indigo.loadReaction(cleanCdxml);
-                    isReaction = true;
-                    if (obj.countMolecules() <= 0)
-                    {
-                        obj.Dispose();
-                        obj = null;
-                    }
-                }
-                catch
-                {
-                    obj?.Dispose();
-                    obj = null;
-                }
-            }
-
+            using var obj = TryLoadIndigoMoleculeOrReaction(session.Indigo, cleanCdxml, out bool isReaction);
             if (obj == null) return false;
-
-            using (obj)
-            {
-                try
-                {
-                    var rawKet = obj.json();
-                    if (!string.IsNullOrWhiteSpace(rawKet))
-                        ket = CompactKet(rawKet);
-                }
-                catch { }
-
-                if (isReaction)
-                {
-                    try { smiles = obj.smiles()?.Trim(); } catch { }
-                }
-                else
-                {
-                    try
-                    {
-                        var molBlock = obj.molfile();
-                        if (!string.IsNullOrWhiteSpace(molBlock))
-                            smiles = NativeRdkit.TryToSmiles(molBlock, NativeRdkit.FormatMolBlock);
-                    }
-                    catch { }
-
-                    if (string.IsNullOrWhiteSpace(smiles))
-                    {
-                        try { smiles = obj.smiles()?.Trim(); } catch { }
-                    }
-                }
-
-                return !string.IsNullOrWhiteSpace(ket) || !string.IsNullOrWhiteSpace(smiles);
-            }
+            return TryExtractKetAndSmilesFromLoadedObject(obj, isReaction, out ket, out smiles);
         }
         catch
         {
@@ -587,6 +860,16 @@ public static class StructureConverter
         fallbackSmiles = null;
 
         if (string.IsNullOrWhiteSpace(input)) return false;
+
+        if (MoleculeRenderer.HasCdxPrefix(input))
+        {
+            if (!TryConvertCdxBase64ToKetAndSmiles(input, out var cdxKet, out var cdxSmiles))
+                return false;
+            var bridged = !string.IsNullOrWhiteSpace(cdxKet) ? cdxKet! : (cdxSmiles ?? "");
+            if (string.IsNullOrWhiteSpace(bridged))
+                return false;
+            return TryPrepareRdkitInput(bridged, out rdkitInput, out rdkitFormat, out isReaction, out reactionSmiles, out hasIndigoQueryOrDummy, out fallbackSmiles);
+        }
 
         if (MoleculeRenderer.IsCdxml(input))
         {
@@ -904,6 +1187,25 @@ public static class StructureConverter
 
         validatedData = trimmedSmiles;
         return true;
+    }
+
+    /// <summary>
+    /// Applies MoleculeRenderer.RenderCore's exact Kekule dearomatization and horizontal smart-layout
+    /// whenever an Indigo molecule or reaction lacks 2D coordinates (e.g. SMILES / InChI inputs).
+    /// Existing 2D coordinates (Molfile / KET / CDXML) are preserved untouched.
+    /// </summary>
+    private static void EnsureHorizontalKekuleLayoutIfNeeded(Indigo indigo, IndigoObject obj)
+    {
+        bool needsLayout;
+        try { needsLayout = !obj.hasCoord(); }
+        catch { needsLayout = true; }
+
+        if (!needsLayout) return;
+
+        try { indigo.setOption("smart-layout", "true"); } catch { }
+        try { indigo.setOption("layout-orientation", "horizontal"); } catch { }
+        try { obj.dearomatize(); } catch { }
+        try { obj.layout(); } catch { }
     }
 
     /// <summary>

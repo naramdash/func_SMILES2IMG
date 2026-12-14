@@ -61,6 +61,8 @@ internal static class UiAndRibbonUnitTests
         var molstarHtml = File.ReadAllText(Path.Combine(molstarFolder, "index.html"));
         Check(molstarHtml.Contains("setOnlinePolicy") && molstarHtml.Contains("offline-banner") && molstarHtml.Contains("notifyExternalRequestBlocked"),
             "Molstar index.html includes offline banner and live setOnlinePolicy/firewall hooks");
+        Check(molstarHtml.Contains("layoutIsExpanded: false") && molstarHtml.Contains("#app .msp-plugin .msp-layout-expanded") && molstarHtml.Contains("id=\"workspace\""),
+            "Molstar index.html keeps Mol* viewport strictly below #toolbar and #offline-banner without fixed top:0 overlap");
 
         PassSuite("Unit: Ketcher & Mol* Offline Bundle Extraction & SHA-256 Fingerprints");
     }
@@ -103,31 +105,51 @@ internal static class UiAndRibbonUnitTests
                                                (string?)e.Attribute("id") == "btnExportSdf" ||
                                                (string?)e.Attribute("onAction") == "OnExportSdf"),
             "Excel ribbon no longer exposes Import/Export SDF actions");
-        Check(excelDoc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
-                                              (string?)e.Attribute("id") == "splitExcelInsertStructure" &&
-                                              (string?)e.Attribute("size") == "large" &&
-                                              e.Elements().Any(b => b.Name.LocalName == "button" &&
-                                                                    (string?)b.Attribute("id") == "btnInsertMolecule" &&
-                                                                    (string?)b.Attribute("label") == "Insert / Edit Structure" &&
-                                                                    (string?)b.Attribute("onAction") == "OnInsertMolecule" &&
-                                                                    (string?)b.Attribute("imageMso") == "PensGallery") &&
-                                              e.Elements().Any(m => m.Name.LocalName == "menu" &&
-                                                                    m.Elements().Any(c => (string?)c.Attribute("id") == "btnInsertCellFormula" &&
-                                                                                          (string?)c.Attribute("onAction") == "OnInsertCellFormula" &&
-                                                                                          (string?)c.Attribute("imageMso") == "EquationInsertNew") &&
-                                                                    m.Elements().Any(f => (string?)f.Attribute("id") == "btnInsertFloating2D" &&
-                                                                                          (string?)f.Attribute("label") == "Insert Freeform 2D Picture (KET)" &&
-                                                                                          (string?)f.Attribute("onAction") == "OnInsertFloating2D" &&
-                                                                                          (string?)f.Attribute("imageMso") == "SmartArtInsert"))),
-            "Excel Insert Structure exposes Insert / Edit Structure <splitButton> with Cell Formula and Freeform 2D Picture (KET) items");
+        Check(!excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "splitExcelInsertStructure"),
+            "Excel Insert Structure no longer hides In-cell/Float behind a splitButton dropdown");
+        Check(excelDoc.Descendants().Any(e => e.Name.LocalName == "group" &&
+                                              (string?)e.Attribute("id") == "grpInsertMolecules" &&
+                                              e.Elements().Any(c => c.Name.LocalName == "button" &&
+                                                                    (string?)c.Attribute("id") == "btnInsertCellFormula" &&
+                                                                    (string?)c.Attribute("label") == "Insert / Edit In-cell" &&
+                                                                    (string?)c.Attribute("size") == "large" &&
+                                                                    (string?)c.Attribute("onAction") == "OnInsertCellFormula" &&
+                                                                    (string?)c.Attribute("tag") == "struct-incell-32" &&
+                                                                    (string?)c.Attribute("getImage") == "GetStructureRibbonImage" &&
+                                                                    c.Attribute("imageMso") == null) &&
+                                              e.Elements().Any(f => f.Name.LocalName == "button" &&
+                                                                    (string?)f.Attribute("id") == "btnInsertFloating2D" &&
+                                                                    (string?)f.Attribute("label") == "Insert / Edit Float" &&
+                                                                    (string?)f.Attribute("size") == "large" &&
+                                                                    (string?)f.Attribute("onAction") == "OnInsertFloating2D" &&
+                                                                    (string?)f.Attribute("tag") == "struct-float-32" &&
+                                                                    (string?)f.Attribute("getImage") == "GetStructureRibbonImage" &&
+                                                                    f.Attribute("imageMso") == null)),
+            "Excel Insert Structure exposes standalone top-level Insert / Edit In-cell and Insert / Edit Float large buttons with custom vector icons");
         Check(excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "menuContextExcelCell" &&
-                                              e.Elements().Any(b => (string?)b.Attribute("onAction") == "OnInsertFloating2D" &&
-                                                                    (string?)b.Attribute("imageMso") == "SmartArtInsert")),
-            "Excel ContextMenuCell exposes Insert Freeform 2D Picture (KET) action");
+                                              (string?)e.Attribute("tag") == "struct-menu-16" &&
+                                              (string?)e.Attribute("getImage") == "GetStructureRibbonImage" &&
+                                              e.Elements().Any(b => (string?)b.Attribute("label") == "Insert / Edit In-cell..." &&
+                                                                    (string?)b.Attribute("onAction") == "OnInsertCellFormula" &&
+                                                                    (string?)b.Attribute("tag") == "struct-incell-16" &&
+                                                                    (string?)b.Attribute("getImage") == "GetStructureRibbonImage") &&
+                                              e.Elements().Any(b => (string?)b.Attribute("label") == "Insert / Edit Float..." &&
+                                                                    (string?)b.Attribute("onAction") == "OnInsertFloating2D" &&
+                                                                    (string?)b.Attribute("tag") == "struct-float-16" &&
+                                                                    (string?)b.Attribute("getImage") == "GetStructureRibbonImage")),
+            "Excel ContextMenuCell exposes unified custom vector icons for Chemical Structure, Insert / Edit In-cell..., and Insert / Edit Float...");
         Check(excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "menuContextExcelList" &&
-                                              e.Elements().Any(b => (string?)b.Attribute("onAction") == "OnInsertFloating2D" &&
-                                                                    (string?)b.Attribute("imageMso") == "SmartArtInsert")),
-            "Excel ContextMenuListRange exposes Insert Freeform 2D Picture (KET) action");
+                                              (string?)e.Attribute("tag") == "struct-menu-16" &&
+                                              (string?)e.Attribute("getImage") == "GetStructureRibbonImage" &&
+                                              e.Elements().Any(b => (string?)b.Attribute("label") == "Insert / Edit In-cell..." &&
+                                                                    (string?)b.Attribute("onAction") == "OnInsertCellFormula" &&
+                                                                    (string?)b.Attribute("tag") == "struct-incell-16" &&
+                                                                    (string?)b.Attribute("getImage") == "GetStructureRibbonImage") &&
+                                              e.Elements().Any(b => (string?)b.Attribute("label") == "Insert / Edit Float..." &&
+                                                                    (string?)b.Attribute("onAction") == "OnInsertFloating2D" &&
+                                                                    (string?)b.Attribute("tag") == "struct-float-16" &&
+                                                                    (string?)b.Attribute("getImage") == "GetStructureRibbonImage")),
+            "Excel ContextMenuListRange exposes unified custom vector icons for Chemical Structure, Insert / Edit In-cell..., and Insert / Edit Float...");
         var cellFormulaCmd = typeof(ExcelStructureManager).GetMethod(nameof(ExcelStructureManager.OpenCellFormulaKetcherCommand), BindingFlags.Public | BindingFlags.Static);
         Check(cellFormulaCmd != null && cellFormulaCmd.GetCustomAttribute<ExcelDna.Integration.ExcelCommandAttribute>() != null,
             "ExcelStructureManager.OpenCellFormulaKetcherCommand is registered with [ExcelCommand]");
@@ -170,20 +192,34 @@ internal static class UiAndRibbonUnitTests
         foreach (var (hostName, doc) in new[] { ("Excel", excelDoc), ("Word", wordDoc), ("PowerPoint", pptDoc) })
         {
             var insertGroup = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "group" && (string?)e.Attribute("id") == "grpInsertMolecules");
-            bool hasInsertMain = insertGroup != null &&
-                (insertGroup.Elements().Any(b => b.Name.LocalName == "button" &&
-                                                 (string?)b.Attribute("label") == "Insert / Edit Structure" &&
-                                                 (string?)b.Attribute("onAction") == "OnInsertMolecule") ||
-                 insertGroup.Elements().Any(sb => sb.Name.LocalName == "splitButton" &&
-                                                  sb.Elements().Any(b => b.Name.LocalName == "button" &&
-                                                                         (string?)b.Attribute("label") == "Insert / Edit Structure" &&
-                                                                         (string?)b.Attribute("onAction") == "OnInsertMolecule")));
-            Check(insertGroup != null &&
-                  insertGroup.Elements().Count() == 3 &&
-                  hasInsertMain &&
-                  insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "3D Structure (Mol*)" && (string?)b.Attribute("onAction") == "OnInsertMolstar") &&
-                  insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "Paste Structure" && (string?)b.Attribute("onAction") == "OnPasteStructure"),
-                $"{hostName}: Insert Structure group is unified to exact 3 controls (Insert / Edit Structure, 3D Structure (Mol*), Paste Structure)");
+            if (hostName == "Excel")
+            {
+                Check(insertGroup != null &&
+                      insertGroup.Elements().Count() == 4 &&
+                      insertGroup.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                      (string?)b.Attribute("label") == "Insert / Edit In-cell" &&
+                                                      (string?)b.Attribute("onAction") == "OnInsertCellFormula") &&
+                      insertGroup.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                      (string?)b.Attribute("label") == "Insert / Edit Float" &&
+                                                      (string?)b.Attribute("onAction") == "OnInsertFloating2D") &&
+                      insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "3D Structure (Mol*)" && (string?)b.Attribute("onAction") == "OnInsertMolstar") &&
+                      insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "Paste Structure" && (string?)b.Attribute("onAction") == "OnPasteStructure"),
+                    "Excel: Insert Structure group exposes 4 direct controls (Insert / Edit In-cell, Insert / Edit Float, 3D Structure (Mol*), Paste Structure)");
+            }
+            else
+            {
+                Check(insertGroup != null &&
+                      insertGroup.Elements().Count() == 3 &&
+                      insertGroup.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                      (string?)b.Attribute("label") == "Insert / Edit Structure" &&
+                                                      (string?)b.Attribute("onAction") == "OnInsertMolecule" &&
+                                                      (string?)b.Attribute("tag") == "struct-float-32" &&
+                                                      (string?)b.Attribute("getImage") == "GetStructureRibbonImage" &&
+                                                      b.Attribute("imageMso") == null) &&
+                      insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "3D Structure (Mol*)" && (string?)b.Attribute("onAction") == "OnInsertMolstar") &&
+                      insertGroup.Elements().Any(b => (string?)b.Attribute("label") == "Paste Structure" && (string?)b.Attribute("onAction") == "OnPasteStructure"),
+                    $"{hostName}: Insert Structure group is unified to exact 3 controls with custom Float 2D structure icon");
+            }
             Check(doc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
                                              (string?)e.Attribute("size") == "large" &&
                                              e.Elements().Any(b => b.Name.LocalName == "button" &&
@@ -204,8 +240,8 @@ internal static class UiAndRibbonUnitTests
                                                                    (string?)b.Attribute("imageMso") == "CopyPicture") &&
                                              e.Elements().Any(m => m.Name.LocalName == "menu" &&
                                                                    m.Elements().Any(c => (string?)c.Attribute("onAction") == "OnCopyCdxml" && (string?)c.Attribute("imageMso") == "Copy") &&
-                                                                   m.Elements().Any(k => (string?)k.Attribute("onAction") == "OnCopyKet" && (string?)k.Attribute("imageMso") == "SmartArtInsert"))),
-                $"{hostName}: Structure Tools exposes Copy SVG <splitButton> with Copy CDXML and Copy KET dropdown items");
+                                                                   m.Elements().Any(k => (string?)k.Attribute("onAction") == "OnCopyKet" && (string?)k.Attribute("imageMso") == "SmartArtEditIn2D"))),
+                $"{hostName}: Structure Tools exposes Copy SVG <splitButton> with Copy CDXML and Copy KET (SmartArtEditIn2D) dropdown items");
             Check(!doc.Descendants().Any(e => e.Name.LocalName == "button" && (string?)e.Attribute("id") == "btnCopyKet"),
                 $"{hostName}: standalone top-level Copy KET button removed in favor of Copy SVG dropdown");
             Check(doc.Descendants().Any(e => e.Name.LocalName == "toggleButton" &&
@@ -226,21 +262,43 @@ internal static class UiAndRibbonUnitTests
                 $"{hostName}: About button label is 'About func_SMILES2IMG'");
             Check(!doc.Descendants().Any(e => (string?)e.Attribute("label") == "About SMILES"),
                 $"{hostName}: no ribbon element uses prohibited 'About SMILES' label");
-            Check(doc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
-                                             (string?)e.Attribute("size") == "large" &&
-                                             e.Elements().Any(b => b.Name.LocalName == "button" &&
-                                                                   (string?)b.Attribute("label") == "Style Presets" &&
-                                                                   (string?)b.Attribute("onAction") == "OnOpenStyleEditor" &&
-                                                                   (string?)b.Attribute("imageMso") == "PictureRecolorGallery") &&
-                                             e.Elements().Any(m => m.Name.LocalName == "menu" &&
-                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetStandard") &&
-                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetAcs") &&
-                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetPatent") &&
-                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetSlide") &&
-                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetDarkMono") &&
-                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnStylePresetDark") &&
-                                                                   m.Elements().Any(i => (string?)i.Attribute("onAction") == "OnOpenStyleEditor"))),
-                $"{hostName}: Structure Tools exposes 'Style Presets' <splitButton> with Style Editor main button and 6 quick presets");
+            var stylesGroup = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "group" &&
+                                                                    (string?)e.Attribute("id") == "grpStyles" &&
+                                                                    (string?)e.Attribute("label") == "Styles");
+            Check(stylesGroup != null, $"{hostName}: exposes dedicated 'Styles' ribbon group (id=grpStyles)");
+            var stylesCols = stylesGroup!.Elements().Where(e => e.Name.LocalName == "box" && (string?)e.Attribute("boxStyle") == "vertical").ToList();
+            var presetButtons = stylesCols.SelectMany(c => c.Elements().Where(b => b.Name.LocalName == "button")).ToList();
+            Check(stylesGroup.Elements().Any(b => b.Name.LocalName == "button" &&
+                                                  (string?)b.Attribute("label") == "Customize Style" &&
+                                                  (string?)b.Attribute("size") == "large" &&
+                                                  (string?)b.Attribute("onAction") == "OnOpenStyleEditor" &&
+                                                  (string?)b.Attribute("tag") == "style-customize-32" &&
+                                                  (string?)b.Attribute("getImage") == "GetStructureRibbonImage" &&
+                                                  b.Attribute("imageMso") == null) &&
+                  stylesCols.Count == 3 &&
+                  stylesCols.All(c => c.Elements().Count(b => b.Name.LocalName == "button") == 3) &&
+                  presetButtons.Count == 9 &&
+                  presetButtons.All(b => (string?)b.Attribute("showLabel") == "false" &&
+                                         b.Attribute("size") == null &&
+                                         (string?)b.Attribute("getImage") == "GetStylePresetImage" &&
+                                         !string.IsNullOrWhiteSpace((string?)b.Attribute("tag")) &&
+                                         !string.IsNullOrWhiteSpace((string?)b.Attribute("screentip")) &&
+                                         !string.IsNullOrWhiteSpace((string?)b.Attribute("supertip"))) &&
+                  presetButtons.Any(i => (string?)i.Attribute("onAction") == "OnStylePresetStandard") &&
+                  presetButtons.Any(i => (string?)i.Attribute("onAction") == "OnStylePresetAcs") &&
+                  presetButtons.Any(i => (string?)i.Attribute("onAction") == "OnStylePresetAcsColor") &&
+                  presetButtons.Any(i => (string?)i.Attribute("onAction") == "OnStylePresetPatent") &&
+                  presetButtons.Any(i => (string?)i.Attribute("onAction") == "OnStylePresetTextbook") &&
+                  presetButtons.Any(i => (string?)i.Attribute("onAction") == "OnStylePresetExpanded") &&
+                  presetButtons.Any(i => (string?)i.Attribute("onAction") == "OnStylePresetSlide") &&
+                  presetButtons.Any(i => (string?)i.Attribute("onAction") == "OnStylePresetDarkMono") &&
+                  presetButtons.Any(i => (string?)i.Attribute("onAction") == "OnStylePresetDark"),
+                $"{hostName}: Styles group exposes large 'Customize Style' button + 3x3 icon-only grid of all 9 quick presets");
+            var structureToolsGroup = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "group" && (string?)e.Attribute("id") == "grpStructureTools");
+            Check(structureToolsGroup != null &&
+                  !structureToolsGroup.Descendants().Any(e => (string?)e.Attribute("onAction") == "OnOpenStyleEditor" ||
+                                                              (string?)e.Attribute("label") == "Style Presets"),
+                $"{hostName}: Structure Tools no longer duplicates Style Presets after moving to dedicated Styles group");
             Check(!doc.Descendants().Any(e => (string?)e.Attribute("label") == "Batch Style"),
                 $"{hostName}: no ribbon element uses legacy 'Batch Style' label");
 
@@ -253,27 +311,120 @@ internal static class UiAndRibbonUnitTests
                 Check(directButtons.Count == 0,
                     $"{hostName} {idMso}: no flattened top-level <button> items directly inside <contextMenu>");
                 Check(cm.Elements().Any(e => e.Name.LocalName == "menu" &&
-                                             (string?)e.Attribute("label") == "Chemical Structure"),
-                    $"{hostName} {idMso}: exposes a top-level 'Chemical Structure' flyout <menu>");
+                                             (string?)e.Attribute("label") == "Chemical Structure" &&
+                                             (string?)e.Attribute("tag") == "struct-menu-16" &&
+                                             (string?)e.Attribute("getImage") == "GetStructureRibbonImage" &&
+                                             e.Attribute("imageMso") == null),
+                    $"{hostName} {idMso}: exposes a top-level 'Chemical Structure' flyout <menu> with custom benzene icon");
                 if (idMso != "ContextMenuFrame")
                 {
                     Check(cm.Descendants().Any(b => b.Name.LocalName == "button" &&
                                                     (string?)b.Attribute("label") == "Edit Style..." &&
-                                                    (string?)b.Attribute("onAction") == "OnOpenStyleEditor"),
-                        $"{hostName} {idMso}: exposes 'Edit Style...' action inside Chemical Structure context menu");
+                                                    (string?)b.Attribute("onAction") == "OnOpenStyleEditor" &&
+                                                    (string?)b.Attribute("tag") == "style-customize-16" &&
+                                                    (string?)b.Attribute("getImage") == "GetStructureRibbonImage" &&
+                                                    b.Attribute("imageMso") == null),
+                        $"{hostName} {idMso}: exposes 'Edit Style...' action inside Chemical Structure context menu with custom icon");
+                    Check(cm.Descendants().Any(b => b.Name.LocalName == "button" &&
+                                                    (string?)b.Attribute("onAction") == "OnCopyKet" &&
+                                                    (string?)b.Attribute("imageMso") == "SmartArtEditIn2D"),
+                        $"{hostName} {idMso}: exposes 'Copy Canvas Data (KET)' with polished SmartArtEditIn2D icon");
+                }
+                if (idMso != "ContextMenuCell" && idMso != "ContextMenuListRange")
+                {
+                    Check(cm.Descendants().Any(b => b.Name.LocalName == "button" &&
+                                                    (string?)b.Attribute("label") == "Insert / Edit Structure..." &&
+                                                    (string?)b.Attribute("onAction") == "OnInsertMolecule" &&
+                                                    (string?)b.Attribute("tag") == "struct-float-16" &&
+                                                    (string?)b.Attribute("getImage") == "GetStructureRibbonImage"),
+                        $"{hostName} {idMso}: exposes 'Insert / Edit Structure...' with unified custom Float 2D icon");
                 }
             }
         }
 
         var excelGroups = excelDoc.Descendants().Where(e => e.Name.LocalName == "group").Select(e => (string?)e.Attribute("label")).ToList();
-        Check(excelGroups.SequenceEqual(new[] { "Insert Structure", "Structure Tools", "Network", "Diagnostics", "About" }),
-            "Excel ribbon group order must be Insert Structure -> Structure Tools -> Network -> Diagnostics -> About, got: " + string.Join(" -> ", excelGroups));
+        Check(excelGroups.SequenceEqual(new[] { "Insert Structure", "Styles", "Structure Tools", "Network", "Diagnostics", "About" }),
+            "Excel ribbon group order must be Insert Structure -> Styles -> Structure Tools -> Network -> Diagnostics -> About, got: " + string.Join(" -> ", excelGroups));
         var wordGroups = wordDoc.Descendants().Where(e => e.Name.LocalName == "group").Select(e => (string?)e.Attribute("label")).ToList();
-        Check(wordGroups.SequenceEqual(new[] { "Insert Structure", "Structure Tools", "Network", "About" }),
-            "Word ribbon group order must be Insert Structure -> Structure Tools -> Network -> About, got: " + string.Join(" -> ", wordGroups));
+        Check(wordGroups.SequenceEqual(new[] { "Insert Structure", "Styles", "Structure Tools", "Network", "About" }),
+            "Word ribbon group order must be Insert Structure -> Styles -> Structure Tools -> Network -> About, got: " + string.Join(" -> ", wordGroups));
         var pptGroups = pptDoc.Descendants().Where(e => e.Name.LocalName == "group").Select(e => (string?)e.Attribute("label")).ToList();
-        Check(pptGroups.SequenceEqual(new[] { "Insert Structure", "Structure Tools", "Network", "About" }),
-            "PowerPoint ribbon group order must be Insert Structure -> Structure Tools -> Network -> About, got: " + string.Join(" -> ", pptGroups));
+        Check(pptGroups.SequenceEqual(new[] { "Insert Structure", "Styles", "Structure Tools", "Network", "About" }),
+            "PowerPoint ribbon group order must be Insert Structure -> Styles -> Structure Tools -> Network -> About, got: " + string.Join(" -> ", pptGroups));
+
+        var embeddedStyleIconCount = typeof(UiIcons).Assembly
+            .GetManifestResourceNames()
+            .Count(n => n.StartsWith("Smiles2Img.StyleIcons.", StringComparison.Ordinal) && n.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
+        Check(embeddedStyleIconCount == 43,
+            $"Smiles2Img.Core embeds all 43 multi-DPI Styles group PNG resources (actual={embeddedStyleIconCount})");
+
+        // Verify all 9 custom preset ribbon bitmaps and COM IPictureDisp wrappers
+        var presetSpecs = new (string Tag, StylePresetId Expected)[]
+        {
+            ("standard", StylePresetId.Default),
+            ("acs", StylePresetId.Acs),
+            ("acs-color", StylePresetId.AcsColor),
+            ("patent", StylePresetId.Patent),
+            ("textbook", StylePresetId.Textbook),
+            ("expanded", StylePresetId.Expanded),
+            ("slide", StylePresetId.Slide),
+            ("dark", StylePresetId.Dark),
+            ("dark-mono", StylePresetId.DarkMono)
+        };
+        var iconSignatures = new System.Collections.Generic.HashSet<string>();
+        foreach (var (tag, expected) in presetSpecs)
+        {
+            Check(Smiles2Img.Office.Com.RibbonPictureHelper.TryResolveStylePresetId(tag, null, out var resolved) && resolved == expected,
+                $"RibbonPictureHelper resolves tag '{tag}' -> {expected}");
+            using var bmp16 = UiIcons.CreateStylePresetRibbonBitmap(expected, 16);
+            using var bmp24 = UiIcons.CreateStylePresetRibbonBitmap(expected, 24);
+            Check(bmp16.Width == 16 && bmp16.Height == 16 && bmp24.Width == 24 && bmp24.Height == 24,
+                $"Style preset icon '{tag}' renders exact requested dimensions (16px & 24px)");
+            Check(bmp24.GetPixel(0, 0).A == 0,
+                $"Style preset icon '{tag}' preserves transparent outer corner for rounded card rendering");
+            using var ms = new MemoryStream();
+            bmp24.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+            iconSignatures.Add(Convert.ToBase64String(ms.ToArray()));
+            var picDisp = Smiles2Img.Office.Com.RibbonPictureHelper.GetStylePresetPicture(tag, null);
+            Check(picDisp != null && System.Runtime.InteropServices.Marshal.IsComObject(picDisp),
+                $"RibbonPictureHelper returns valid COM IPictureDisp for style preset '{tag}'");
+            if (picDisp != null && System.Runtime.InteropServices.Marshal.IsComObject(picDisp))
+                System.Runtime.InteropServices.Marshal.ReleaseComObject(picDisp);
+        }
+        Check(iconSignatures.Count == 9, $"All 9 style preset ribbon icons are visually distinct (unique={iconSignatures.Count})");
+
+        // Verify unified custom structure ribbon & context-menu vector icons (In-cell, Float/Structure, Chemical Structure menu)
+        var structureSpecs = new (string Tag, UiIcons.StructureRibbonIconKind ExpectedKind, int ExpectedSize)[]
+        {
+            ("style-customize-32", UiIcons.StructureRibbonIconKind.StyleCustomize, 32),
+            ("style-customize-16", UiIcons.StructureRibbonIconKind.StyleCustomize, 16),
+            ("struct-incell-32", UiIcons.StructureRibbonIconKind.InCell, 32),
+            ("struct-incell-16", UiIcons.StructureRibbonIconKind.InCell, 16),
+            ("struct-float-32", UiIcons.StructureRibbonIconKind.Float2D, 32),
+            ("struct-float-16", UiIcons.StructureRibbonIconKind.Float2D, 16),
+            ("struct-menu-16", UiIcons.StructureRibbonIconKind.ChemicalMenu, 16)
+        };
+        var structureSigs = new System.Collections.Generic.HashSet<string>();
+        foreach (var (tag, expectedKind, expectedSize) in structureSpecs)
+        {
+            Check(Smiles2Img.Office.Com.RibbonPictureHelper.TryResolveStructureRibbonIcon(tag, null, out var kind, out int sz) &&
+                  kind == expectedKind && sz == expectedSize,
+                $"RibbonPictureHelper resolves structure tag '{tag}' -> {expectedKind} ({expectedSize}px)");
+            using var bmp = UiIcons.CreateStructureRibbonBitmap(expectedKind, expectedSize);
+            Check(bmp.Width == expectedSize && bmp.Height == expectedSize,
+                $"Structure ribbon icon '{tag}' renders exact requested size {expectedSize}x{expectedSize}");
+            Check(bmp.GetPixel(0, 0).A == 0,
+                $"Structure ribbon icon '{tag}' preserves transparent outer corner");
+            using var ms = new MemoryStream();
+            bmp.Save(ms, System.Drawing.Imaging.ImageFormat.Png);
+            structureSigs.Add(Convert.ToBase64String(ms.ToArray()));
+            var picDisp = Smiles2Img.Office.Com.RibbonPictureHelper.GetStructureRibbonPicture(tag, null);
+            Check(picDisp != null && System.Runtime.InteropServices.Marshal.IsComObject(picDisp),
+                $"RibbonPictureHelper returns valid COM IPictureDisp for structure icon '{tag}'");
+            if (picDisp != null && System.Runtime.InteropServices.Marshal.IsComObject(picDisp))
+                System.Runtime.InteropServices.Marshal.ReleaseComObject(picDisp);
+        }
+        Check(structureSigs.Count == 7, $"All 7 structure/style ribbon & context icon variants are visually distinct (unique={structureSigs.Count})");
 
         PassSuite("Unit: Excel, Word & PowerPoint Ribbon/ContextMenu XML & VerifiedValidOfficeImageMsos");
     }
@@ -354,6 +505,16 @@ internal static class UiAndRibbonUnitTests
         Check(ExcelFormulaRewriter.TryRewriteImageStyleAndHighlight("=SMILES2IMG(A2, \"preset=dark rot=90 align=c1ccccc1\", $B$3)", "preset=acs label=stereo", "[N,O]", preservePerCell: true, out var edMulti) == FormulaRewriteStatus.Updated &&
               edMulti == "=SMILES2IMG(A2, \"preset=acs label=stereo rot=90 align=c1ccccc1\", $B$3)",
             "Style Editor multi-cell preservePerCell keeps rot=, align=, and 3rd arg highlight: " + edMulti);
+
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2, \"preset=expanded label=stereo\")", "", out var rExpToStd) == FormulaRewriteStatus.Updated &&
+              rExpToStd == "=SMILES2IMG(A2, \"label=stereo\")",
+            "Switching from preset=expanded back to Standard Color drops expanded H while preserving label=stereo: " + rExpToStd);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2, \"preset=expanded label=none,stereo\")", "preset=acs-color", out var rExpNoneToAcsColor) == FormulaRewriteStatus.Updated &&
+              rExpNoneToAcsColor == "=SMILES2IMG(A2, \"preset=acs-color label=stereo\")",
+            "Switching from preset=expanded label=none,stereo to ACS Color strips stale none prefix cleanly: " + rExpNoneToAcsColor);
+        Check(ExcelFormulaRewriter.TryRewriteImageStyle("=SMILES2IMG(A2, \"label=h,stereo\")", "preset=expanded", out var rHToExp) == FormulaRewriteStatus.Updated &&
+              rHToExp == "=SMILES2IMG(A2, \"preset=expanded label=stereo\")",
+            "Switching to preset=expanded deduplicates redundant h flag while preserving stereo: " + rHToExp);
 
         PassSuite("Unit: Lossless ExcelFormulaRewriter & STYLE:/HL: Metadata for Style Presets");
     }
@@ -515,6 +676,53 @@ internal static class UiAndRibbonUnitTests
         Check(SafeClipboard.ContainsText() && SafeClipboard.GetText() == summary, "SafeClipboard.GetText round-trip");
         Check(SafeClipboard.SetTextAndHtml(ccoInfo.FormatMultiLine(), ccoInfo.FormatHtmlTable()), "SafeClipboard.SetTextAndHtml succeeds");
         Check(SafeClipboard.ContainsHtml(), "Clipboard contains DataFormats.Html");
+
+        // Win32 multi-format ChemDraw clipboard round-trip (CDX + CDXML + MDLCT + CF_UNICODETEXT)
+        Check(StructureConverter.TryConvertToChemDrawPayloads("CC(=O)Oc1ccccc1C(=O)O", out var aspCdx, out var aspCdxml, out var aspMdlct) &&
+              aspCdx != null && !string.IsNullOrWhiteSpace(aspCdxml) && aspMdlct != null,
+            "TryConvertToChemDrawPayloads builds Aspirin CDX + CDXML + MDLCT for clipboard test");
+        Check(SafeClipboard.SetChemDrawFormats(aspCdx, aspCdxml, aspMdlct),
+            "SafeClipboard.SetChemDrawFormats writes multi-format ChemDraw clipboard transaction");
+        Check(SafeClipboard.ContainsChemDrawFormat(),
+            "SafeClipboard.ContainsChemDrawFormat detects registered ChemDraw clipboard formats");
+        Check(SafeClipboard.TryGetChemDrawClipboardPayload(out var gotCdx, out var gotCdxml, out var gotMdlct) &&
+              gotCdx != null && MoleculeRenderer.HasCdxMagicHeader(gotCdx) &&
+              gotCdx.Length >= aspCdx!.Length && gotCdx.Take(aspCdx.Length).SequenceEqual(aspCdx) &&
+              !string.IsNullOrWhiteSpace(gotCdxml) && gotCdxml!.Contains("<CDXML") &&
+              !string.IsNullOrWhiteSpace(gotMdlct) && gotMdlct!.Contains("M  END"),
+            "SafeClipboard.TryGetChemDrawClipboardPayload reads back binary CDX (VjCD0100), CDXML, and MDLCT");
+        var plainCdxml = SafeClipboard.GetText();
+        Check(!string.IsNullOrWhiteSpace(plainCdxml) && plainCdxml!.Contains("<CDXML") && plainCdxml.Contains("</CDXML>"),
+            "SafeClipboard.GetText still returns clean CDXML text for Notepad/code editor compatibility");
+        var pasteClipText = SafeClipboard.GetPasteStructureClipboardText();
+        Check(MoleculeRenderer.IsCdxBase64(pasteClipText) &&
+              PasteStructureWorkflow.TryResolveInput(pasteClipText, RenderOptions.Default, out var clipCdxRes, resolvePubChem: false) &&
+              clipCdxRes != null && clipCdxRes.Smiles == "CC(=O)Oc1ccccc1C(=O)O" && !string.IsNullOrWhiteSpace(clipCdxRes.Ket),
+            "SafeClipboard.GetPasteStructureClipboardText prioritizes binary CDX and resolves Aspirin cleanly");
+
+        // Corrupt-body CDX header + valid companion CDXML -> AppendPasteStructureClipboardCandidates falls back cleanly to CDXML
+        var corruptBodyCdx = new byte[24];
+        Encoding.ASCII.GetBytes("VjCD0100").CopyTo(corruptBodyCdx, 0);
+        Check(SafeClipboard.SetChemDrawFormats(corruptBodyCdx, aspCdxml, null),
+            "SafeClipboard.SetChemDrawFormats writes corrupt-body CDX + valid CDXML for fallback test");
+        var fallbackCandidates = new System.Collections.Generic.List<PasteStructureCandidate>(4);
+        SafeClipboard.AppendPasteStructureClipboardCandidates(fallbackCandidates);
+        Check(PasteStructureWorkflow.ResolveCandidates(fallbackCandidates, RenderOptions.Default, IntPtr.Zero, out var fbRes) == PasteStructureOutcome.Resolved &&
+              fbRes != null && fbRes.Smiles == "CC(=O)Oc1ccccc1C(=O)O",
+            "AppendPasteStructureClipboardCandidates transparently falls back from corrupt binary CDX to companion CDXML");
+
+        // MoleculeActionHelper.CopyCdxml end-to-end populates native ChemDraw formats on Windows clipboard
+        MoleculeActionHelper.CopyCdxml("Cn1cnc2c1c(=O)n(C)c(=O)n2C", "empty");
+        Check(SafeClipboard.TryGetChemDrawClipboardPayload(out var cafCdx, out var cafCdxml, out _) &&
+              MoleculeRenderer.HasCdxMagicHeader(cafCdx) &&
+              MoleculeRenderer.IsCdxml(cafCdxml) &&
+              MoleculeRenderer.TryConvertToInchiKey("CDX:" + Convert.ToBase64String(cafCdx!)) == MoleculeRenderer.TryConvertToInchiKey("Cn1cnc2c1c(=O)n(C)c(=O)n2C"),
+            "MoleculeActionHelper.CopyCdxml populates native ChemDraw CDX + CDXML matching exact Caffeine InChIKey");
+
+        // Switching clipboard back to plain text clears ChemDraw binary formats cleanly
+        Check(SafeClipboard.SetText("CCO"), "SafeClipboard.SetText('CCO') clears previous ChemDraw formats");
+        Check(!SafeClipboard.ContainsChemDrawFormat() && SafeClipboard.GetPasteStructureClipboardText() == "CCO",
+            "GetPasteStructureClipboardText returns plain text 'CCO' without stale ChemDraw binary payloads");
 
         FloatingToast.Show("Test Molecule", "CCO", isWarning: false);
         FloatingToast.Show("Test Warning", "Notice", isWarning: true);

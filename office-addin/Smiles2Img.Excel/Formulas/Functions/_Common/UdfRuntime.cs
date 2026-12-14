@@ -145,7 +145,7 @@ public static partial class Functions
     }
 
     /// <summary>
-    /// Shared offline-first / async-PubChem name-to-SMILES resolver used by NAME2SMILES, NAME2IMG, and NAME2IMG.FLOAT.
+    /// Offline-first / async-PubChem name-to-SMILES resolver used by NAME2SMILES.
     /// Returns true with <paramref name="resolvedSmiles"/> when immediately available; otherwise returns false with
     /// the Excel return value (<see cref="ExcelError.ExcelErrorNA"/> or pending RTD async result).
     /// </summary>
@@ -244,6 +244,59 @@ public static partial class Functions
             var syncRemote = PubChemResolver.ResolveCompound(offlineInfo.Smiles, documentKey: wbKey);
             var syncName = !string.IsNullOrWhiteSpace(syncRemote.CompoundName) ? syncRemote.CompoundName : syncRemote.IupacName;
             return !string.IsNullOrWhiteSpace(syncName) ? (object)syncName : ExcelError.ExcelErrorNA;
+        }
+        catch
+        {
+            return ExcelError.ExcelErrorValue;
+        }
+    }
+
+    internal static object EvaluateAsyncPubChemLookup(
+        string funcName,
+        string query,
+        Func<string, string?> offlineResolver,
+        Func<string, string?, string?> onlineResolver)
+    {
+        var offline = offlineResolver(query);
+        if (!string.IsNullOrWhiteSpace(offline))
+            return offline!;
+
+        var wbKey = TryGetCallerWorkbookKey();
+        if (!NetworkPolicyManager.CanUsePubChemForDocument(wbKey))
+        {
+            NetworkPolicyManager.NotifyFormulaLookupBlocked(funcName, query, wbKey);
+            return ExcelError.ExcelErrorNA;
+        }
+
+        if (AddIn.IsOpen)
+        {
+            return ExcelAsyncUtil.Run(funcName, new object[] { query, wbKey ?? "", NetworkPolicyManager.OnlineGeneration }, () =>
+            {
+                var remote = onlineResolver(query, wbKey);
+                return !string.IsNullOrWhiteSpace(remote) ? (object)remote! : ExcelError.ExcelErrorNA;
+            });
+        }
+
+        var syncRemote = onlineResolver(query, wbKey);
+        return !string.IsNullOrWhiteSpace(syncRemote) ? (object)syncRemote! : ExcelError.ExcelErrorNA;
+    }
+
+    internal static object EvaluateSmilesToCasAsyncAware(string input, string wizardLabel)
+    {
+        if (IsWizard()) return wizardLabel;
+        if (string.IsNullOrWhiteSpace(input)) return ExcelError.ExcelErrorValue;
+
+        try
+        {
+            var offlineInfo = MoleculePropertyCalculator.TryGetMoleculeInfo(input);
+            if (offlineInfo == null || offlineInfo.HasQueryOrDummyAtoms || offlineInfo.IsReaction || string.IsNullOrWhiteSpace(offlineInfo.Smiles))
+                return ExcelError.ExcelErrorNA;
+
+            return EvaluateAsyncPubChemLookup(
+                wizardLabel,
+                offlineInfo.Smiles,
+                PubChemResolver.ResolveSmilesToCasOffline,
+                (canSmiles, wb) => PubChemResolver.ResolveSmilesToCas(canSmiles, documentKey: wb));
         }
         catch
         {

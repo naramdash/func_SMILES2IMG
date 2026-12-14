@@ -275,6 +275,14 @@ internal static class CheminformaticsUnitTests
         Check(Functions.NameSmiles("Aspirin") is string aspSmiles && !string.IsNullOrEmpty(aspSmiles), "NAME2SMILES resolves Aspirin");
         Check(Functions.NameSmiles("50-78-2") is string casSmiles && !string.IsNullOrEmpty(casSmiles), "NAME2SMILES resolves CAS 50-78-2");
         Check(Functions.NameSmiles("Caffeine") is string cafSmiles && !string.IsNullOrEmpty(cafSmiles), "NAME2SMILES resolves Caffeine");
+        Check(Functions.CasSmiles("50-78-2") is string cas2Sm && cas2Sm == "CC(=O)Oc1ccccc1C(=O)O", "CAS2SMILES resolves 50-78-2 to Aspirin SMILES");
+        Check(string.Equals(Functions.SmilesCas("CC(=O)Oc1ccccc1C(=O)O")?.ToString(), "50-78-2", StringComparison.Ordinal), "SMILES2CAS resolves Aspirin SMILES to 50-78-2");
+        Check(string.Equals(Functions.SmilesCas("CCO")?.ToString(), "64-17-5", StringComparison.Ordinal), "SMILES2CAS resolves Ethanol SMILES to 64-17-5");
+        Check(string.Equals(Functions.CasName("50-78-2")?.ToString(), "Aspirin", StringComparison.OrdinalIgnoreCase), "CAS2NAME resolves 50-78-2 to Aspirin");
+        Check(string.Equals(Functions.CasName("109-99-9")?.ToString(), "Tetrahydrofuran", StringComparison.OrdinalIgnoreCase), "CAS2NAME resolves 109-99-9 to Tetrahydrofuran");
+        Check(string.Equals(Functions.NameCas("Aspirin")?.ToString(), "50-78-2", StringComparison.Ordinal), "NAME2CAS resolves Aspirin to 50-78-2");
+        Check(string.Equals(Functions.NameCas("THF")?.ToString(), "109-99-9", StringComparison.Ordinal), "NAME2CAS resolves THF to 109-99-9");
+        Check(string.Equals(Functions.NameCas("paracetamol")?.ToString(), "103-90-2", StringComparison.Ordinal), "NAME2CAS resolves paracetamol alias to 103-90-2");
 
         PassSuite("Unit: PubChem Compound Name & Reverse Name/CAS-to-SMILES Resolution");
     }
