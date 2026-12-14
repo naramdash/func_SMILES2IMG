@@ -382,7 +382,7 @@ try {
         @('Structure Tools',  'Copy SMILES v (InChI · Key)','Ribbon SplitButton / Menu', 'Click top for Canonical SMILES; click v for IUPAC InChI or 27-char InChIKey.'),
         @('Structure Tools',  'Copy SVG v (CDXML · KET)',  'Ribbon SplitButton / Menu', 'Click top for WYSIWYG Vector SVG (with style/highlight); click v for CDXML or KET.'),
         @('Structure Tools',  'Molecule Info',             'Ribbon / Right-Click',   'Instant local 12 descriptors + 2D preview; opt-in [Lookup Name on PubChem]; TSV/MD/JSON copy.'),
-        @('Structure Tools',  'Style Presets v (Editor)',  'Ribbon / Right-Click',   'Click top for Live-Preview Style Editor (13 keys); click v for 6 presets (ACS, Patent, Slide, Dark).'),
+        @('Structure Tools',  'Style Presets v (Editor)',  'Ribbon / Right-Click',   'Click top for Live-Preview Style Editor (13 keys); click v for 9 presets (ACS B&W/Color, Patent, Textbook, Exam, Slide, Dark).'),
         @('Network',          'Online Lookup (Default OFF)','Ribbon -> Toggle',      'Gates PubChem, Mol* remote PDB fetch & Update Check per document via CustomXMLParts (Env/GPO lockable).'),
         @('Right-Click Menu', 'Chemical Structure > ...',  'Right-Click Selection',  '3-level cascading menu exposing Insert/Edit, Mol* 3D, Paste Structure, Copy SVG, and Molecule Info.'),
         @('About',            'Online Docs · About',       'Ribbon -> [SMILES]',     'Online Docs opens /word/ guides; About includes Network & Privacy settings + Clear PubChem Cache.')
@@ -521,7 +521,7 @@ try {
     Add-CalloutBox $doc 'Hands-On Exercise 4 — Convert This Entire Playbook to ACS Monochrome!' @(
         '1. Click empty paragraph text (no selection), then click [SMILES] -> [Style Presets v] -> [ACS Journal (1996 B&W)].',
         '2. Scroll back through Chapters 1-3: every 2D molecule and reaction scheme is now crisp ACS 1996 black-and-white line art (with STYLE: metadata kept across double-click edits)!',
-        '3. Click [Style Presets] top button (or Right-Click -> Edit Style...) to fine-tune Wiley/Patent/Dark presets, weight, CIP stereo, or SMARTS highlights with live preview.',
+        '3. Click [Style Presets] top button (or Right-Click -> Edit Style...) to preview all 9 presets (incl. ACS Color, Textbook All-C, Exam / Full H), weight, CIP stereo, or SMARTS highlights live.',
         '4. For Adobe Illustrator / Inkscape artwork: select ANY styled figure -> click [Copy SVG] -> press Ctrl+V for WYSIWYG vector artwork matching your applied style.'
     ) 0x6E760F 0xF4FBF9
 

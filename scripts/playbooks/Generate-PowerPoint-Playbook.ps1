@@ -304,7 +304,7 @@ try {
         @('Structure Tools',   'Copy SMILES v (InChI · Key)', 'Ribbon SplitButton / Menu',  'Click top for Canonical SMILES; click v for IUPAC InChI or 27-char InChIKey'),
         @('Structure Tools',   'Copy SVG v (CDXML · KET)',   'Ribbon SplitButton / Menu', 'Click top for WYSIWYG Vector SVG (with style/highlight); click v for CDXML or KET'),
         @('Structure Tools',   'Molecule Info',              'Ribbon / Right-Click',       'Instant local 12 descriptors + opt-in PubChem lookup; TSV/List/Markdown/JSON'),
-        @('Structure Tools',   'Style Presets v (Editor)',   'Ribbon / Right-Click',       'Click top for Live-Preview Style Editor (13 keys); click v for 6 presets (ACS, Patent, Slide, Dark)'),
+        @('Structure Tools',   'Style Presets v (Editor)',   'Ribbon / Right-Click',       'Click top for Live-Preview Style Editor (13 keys); click v for 9 presets (ACS B&W/Color, Patent, Textbook, Exam, Slide, Dark)'),
         @('Network',           'Online Lookup (Default OFF)','Ribbon -> Toggle',           'Gates PubChem, Mol* remote fetch & updates per presentation via CustomXMLParts (Env/GPO lockable)'),
         @('Right-Click/About', 'Context Menu · About',       'Right-Click / About Tab',    '3-level Chemical Structure menu; About -> Network & Privacy & Clear Cache')
     )
@@ -432,7 +432,7 @@ try {
     # =========================================================================
     Write-Host '[7/8] Building Slide 7: Live Q&A Molecule Info & Style Presets Lab...' -ForegroundColor Yellow
     $s7 = New-DarkSlide $pres 'Slide 7 · Hands-On Lab' 'Live Conference Q&A (Molecule Info) & Style Presets' 'Inspect exact descriptors mid-talk or customize your entire presentation theme with live preview' `
-        'Exercise 1: Select Ibuprofen on the left and click [Molecule Info] to inspect MW, Exact Mass, LogP, TPSA, and Fsp3 live. Exercise 2: Click [Style Presets] (or Right-Click -> Edit Style...) to open the live-preview Style Editor, or use [Style Presets v] to switch the deck between Dark Slide (Pastel/White), ACS 1996, Patent, and Presentation Bold!'
+        'Exercise 1: Select Ibuprofen on the left and click [Molecule Info] to inspect MW, Exact Mass, LogP, TPSA, and Fsp3 live. Exercise 2: Click [Style Presets] (or Right-Click -> Edit Style...) to open the live-preview Style Editor, or use [Style Presets v] to switch the deck across 9 presets (Dark Slide, Presentation Bold, ACS B&W/Color, Patent, Textbook, Exam / Expanded)!'
 
     [void](Add-Card $s7 36 114 448 374 $C_CARD_DARK $C_CARD_LINE)
     Add-Text $s7 56 128 408 26 '1. LIVE Q&A — SELECT IBUPROFEN -> CLICK [MOLECULE INFO]' 10.5 $true $C_SKY | Out-Null
@@ -447,8 +447,8 @@ try {
     $presets = @(
         @{ Name = 'Dark Slide (Pastel Color / Pure White)'; Desc = 'Transparent + white carbon bonds with pastel CPK or pure white bold ink for dark decks.' },
         @{ Name = 'Presentation (Bold Color) / Standard';   Desc = 'Transparent + bold (2.0) or standard CPK element colors for bright slides & posters.' },
-        @{ Name = 'ACS Journal (1996 B&W) / Patent';        Desc = 'Publication monochrome (thin 1.0) or bold patent filing B&W (1.8 + terminal CH3).' },
-        @{ Name = 'Live-Preview Style Editor (Click Top)';  Desc = 'Open 13-key visual editor (Wiley, weight, CIP stereo, SMARTS highlight) with live preview.' }
+        @{ Name = 'ACS Journal (B&W / Color) & Patent';       Desc = 'Publication monochrome (1.0), color journal/TOC (1.0 CPK), or bold patent B&W (1.8 + CH3).' },
+        @{ Name = 'Textbook (All-C) & Exam / Expanded';     Desc = 'Classroom CPK with all carbons shown, or photocopy-crisp B&W with explicit C & H bonds.' }
     )
     for ($p = 0; $p -lt 4; $p++) {
         $py = 232 + $p * 60

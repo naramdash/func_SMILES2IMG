@@ -3,7 +3,7 @@
     Generates the official self-contained func_SMILES2IMG Excel Interactive Playbook
     (10 tabs: Quick Start -> Core Rendering -> Properties/3D -> SAR/SMARTS ->
     Conversions -> Styles -> Reaction SMILES -> Real-World Lab Workflows -> Legacy .FLOAT ->
-    Complete 20-Function & Ribbon Reference).
+    Complete 22-Function & Ribbon Reference).
 #>
 param(
     [string]$AddInPath = (Join-Path $PSScriptRoot '..\..\office-addin\dist\x64\Smiles2Img-AddIn64-packed.xll'),
@@ -298,8 +298,8 @@ try {
     $t0Headers = @('#', 'Capability', 'Editable Input', 'Formula Syntax (Copyable)', 'Live Result (In-Cell)', 'How to Try It Right Now', 'What You Learn')
     $t0Widths  = @(5, 22, 26, 36, 26, 30, 48)
     $t0Rows = @(
-        @(1, 'Name -> 2D Structure',   'Aspirin',                              '=NAME2IMG(C6)',                  '', 'Change "Aspirin" to "Caffeine"',        'Built-in 115-compound catalog works offline; toggle [Online Lookup: ON] for unlisted PubChem names'),
-        @(2, 'CAS -> 2D Structure',    '58-08-2',                              '=NAME2IMG(C7)',                  '', 'Try "50-78-2" (Aspirin)',               'Direct CAS registry number lookup without knowing SMILES'),
+        @(1, 'Name -> 2D Structure',   'Aspirin',                              '=SMILES2IMG(NAME2SMILES(C6))',   '', 'Change "Aspirin" to "Caffeine"',        'Built-in 115-compound catalog works offline via NAME2SMILES(); toggle [Online Lookup: ON] for PubChem'),
+        @(2, 'CAS -> 2D Structure',    '58-08-2',                              '=SMILES2IMG(CAS2SMILES(C7))',    '', 'Try "50-78-2" (Aspirin)',               'Strict CAS bridge (local checksum validation) into SMILES2IMG; offline 115 compounds + opt-in PubChem'),
         @(3, 'SMILES -> 2D Structure', 'CC(=O)Oc1ccccc1C(=O)O',                '=SMILES2IMG(C8)',                '', 'Double-click Col E to open Ketcher',    'Offline local Indigo rendering; scales cleanly when resizing rows/columns'),
         @(4, 'InChI -> 2D Structure',  'InChI=1S/C8H10N4O2/c1-10-4-9-6-5(10)7(13)12(3)8(14)11(6)2/h4H,1-3H3', '=SMILES2IMG(INCHI2SMILES(C9))', '', 'Bridge InChI via INCHI2SMILES()', 'Decodes IUPAC Standard InChI cleanly into the SMILES2* rendering & property pipeline'),
         @(5, 'Molecular Weight (MW)',  'CC(=O)Oc1ccccc1C(=O)O',                '=SMILES2MW(C10)',                '', 'Use in math: =SMILES2MW(C10)*10',       'Returns a native Excel Double (180.16) for stoichiometry & mass formulas'),
@@ -311,8 +311,8 @@ try {
     )
     $t0Formulas = @{
         'E' = @(
-            '=NAME2IMG(C6)',
-            '=NAME2IMG(C7)',
+            '=SMILES2IMG(NAME2SMILES(C6))',
+            '=SMILES2IMG(CAS2SMILES(C7))',
             '=SMILES2IMG(C8)',
             '=SMILES2IMG(INCHI2SMILES(C9))',
             '=SMILES2MW(C10)',
@@ -329,15 +329,15 @@ try {
     $mapHeaders = @('Tab', 'Sheet Name', 'Level', 'Primary Goal', 'Key Functions / Tools Demonstrated', 'Hands-On Exercise Included', 'Best For')
     $mapRows = @(
         @('0', '0. Start Here',            'Beginner',     'Quick orientation & live sandbox',             'Top 10 formulas + double-click edit',             'Edit Col C & double-click Col E',           'First-time users'),
-        @('1', '1. Structure Rendering',   'Beginner',     'Render from Name, CAS, SMILES & InChI',        '=NAME2IMG, =SMILES2IMG, =INCHI2SMILES',           'Drag down across 12 compound rows',         'Catalogs & inventories'),
+        @('1', '1. Structure Rendering',   'Beginner',     'Render from Name, CAS, SMILES & InChI',        '=SMILES2IMG, =NAME2SMILES, =CAS2SMILES, =INCHI2SMILES', 'Drag down across 12 compound rows',   'Catalogs & inventories'),
         @('2', '2. Properties & 3D',       'Intermediate', '14-col medicinal chemistry screening table',   'All 9 SMILES property & 3D complexity UDFs',      'Live AVERAGE & SUM dashboard',              'Drug discovery & ADMET'),
         @('3', '3. SAR & SMARTS',          'Intermediate', 'Substructure highlighting & SMARTS filters',   '=SMILES.MATCH, [highlight], LogP & TPSA',         'Edit Query B3 + built-in 12-group SMARTS',  'SAR & scaffold filters'),
-        @('4', '4. Notation Conversions',  'Intermediate', 'Standardize & deduplicate chemical IDs',       '=NAME2SMILES, =INCHI2SMILES, =INCHI2INCHIKEY',    'Automatic duplicate detector via InChIKey', 'Database cleaning'),
-        @('5', '5. Styles & Transforms',   'Intermediate', 'ACS B&W, Dark Mode, NMR numbering, rotation',  'All 20 key=value style & highlight presets',      'Edit benchmark molecule B3',                'Papers & presentations'),
+        @('4', '4. Notation Conversions',  'Intermediate', 'Standardize & deduplicate chemical IDs',       '=CAS2SMILES, =SMILES2CAS, =CAS2NAME, =NAME2CAS, InChIKey', 'Duplicate detector + CAS bridges',  'Database cleaning'),
+        @('5', '5. Styles & Transforms',   'Intermediate', 'ACS B&W, Dark Mode, NMR numbering, rotation',  'All 23 key=value style & highlight presets',      'Edit benchmark molecule B3',                'Papers & presentations'),
         @('6', '6. Reaction SMILES',       'Advanced',     'Organic reaction schemes (>> & >reagent>)',    '=SMILES2IMG(rxn), theme=bw, [highlight]',         'Double-click Aspirin synthesis in Ketcher', 'Synthetic chemistry'),
         @('7', '7. Real-World Workflows',  'Production',   'Copy-ready Stoichiometry & MPO Triage labs',   'Live mg/mmol scaling + Yield % + MPO IF/AND',     'Change Target mmol (H6) to rescale lab',    'Daily bench & med-chem'),
-        @('8', '8. Legacy Excel (.FLOAT)', 'Compat',       'Excel 2016 / 2019 / 2021 floating shapes',     '=SMILES2IMG.FLOAT, =NAME2IMG.FLOAT',              '10 floating cell-anchored shapes',          'Excel 2016-2021 users'),
-        @('9', '9. Ribbon & Reference',    'Reference',    'Complete 20-UDF catalog & Ribbon guide',     'All 20 UDFs, Copy SMILES v, Copy SVG v, Errors',  'Quick lookup for every Ribbon & UDF tool',    'Offline desktop reference')
+        @('8', '8. Legacy Excel (.FLOAT)', 'Compat',       'Excel 2016 / 2019 / 2021 floating shapes',     '=SMILES2IMG.FLOAT (+ NAME/CAS/InChI bridges)',    '10 floating cell-anchored shapes',          'Excel 2016-2021 users'),
+        @('9', '9. Ribbon & Reference',    'Reference',    'Complete 22-UDF catalog & Ribbon guide',     'All 22 UDFs, Copy SMILES v, Copy SVG v, Errors',  'Quick lookup for every Ribbon & UDF tool',    'Offline desktop reference')
     )
     Add-StyledTable $s0 18 $mapHeaders $mapRows @{} 0x475569 @() 28 @(2,4,5,6,7) @()
 
@@ -352,15 +352,15 @@ try {
         0xB4661B
 
     $t1Headers = @('#', 'Input Type', 'Input (Name / CAS / SMILES / InChI)', 'Formula Used', '2D Structure (In-Cell)', 'Resolved SMILES', 'Resolved Name', 'Chemical Class & Notes')
-    $t1Widths  = @(5, 15, 34, 24, 26, 36, 20, 42)
+    $t1Widths  = @(5, 15, 34, 34, 26, 36, 20, 42)
     $t1Rows = @(
-        @(1,  'Common Name', 'Aspirin',                                                                   '=NAME2IMG(C4)',   '', '=NAME2SMILES(C4)',   '=SMILES2NAME(F4)',   'Acetylsalicylic acid — NSAID analgesic'),
-        @(2,  'Common Name', 'Ibuprofen',                                                                 '=NAME2IMG(C5)',   '', '=NAME2SMILES(C5)',   '=SMILES2NAME(F5)',   'Propionic acid NSAID with 1 chiral center'),
-        @(3,  'Common Name', 'Caffeine',                                                                  '=NAME2IMG(C6)',   '', '=NAME2SMILES(C6)',   '=SMILES2NAME(F6)',   'Methylxanthine purine alkaloid'),
-        @(4,  'Common Name', 'Paracetamol',                                                               '=NAME2IMG(C7)',   '', '=NAME2SMILES(C7)',   '=SMILES2NAME(F7)',   'Acetaminophen — para-aminophenol analgesic'),
-        @(5,  'CAS Number',  '50-78-2',                                                                   '=NAME2IMG(C8)',   '', '=NAME2SMILES(C8)',   '=SMILES2NAME(F8)',   'Aspirin CAS number — no SMILES required'),
-        @(6,  'CAS Number',  '58-08-2',                                                                   '=NAME2IMG(C9)',   '', '=NAME2SMILES(C9)',   '=SMILES2NAME(F9)',   'Caffeine CAS registry lookup'),
-        @(7,  'CAS Number',  '103-90-2',                                                                  '=NAME2IMG(C10)',  '', '=NAME2SMILES(C10)',  '=SMILES2NAME(F10)',  'Acetaminophen / Paracetamol CAS lookup'),
+        @(1,  'Common Name', 'Aspirin',                                                                   '=SMILES2IMG(NAME2SMILES(C4))',   '', '=NAME2SMILES(C4)',   '=SMILES2NAME(F4)',   'Acetylsalicylic acid — NSAID analgesic (Name bridge)'),
+        @(2,  'Common Name', 'Ibuprofen',                                                                 '=SMILES2IMG(NAME2SMILES(C5))',   '', '=NAME2SMILES(C5)',   '=SMILES2NAME(F5)',   'Propionic acid NSAID with 1 chiral center'),
+        @(3,  'Common Name', 'Caffeine',                                                                  '=SMILES2IMG(NAME2SMILES(C6))',   '', '=NAME2SMILES(C6)',   '=SMILES2NAME(F6)',   'Methylxanthine purine alkaloid'),
+        @(4,  'Common Name', 'Paracetamol',                                                               '=SMILES2IMG(NAME2SMILES(C7))',   '', '=NAME2SMILES(C7)',   '=SMILES2NAME(F7)',   'Acetaminophen — para-aminophenol analgesic'),
+        @(5,  'CAS Number',  '50-78-2',                                                                   '=SMILES2IMG(CAS2SMILES(C8))',    '', '=CAS2SMILES(C8)',    '=CAS2NAME(C8)',      'Aspirin CAS number — strict CAS bridge & direct name'),
+        @(6,  'CAS Number',  '58-08-2',                                                                   '=SMILES2IMG(CAS2SMILES(C9))',    '', '=CAS2SMILES(C9)',    '=CAS2NAME(C9)',      'Caffeine CAS registry lookup'),
+        @(7,  'CAS Number',  '103-90-2',                                                                  '=SMILES2IMG(CAS2SMILES(C10))',   '', '=CAS2SMILES(C10)',   '=CAS2NAME(C10)',     'Acetaminophen / Paracetamol CAS lookup'),
         @(8,  'SMILES',      'c1ccccc1',                                                                  '=SMILES2IMG(C11)','', 'c1ccccc1',           '=SMILES2NAME(C11)',  'Benzene — local offline rendering (no network)'),
         @(9,  'SMILES',      'CCO',                                                                       '=SMILES2IMG(C12)','', 'CCO',                '=SMILES2NAME(C12)',  'Ethanol — primary aliphatic alcohol'),
         @(10, 'SMILES',      'CN1CCC[C@H]1c2cccnc2',                                                      '=SMILES2IMG(C13)','', 'CN1CCC[C@H]1c2cccnc2','=SMILES2NAME(C13)', 'Nicotine — chiral pyrrolidine + pyridine'),
@@ -368,9 +368,9 @@ try {
         @(12, 'IUPAC InChI', 'InChI=1S/C8H10N4O2/c1-10-4-9-6-5(10)7(13)12(3)8(14)11(6)2/h4H,1-3H3',       '=SMILES2IMG(INCHI2SMILES(C15))', '', '=INCHI2SMILES(C15)', '=SMILES2NAME(F15)',  'InChI bridge: decode via INCHI2SMILES then render & enrich via SMILES2*')
     )
     $t1Formulas = @{
-        'E' = @('=NAME2IMG(C4)','=NAME2IMG(C5)','=NAME2IMG(C6)','=NAME2IMG(C7)','=NAME2IMG(C8)','=NAME2IMG(C9)','=NAME2IMG(C10)','=SMILES2IMG(C11)','=SMILES2IMG(C12)','=SMILES2IMG(C13)','=SMILES2IMG(C14)','=SMILES2IMG(INCHI2SMILES(C15))');
-        'F' = @('=NAME2SMILES(C4)','=NAME2SMILES(C5)','=NAME2SMILES(C6)','=NAME2SMILES(C7)','=NAME2SMILES(C8)','=NAME2SMILES(C9)','=NAME2SMILES(C10)','c1ccccc1','CCO','CN1CCC[C@H]1c2cccnc2','O=Cc1ccc(O)c(OC)c1','=INCHI2SMILES(C15)');
-        'G' = @('=SMILES2NAME(F4)','=SMILES2NAME(F5)','=SMILES2NAME(F6)','=SMILES2NAME(F7)','=SMILES2NAME(F8)','=SMILES2NAME(F9)','=SMILES2NAME(F10)','=SMILES2NAME(C11)','=SMILES2NAME(C12)','=SMILES2NAME(C13)','=SMILES2NAME(C14)','=SMILES2NAME(F15)')
+        'E' = @('=SMILES2IMG(NAME2SMILES(C4))','=SMILES2IMG(NAME2SMILES(C5))','=SMILES2IMG(NAME2SMILES(C6))','=SMILES2IMG(NAME2SMILES(C7))','=SMILES2IMG(CAS2SMILES(C8))','=SMILES2IMG(CAS2SMILES(C9))','=SMILES2IMG(CAS2SMILES(C10))','=SMILES2IMG(C11)','=SMILES2IMG(C12)','=SMILES2IMG(C13)','=SMILES2IMG(C14)','=SMILES2IMG(INCHI2SMILES(C15))');
+        'F' = @('=NAME2SMILES(C4)','=NAME2SMILES(C5)','=NAME2SMILES(C6)','=NAME2SMILES(C7)','=CAS2SMILES(C8)','=CAS2SMILES(C9)','=CAS2SMILES(C10)','c1ccccc1','CCO','CN1CCC[C@H]1c2cccnc2','O=Cc1ccc(O)c(OC)c1','=INCHI2SMILES(C15)');
+        'G' = @('=SMILES2NAME(F4)','=SMILES2NAME(F5)','=SMILES2NAME(F6)','=SMILES2NAME(F7)','=CAS2NAME(C8)','=CAS2NAME(C9)','=CAS2NAME(C10)','=SMILES2NAME(C11)','=SMILES2NAME(C12)','=SMILES2NAME(C13)','=SMILES2NAME(C14)','=SMILES2NAME(F15)')
     }
     Add-StyledTable $s1 3 $t1Headers $t1Rows $t1Formulas 0xC97A22 $t1Widths 74 @(2,3,4,6,8) @(3,4,6)
 
@@ -525,8 +525,8 @@ try {
     Write-Host '[5/10] Building Tab 4: Notation Conversions & Deduplication...' -ForegroundColor Yellow
     $s4 = $sheets[4]
     Set-BannerAndCallout $s4 9 `
-        '4. Cross-Notation Conversions & Chemical Library Deduplication (SMILES <-> InChI <-> InChIKey <-> Name)' `
-        'Real-World Trick: Two chemists often write different valid SMILES for the exact same molecule (see Rows 8 & 9 below). Use =SMILES2INCHIKEY to detect duplicates reliably via IUPAC InChIKey!' `
+        '4. Cross-Notation Conversions & Chemical Library Deduplication (SMILES <-> CAS <-> Name <-> InChI / InChIKey)' `
+        'Real-World Trick: Use =SMILES2INCHIKEY to detect duplicate SMILES reliably (Rows 8-9), and use =CAS2SMILES, =SMILES2CAS, =CAS2NAME & =NAME2CAS below for MSDS, purchasing, and regulatory sheets!' `
         0x8F5E00
 
     $t4Headers = @('#', 'Label / Source', 'Raw SMILES Input', '2D Structure', 'IUPAC InChI (=SMILES2INCHI)', 'InChIKey (=SMILES2INCHIKEY)', 'Round-Trip SMILES (=INCHI2SMILES)', 'Key Parity (=INCHI2INCHIKEY)', 'Duplicate Check (vs Row Above)')
@@ -561,6 +561,24 @@ try {
         $s4.Range('I8:I9').Font.Color = 0x1C1CB9
     }
 
+    Add-SectionHeader $s4 11 9 'B. Bidirectional CAS Registry Number Bridges (=CAS2SMILES, =SMILES2CAS, =CAS2NAME & =NAME2CAS)'
+    $t4bHeaders = @('#', 'Input CAS #', 'CAS -> SMILES (=CAS2SMILES)', '2D Structure (=SMILES2IMG(C))', 'CAS -> Name (=CAS2NAME)', 'Name -> CAS (=NAME2CAS)', 'SMILES -> CAS (=SMILES2CAS)', 'Round-Trip Match', 'Notes')
+    $t4bRows = @(
+        @(1, '50-78-2',  '', '', '', '', '', '', 'Aspirin — offline 115-compound catalog'),
+        @(2, '58-08-2',  '', '', '', '', '', '', 'Caffeine — strict CAS checksum checked locally'),
+        @(3, '103-90-2', '', '', '', '', '', '', 'Acetaminophen / Paracetamol'),
+        @(4, '109-99-9', '', '', '', '', '', '', 'THF — common lab solvent')
+    )
+    $t4bFormulas = @{
+        'C' = @(13..16 | ForEach-Object { "=CAS2SMILES(B$_)" });
+        'D' = @(13..16 | ForEach-Object { "=SMILES2IMG(C$_)" });
+        'E' = @(13..16 | ForEach-Object { "=CAS2NAME(B$_)" });
+        'F' = @(13..16 | ForEach-Object { "=NAME2CAS(E$_)" });
+        'G' = @(13..16 | ForEach-Object { "=SMILES2CAS(C$_)" });
+        'H' = @(13..16 | ForEach-Object { "=AND(F$_=B$_, G$_=B$_)" })
+    }
+    Add-StyledTable $s4 12 $t4bHeaders $t4bRows $t4bFormulas 0x8F5E00 @() 64 @(2,3,5,9) @(2,3,6,7)
+
     # =========================================================================
     # TAB 5: Drawing Styles, ACS B&W, Dark Mode & Transforms Matrix
     # =========================================================================
@@ -568,7 +586,7 @@ try {
     $s5 = $sheets[5]
     Set-BannerAndCallout $s5 7 `
         '5. Drawing Styles, Publication ACS B&W, Dark Mode & Geometric Transforms' `
-        'Syntax: =SMILES2IMG(smiles, [style], [highlight]). Combine space-separated key=value tokens ("theme=bw label=num,stereo rot=90"), align SAR series with "align=<SMARTS>", or pass SMARTS queries directly in arg 3 with optional "hl-color=". Change Cell B3 to preview all 20 styles!' `
+        'Syntax: =SMILES2IMG(smiles, [style], [highlight]). Combine space-separated key=value tokens ("theme=bw label=num,stereo rot=90"), align SAR series with "align=<SMARTS>", or pass SMARTS queries directly in arg 3 with optional "hl-color=". Change Cell B3 to preview all 23 styles!' `
         0x0066CC
 
     Invoke-Excel {
@@ -607,7 +625,10 @@ try {
         @(17, 'Multi-Query Custom Color','"theme=bw hl-color=#2563EB"',              '"c1ccccc1 C(=O)O"','=SMILES2IMG($B$3, "theme=bw hl-color=#2563EB", "c1ccccc1 C(=O)O")',      '', 'Union highlight of multiple SMARTS in custom blue'),
         @(18, 'SAR Scaffold Alignment',  '"label=stereo align=c1ccccc1"',            '(default)',       '=SMILES2IMG($B$3, "label=stereo align=c1ccccc1")',                       '', 'Rigid-body 2D core alignment across SAR rows (R/S safe)'),
         @(19, 'Spacing & Margin Tuning', '"spacing=24 margin=45 rot=30"',            '(default)',       '=SMILES2IMG($B$3, "spacing=24 margin=45 rot=30")',                       '', 'Wide double-bond gap (24%) + extra padding (45 px) + 30 deg'),
-        @(20, 'Bold + HD Print',         '"weight=bold size=hd"',                    '(default)',       '=SMILES2IMG($B$3, "weight=bold size=hd")',                               '', 'Bold strokes (2.0) + HD bond length (120 px) for print')
+        @(20, 'Bold + HD Print',         '"weight=bold size=hd"',                    '(default)',       '=SMILES2IMG($B$3, "weight=bold size=hd")',                               '', 'Bold strokes (2.0) + HD bond length (120 px) for print'),
+        @(21, 'ACS 1996 Journal Color',  '"preset=acs-color"',                       '(default)',       '=SMILES2IMG($B$3, "preset=acs-color")',                                  '', 'ACS thin geometry (1.0) + CPK colors for color journals, TOCs, theses'),
+        @(22, 'Textbook (All-C Color)',  '"preset=textbook"',                        '(default)',       '=SMILES2IMG($B$3, "preset=textbook")',                                   '', 'Classroom/general chemistry: every carbon shown (CH3, CH2, CH) in CPK color'),
+        @(23, 'Exam / Expanded (Full H)','"preset=expanded"',                        '(default)',       '=SMILES2IMG($B$3, "preset=expanded")',                                   '', 'High-school exam & worksheet B&W with all C and explicit H bonds (photocopy-safe)')
     )
     $t5Formulas = @{
         'F' = @(
@@ -630,7 +651,10 @@ try {
             '=SMILES2IMG($B$3, "theme=bw hl-color=#2563EB", "c1ccccc1 C(=O)O")',
             '=SMILES2IMG($B$3, "label=stereo align=c1ccccc1")',
             '=SMILES2IMG($B$3, "spacing=24 margin=45 rot=30")',
-            '=SMILES2IMG($B$3, "weight=bold size=hd")'
+            '=SMILES2IMG($B$3, "weight=bold size=hd")',
+            '=SMILES2IMG($B$3, "preset=acs-color")',
+            '=SMILES2IMG($B$3, "preset=textbook")',
+            '=SMILES2IMG($B$3, "preset=expanded")'
         )
     }
     Add-StyledTable $s5 4 $t5Headers $t5Rows $t5Formulas 0x0080E6 $t5Widths 74 @(2,4,5,7) @(3,4,5)
@@ -642,7 +666,7 @@ try {
     $s6 = $sheets[6]
     Set-BannerAndCallout $s6 8 `
         '6. Reaction SMILES Schemes (=SMILES2IMG with >> & >reagent>) & InChI Bridge' `
-        'Interactive Exercise: Double-click any cell in Col E to open Ketcher 2D. Simple >> and >reagent> reactions save directly as =SMILES2IMG(); bridge IUPAC InChI via INCHI2SMILES(). For multi-step schemes with text conditions, R-groups, or custom arrows, use [Insert / Edit Structure v] -> [Insert Freeform 2D Picture (KET)] (or accept the automatic fallback prompt) to float a lossless KET diagram over the sheet!' `
+        'Interactive Exercise: Double-click any cell in Col E to open Ketcher 2D. Simple >> and >reagent> reactions save directly as =SMILES2IMG(); bridge IUPAC InChI via INCHI2SMILES(). For multi-step schemes with text conditions, R-groups, or custom arrows, click [Insert / Edit Float] on the ribbon (or accept the automatic fallback prompt) to insert/edit a lossless KET diagram over the sheet!' `
         0x52731E
 
     $t6Headers = @('#', 'Reaction / Structure Title', 'Reaction SMILES / IUPAC InChI', 'Image Formula', 'Live Rendered Diagram', 'Formula', 'MW (g/mol)', 'Workflow & Export Notes')
@@ -734,15 +758,15 @@ try {
     Write-Host '[9/10] Building Tab 8: Legacy Excel (.FLOAT)...' -ForegroundColor Yellow
     $s8 = $sheets[8]
     Set-BannerAndCallout $s8 8 `
-        '8. Legacy Excel 2016 / 2019 / 2021 Compatibility (=SMILES2IMG.FLOAT & =NAME2IMG.FLOAT)' `
-        'Excel 2016-2021 lacks native in-cell pictures — append .FLOAT to any image formula to insert cell-anchored shapes (xlMoveAndSize). All 16 scalar property/SAR/conversion formulas work identically without .FLOAT! (Need a cell-independent reaction banner? Use Insert / Edit Structure v -> Insert Freeform 2D Picture (KET) for xlFreeFloating diagrams.)' `
+        '8. Legacy Excel 2016 / 2019 / 2021 Compatibility (=SMILES2IMG.FLOAT)' `
+        'Excel 2016-2021 lacks native in-cell pictures — use =SMILES2IMG.FLOAT(...) (including bridged NAME2SMILES / CAS2SMILES / INCHI2SMILES inputs) to insert cell-anchored shapes (xlMoveAndSize). All 20 scalar property/SAR/conversion formulas work identically without .FLOAT! (Need a cell-independent reaction banner? Click [Insert / Edit Float] on the ribbon for xlFreeFloating KET diagrams.)' `
         0x336633
 
     $t8Headers = @('#', 'Mode', 'Compound', 'Input (SMILES / Name)', 'Style Preset', 'Formula Syntax (Copyable)', 'Live Floating Shape (.FLOAT)', 'Compatibility Notes')
-    $t8Widths  = @(5, 14, 16, 28, 22, 46, 28, 42)
+    $t8Widths  = @(5, 14, 16, 28, 22, 48, 28, 42)
     $t8Rows = @(
         @(1,  'SMILES',    'Ethanol',      'CCO',                              'Default Color',    '=SMILES2IMG.FLOAT(D4)',                                      '', 'Anchored floating shape that moves & resizes with cell'),
-        @(2,  'Name',      'Aspirin',      'Aspirin',                          'Name Lookup',      '=NAME2IMG.FLOAT(D5)',                                        '', 'Built-in 115-compound catalog offline; toggle [Online Lookup: ON] for unlisted PubChem names'),
+        @(2,  'Name Bridge','Aspirin',     'Aspirin',                          'Name Lookup',      '=SMILES2IMG.FLOAT(NAME2SMILES(D5))',                         '', 'Built-in 115-compound catalog offline via NAME2SMILES(); toggle [Online Lookup: ON] for PubChem'),
         @(3,  'Background','Paracetamol',  'CC(=O)Nc1ccc(O)cc1',               'White Canvas',     '=SMILES2IMG.FLOAT(D6, "bg=white")',                                  '', 'Opaque white background card'),
         @(4,  'Monochrome','Aspirin',      'CC(=O)Oc1ccccc1C(=O)O',            'ACS B&W',          '=SMILES2IMG.FLOAT(D7, "theme=bw")',                                  '', 'Monochrome patent/journal line art on Excel 2016-2021'),
         @(5,  'Stereo',    'L-Lactic Acid','C[C@H](O)C(=O)O',                  'Chiral R/S',       '=SMILES2IMG.FLOAT(D8, "label=stereo")',                              '', 'Displays absolute stereochemistry labels'),
@@ -755,7 +779,7 @@ try {
     $t8Formulas = @{
         'G' = @(
             '=SMILES2IMG.FLOAT(D4)',
-            '=NAME2IMG.FLOAT(D5)',
+            '=SMILES2IMG.FLOAT(NAME2SMILES(D5))',
             '=SMILES2IMG.FLOAT(D6, "bg=white")',
             '=SMILES2IMG.FLOAT(D7, "theme=bw")',
             '=SMILES2IMG.FLOAT(D8, "label=stereo")',
@@ -769,13 +793,13 @@ try {
     Add-StyledTable $s8 3 $t8Headers $t8Rows $t8Formulas 0x3D7A3D $t8Widths 76 @(2,3,4,6,8) @(4,6)
 
     # =========================================================================
-    # TAB 9: Complete Offline Reference (Ribbon, 3-Level Menu & All 20 UDFs)
+    # TAB 9: Complete Offline Reference (Ribbon, 3-Level Menu & All 22 UDFs)
     # =========================================================================
-    Write-Host '[10/10] Building Tab 9: Complete 20-Function & Ribbon Reference...' -ForegroundColor Yellow
+    Write-Host '[10/10] Building Tab 9: Complete 22-Function & Ribbon Reference...' -ForegroundColor Yellow
     $s9 = $sheets[9]
     Set-BannerAndCallout $s9 6 `
-        "9. Complete Offline Desktop Reference — [SMILES] Ribbon & All 20 Excel Functions" `
-        "Everything you need in one tab: exact v$addinVersion Ribbon buttons, 3-level right-click menu, all 20 strict functions, and #N/A / #VALUE! / #NAME? fixes." `
+        "9. Complete Offline Desktop Reference — [SMILES] Ribbon & All 22 Excel Functions" `
+        "Everything you need in one tab: exact v$addinVersion Ribbon buttons, 3-level right-click menu, all 22 strict functions, and #N/A / #VALUE! / #NAME? fixes." `
         0x3B291E
 
     Add-SectionHeader $s9 4 6 'A. Excel [SMILES] Ribbon Tab & 3-Level Right-Click Menu Reference'
@@ -784,23 +808,21 @@ try {
     $r9Rows = @(
         @('Insert Structure', 'Insert / Edit Structure v',    'Ribbon SplitButton / Double-Click', 'Click top for cell =SMILES2IMG or edit selected shape; v for Freeform 2D Picture (KET)', 'Inserts =SMILES2IMG(...) or Freeform 2D Picture (KET)', 'Auto-offers Freeform 2D (KET) fallback for non-SMILES arrows/text/R-groups'),
         @('Insert Structure', '3D Structure (Mol*)',          'Ribbon -> [SMILES]',          'Opens Mol* 3D viewer (local .pdb/.cif offline)',  '3D Model (.glb) or Transparent 2D PNG',    'Toggle [Online Lookup: ON] to fetch 1CRN/4HHB/6LU7'),
-        @('Insert Structure', 'Paste Structure',              'Ribbon or Right-Click',       'Converts active cell, 1-col range, or clipboard', 'Writes =SMILES2IMG / =NAME2IMG / INCHI2SMILES (or KET)', 'Supports SMILES, InChI, CDXML & Name/CAS; batch-fills B2:B20; KET fallback on complex diagrams'),
+        @('Insert Structure', 'Paste Structure',              'Ribbon or Right-Click',       'Converts active cell, 1-col range, or clipboard', 'Writes =SMILES2IMG (direct or NAME/CAS/InChI bridge)', 'Supports SMILES, InChI, CDXML & Name/CAS; batch-fills B2:B20; KET fallback on complex diagrams'),
         @('Structure Tools',  'Copy SMILES v (InChI · Key)',  'Ribbon SplitButton / Menu',   'Click top for Canonical SMILES; v for InChI/Key', 'Canonical SMILES, IUPAC InChI, 27-char InChIKey', 'Unified chemical identifier copy button across Excel, Word & PowerPoint'),
         @('Structure Tools',  'Copy SVG v (CDXML · KET)',     'Ribbon SplitButton / Menu',   'Click top for WYSIWYG SVG; v for CDXML or KET',   'Vector SVG (styled), ChemDraw CDXML, KET', 'Copy SVG preserves cell [style]/[highlight]; dropdown for ChemDraw/Ketcher'),
         @('Structure Tools',  'Molecule Info',                'Ribbon or Right-Click',       'Instant local 12 descriptors + 2D preview dialog','Summary, 12-col TSV, List, Markdown, JSON','Opt-in [Lookup Name on PubChem] when Online ON'),
-        @('Structure Tools',  'Style Presets v (Editor)',     'Ribbon SplitButton / Menu',   'Click top for Live-Preview Style Editor; v 6 presets', 'Standard, ACS 1996, Patent, Slide, Dark', 'Edits 13 keys + SMARTS highlight visually; Right-click -> Edit Style...'),
-        @('Network',          'Online Lookup (Default OFF)',  'Ribbon -> [SMILES] Toggle',   'Gates PubChem, Mol* remote fetch & Update Check', 'OFF->ON auto-recalculates #N/A name cells','Saved per file in CustomXMLParts; lockable via SMILES2IMG_OFFLINE=1'),
+        @('Structure Tools',  'Style Presets v (Editor)',     'Ribbon SplitButton / Menu',   'Click top for Live-Preview Style Editor; v 9 presets', 'Standard, ACS (B&W/Color), Patent, Textbook, Exam, Slide, Dark', 'Edits 13 keys + SMARTS highlight visually; Right-click -> Edit Style...'),
+        @('Network',          'Online Lookup (Default OFF)',  'Ribbon -> [SMILES] Toggle',   'Gates PubChem, Mol* remote fetch & Update Check', 'OFF->ON auto-recalculates #N/A name/CAS cells','Saved per file in CustomXMLParts; lockable via SMILES2IMG_OFFLINE=1'),
         @('Diagnostics/About','Diagnostics & About',          'Ribbon -> [SMILES]',          'Logs, Cache Rebuild, Docs, Network & Privacy tab','Parser log, Clear PubChem Cache, Licenses','About -> Network & Privacy for per-service toggles')
     )
     Add-StyledTable $s9 5 $r9Headers $r9Rows @{} 0x475569 $r9Widths 30 @(1,2,3,4,5,6) @()
 
-    Add-SectionHeader $s9 15 6 'B. Complete 20-Function Excel UDF Catalog (SMILES Engine + Name & InChI Bridges)'
+    Add-SectionHeader $s9 15 6 'B. Complete 22-Function Excel UDF Catalog (SMILES Engine + Name, CAS & InChI Bridges)'
     $f9Headers = @('Category', 'Function Name', 'Syntax', 'Return Type', 'Network?', 'Description')
     $f9Rows = @(
-        @('In-Cell Image (2)',    'SMILES2IMG',        '=SMILES2IMG(smiles, [style], [highlight])',       'In-Cell Picture', 'Offline',  'Render 2D structure or >> reaction from strict SMILES'),
-        @('In-Cell Image (2)',    'NAME2IMG',          '=NAME2IMG(nameOrCas, [style], [highlight])',      'In-Cell Picture', 'PubChem*', 'Render 2D structure from common name or CAS (cached)'),
-        @('Legacy Float (2)',     'SMILES2IMG.FLOAT',  '=SMILES2IMG.FLOAT(smiles, [style], [highlight])', 'Floating Shape',  'Offline',  'Excel 2016-2021 floating picture from strict SMILES'),
-        @('Legacy Float (2)',     'NAME2IMG.FLOAT',    '=NAME2IMG.FLOAT(nameOrCas, [style], [highlight])','Floating Shape',  'PubChem*', 'Excel 2016-2021 floating picture from Name/CAS'),
+        @('In-Cell Image (1)',    'SMILES2IMG',        '=SMILES2IMG(smiles, [style], [highlight])',       'In-Cell Picture', 'Offline',  'Render 2D structure or >> reaction from strict SMILES (bridge Name/CAS/InChI via *2SMILES)'),
+        @('Legacy Float (1)',     'SMILES2IMG.FLOAT',  '=SMILES2IMG.FLOAT(smiles, [style], [highlight])', 'Floating Shape',  'Offline',  'Excel 2016-2021 floating picture from strict SMILES (bridge Name/CAS/InChI via *2SMILES)'),
         @('SMILES Props (10)',    'SMILES2NAME',       '=SMILES2NAME(smiles)',                            'Text (String)',   'PubChem*', 'Resolve strict SMILES to common substance name (cached)'),
         @('SMILES Props (10)',    'SMILES2FORMULA',    '=SMILES2FORMULA(smiles)',                         'Text (String)',   'Offline',  'Hill molecular formula (e.g. C9H8O4) from strict SMILES'),
         @('SMILES Props (10)',    'SMILES2MW',         '=SMILES2MW(smiles)',                              'Number (Double)', 'Offline',  'Average molecular weight (g/mol) from strict SMILES'),
@@ -812,23 +834,27 @@ try {
         @('SMILES Props (10)',    'SMILES2AROMATIC',   '=SMILES2AROMATIC(smiles)',                        'Number (Int)',    'Offline',  'Aromatic ring count'),
         @('SMILES Props (10)',    'SMILES2FSP3',       '=SMILES2FSP3(smiles)',                            'Number (Double)', 'Offline',  'Fraction of sp3 carbons (0.00-1.00)'),
         @('SAR Search (1)',       'SMILES.MATCH',      '=SMILES.MATCH(targetSmiles, querySmarts)',        'Boolean',         'Offline',  'TRUE if strict SMILES target contains SMARTS/SMILES substructure'),
-        @('ID Bridge (5)',        'NAME2SMILES',       '=NAME2SMILES(nameOrCas)',                         'Text (String)',   'PubChem*', 'Resolve chemical name or valid CAS to SMILES (cached)'),
-        @('ID Bridge (5)',        'SMILES2INCHI',      '=SMILES2INCHI(smiles)',                           'Text (String)',   'Offline',  'Convert strict SMILES to IUPAC Standard InChI'),
-        @('ID Bridge (5)',        'SMILES2INCHIKEY',   '=SMILES2INCHIKEY(smiles)',                        'Text (String)',   'Offline',  'Convert strict SMILES to 27-char InChIKey (deduplication)'),
-        @('ID Bridge (5)',        'INCHI2SMILES',      '=INCHI2SMILES(inchi)',                            'Text (String)',   'Offline',  'Bridge strict IUPAC InChI to canonical SMILES for SMILES2* formulas'),
-        @('ID Bridge (5)',        'INCHI2INCHIKEY',    '=INCHI2INCHIKEY(inchi)',                          'Text (String)',   'Offline',  'Direct lossless 27-char InChIKey directly from strict IUPAC InChI')
+        @('ID Bridge (9)',        'NAME2SMILES',       '=NAME2SMILES(nameOrCas)',                         'Text (String)',   'PubChem*', 'Resolve chemical name or valid CAS to SMILES (cached); bridge to SMILES2* formulas'),
+        @('ID Bridge (9)',        'CAS2SMILES',        '=CAS2SMILES(cas)',                                'Text (String)',   'PubChem*', 'Strict CAS Registry Number (local check digit) to canonical SMILES (cached)'),
+        @('ID Bridge (9)',        'SMILES2CAS',        '=SMILES2CAS(smiles)',                             'Text (String)',   'PubChem*', 'Strict SMILES to representative CAS number (offline catalog + PubChem synonyms)'),
+        @('ID Bridge (9)',        'CAS2NAME',          '=CAS2NAME(cas)',                                  'Text (String)',   'PubChem*', 'Strict CAS Registry Number directly to substance name (cached)'),
+        @('ID Bridge (9)',        'NAME2CAS',          '=NAME2CAS(name)',                                 'Text (String)',   'PubChem*', 'Chemical name / alias directly to representative CAS number (cached)'),
+        @('ID Bridge (9)',        'SMILES2INCHI',      '=SMILES2INCHI(smiles)',                           'Text (String)',   'Offline',  'Convert strict SMILES to IUPAC Standard InChI'),
+        @('ID Bridge (9)',        'SMILES2INCHIKEY',   '=SMILES2INCHIKEY(smiles)',                        'Text (String)',   'Offline',  'Convert strict SMILES to 27-char InChIKey (deduplication)'),
+        @('ID Bridge (9)',        'INCHI2SMILES',      '=INCHI2SMILES(inchi)',                            'Text (String)',   'Offline',  'Bridge strict IUPAC InChI to canonical SMILES for SMILES2* formulas'),
+        @('ID Bridge (9)',        'INCHI2INCHIKEY',    '=INCHI2INCHIKEY(inchi)',                          'Text (String)',   'Offline',  'Direct lossless 27-char InChIKey directly from strict IUPAC InChI')
     )
     Add-StyledTable $s9 16 $f9Headers $f9Rows @{} 0x334155 @() 24 @(1,2,3,6) @(2,3)
 
-    Add-SectionHeader $s9 38 6 'C. Built-In Troubleshooting Guide (#N/A, #VALUE!, #NAME? & Sharing Workbooks)'
+    Add-SectionHeader $s9 40 6 'C. Built-In Troubleshooting Guide (#N/A, #VALUE!, #NAME? & Sharing Workbooks)'
     $trHeaders = @('Symptom / Code', 'Cause', 'Exact Fix', 'Notes', 'Applies To', 'Quick Check')
     $trRows = @(
-        @('#N/A (Missing)',   'Online Lookup OFF (default) for unlisted name, R-group, or metal LogP/TPSA', 'Toggle Ribbon [SMILES] -> [Online Lookup] ON (auto-recalcs #N/A)', 'Built-in 115 compounds work offline; metal keeps MW/Formula', 'Name / Property UDFs', 'Check [Online Lookup] toggle'),
-        @('#VALUE! (Error)',  'Invalid syntax, bad [style]/[highlight] option, empty cell, or wrong notation', 'Use key=value [style]; bridge InChI via INCHI2SMILES(); check Diagnostics',  'Strict input & option guards prevent silent typos', 'All UDFs',            'Check Diagnostics'),
+        @('#N/A (Missing)',   'Online Lookup OFF (default) for unlisted name/CAS, R-group, or metal LogP/TPSA', 'Toggle Ribbon [SMILES] -> [Online Lookup] ON (auto-recalcs #N/A)', 'Built-in 115 compounds work offline; metal keeps MW/Formula', 'Name / CAS / Props', 'Check [Online Lookup] toggle'),
+        @('#VALUE! (Error)',  'Invalid syntax, bad CAS check digit, bad [style]/[highlight], or wrong notation', 'Use key=value [style]; bridge Name/CAS/InChI via *2SMILES; check Diagnostics',  'Strict input & option guards prevent silent typos', 'All UDFs',            'Check Diagnostics'),
         @('#NAME? (Missing)', 'Add-in not loaded or Excel 2016-2021',         'Re-run install.ps1 or append .FLOAT',         'See Tab 8 for .FLOAT formulas',     'Excel 2016-2021',     'File -> Options -> Add-ins'),
         @('Sharing .xlsx',  'Co-author on macOS or PC without add-in',      'Cached PNG images & values stay visible',     'Avoid Ctrl+Alt+F9 without add-in',  'All Excel versions',  'Export PDF for lock')
     )
-    Add-StyledTable $s9 39 $trHeaders $trRows @{} 0x3B291E @() 28 @(1,2,3,4,5,6) @()
+    Add-StyledTable $s9 41 $trHeaders $trRows @{} 0x3B291E @() 28 @(1,2,3,4,5,6) @()
 
     Write-Host "`nRecalculating all 10 tabs and waiting for async image & .FLOAT rendering..." -ForegroundColor Cyan
     Invoke-Excel {
@@ -884,7 +910,7 @@ try {
                     $cell = $ur.Cells.Item($r, $c)
                     $frm = [string]$cell.Formula
                     # In-cell RichData image cells report #VALUE! via legacy COM; verified post-save via OpenXML vm= attribute
-                    if ($frm -match '^=(SMILES2IMG|NAME2IMG)\(') { continue }
+                    if ($frm -match '^=SMILES2IMG\(') { continue }
                     $txt = ([string]$cell.Text).Trim()
                     $val = $cell.Value2
                     $isErrVal = ($val -is [int] -and $val -lt -2146826000)
