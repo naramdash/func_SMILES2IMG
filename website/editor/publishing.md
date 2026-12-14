@@ -7,26 +7,29 @@ next:
   link: /editor/troubleshooting/webview2-loading
 ---
 
-# Live Style Editor, Publication Presets (ACS / Patent / Dark), Vector SVG & Property Tables
+# Live Style Editor, Publication / Education / Dark Presets, Vector SVG & Property Tables
 
-Customize chemical styles with real-time preview across Excel, Word, and PowerPoint, switch whole documents to **ACS 1996 B&W**, **Patent Bold B&W**, **Presentation Bold**, or **Dark Slide** presets in one click, copy **WYSIWYG SVG vectors, ChemDraw CDXML, or Ketcher KET**, and export 12-column property tables.
+Customize chemical styles with real-time preview across Excel, Word, and PowerPoint, switch whole documents to **ACS 1996 B&W / Color**, **Patent Bold B&W**, **Textbook (All-C)**, **Exam / Expanded (Full H)**, **Presentation Bold**, or **Dark Slide** presets in one click, copy **WYSIWYG SVG vectors, ChemDraw CDXML, or Ketcher KET**, and export 12-column property tables.
 
-## 1. 🎨 Live-Preview Style Editor & 6 Quick Presets (`Style Presets ∨`)
+## 1. 🎨 Live-Preview Style Editor & 9 Quick Presets (`Styles` Group)
 
-When submitting a paper to a print journal, preparing patent drawings, or switching a presentation to a dark theme, you never need to redraw molecules one by one. **`[SMILES]` ➔ `[Style Presets ∨]`** is a ribbon **split button** across Excel, Word, and PowerPoint:
+When submitting a paper to a journal, formatting a thesis or grant figure, creating high-school/university chemistry exams and worksheets, preparing patent drawings, or switching a presentation to a dark theme, you never need to redraw molecules one by one. The dedicated **`[SMILES]` ➔ `Styles`** ribbon group (placed directly to the left of **`Structure Tools`** across Excel, Word, and PowerPoint) gives you 1-click access to everything:
 
-* **Click the top button (`Style Presets`)** — or **Right-Click ➔ `Chemical Structure ➔ Edit Style...`** — to open the native WinForms **Style Editor** with a live EPAM Indigo preview, 7 preset tiles (`Standard`, `ACS 1996`, `Wiley`, `Patent`, `Slide Bold`, `Dark Pastel`, `Dark White`), sliders for bond weight/spacing/size/margin/rotation, CIP stereolabels, SMARTS highlight editor, and two-way `key=value` synchronization.
-* **Click the `∨` dropdown arrow** for instant 1-click presets across your selection (or entire sheet/document/deck):
+* **Click the large `Customize Style` button** — or **Right-Click ➔ `Chemical Structure ➔ Edit Style...`** — to open the native WinForms **Style Editor** with a live EPAM Indigo preview, a 3×3 grid of 9 preset tiles (`Standard`, `ACS 1996`, `ACS Color`, `Patent`, `Textbook`, `Exam / Full H`, `Slide Bold`, `Dark Pastel`, `Dark White`; `preset=wiley` also stays fully supported in formulas), sliders for bond weight/spacing/size/margin/rotation, CIP stereolabels, **dual-mode highlight picker** (**`Exact Atoms (@)`** to click atoms/bonds, double-click rings, or drag/`Shift+drag`/`Alt+drag` only the exact spot you want, plus **`Pattern (SMARTS)`** & `Motifs ▾` for matching across compounds), and two-way `key=value` synchronization.
+* **Click any tile in the 3×3 preset icon grid** directly beside `Customize Style` for instant 1-click presets organized in 3 columns (**Standard & ACS Journal**, **Patent & Education**, and **Slides & Dark Mode**) across your selection (or entire sheet/document/deck):
 
-| `Style Presets ∨` Quick Preset | Visual Style & Specs | Best For | Equivalent Excel Formula |
+| `Styles` 3×3 Quick Preset | Visual Style & Specs | Best For | Equivalent Excel Formula |
 | :--- | :--- | :--- | :--- |
-| **🎨 `Standard Color`** | Transparent BG + IUPAC CPK (`weight=1.5`) | Everyday reports & light slides | `=SMILES2IMG(A2)` |
-| **✒️ `ACS Journal (1996 B&W)`** | Transparent BG + pure black (`weight=1.0`, `spacing=18`) | ACS, RSC, Nature & academic manuscripts | `=SMILES2IMG(A2, "preset=acs")` |
+| **🎨 `Standard Color`** | Transparent BG + IUPAC CPK (`weight=1.5`) | Everyday reports, spreadsheets & light slides | `=SMILES2IMG(A2)` |
+| **✒️ `ACS Journal (1996 B&W)`** | Transparent BG + pure black (`weight=1.0`, `spacing=18`) | ACS, RSC, Nature & academic print manuscripts | `=SMILES2IMG(A2, "preset=acs")` |
+| **🎨 `ACS Journal (1996 Color)`** | Transparent BG + ACS thin geometry (`weight=1.0`, `spacing=18`) + CPK heteroatom colors | Color journals, TOC / Graphical Abstracts, theses & grant proposals | `=SMILES2IMG(A2, "preset=acs-color")` |
 | **⚖️ `Patent (Bold B&W)`** | Transparent BG + bold black (`weight=1.8`, `spacing=20`, `carbon=methyl`) | USPTO / EPO / KIPO patent filings & scanned proofs | `=SMILES2IMG(A2, "preset=patent")` |
+| **📖 `Textbook (All-C Color)`** | Transparent BG + CPK color + all carbons (`carbon=all`, `weight=1.5`) | Classroom slides, general/introductory chemistry & biochemistry notes (`CH₃`/`CH₂`/`CH`) | `=SMILES2IMG(A2, "preset=textbook")` |
+| **📝 `Exam / Expanded (Full H B&W)`** | Transparent BG + photocopy-crisp B&W (`weight=1.4`, `carbon=all`, explicit `-H` bonds) | High-school & general chemistry exams, worksheets & covalent-bonding exercises | `=SMILES2IMG(A2, "preset=expanded")` |
 | **📊 `Presentation (Bold Color)`** | Transparent BG + bold CPK (`weight=2.0`) | Bright lecture slides & conference posters | `=SMILES2IMG(A2, "preset=slide")` |
-| **⬜ `Dark Slide (Pure White)`** | Transparent BG + pure white monochrome (`weight=2.0`) | Dark slides & low-contrast lecture projectors | `=SMILES2IMG(A2, "preset=dark-mono")` |
 | **🌙 `Dark Slide (Pastel Color)`** | Transparent BG + high-contrast pastel CPK + white carbon (`weight=2.0`) | Modern dark-themed slides (`#0F172A` / `#1E293B`) | `=SMILES2IMG(A2, "preset=dark")` |
-| **⚙️ `Customize Style... (Preview)`** | Opens the live-preview **Style Editor** (`Wiley`, custom `bg=`, `ink=`, `label=`, `rot=`, `align=`, `[highlight]`) | Fine-tuned journal figures & interactive style editing | Any 13-key `[style]` + `[highlight]` |
+| **⬜ `Dark Slide (Pure White)`** | Transparent BG + pure white monochrome (`weight=2.0`) | Dark slides, chalkboards & low-contrast projectors | `=SMILES2IMG(A2, "preset=dark-mono")` |
+| **⚙️ `Customize Style... (Preview)`** | Opens the live-preview **Style Editor** (plus `preset=wiley`, custom `bg=`, `ink=`, `label=`, `rot=`, `align=`, `[highlight]`) | Fine-tuned journal figures & interactive style editing | Any 13-key `[style]` + `[highlight]` |
 
 ### How Scope & Metadata Persistence Work in Each App
 * **📗 Excel:** Updates the 2nd `[style]` argument (and optionally 3rd `[highlight]` in the Style Editor) across your selected formula cells—or across the **entire active worksheet**—losslessly preserving per-cell `label=`, `rot=`, `align=`, dynamic expressions, and `[highlight]`.
@@ -44,7 +47,7 @@ Click the top face of **`[SMILES] ➔ [Copy SVG ∨]`** (or right-click ➔ **`C
 | :--- | :--- |
 | **Adobe Illustrator / Inkscape (`Copy SVG`)** | Press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste editable vector paths and atom labels directly onto your artboard—customize bond thickness, colors, or layout freely. |
 | **Conference Posters & Web (`Copy SVG`)** | Scale structures up to A0 print sizes without pixelation, or paste raw `<svg>...</svg>` XML straight into VS Code / HTML. |
-| **ChemDraw (`Copy SVG ∨ ➔ Copy CDXML`)** | Copies clean ChemDraw XML (`<CDXML>`) via embedded EPAM Indigo—and **`Paste Structure`** can also import CDXML back into Excel, Word, or PowerPoint. |
+| **ChemDraw (`Copy SVG ∨ ➔ Copy CDXML`)** | Registers native binary **CDX** (`ChemDraw Interchange Format`), UTF-8 **CDXML**, optional **MDLCT**, and plain `<CDXML>` text on the Windows clipboard in one click—press <kbd>Ctrl</kbd> + <kbd>V</kbd> directly in ChemDraw Desktop for an editable structure (or paste `<CDXML>` text into code editors). Works in reverse too: press <kbd>Ctrl</kbd> + <kbd>C</kbd> in ChemDraw and click **`Paste Structure`** in Excel, Word, or PowerPoint. |
 | **Word / PowerPoint Canvas (`Copy SVG ∨ ➔ Copy KET`)** | Copies lossless Ketcher JSON (`KET`) to move reaction schemes and exact 2D layouts between Word, PowerPoint, and Ketcher. |
 
 <FeatureMedia id="powerpoint-slide-svg-animation" />
@@ -147,5 +150,5 @@ The bottom format dropdown in **`Detailed Molecule Info Window...`** also includ
 
 ## 🚀 Continue Exploring
 
-- [**All 20 Excel Functions**](/excel/formulas) — Complete parameter catalog, data types, and shared rendering options for all 20 chemical functions
+- [**All 22 Excel Functions**](/excel/formulas) — Complete parameter catalog, data types, and shared rendering options for all 22 chemical functions
 - [**FAQ & Troubleshooting**](/guide/faq) — Quick answers for installation, Excel formulas, styling, SVG copy, and local-first privacy

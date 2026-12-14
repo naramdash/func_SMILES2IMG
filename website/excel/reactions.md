@@ -15,7 +15,7 @@ Render organic synthesis reactions directly inside Excel cells with **`=SMILES2I
 
 ## 1. Drawing & Editing Reaction SMILES in Excel
 
-1. Select a target cell and click **`[SMILES]` ➔ `[Insert / Edit Structure]`** on the Excel ribbon (or type a reaction SMILES such as `CC(=O)O.OCC>[H+]>CC(=O)OCC.O` into `A2` and enter `=SMILES2IMG(A2)` in `B2`).
+1. Select a target cell and click **`[SMILES]` ➔ `[Insert / Edit In-cell]`** on the Excel ribbon (or type a reaction SMILES such as `CC(=O)O.OCC>[H+]>CC(=O)OCC.O` into `A2` and enter `=SMILES2IMG(A2)` in `B2`).
 2. Inside the offline **Ketcher 2D** editor, draw reactants, `+`, a single reaction arrow (`➔`), and products.
 3. Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to save the clean reaction SMILES as `=SMILES2IMG("...")` (or `=SMILES2IMG.FLOAT("...")` on Excel 2016–2021).
 4. **Double-click** that cell anytime to reopen Ketcher and edit reactants or products in place.
@@ -24,8 +24,8 @@ Render organic synthesis reactions directly inside Excel cells with **`=SMILES2I
 Excel cell formulas strictly accept **SMILES-convertible structures** (single molecules and simple single-arrow `>>` reactions) so tables stay lightweight and sortable.
 
 Need **multi-step reaction cascades, catalyst/temperature text annotations, R-group scaffolds (`R1`/`R2`), polymer brackets, or custom 2D layouts** right on your Excel sheet?
-* **Direct Entry:** Click **`[SMILES]` ➔ `[Insert / Edit Structure ∨]` ➔ `[Insert Freeform 2D Picture (KET)]`** (or right-click any cell ➔ **`Chemical Structure` ➔ `Insert Freeform 2D Picture (KET)...`**) to place a standalone `xlFreeFloating` KET diagram that never stretches when table columns resize.
-* **Automatic Rescue Fallback:** If you start in normal cell mode (`Insert / Edit Structure`) or `Paste Structure` with non-SMILES elements, `func_SMILES2IMG` asks whether to insert the diagram as a **Freeform 2D Picture (KET)** (leaving existing cell formulas untouched) or return to Ketcher without losing your drawing.
+* **Direct Entry:** Click **`[SMILES]` ➔ `[Insert / Edit Float]`** (or right-click any cell ➔ **`Chemical Structure` ➔ `Insert / Edit Float...`**) to place a standalone `xlFreeFloating` KET diagram that never stretches when table columns resize (or edit a selected floating 2D picture in place).
+* **Automatic Rescue Fallback:** If you start in normal cell mode (`Insert / Edit In-cell`) or `Paste Structure` with non-SMILES elements, `func_SMILES2IMG` asks whether to insert the diagram as a **Freeform 2D Picture (KET)** (leaving existing cell formulas untouched) or return to Ketcher without losing your drawing.
 * Full round-trip **double-click editing**, **`Copy SMILES / SVG / CDXML / KET`**, **`Molecule Info`**, and **`Style Editor / Style Presets`** work identically on Freeform 2D Pictures—just like in [**Microsoft Word**](/word/structures) and [**PowerPoint**](/powerpoint/slides-structures).
 :::
 
@@ -51,6 +51,6 @@ Select any rendered reaction cell and use **`[SMILES]` ➔ `[Copy SVG ∨]`**:
 
 ## Related Guides
 
-- [**Styles & Highlights**](/excel/styles-reactions) — Complete list of the 13 canonical `[style]` keys and `[highlight]` across all 4 image formulas
+- [**Styles & Highlights**](/excel/styles-reactions) — Complete list of the 13 canonical `[style]` keys and `[highlight]` across both `SMILES2IMG` and `SMILES2IMG.FLOAT`
 - [**SMILES, InChI**](/excel/structures) — Multi-row SMILES/InChI tables and strict notation isolation
 - [**Ketcher 2D Sketcher Manual**](/editor/) — Toolbar shortcuts for reaction arrows, atom-mapping, and stereocenters

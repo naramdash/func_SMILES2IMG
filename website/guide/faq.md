@@ -5,9 +5,10 @@ Answers to common workflow questions about styling, vector SVG copy, property ta
 ## 1. Styling & Vector Graphics
 
 ### Q. How do I switch to ACS Black & White, Patent B&W, Dark Mode, or a custom bond color?
-* **Live Style Editor & 6 Quick Presets:** In Excel, Word, or PowerPoint, click **`[SMILES]` ➔ `[Style Presets]`** (or right-click ➔ **`Edit Style...`**) to open the live-preview **Style Editor** for all 13 keys and SMARTS highlighting—or click **`Style Presets ∨`** to apply **Standard Color**, **ACS Journal (1996 B&W)**, **Patent (Bold B&W)**, **Presentation (Bold Color)**, **Dark Slide (Pure White)**, or **Dark Slide (Pastel Color)** across your selection or entire document.
+* **Live Style Editor & 9 Quick Presets:** In Excel, Word, or PowerPoint, click **`[SMILES]` ➔ `[Style Presets]`** (or right-click ➔ **`Edit Style...`**) to open the live-preview **Style Editor** for all 13 keys and SMARTS highlighting—or click **`Style Presets ∨`** to apply **Standard Color**, **ACS Journal (1996 B&W / Color)**, **Patent (Bold B&W)**, **Textbook (All-C Color)**, **Exam / Expanded (Full H B&W)**, **Presentation (Bold Color)**, **Dark Slide (Pastel Color)**, or **Dark Slide (Pure White)** across your selection or entire document.
 * **Per-Formula Styling in Excel (Including Custom Ink Color):**
   - ACS 1996 B&W / Patent B&W: `=SMILES2IMG(A2, "preset=acs")` · `=SMILES2IMG(A2, "preset=patent")`
+  - ACS Color / Textbook / Exam (all H): `=SMILES2IMG(A2, "preset=acs-color")` · `=SMILES2IMG(A2, "preset=textbook")` · `=SMILES2IMG(A2, "preset=expanded")`
   - Dark Slide (Pastel CPK / Pure White): `=SMILES2IMG(A2, "preset=dark")` · `=SMILES2IMG(A2, "preset=dark-mono")`
   - Custom background & bond ink color: `=SMILES2IMG(A2, "bg=white ink=#1E40AF")`
 
@@ -47,4 +48,4 @@ Enable **`[SMILES]` ➔ `[Online Lookup]`** (if currently `OFF`), open **`[SMILE
 ## Related Guides
 
 - [**Installation & Setup**](/guide/install) — One-line PowerShell installer, offline manual ZIP setup, and update/uninstall commands.
-- [**All 20 Excel Functions**](/excel/formulas) — Full parameter catalog, return data types, and shared styling tokens.
+- [**All 22 Excel Functions**](/excel/formulas) — Full parameter catalog, return data types, and shared styling tokens.

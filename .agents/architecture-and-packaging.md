@@ -25,9 +25,9 @@ office-addin/Smiles2Img.Excel/Formulas/
     │   ├── UdfDescriptions.cs     # Arg*Desc 상수, ShowDiagnostics, RefitFloatingImages
     │   ├── UdfOptionParser.cs     # TryParseOptions, ParseOptions, TryParseIncludeSp
     │   └── UdfRuntime.cs          # IsWizard, 워크북 키, Evaluate* 코어, TryResolveNameToSmilesAsyncAware
-    ├── Rendering/                 # 2D 구조식 렌더링 (SMILES2IMG, SMILES2IMG.FLOAT, NAME2IMG, NAME2IMG.FLOAT)
+    ├── Rendering/                 # 2D 구조식 렌더링 (SMILES2IMG, SMILES2IMG.FLOAT)
     ├── Properties/                # RDKit 스칼라 물성 (SMILES2FORMULA, MW, EXACTMASS, LOGP, TPSA, HEAVY, RINGS, AROMATIC, FSP3)
-    ├── Conversions/               # 식별자·이름 변환 & 브리지 (NAME2SMILES, SMILES2NAME, SMILES2INCHI, SMILES2INCHIKEY, INCHI2SMILES, INCHI2INCHIKEY)
+    ├── Conversions/               # 식별자·이름·CAS 변환 & 브리지 (NAME2SMILES, SMILES2NAME, CAS2SMILES, SMILES2CAS, CAS2NAME, NAME2CAS, SMILES2INCHI, SMILES2INCHIKEY, INCHI2SMILES, INCHI2INCHIKEY)
     └── Search/                    # 부분구조 검색 (SMILES.MATCH)
 ```
 

@@ -2,12 +2,12 @@
 
 **`func_SMILES2IMG`** 설치 후 상단에 **`[SMILES]`** 리본 탭이 보인다면, Excel · Word · PowerPoint에서 첫 분자 구조식을 그려보세요.
 
-## 1. Microsoft Excel — 첫 수식 입력 (`=NAME2IMG` / `=SMILES2IMG`)
+## 1. Microsoft Excel — 첫 수식 입력 (`=SMILES2IMG` & `=NAME2SMILES`)
 
-아무 빈 셀에나 아래 수식을 붙여넣고 <kbd>Enter</kbd>를 눌러보세요(**Excel 2016~2021**에서는 뒤에 `.FLOAT`를 붙입니다: `=NAME2IMG.FLOAT("Aspirin")`):
+아무 빈 셀에나 아래 수식을 붙여넣고 <kbd>Enter</kbd>를 눌러보세요(**Excel 2016~2021**에서는 뒤에 `.FLOAT`를 붙입니다: `=SMILES2IMG.FLOAT(NAME2SMILES("Aspirin"))`):
 
 ```text
-=NAME2IMG("Aspirin")
+=SMILES2IMG(NAME2SMILES("Aspirin"))
 ```
 ```text
 =SMILES2IMG("CN1C=NC2=C1C(=O)N(C(=O)N2C)C")
@@ -37,7 +37,7 @@
 
 ## 4. 앱별 전용 가이드로 계속하기
 
-- [**Excel 가이드**](/ko/excel/) — 구조식 표, 이름·CAS 조회, LogP·TPSA·3D 지표, SAR 스크리닝 및 20개 함수 사전
+- [**Excel 가이드**](/ko/excel/) — 구조식 표, 이름·CAS 조회, LogP·TPSA·3D 지표, SAR 스크리닝 및 22개 함수 사전
 - [**Word 가이드**](/ko/word/) — 논문 본문 인라인 구조식, 화합물 SAR 표, KET 합성 반응식, Mol\* 3D 그림 및 ACS 흑백 변환
 - [**PowerPoint 가이드**](/ko/powerpoint/) — 다크 모드 투명 구조식, 텍스트 상자 구조 변환, 반응 메커니즘 및 360° 회전 3D 단백질 슬라이드
 - **[편집기 — Ketcher 2D · Mol\* 3D · 출력](/ko/editor/)** — 2D 구조·반응식 편집기, 3D 단백질 뷰어, ACS 흑백 일괄 변환 및 벡터 SVG · CDXML · KET 복사 가이드

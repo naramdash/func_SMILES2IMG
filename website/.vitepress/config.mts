@@ -147,7 +147,7 @@ export default defineConfig({
                 { text: 'Overview', link: '/excel/' },
                 { text: 'Playbook (.xlsx)', link: '/excel/playbook' },
                 { text: 'Use Cases', link: '/excel/use-cases' },
-                { text: 'All 20 Functions', link: '/excel/formulas' }
+                { text: 'All 22 Functions', link: '/excel/formulas' }
               ]
             },
             {
@@ -401,7 +401,7 @@ export default defineConfig({
                 { text: '개요', link: '/ko/excel/' },
                 { text: '예제 파일 (.xlsx)', link: '/ko/excel/playbook' },
                 { text: '활용 사례', link: '/ko/excel/use-cases' },
-                { text: '20개 함수 전체 개요', link: '/ko/excel/formulas' }
+                { text: '22개 함수 전체 개요', link: '/ko/excel/formulas' }
               ]
             },
             {

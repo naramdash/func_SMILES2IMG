@@ -686,7 +686,7 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         # --- 1.3 excel-name-cas ---
         $wsName = $wb.Worksheets.Add()
         $wsName.Name = 'NameAndCAS'
-        $wsName.Range('A1:D1').Value2 = @('Input (Name / CAS / Solvent)', 'Structure (=NAME2IMG)', 'Canonical SMILES (=NAME2SMILES)', 'MW')
+        $wsName.Range('A1:D1').Value2 = @('Input (Name / CAS / Solvent)', 'Structure (=SMILES2IMG(NAME2SMILES))', 'Canonical SMILES (=NAME2SMILES)', 'MW')
         $wsName.Range('A1:D1').Font.Bold = $true
         $wsName.Range('A1:D1').Interior.Color = 0xE0F2FE
         $wsName.Columns.Item(1).ColumnWidth = 22
@@ -702,13 +702,13 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $c = Start-FeatureClip -Id 'excel-name-cas' -HostApp 'excel' -MainHwnd $xHwnd -OfficePid $xPid `
             -TitleEn 'Recipe: Render Structures from Chemical Names & CAS Numbers' `
             -TitleKo '레시피: 화합물 이름·CAS 번호·실험실 약어로 구조식 그리기' `
-            -CaptionEn 'Use =NAME2IMG(A2) and =NAME2SMILES(A2) for offline solvents, drugs, and CAS numbers.' `
-            -CaptionKo '=NAME2IMG(A2)와 =NAME2SMILES(A2)로 시약 이름·CAS 번호를 즉시 변환합니다.'
+            -CaptionEn 'Bridge names, solvents, and CAS numbers with =NAME2SMILES(A2) into =SMILES2IMG(C2) or =SMILES2IMG(NAME2SMILES(A2)).' `
+            -CaptionKo '=NAME2SMILES(A2)로 시약 이름·CAS 번호를 SMILES로 변환해 =SMILES2IMG()와 물성 수식에 바로 연결합니다.'
         Select-ExcelCell $excel $wsName 'B2' 350
         $c.Snap(4, (Scale-RefX $xHwnd 480), (Scale-RefY $xHwnd 520))
-        $c.AddCue(1.8, 'Type =NAME2IMG(A2) for Aspirin, CAS 50-78-2, Caffeine, and THF.', 'Aspirin, 50-78-2, Caffeine, THF에 =NAME2IMG(A2)를 적용합니다.')
+        $c.AddCue(1.8, 'Type =SMILES2IMG(NAME2SMILES(A2)) for Aspirin, CAS 50-78-2, Caffeine, and THF.', 'Aspirin, 50-78-2, Caffeine, THF에 =SMILES2IMG(NAME2SMILES(A2))를 적용합니다.')
         for ($r = 2; $r -le 5; $r++) {
-            $wsName.Range("B$r").Formula2 = "=NAME2IMG(A$r)"
+            $wsName.Range("B$r").Formula2 = "=SMILES2IMG(NAME2SMILES(A$r))"
             $wsName.Range("C$r").Formula2 = "=NAME2SMILES(A$r)"
             $wsName.Range("D$r").Formula2 = "=SMILES2MW(C$r)"
             Start-Sleep -Milliseconds 600
@@ -861,19 +861,19 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $c = Start-FeatureClip -Id 'excel-legacy-float' -HostApp 'excel' -MainHwnd $xHwnd -OfficePid $xPid `
             -TitleEn 'Excel 2016–2021 Compatibility (.FLOAT Formulas)' `
             -TitleKo '구버전 Excel 2016–2021 호환 (.FLOAT 수식)' `
-            -CaptionEn 'Append .FLOAT to any image formula (=SMILES2IMG.FLOAT, =NAME2IMG.FLOAT) on Excel 2016-2021.' `
-            -CaptionKo 'Excel 2016~2021에서는 함수명 뒤에 .FLOAT를 붙여 셀 크기에 맞춰 움직이는 그림을 만듭니다.'
+            -CaptionEn 'Use =SMILES2IMG.FLOAT (including NAME2SMILES / INCHI2SMILES bridges) on Excel 2016-2021.' `
+            -CaptionKo 'Excel 2016~2021에서는 =SMILES2IMG.FLOAT를 사용해 셀 크기에 맞춰 움직이는 그림을 만듭니다.'
         Select-ExcelCell $excel $wsFloat 'B2' 350
         $c.Snap(4, (Scale-RefX $xHwnd 520), (Scale-RefY $xHwnd 520))
-        $c.ClickAt((Scale-RefX $xHwnd 520), (Scale-RefY $xHwnd 520), 'Enter =SMILES2IMG.FLOAT(A2) and =NAME2IMG.FLOAT("Aspirin") in Row 2.', '2행에 =SMILES2IMG.FLOAT(A2)와 =NAME2IMG.FLOAT("Aspirin")을 입력합니다.')
+        $c.ClickAt((Scale-RefX $xHwnd 520), (Scale-RefY $xHwnd 520), 'Enter =SMILES2IMG.FLOAT(A2) and =SMILES2IMG.FLOAT(NAME2SMILES("Aspirin")) in Row 2.', '2행에 =SMILES2IMG.FLOAT(A2)와 =SMILES2IMG.FLOAT(NAME2SMILES("Aspirin"))을 입력합니다.')
         Invoke-ComRetry { $wsFloat.Range('B2').Formula2 = '=SMILES2IMG.FLOAT(A2)' }
-        Invoke-ComRetry { $wsFloat.Range('C2').Formula2 = '=NAME2IMG.FLOAT("Aspirin")' }
+        Invoke-ComRetry { $wsFloat.Range('C2').Formula2 = '=SMILES2IMG.FLOAT(NAME2SMILES("Aspirin"))' }
         Invoke-ComRetry { $wsFloat.Range('D2').Formula2 = '=SMILES2MW(A2)' }
         Start-Sleep -Seconds 1
         $c.Snap(5, (Scale-RefX $xHwnd 860), (Scale-RefY $xHwnd 520))
-        $c.ClickAt((Scale-RefX $xHwnd 520), (Scale-RefY $xHwnd 620), 'Fill Row 3 with =SMILES2IMG.FLOAT(A3) and =NAME2IMG.FLOAT("Caffeine").', '3행에도 =SMILES2IMG.FLOAT(A3)와 =NAME2IMG.FLOAT("Caffeine")을 채웁니다.')
+        $c.ClickAt((Scale-RefX $xHwnd 520), (Scale-RefY $xHwnd 620), 'Fill Row 3 with =SMILES2IMG.FLOAT(A3) and =SMILES2IMG.FLOAT(NAME2SMILES("Caffeine")).', '3행에도 =SMILES2IMG.FLOAT(A3)와 =SMILES2IMG.FLOAT(NAME2SMILES("Caffeine"))을 채웁니다.')
         Invoke-ComRetry { $wsFloat.Range('B3').Formula2 = '=SMILES2IMG.FLOAT(A3)' }
-        Invoke-ComRetry { $wsFloat.Range('C3').Formula2 = '=NAME2IMG.FLOAT("Caffeine")' }
+        Invoke-ComRetry { $wsFloat.Range('C3').Formula2 = '=SMILES2IMG.FLOAT(NAME2SMILES("Caffeine"))' }
         Invoke-ComRetry { $wsFloat.Range('D3').Formula2 = '=SMILES2MW(A3)' }
         Start-Sleep -Seconds 2
         Select-ExcelCell $excel $wsFloat 'B2' 400
@@ -1112,10 +1112,10 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $wsDedup.Range('D3').Formula2 = '=SMILES2INCHIKEY(A3)'
         Start-Sleep -Milliseconds 700
         $c.Snap(5, (Scale-RefX $xHwnd 1280), (Scale-RefY $xHwnd 560))
-        $wsDedup.Range('B4').Formula2 = '=NAME2IMG(A4)'
+        $wsDedup.Range('B4').Formula2 = '=SMILES2IMG(NAME2SMILES(A4))'
         $wsDedup.Range('C4').Formula2 = '=NAME2SMILES(A4)'
         $wsDedup.Range('D4').Formula2 = '=SMILES2INCHIKEY(C4)'
-        $wsDedup.Range('B5').Formula2 = '=NAME2IMG(A5)'
+        $wsDedup.Range('B5').Formula2 = '=SMILES2IMG(NAME2SMILES(A5))'
         $wsDedup.Range('C5').Formula2 = '=NAME2SMILES(A5)'
         $wsDedup.Range('D5').Formula2 = '=SMILES2INCHIKEY(C5)'
         Start-Sleep -Milliseconds 800

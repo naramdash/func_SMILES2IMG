@@ -120,7 +120,7 @@
 
 ## 4. 영구 비복원 결정 항목 (Do Not Restore)
 
-과거 `v1.9.0`(`c959be4`) 및 `v2.0.0` 리팩터링에서 제거된 아래 3개 항목은 엔진과 무관한 구조적·화학적 이유로 **향후에도 복원하지 않습니다**:
+과거 `v1.9.0`(`c959be4`) 및 `v2.0.0` 리팩터링에서 제거된 아래 4개 항목은 엔진과 무관한 구조적·화학적 이유로 **향후에도 복원하지 않습니다**:
 
 1. **`flip` / `flipy` (2D 거울상 좌우·상하 반전 — `4852c5b` 도입 → `c959be4` 제거)**
    - 2D 좌표만 반전하면 쐐기(wedge)/점선(hash) 결합의 입체화학(*R* ↔ *S*)이 반전되어 **전혀 다른 거울상 이성질체(enantiomer)를 잘못 표시하는 치명적 화학 오류**를 유발합니다. 입체화학이 보존되는 평면 회전(`rot90`, `rot180`, `rot270`)만 유지합니다.
@@ -128,6 +128,8 @@
    - Lipinski 1997 원논문은 *"4개 중 2개 이상 위반 시 위험"*이나 과거 구현은 0-위반(`&&`)을 하드코딩했고, 기관별 기준(Ro5 / Ro3 / Veber / CNS MPO)이 모두 다릅니다. 개별 디스크립터를 Excel 기본 수식(`=IF(AND(MW<=500, LogP<=5, ...), "PASS", "FAIL")`)으로 투명하게 조합하는 편이 훨씬 정확합니다.
 3. **중복 `INCHI2*` 직접 렌더링·물성·매칭 13종 (`INCHI2IMG`, `INCHI2IMG.FLOAT`, `INCHI2NAME`, `INCHI2FORMULA`, `INCHI2MW`, `INCHI2EXACTMASS`, `INCHI2LOGP`, `INCHI2TPSA`, `INCHI2HEAVY`, `INCHI2RINGS`, `INCHI2AROMATIC`, `INCHI2FSP3`, `INCHI.MATCH`)**
    - 표준 `InChI=1S`는 고정 수소층(`/f`)을 생략해 `InchiToMol` 복원 시 2차 아마이드(Paracetamol, Penicillin G, Atorvastatin 등)가 이미드산(imidic acid) 호변이성질체로 복원되어 `LogP`·`TPSA` 등 물성이 왜곡되며, `libinchi` 전역 뮤텍스 직렬화 병목도 유발합니다. 따라서 Excel UDF는 **2개 브리지 함수(`INCHI2SMILES`, `INCHI2INCHIKEY`)만 유지**하고, InChI 기반 렌더링·물성·매칭은 명시적 SMILES 변환(`=SMILES2IMG(INCHI2SMILES(A2))`) 후 투명하게 검증·계산합니다.
+4. **중복 `NAME2IMG` / `NAME2IMG.FLOAT` 직접 렌더링 2종**
+   - 이름·CAS 조회는 외부 PubChem 매핑(염/이성질체/동명이인 해석)에 의존하므로, 중간 SMILES 없이 그림만 직접 띄우면 해석된 구조를 검수하기 어렵고 렌더링 파이프라인(`CellImageUpdates`, `FloatingPictures`, `ExcelFormulaRewriter`)의 이중 분기만 늘립니다. `INCHI`와 완전 대칭을 이뤄 **2개 브리지 함수(`NAME2SMILES`, `SMILES2NAME`)만 유지**하고, 이름/CAS 렌더링은 명시적 브리지 합성(`=SMILES2IMG(NAME2SMILES(A2))`, 구버전 `.FLOAT`)으로 통일합니다.
 
 ---
 

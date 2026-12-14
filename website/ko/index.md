@@ -44,7 +44,7 @@ features:
       width: '28'
       height: '28'
     title: "Microsoft Excel"
-    details: "셀 안 구조식 수식, 20개 SMILES·이름·InChI 브리지 화학 함수, 더블클릭 제자리 편집과 Excel 2016~365 호환을 지원합니다."
+    details: "셀 안 구조식 수식, 22개 SMILES·이름·CAS·InChI 브리지 화학 함수, 더블클릭 제자리 편집과 Excel 2016~365 호환을 지원합니다."
     link: /ko/excel/
   - icon:
       src: /icons/word.svg

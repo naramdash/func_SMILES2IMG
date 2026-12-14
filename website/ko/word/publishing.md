@@ -13,9 +13,9 @@ ACS, RSC, Wiley, Elsevier, Nature 등 학술지나 특허청 제출 전, Microso
 1. **Word 적용 범위 지정:**
    * **원고 전체 (인라인 + 부동 그림 모두):** 아무 그림도 선택하지 않고 본문 아무 곳에나 커서만 둡니다.
    * **특정 표·문단만 변환:** 바꾸고 싶은 화합물 표 행이나 문단만 마우스로 드래그 선택합니다.
-2. 상단 **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** 를 클릭합니다(또는 상단 **`[Style Presets]`** 버튼 · 우클릭 ➔ **`Edit Style...`** 로 `Wiley`, `Patent`, 선 굵기, CIP 입체, SMARTS 하이라이트를 실시간 프리뷰로 세부 조정할 수 있습니다).
+2. 상단 **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** 를 클릭합니다(컬러 저널·학위논문은 **`[ACS Journal (1996 Color)]`**, 시험지·학습지는 **`[Exam / Expanded (Full H B&W)]`** 또는 **`[Textbook (All-C Color)]`** 선택; 상단 **`[Style Presets]`** 버튼 · 우클릭 ➔ **`Edit Style...`** 로 선 굵기, CIP 입체, SMARTS 하이라이트를 실시간 프리뷰로 세부 조정할 수 있습니다).
    * 모든 2D 분자 구조식과 `KET` 합성 반응식이 투명 배경 + 순수 흑백 선화로 교체되며, 기존 크기·열 너비 고정 레이아웃과 `STYLE:`/`HL:` 메타데이터가 유지되어 추후 Ketcher 더블클릭 편집 시에도 스타일이 자동 보존됩니다(`Mol*` 3D 단백질 Figure는 자동 제외).
-   * 학위논문이나 컬러 프리프린트용으로 되돌릴 때는 **`[Style Presets ∨]` ➔ `[Standard Color]`** 를 누르면 즉시 복원됩니다(6종 프리셋과 라이브 Style Editor 전체 규격은 [스타일 & 출력 상세 매뉴얼](/ko/editor/publishing) 참고).
+   * 학위논문이나 컬러 프리프린트용으로 되돌릴 때는 **`[Style Presets ∨]` ➔ `[ACS Journal (1996 Color)]`** 또는 **`[Standard Color]`** 를 누르면 즉시 복원됩니다(9종 프리셋과 라이브 Style Editor 전체 규격은 [스타일 & 출력 상세 매뉴얼](/ko/editor/publishing) 참고).
 
 ### Step 2. TOC Graphic · 멀티패널 Figure용 무손실 벡터 `SVG` 추출
 
@@ -42,5 +42,5 @@ ACS, RSC, Wiley, Elsevier, Nature 등 학술지나 특허청 제출 전, Microso
 ## 관련 가이드
 
 - [**2. 화합물 표(SAR) & 실험 물성(SI)**](/ko/word/tables-properties) — 열 너비 고정 SAR 표 구성 및 `Molecule Info` 12종 물성 추출
-- [**스타일 & 출력 상세 매뉴얼**](/ko/editor/publishing) — 라이브 **Style Editor**, `Style Presets` 6종 프리셋 및 `Molecule Info` 5가지 복사 서식 전체 예시
+- [**스타일 & 출력 상세 매뉴얼**](/ko/editor/publishing) — 라이브 **Style Editor**, `Style Presets` 9종 프리셋 및 `Molecule Info` 5가지 복사 서식 전체 예시
 - [**문서 공유 가이드**](/ko/guide/troubleshooting/document-sharing) — macOS·추가 기능 없는 PC에서의 `.docx` / `.pptx` / `.xlsx` 동작 방식

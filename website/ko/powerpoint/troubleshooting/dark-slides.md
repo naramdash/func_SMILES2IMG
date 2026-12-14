@@ -1,4 +1,4 @@
-# 다크 슬라이드 · 그룹 도형 문제 해결
+﻿# 다크 슬라이드 · 그룹 도형 문제 해결
 
 PowerPoint 다크 테마 슬라이드에 하얀 사각형 배경이 남거나 검은 선이 안 보일 때, 그룹화된 카드 도형이 `Style Presets`에서 건너뛰어질 때, 또는 다크 발표 자료를 밝은 템플릿·흑백 유인물로 되돌릴 때의 해결 가이드입니다.
 
@@ -30,5 +30,5 @@ PowerPoint 다크 테마 슬라이드에 하얀 사각형 배경이 남거나 �
 ## 관련 가이드
 
 - [**3D 모델 · 더블클릭 편집**](/ko/powerpoint/troubleshooting/3d-editing) — `.glb` 용량·버전 제한, 더블클릭 미작동, 학회장 PC/Mac 호환 점검
-- [**2. 다크 모드 · 후보 카드 · 덱 테마 전환**](/ko/powerpoint/dark-mode) — 투명 4-카드 비교 그리드 제작 및 `Style Presets` 6종 프리셋 · 라이브 Style Editor
+- [**2. 다크 모드 · 후보 카드 · 덱 테마 전환**](/ko/powerpoint/dark-mode) — 투명 4-카드 비교 그리드 제작 및 `Style Presets` 9종 프리셋 · 라이브 Style Editor
 - [**리본 · 우클릭 메뉴**](/ko/powerpoint/reference) — PowerPoint `[SMILES]` 리본 전체 명령표 및 5종 우클릭 메뉴

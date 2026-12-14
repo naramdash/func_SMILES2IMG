@@ -15,13 +15,13 @@
 
 ## 1. 유기 합성 ELN · 당량 칭량 {#synthesis-eln}
 
-반응 셋업 때마다 ChemDraw·PubChem·계산기를 오갈 필요 없이, 상단에 **`[SMILES]` ➔ `[Insert / Edit Structure ∨]`** 로 반응식 배너를 올려 두고(단일 화살표 셀 수식 `=SMILES2IMG`, 또는 촉매·온도 텍스트 주석이 필요한 경우 열 너비와 무관한 **`Insert Freeform 2D Picture (KET)`**) `A` 열에 시약명이나 CAS 번호만 입력해 SMILES, 구조식, 분자량(`MW`), 칭량값(`mg`)을 자동 연동합니다.
+반응 셋업 때마다 ChemDraw·PubChem·계산기를 오갈 필요 없이, 상단에 **`[SMILES]` ➔ `[Insert / Edit In-cell]`**(단일 화살표 셀 수식 `=SMILES2IMG`) 또는 **`[Insert / Edit Float]`**(촉매·온도 텍스트 주석이 필요한 경우 열 너비와 무관한 독립 KET 배너)로 반응식을 올려 두고 `A` 열에 시약명이나 CAS 번호만 입력해 SMILES, 구조식, 분자량(`MW`), 칭량값(`mg`)을 자동 연동합니다.
 
 <FeatureMedia id="excel-usecase-eln-stoichiometry" />
 
 1. 아래 표를 **`전체 복사`** 해 엑셀 **`A1`** 셀에 붙여넣으세요 (Excel 2016~2021은 `=SMILES2IMG` 뒤에 **`.FLOAT`** 추가).
 2. 한계 시약 `E2` 셀(`5.0` mmol) 숫자만 바꾸면 전 시약의 필요 칭량값(`F2:F4`)이 즉시 재계산됩니다.
-3. 시트 상단에는 **`[Insert / Edit Structure ∨]`** (주석·다단계 반응식 배너는 **`Insert Freeform 2D Picture (KET)`**)로 더블클릭 편집 가능한 반응식을 배치하세요.
+3. 시트 상단에는 **`[Insert / Edit Float]`**(주석·다단계 반응식 배너) 또는 **`[Insert / Edit In-cell]`**(단일 화살표 셀 수식)로 더블클릭 편집 가능한 반응식을 배치하세요.
 
 <FormulaTable
   title="ELN 당량 칭량 계산기 시트"

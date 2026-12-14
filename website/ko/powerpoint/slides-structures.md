@@ -7,7 +7,7 @@
 | 현재 슬라이드 상태 | 실행할 동작 | PowerPoint 배치 결과 |
 | :--- | :--- | :--- |
 | **텍스트 상자 선택 상태** (SMILES, InChI, CDXML, KET 또는 화합물명/CAS `Aspirin`, `Paracetamol`, `50-78-2`) | 상자 테두리를 클릭해 선택한 뒤 **`[SMILES]` ➔ `[Paste Structure]`** | **해당 텍스트 상자 자리에 제자리 치환**되며 비율 잠긴 구조식으로 교체 |
-| **문장 일부 텍스트 드래그** 또는 **클립보드 복사 상태** | 글자 일부 드래그(또는 아무것도 선택 안 함) ➔ **`[Paste Structure]`** | 기존 텍스트 상자를 지우지 않고 **슬라이드 중앙**에 새 구조식 삽입 |
+| **문장 일부 텍스트 드래그** 또는 **클립보드 복사 상태** (ChemDraw <kbd>Ctrl</kbd>+<kbd>C</kbd>, SMILES, InChI, CDXML, KET) | 글자 일부 드래그(또는 아무것도 선택 안 함) ➔ **`[Paste Structure]`** | 기존 텍스트 상자를 지우지 않고 **슬라이드 중앙**에 새 구조식 삽입 (ChemDraw CDX·CDXML은 2D 좌표·화살표 보존) |
 | **적어 둔 물질명/SMILES를 살짝 고쳐 넣고 싶을 때** | 텍스트 상자나 글자를 선택한 뒤 **`[Insert / Edit Structure]`** | **Ketcher 2D 캔버스에 해당 구조가 미리 그려진 채 열려** 바로 수정 후 삽입 가능 |
 | **빈 슬라이드** (새로 그리기) | **`[SMILES]` ➔ `[Insert / Edit Structure]`** | 오프라인 **Ketcher 2D** 열림 ➔ <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 시 슬라이드 중앙 삽입 |
 
@@ -33,8 +33,9 @@
 * **카드 위치·크기 유지:** 일반 편집 화면(`Slide View`)에서 슬라이드 편집 캔버스 위의 2D 구조식이나 반응식 도형을 **더블클릭**하면 Ketcher 2D가 바로 열립니다. 리본이나 다른 작업 창 더블클릭은 가로채지 않으며, 적용 시 기존 도형 박스(`Left`, `Top`, `Width`, `Height`) 안에 맞추어 교체되므로 카드 정렬이 흐트러지지 않습니다.
 * **기본 오프라인 물질명/CAS 확인 & 30일 로컬 캐시:** SMILES·InChI·CDXML·KET·내장 115종·로컬 캐시 물질은 오프라인으로 즉시 변환되며, 일반 영문 물질명이나 모호한 짧은 문자열은 **`Paste Structure`** 실행 시 확인 창이 표시됩니다. 프레젠테이션별 **`[Online Lookup]` 기본값은 `OFF`**이므로 미등록 물질명은 원클릭 전환 안내 후 `Online Lookup`을 켜고 PubChem에서 조회(결과는 `%LOCALAPPDATA%\Smiles2Img`에 **30일간** 캐시)하며, 잘못된 체크 디지트 CAS는 네트워크 요청 없이 즉시 거부됩니다.
 * **애니메이션 적용 순서 팁:** 재편집 시 기존 도형 개체를 교체(`Delete` + `AddPicture`)하므로, **나타내기/페이드 애니메이션은 화학 구조 수정을 마친 마지막 단계에 추가**하는 것이 좋습니다.
-* **Word 논문 · Excel 시트에서 발표 슬라이드로 가져오기:**
-  * **Word ➔ PowerPoint:** 논문 원고의 반응식을 클릭해 **`[Copy SVG ∨]` ➔ `[Copy KET]`**(단일 분자는 **`[Copy SMILES ∨]`**) 복사 ➔ PowerPoint에서 **`[Paste Structure]`** ➔ **`[Style Presets]` ➔ `[Dark Mode]`** 실행.
+* **ChemDraw · Word 논문 · Excel 시트와 발표 슬라이드 양방향 연동:**
+  * **ChemDraw ↔ PowerPoint:** ChemDraw 데스크톱에서 분자나 반응식을 <kbd>Ctrl</kbd> + <kbd>C</kbd> 한 뒤 PowerPoint에서 **`[Paste Structure]`** 를 클릭하면 2D 좌표와 반응 화살표가 그대로 `KET` 그림으로 삽입되어 **`Styles`** 다크 슬라이드 프리셋과 더블클릭 편집을 바로 사용할 수 있습니다. 반대로 슬라이드 구조식을 **`[Copy SVG ∨]` ➔ `[Copy CDXML (ChemDraw)]`** 로 복사하면 ChemDraw에 바로 <kbd>Ctrl</kbd> + <kbd>V</kbd> 됩니다.
+  * **Word ➔ PowerPoint:** 논문 원고의 반응식을 클릭해 **`[Copy SVG ∨]` ➔ `[Copy KET]`**(단일 분자는 **`[Copy SMILES ∨]`**) 복사 ➔ PowerPoint에서 **`[Paste Structure]`** ➔ **`[Styles]`** 다크 프리셋 적용.
   * **Excel ➔ PowerPoint:** Excel SAR 시트 셀에서 **`[Copy SMILES ∨]`** 또는 **`[Copy SVG ∨]` ➔ `[Copy KET]`** 복사 ➔ PowerPoint에서 **`[Paste Structure]`** 실행.
 
 ## 관련 가이드

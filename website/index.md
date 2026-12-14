@@ -44,7 +44,7 @@ features:
       width: '28'
       height: '28'
     title: "Microsoft Excel"
-    details: "In-cell formulas, 20 strict SMILES, Name & InChI bridge functions, double-click 2D editing, and Excel 2016–365 support."
+    details: "In-cell formulas, 22 strict SMILES, Name, CAS & InChI bridge functions, double-click 2D editing, and Excel 2016–365 support."
     link: /excel/
   - icon:
       src: /icons/word.svg

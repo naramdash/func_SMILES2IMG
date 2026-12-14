@@ -35,7 +35,8 @@ Reusing slides from a dark conference deck inside a white lab-meeting template o
 2. Click **`[SMILES]` ➔ `[Style Presets ∨]`** and pick the matching preset (or click **`[Style Presets]`** / Right-Click ➔ **`Edit Style...`** to open the live-preview **Style Editor** — see [Style & Export Reference](/editor/publishing) for exact specs):
    * **`Dark Slide (Pastel Color)` / `Dark Slide (Pure White)`** — Transparent BG + high-contrast pastel CPK or pure white bold ink for dark decks & projectors
    * **`Presentation (Bold Color)` / `Standard Color`** — Transparent BG + bold (`2.0`) or standard IUPAC CPK colors for bright templates & posters
-   * **`ACS Journal (1996 B&W)` / `Patent (Bold B&W)`** — Transparent BG + pure black monochrome ink for printed handouts & patent drawings
+   * **`ACS Journal (1996 B&W)` / `Patent (Bold B&W)` / `Exam / Expanded (Full H B&W)`** — Transparent BG + pure black monochrome ink for printed handouts, patent drawings & class worksheets
+   * **`Textbook (All-C Color)` / `ACS Journal (1996 Color)`** — Transparent BG + CPK color with all carbons shown (lectures) or ACS thin geometry (color journals/theses)
    * **`Customize Style... (Preview)`** — Open the live **Style Editor** to set an opaque white card (`bg=white`), `Wiley` preset, custom `ink=`, CIP stereolabels, or SMARTS highlighting
 
 ::: warning Grouped Shapes Are Skipped by `Style Presets`

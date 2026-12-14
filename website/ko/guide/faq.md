@@ -5,9 +5,10 @@
 ## 1. 논문용 스타일 · 벡터(SVG)
 
 ### Q. 논문 투고용 흑백(ACS 스타일), 특허 흑백, 다크 모드, 또는 원하는 선 색상으로 바꿀 수 있나요?
-* **라이브 Style Editor & 6종 퀵 프리셋:** Excel, Word, PowerPoint 상단 리본에서 **`[SMILES]` ➔ `[Style Presets]`** (또는 우클릭 ➔ **`Edit Style...`**)를 클릭하면 13종 키와 SMARTS 하이라이트를 실시간 미리보기로 조정하는 **Style Editor**가 열립니다. 아래 **`∨`** 드롭다운에서 **Standard Color**, **ACS Journal (1996 B&W)**, **Patent (Bold B&W)**, **Presentation (Bold Color)**, **Dark Slide (Pure White)**, **Dark Slide (Pastel Color)** 6종 프리셋을 선택 영역이나 문서 전체에 즉시 적용할 수 있습니다.
+* **라이브 Style Editor & 9종 퀵 프리셋:** Excel, Word, PowerPoint 상단 리본에서 **`[SMILES]` ➔ `[Style Presets]`** (또는 우클릭 ➔ **`Edit Style...`**)를 클릭하면 13종 키와 SMARTS 하이라이트를 실시간 미리보기로 조정하는 **Style Editor**가 열립니다. 아래 **`∨`** 드롭다운에서 **Standard Color**, **ACS Journal (1996 B&W / Color)**, **Patent (Bold B&W)**, **Textbook (All-C Color)**, **Exam / Expanded (Full H B&W)**, **Presentation (Bold Color)**, **Dark Slide (Pastel Color)**, **Dark Slide (Pure White)** 9종 프리셋을 선택 영역이나 문서 전체에 즉시 적용할 수 있습니다.
 * **엑셀 수식에서 개별 지정 (커스텀 선 색상 포함):**
   - ACS 1996 흑백 / 특허 흑백: `=SMILES2IMG(A2, "preset=acs")` · `=SMILES2IMG(A2, "preset=patent")`
+  - ACS 컬러 / 교과서 / 시험지(완전 전개): `=SMILES2IMG(A2, "preset=acs-color")` · `=SMILES2IMG(A2, "preset=textbook")` · `=SMILES2IMG(A2, "preset=expanded")`
   - 다크 슬라이드 (파스텔 CPK / 순백): `=SMILES2IMG(A2, "preset=dark")` · `=SMILES2IMG(A2, "preset=dark-mono")`
   - 원하는 배경·선 색상 지정: `=SMILES2IMG(A2, "bg=white ink=#1E40AF")`
 
@@ -47,4 +48,4 @@
 ## 관련 가이드
 
 - [**설치 가이드**](/ko/guide/install) — PowerShell 1줄 자동 설치, 오프라인 기업망 수동 설치 및 업데이트/제거 방법
-- [**20개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 전체 20종 함수 규격, 반환 데이터 형식 및 공용 스타일 키워드 사전
+- [**22개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 전체 22종 함수 규격, 반환 데이터 형식 및 공용 스타일 키워드 사전

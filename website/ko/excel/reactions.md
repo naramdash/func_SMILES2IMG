@@ -15,7 +15,7 @@
 
 ## 1. Excel에서 반응식 SMILES 그리기 및 편집하기
 
-1. 대상 셀을 선택하고 상단 리본에서 **`[SMILES]` ➔ `[Insert / Edit Structure]`** 를 클릭합니다(또는 `A2` 셀에 `CC(=O)O.OCC>[H+]>CC(=O)OCC.O`를 적고 `B2`에 `=SMILES2IMG(A2)` 입력).
+1. 대상 셀을 선택하고 상단 리본에서 **`[SMILES]` ➔ `[Insert / Edit In-cell]`** 을 클릭합니다(또는 `A2` 셀에 `CC(=O)O.OCC>[H+]>CC(=O)OCC.O`를 적고 `B2`에 `=SMILES2IMG(A2)` 입력).
 2. 오프라인 **Ketcher 2D 편집기**에서 반응물, `+`, 단일 반응 화살표(`➔`), 생성물을 그립니다.
 3. <kbd>Ctrl</kbd> + <kbd>Enter</kbd> 를 누르면 깔끔한 반응식 SMILES가 `=SMILES2IMG("...")` (Excel 2016~2021은 `=SMILES2IMG.FLOAT("...")`) 수식으로 삽입됩니다.
 4. 추후 해당 셀을 **더블클릭**하면 Ketcher 2D가 다시 열려 반응물·생성물을 바로 수정할 수 있습니다.
@@ -24,8 +24,8 @@
 Excel 셀 수식은 표 정렬·필터와 가벼운 수식 호환성을 위해 **SMILES로 변환 가능한 구조**(단일 분자 및 단순 단일 화살표 `>>` 반응식)만 허용합니다.
 
 엑셀 시트 위에서 **촉매·온도 텍스트 주석, 다단계 반응 화살표, R-그룹 스캐폴드(`R1`/`R2`), 고분자 괄호, 자유 2D 레이아웃**이 필요할 때는 독립 2D 그림(KET)을 사용하세요:
-* **직접 삽입:** **`[SMILES]` ➔ `[Insert / Edit Structure ∨]` ➔ `[Insert Freeform 2D Picture (KET)]`** (또는 셀 우클릭 ➔ **`Chemical Structure` ➔ `Insert Freeform 2D Picture (KET)...`**)를 클릭하면 표의 열 너비·행 높이 조절에도 비율이 찌그러지지 않는 셀 비귀속(`xlFreeFloating`) KET 그림으로 삽입됩니다.
-* **자동 폴백 구제:** 일반 셀 모드(`Insert / Edit Structure`)나 `Paste Structure`에서 비-SMILES 요소를 그리거나 붙여넣어도 작업 내용을 잃지 않고 **Freeform 2D Picture (KET)** 로 삽입할지(기존 셀 수식 보존) 또는 Ketcher로 돌아갈지 예/아니오로 안내합니다.
+* **직접 삽입·편집:** **`[SMILES]` ➔ `[Insert / Edit Float]`** (또는 셀 우클릭 ➔ **`Chemical Structure` ➔ `Insert / Edit Float...`**)를 클릭하면 표의 열 너비·행 높이 조절에도 비율이 찌그러지지 않는 셀 비귀속(`xlFreeFloating`) KET 그림으로 삽입됩니다(기존 부동 2D 그림 선택 시 제자리 재편집).
+* **자동 폴백 구제:** 일반 인셀 모드(`Insert / Edit In-cell`)나 `Paste Structure`에서 비-SMILES 요소를 그리거나 붙여넣어도 작업 내용을 잃지 않고 **Freeform 2D Picture (KET)** 로 삽입할지(기존 셀 수식 보존) 또는 Ketcher로 돌아갈지 예/아니오로 안내합니다.
 * 삽입된 독립 2D 그림에서도 [**Word**](/ko/word/structures) · [**PowerPoint**](/ko/powerpoint/slides-structures)와 똑같이 **더블클릭 재편집**, **`Copy SMILES / SVG / CDXML / KET`**, **`Molecule Info`**, **`Style Editor / Style Presets`** 를 모두 사용할 수 있습니다.
 :::
 
@@ -51,6 +51,6 @@ Excel 셀 수식은 표 정렬·필터와 가벼운 수식 호환성을 위해 *
 
 ## 관련 가이드
 
-- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — 4개 이미지 함수 공용 13종 `[style]` 키 및 `[highlight]` 전체 정리
+- [**스타일 · 하이라이트**](/ko/excel/styles-reactions) — `SMILES2IMG` · `SMILES2IMG.FLOAT` 공용 13종 `[style]` 키 및 `[highlight]` 전체 정리
 - [**SMILES · InChI**](/ko/excel/structures) — 대량 SMILES/InChI 구조식 표 및 엄격 표기법 분리 안내
 - [**Ketcher 2D 편집기 상세 매뉴얼**](/ko/editor/) — 반응 화살표, 원자 매핑, 입체 중심 그리기 단축키 안내

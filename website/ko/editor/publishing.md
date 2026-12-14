@@ -7,26 +7,29 @@ next:
   link: /ko/editor/troubleshooting/webview2-loading
 ---
 
-# 라이브 스타일 편집기 · 논문/특허/다크 프리셋 · WYSIWYG SVG 내보내기
+# 라이브 스타일 편집기 · 논문/교육/특허/다크 프리셋 · WYSIWYG SVG 내보내기
 
-Excel 시트, Word 논문, PowerPoint 발표 자료 전체의 구조식을 **실시간 프리뷰 Style Editor**로 미세 조정하거나 **ACS 1996 흑백 · 특허 굵은 흑백 · 발표 굵은 컬러 · 다크 슬라이드** 프리셋으로 일괄 변환하고, **스타일이 그대로 반영된 WYSIWYG SVG 벡터 · ChemDraw CDXML · Ketcher KET** 및 **12열 물성 표**를 복사하는 방법입니다.
+Excel 시트, Word 논문·시험지, PowerPoint 발표 자료 전체의 구조식을 **실시간 프리뷰 Style Editor**로 미세 조정하거나 **ACS 1996 흑백·컬러 · 특허 굵은 흑백 · 교과서(All-C) · 시험지 완전 전개(Full H) · 발표 굵은 컬러 · 다크 슬라이드** 9종 프리셋으로 일괄 변환하고, **스타일이 그대로 반영된 WYSIWYG SVG 벡터 · ChemDraw CDXML · Ketcher KET** 및 **12열 물성 표**를 복사하는 방법입니다.
 
-## 1. 🎨 라이브 프리뷰 Style Editor & 6종 퀵 프리셋 (`Style Presets ∨`)
+## 1. 🎨 라이브 프리뷰 Style Editor & 9종 퀵 프리셋 (`Styles` 그룹)
 
-논문 투고, 특허 출원 도면 작성, 다크 테마 발표 전환 시 분자 구조식을 하나씩 다시 그릴 필요가 없습니다. Excel · Word · PowerPoint 공통 리본의 **`[SMILES]` ➔ `[Style Presets ∨]`**는 **스플릿 버튼**으로 동작합니다:
+논문 투고, 학위논문·과제 제안서, 고등학교·대학교 시험지·학습지 제작, 특허 출원 도면, 다크 테마 발표 전환 시 분자 구조식을 하나씩 다시 그릴 필요가 없습니다. Excel · Word · PowerPoint 공통 리본의 **`Structure Tools` 왼편에 독립 배치된 `[SMILES]` ➔ `Styles` 그룹**에서 모든 스타일 도구를 1-클릭으로 실행할 수 있습니다:
 
-* **상단 버튼(`Style Presets`) 클릭** 또는 **우클릭 ➔ `Chemical Structure ➔ Edit Style...`:** 실시간 EPAM Indigo 미리보기, 7종 프리셋 버튼(`Standard`, `ACS 1996`, `Wiley`, `Patent`, `Slide Bold`, `Dark Pastel`, `Dark White`), 선 굵기·이중결합 간격·여백·회전 슬라이더, CIP 입체 라벨, SMARTS 하이라이트, 양방향 `key=value` 동기화를 제공하는 **Style Editor** 창을 엽니다.
-* **아래 `∨` 드롭다운 클릭:** 선택 영역(또는 시트/문서/발표 전체)에 6종 퀵 프리셋을 원클릭 적용합니다:
+* **좌측 대형 `Customize Style` 버튼 클릭** 또는 **우클릭 ➔ `Chemical Structure ➔ Edit Style...`:** 실시간 EPAM Indigo 미리보기, 3×3 구성의 9종 프리셋 버튼(`Standard`, `ACS 1996`, `ACS Color`, `Patent`, `Textbook`, `Exam / Full H`, `Slide Bold`, `Dark Pastel`, `Dark White` — 수식 호환 `preset=wiley` 포함), 선 굵기·이중결합 간격·여백·회전 슬라이더, CIP 입체 라벨, **듀얼 모드 하이라이트 선택기**(**`Exact Atoms (@)`**로 클릭·결합 클릭·고리 더블클릭·드래그/`Shift+드래그`/`Alt+드래그` 시 원하는 부위만 정확히 강조, **`Pattern (SMARTS)`** 및 `Motifs ▾`로 동일 작용기·다중 분자 패턴 매칭), 양방향 `key=value` 동기화를 제공하는 **Style Editor** 창을 엽니다.
+* **우측 3×3 프리셋 아이콘 그리드 클릭:** **Standard · ACS 저널**, **특허 · 교육/시험지**, **발표 · 다크 모드** 3개 열로 정리된 9종 퀵 프리셋을 드롭다운 없이 선택 영역(또는 시트/문서/발표 전체)에 즉시 1-클릭 적용합니다:
 
-| `Style Presets ∨` 퀵 프리셋 | 시각 규격 & 스타일 | 추천 활용처 | 대응하는 엑셀 수식 |
+| `Styles` 3×3 퀵 프리셋 | 시각 규격 & 스타일 | 추천 활용처 | 대응하는 엑셀 수식 |
 | :--- | :--- | :--- | :--- |
-| **🎨 `Standard Color`** | 투명 배경 + IUPAC 표준 CPK (`weight=1.5`) | 일반 보고서, 밝은 슬라이드 | `=SMILES2IMG(A2)` |
-| **✒️ `ACS Journal (1996 B&W)`** | 투명 배경 + 순수 흑백 (`weight=1.0`, `spacing=18`) | ACS · RSC · Nature 논문 투고 및 흑백 인쇄 | `=SMILES2IMG(A2, "preset=acs")` |
+| **🎨 `Standard Color`** | 투명 배경 + IUPAC 표준 CPK (`weight=1.5`) | 일반 보고서, 엑셀 표, 밝은 슬라이드 | `=SMILES2IMG(A2)` |
+| **✒️ `ACS Journal (1996 B&W)`** | 투명 배경 + 순수 흑백 (`weight=1.0`, `spacing=18`) | ACS · RSC · Nature 흑백 논문 투고 및 인쇄 | `=SMILES2IMG(A2, "preset=acs")` |
+| **🎨 `ACS Journal (1996 Color)`** | 투명 배경 + ACS 얇은 선(`weight=1.0`, `spacing=18`) + CPK 원소 컬러 | 컬러 저널, TOC/Graphical Abstract, 석·박사 학위논문, 연구제안서 | `=SMILES2IMG(A2, "preset=acs-color")` |
 | **⚖️ `Patent (Bold B&W)`** | 투명 배경 + 굵은 흑백 (`weight=1.8`, `spacing=20`, `carbon=methyl`) | USPTO · EPO · KIPO 특허 명세서 및 스캔 도면 | `=SMILES2IMG(A2, "preset=patent")` |
+| **📖 `Textbook (All-C Color)`** | 투명 배경 + CPK 컬러 + 모든 탄소 명시 (`carbon=all`, `weight=1.5`) | 고교 수업 PPT, 대학 일반화학·생화학 교재·레포트 (`CH₃`/`CH₂`/`CH`) | `=SMILES2IMG(A2, "preset=textbook")` |
+| **📝 `Exam / Expanded (Full H B&W)`** | 투명 배경 + 인쇄 선명 흑백 (`weight=1.4`, `carbon=all`, 모든 `-H` 결합 전개) | 고등학교 화학 내신·수능 시험지, 공유결합 학습지, 일반화학 퀴즈 | `=SMILES2IMG(A2, "preset=expanded")` |
 | **📊 `Presentation (Bold Color)`** | 투명 배경 + 굵은 CPK 컬러 (`weight=2.0`) | 밝은 발표 슬라이드, 학회 포스터 | `=SMILES2IMG(A2, "preset=slide")` |
-| **⬜ `Dark Slide (Pure White)`** | 투명 배경 + 순백 단색 굵은 선 (`weight=2.0`) | 다크 슬라이드, 저대비 빔프로젝터 발표 | `=SMILES2IMG(A2, "preset=dark-mono")` |
 | **🌙 `Dark Slide (Pastel Color)`** | 투명 배경 + 고대비 파스텔 CPK + 흰색 탄소 (`weight=2.0`) | 어두운 학회 발표 슬라이드 (`#0F172A` / `#1E293B`) | `=SMILES2IMG(A2, "preset=dark")` |
-| **⚙️ `Customize Style... (Preview)`** | 라이브 프리뷰 **Style Editor** 열기 (`Wiley`, 커스텀 `bg=`/`ink=`/`label=`/`rot=`/`align=`/`[highlight]`) | 저널 맞춤 세부 스타일링 & 실시간 확인 | 13종 `[style]` 키 + `[highlight]` 전체 |
+| **⬜ `Dark Slide (Pure White)`** | 투명 배경 + 순백 단색 굵은 선 (`weight=2.0`) | 다크 슬라이드, 칠판형 강의, 저대비 빔프로젝터 | `=SMILES2IMG(A2, "preset=dark-mono")` |
+| **⚙️ `Customize Style... (Preview)`** | 라이브 프리뷰 **Style Editor** 열기 (`preset=wiley`, 커스텀 `bg=`/`ink=`/`label=`/`rot=`/`align=`/`[highlight]`) | 저널 맞춤 세부 스타일링 & 실시간 확인 | 13종 `[style]` 키 + `[highlight]` 전체 |
 
 ### 프로그램별 적용 범위 & 메타데이터 보존
 * **📗 Excel:** 선택한 수식 셀 영역(또는 **현재 시트 전체**)의 2번째 `[style]` 인수(Style Editor에서는 3번째 `[highlight]` 포함)를 갱신하며, 기존 `label=`, `rot=`, `align=`, 동적 표현식, `[highlight]`를 무손실 보존합니다.
@@ -44,7 +47,7 @@ Excel 시트, Word 논문, PowerPoint 발표 자료 전체의 구조식을 **실
 | :--- | :--- |
 | **Adobe Illustrator / Inkscape (`Copy SVG`)** | <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣으면 개별 결합선(Path)과 원자 텍스트가 살아있는 벡터 객체로 들어가 선 굵기·색상을 자유롭게 재편집할 수 있습니다. |
 | **학회 포스터 · 웹 에디터 (`Copy SVG`)** | A0 대형 포스터로 확대해도 선명하며, `image/svg+xml`과 `<svg>` XML 텍스트가 함께 복사되어 VS Code/HTML에도 바로 붙여넣을 수 있습니다. |
-| **ChemDraw 연동 (`Copy SVG ∨ ➔ Copy CDXML`)** | 내장 EPAM Indigo 엔진으로 표준 ChemDraw `<CDXML>`을 생성해 복사합니다. 반대로 복사한 CDXML을 **`Paste Structure`** 로 Excel·Word·PowerPoint에 가져올 수도 있습니다. |
+| **ChemDraw 양방향 연동 (`Copy SVG ∨ ➔ Copy CDXML`)** | 내장 EPAM Indigo 엔진으로 **바이너리 CDX (`ChemDraw Interchange Format`) · UTF-8 CDXML · MDLCT · `<CDXML>` 텍스트**를 Windows 클립보드에 동시 등록합니다. ChemDraw에서 그대로 <kbd>Ctrl</kbd> + <kbd>V</kbd> 하면 즉시 편집 가능한 구조식으로 붙으며(메모장·코드 에디터에서는 `<CDXML>` 텍스트 유지), 반대로 ChemDraw에서 <kbd>Ctrl</kbd> + <kbd>C</kbd> 한 구조도 **`Paste Structure`** 로 Excel·Word·PowerPoint에 바로 가져올 수 있습니다. |
 | **Word / PowerPoint 캔버스 (`Copy SVG ∨ ➔ Copy KET`)** | 무손실 Ketcher JSON(`KET`)을 복사해 Word · PowerPoint · Ketcher 간 반응식과 2D 좌표를 손실 없이 옮깁니다. |
 
 <FeatureMedia id="powerpoint-slide-svg-animation" />
@@ -149,5 +152,5 @@ InChIKey: BSYNRYMUTXBXSQ-UHFFFAOYSA-N
 
 ## 🚀 다음 단계로 이어서 보기
 
-- [**20개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 20종 전체 엑셀 화학 함수의 입력·출력 규격 및 공용 렌더링 옵션 레퍼런스
+- [**22개 엑셀 함수 전체 개요**](/ko/excel/formulas) — 22종 전체 엑셀 화학 함수의 입력·출력 규격 및 공용 렌더링 옵션 레퍼런스
 - [**자주 묻는 질문 (FAQ)**](/ko/guide/faq) — 설치·실행, 엑셀 수식, 스타일·벡터 연동, 로컬 실행 및 네트워크 보안 관련 핵심 Q&A

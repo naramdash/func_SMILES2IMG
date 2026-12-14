@@ -2,12 +2,12 @@
 
 Once **`func_SMILES2IMG`** is installed and the **`[SMILES]`** ribbon tab is visible, try rendering your first molecule in Excel, Word, or PowerPoint.
 
-## 1. Microsoft Excel — First Formula (`=NAME2IMG` / `=SMILES2IMG`)
+## 1. Microsoft Excel — First Formula (`=SMILES2IMG` & `=NAME2SMILES`)
 
-Paste either formula below into any empty cell and press <kbd>Enter</kbd> (on **Excel 2016–2021**, append **`.FLOAT`**, e.g. `=NAME2IMG.FLOAT("Aspirin")`):
+Paste either formula below into any empty cell and press <kbd>Enter</kbd> (on **Excel 2016–2021**, append **`.FLOAT`**, e.g. `=SMILES2IMG.FLOAT(NAME2SMILES("Aspirin"))`):
 
 ```text
-=NAME2IMG("Aspirin")
+=SMILES2IMG(NAME2SMILES("Aspirin"))
 ```
 ```text
 =SMILES2IMG("CN1C=NC2=C1C(=O)N(C(=O)N2C)C")
@@ -37,7 +37,7 @@ Insert alpha-transparent white-ink structures onto dark presentation templates, 
 
 ## 4. Pick Your Dedicated App Guide
 
-- [**Excel Guide**](/excel/) — Structure tables, Name/CAS lookup, LogP/TPSA/3D screening, SAR matching, and all 20 formulas
+- [**Excel Guide**](/excel/) — Structure tables, Name/CAS lookup, LogP/TPSA/3D screening, SAR matching, and all 22 formulas
 - [**Word Guide**](/word/) — Inline manuscript structures, fixed-width SAR tables, KET reaction schemes, Mol\* 3D figures, and ACS B&W submission
 - [**PowerPoint Guide**](/powerpoint/) — Dark-mode structure cards, TextBox conversion, synthesis slides, and 360°-rotatable 3D proteins
 - **[Editor — Ketcher 2D, Mol\* 3D, Export](/editor/)** — Master the 2D sketcher, 3D protein viewer, ACS B&W Style Presets, and lossless SVG/CDXML/KET copy

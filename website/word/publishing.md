@@ -13,9 +13,9 @@ When colored internal drafts need strict monochrome line art for journal submiss
 1. **Choose Your Scope in Word:**
    * **Entire Manuscript (Inline + Floating):** Leave no picture selected—simply keep your text cursor anywhere in prose.
    * **Single Table or Figure Only:** Highlight the specific table rows or paragraphs you want to convert.
-2. Click **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** (or click **`[Style Presets]`** top button / Right-Click ➔ **`Edit Style...`** to preview `Wiley`, `Patent`, custom bond weights, CIP stereolabels, or SMARTS highlights live).
+2. Click **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** (or **`[ACS Journal (1996 Color)]`** for theses/color journals; click **`[Style Presets]`** top button / Right-Click ➔ **`Edit Style...`** to preview `Patent`, `Textbook`, `Exam / Full H`, custom bond weights, CIP stereolabels, or SMARTS highlights live).
    * `func_SMILES2IMG` re-renders every 2D molecule and `KET` reaction scheme with transparent backgrounds and crisp black line art while preserving exact image sizes, column widths, and `STYLE:`/`HL:` metadata across future Ketcher double-click edits (`Mol*` 3D protein figures are automatically skipped).
-   * Need to revert to color for a thesis or color preprint later? Run **`[Style Presets ∨]` ➔ `[Standard Color]`** (see [Style & Export Reference](/editor/publishing) for all 6 quick presets and the live Style Editor).
+   * Need to revert to color for a thesis or color preprint later? Run **`[Style Presets ∨]` ➔ `[ACS Journal (1996 Color)]`** or **`[Standard Color]`** (see [Style & Export Reference](/editor/publishing) for all 9 quick presets and the live Style Editor).
 
 ### Step 2: Export Vector `SVG` for TOC Graphics & Multi-Panel Figures
 
@@ -42,5 +42,5 @@ Preparing a group meeting or conference deck from your paper? Click any KET reac
 ## Related Guides
 
 - [**2. SAR Tables & Experimental Properties**](/word/tables-properties) — Lock table column widths and populate 12 descriptors automatically
-- [**Style & Export Reference**](/editor/publishing) — Complete breakdown of the live **Style Editor**, 6 quick `Style Presets`, and 5 `Molecule Info` clipboard formats
+- [**Style & Export Reference**](/editor/publishing) — Complete breakdown of the live **Style Editor**, 9 quick `Style Presets`, and 5 `Molecule Info` clipboard formats
 - [**Document Sharing Guide**](/guide/troubleshooting/document-sharing) — How `.docx`, `.pptx`, and `.xlsx` files behave across macOS and add-in-free PCs

@@ -43,31 +43,53 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 
 ---
 
-### 🎨 Style Presets (`<splitButton>` + 6종 퀵 프리셋 + `StyleEditorDialog`) 아이콘 규격
+### 🎨 `Styles` 리본 그룹 (`Customize Style` 대형 버튼 + 3×3 9종 퀵 프리셋 커스텀 벡터 아이콘) 규격
 
-사용자의 혼란을 방지하기 위해 `Style Presets` 스플릿 버튼 및 드롭다운 메뉴의 아이콘은 아래와 같이 **검증된 표준 `imageMso` 아이콘**으로 고정합니다:
+Excel · Word · PowerPoint 리본에서 `Styles` 그룹(`id="grpStyles"`, `label="Styles"`)은 **`Insert Structure`와 `Structure Tools` 사이(`Structure Tools` 왼편)**에 독립 배치됩니다:
 
-| 메뉴 항목 | `imageMso` | 시각적 형상 및 의미 |
-| :--- | :--- | :--- |
-| **Style Presets (메인 클릭)** | `PictureRecolorGallery` | 라이브 프리뷰 `StyleEditorDialog` 열기 (`OnOpenStyleEditor`) |
-| **Standard Color** | `ColorMenu` | 표준 CPK 컬러 + 투명 배경 (`""`, `OnStylePresetStandard`) |
-| **ACS Journal (1996 B&W)** | `BlackAndWhiteGrayscale` | ACS 1996 학술 논문 흑백 (`preset=acs`, `OnStylePresetAcs`) |
-| **Patent (Bold B&W)** | `BlackAndWhiteLightGrayscale` | 특허 명세서 굵은 흑백 + 말단 CH₃ (`preset=patent`, `OnStylePresetPatent`) |
-| **Presentation (Bold Color)** | `PensGallery` | 밝은 슬라이드·포스터 굵은 컬러 (`preset=slide`, `OnStylePresetSlide`) |
-| **Dark Slide (Pure White)** | `BlackAndWhiteBlack` | 어두운 슬라이드 순백 흑백 (`preset=dark-mono`, `OnStylePresetDarkMono`) |
-| **Dark Slide (Pastel Color)** | `PictureRecolorGallery` | 어두운 슬라이드 파스텔 CPK + 흰색 탄소 (`preset=dark`, `OnStylePresetDark`) |
-| **Customize Style... (Preview)** | `PropertySheet` | 세부 `key=value` 실시간 프리뷰 편집창 (`StyleEditorDialog`) |
-| **Edit Style... (우클릭)** | `PictureRecolorGallery` | 우클릭 컨텍스트 메뉴에서 바로 `StyleEditorDialog` 열기 |
+- **좌측 대형 버튼**: `btn{AppTag}OpenStyleEditor` (`label="Customize Style"`, `size="large"`, `tag="style-customize-32"`, `getImage="GetStructureRibbonImage"`, `onAction="OnOpenStyleEditor"`) — 라이브 프리뷰 `StyleEditorDialog` 즉시 열기. 우클릭 `Edit Style...`은 `tag="style-customize-16"`.
+- **우측 3열 × 3행 아이콘 전용 그리드**: 3개의 `<box boxStyle="vertical">` 안에 `showLabel="false"`, `size` 속성 미지정(`CT_ButtonRegular` 스키마 규칙), `getImage="GetStylePresetImage"`로 9종 퀵 프리셋을 1-클릭 노출합니다. 각 버튼은 `tag`, `screentip`, `supertip`을 필수로 제공합니다.
+- **아이콘 리소스 (SSOT)**: 디자인 원본은 [`assets/icons/styles/svg/`](../office-addin/Smiles2Img.Core/assets/icons/styles/svg) (11종), 멀티 DPI PNG는 `assets/icons/styles/png/` (프리셋 9종 × 16/20/24/32px, Customize Style 16~64px)이며 `Smiles2Img.Core.csproj`가 `Smiles2Img.StyleIcons.{name}-{px}.png`로 임베드합니다. [UiIcons.cs](../office-addin/Smiles2Img.Core/UI/UiIcons.cs)의 `CreateStylePresetRibbonBitmap(StylePresetId, size)`가 정확한 크기(없으면 가장 가까운 큰 크기를 리샘플링)의 32bpp `Format32bppPArgb` 비트맵을 로드하고(임베드 실패 시에만 GDI+ 벡터 폴백), [RibbonPictureHelper.cs](../office-addin/Smiles2Img.Core/Office/Com/RibbonPictureHelper.cs)가 32-bit `CreateDIBSection` + `OleCreatePictureIndirect(PICTYPE_BITMAP)`로 COM `IPictureDisp`로 변환해 Excel · Word · PowerPoint 3개 호스트에서 알파 투명도를 보존합니다. 아이콘을 바꿀 때는 SVG를 수정한 뒤 `node scripts/media/Rasterize-StyleIcons.mjs`로 PNG를 다시 생성하십시오.
+- **디자인 규칙**: 상징 기호 대신 프리셋이 실제로 만드는 결과물을 직접 그립니다. 컨텍스트별 타일 모양(정사각 = 기본/교육, 접힌 모서리 문서 = ACS 저널, 가로 슬라이드 화면 = Presentation/Dark)으로 16px에서도 구분되게 합니다.
+
+| 위치 (열·행) | 버튼 ID / `tag` | 프리셋 및 `onAction` | 시각적 아이콘 형상 (GDI+ 벡터) |
+| :--- | :--- | :--- | :--- |
+| **메인 (대형)** | `btn{AppTag}OpenStyleEditor` | **Customize Style** (`OnOpenStyleEditor`) | 슬레이트/파랑 반반 벤젠 고리 + 슬라이더 배지 (`style-customize-32`) |
+| **1열 1행** | `btn{AppTag}StylePresetStandard` / `standard` | **Standard Color** (`""`, `OnStylePresetStandard`) | 정사각 흰 타일 + 중간 굵기 검정 벤젠 + 빨강 O 원 · 파랑 N 결합 |
+| **1열 2행** | `btn{AppTag}StylePresetAcs` / `acs` | **ACS Journal (1996 B&W)** (`preset=acs`, `OnStylePresetAcs`) | 접힌 모서리 문서 타일 + 가는 순흑 켈레 고리 + 검정 O |
+| **1열 3행** | `btn{AppTag}StylePresetAcsColor` / `acs-color` | **ACS Journal (1996 Color)** (`preset=acs-color`, `OnStylePresetAcsColor`) | 문서 타일 + 가는 고리(검정 C) + 빨강 O |
+| **2열 1행** | `btn{AppTag}StylePresetPatent` / `patent` | **Patent (Bold B&W)** (`preset=patent`, `OnStylePresetPatent`) | 굵은 순흑 결합선 + 말단 `CH₃` 글자 |
+| **2열 2행** | `btn{AppTag}StylePresetTextbook` / `textbook` | **Textbook (All-C Color)** (`preset=textbook`, `OnStylePresetTextbook`) | 명시적 `C`에 빨강 `=O` (`>C=O`) |
+| **2열 3행** | `btn{AppTag}StylePresetExpanded` / `expanded` | **Exam / Expanded (Full H B&W)** (`preset=expanded`, `OnStylePresetExpanded`) | 흑백 `-C-H`와 사방 결합선 (모든 H 명시) |
+| **3열 1행** | `btn{AppTag}StylePresetSlide` / `slide` | **Presentation (Bold Color)** (`preset=slide`, `OnStylePresetSlide`) | 가로 슬라이드 화면 타일 + 굵은 컬러 벤젠(빨강 O · 파랑 N) |
+| **3열 2행** | `btn{AppTag}StylePresetDark` / `dark` | **Dark Slide (Pastel Color)** (`preset=dark`, `OnStylePresetDark`) | 네이비 슬라이드 타일 + 흰 고리 + 파스텔 코랄 O · 스카이 N |
+| **3열 3행** | `btn{AppTag}StylePresetDarkMono` / `dark-mono` | **Dark Slide (Pure White)** (`preset=dark-mono`, `OnStylePresetDarkMono`) | 네이비 슬라이드 타일 + 순백 단색 고리 · 치환기 |
+| **우클릭** | `btnContext*EditStyle*` | **Edit Style...** (`OnOpenStyleEditor`) | 컴팩트 `style-customize-16` (`getImage="GetStructureRibbonImage"`) |
 
 ---
 
-### 📋 프로젝트에서 100% 검증된 `imageMso` 카탈로그 (31종)
+### 🧪 구조 삽입 · 우클릭 컨텍스트 메뉴 커스텀 벤젠 벡터 아이콘 (`GetStructureRibbonImage`) 규격
+
+Excel · Word · PowerPoint의 구조 삽입 버튼과 우클릭 컨텍스트 메뉴의 `Chemical Structure` 플라이아웃은 Office 버전별 `imageMso` 차이와 직관성 한계를 해결하기 위해 [UiIcons.cs](../office-addin/Smiles2Img.Core/UI/UiIcons.cs)의 `CreateStructureRibbonBitmap(StructureRibbonIconKind, size)` + [RibbonPictureHelper.cs](../office-addin/Smiles2Img.Core/Office/Com/RibbonPictureHelper.cs)의 `GetStructureRibbonPicture`(`getImage="GetStructureRibbonImage"`)로 통합 렌더링합니다:
+
+| `tag` | 대상 컨트롤 및 위치 | 시각적 형상 (GDI+ 벡터) |
+| :--- | :--- | :--- |
+| `struct-incell-32` | Excel 리본 `btnInsertCellFormula` (`Insert / Edit In-cell`, 32 DIP) | 3×3 엑셀 셀 격자 + 강조된 중앙 셀 안 Fluent Blue 방향족 벤젠 고리 |
+| `struct-incell-16` | Excel 셀/표 우클릭 `Insert / Edit In-cell...` (16 DIP) | 16px 최적화 셀 격자 + 중앙 셀 안 벤젠 고리 |
+| `struct-float-32` | Excel 리본 `btnInsertFloating2D` (`Insert / Edit Float`), Word·PowerPoint 리본 `btnInsertMolecule` (`Insert / Edit Structure`, 32 DIP) | 시트 위로 떠 있는 2D 카드 + 파란 모서리 조절점(핸들) 4개 + 벤젠 고리 & 치환기 결합선 |
+| `struct-float-16` | Excel 셀 우클릭 `Insert / Edit Float...`, Excel/Word/PowerPoint 개체·텍스트·프레임 우클릭 `Insert / Edit Structure...` (16 DIP) | 16px 최적화 부동 2D 카드 + 모서리 핸들 + 벤젠 고리 |
+| `struct-menu-16` | Excel · Word · PowerPoint 모든 우클릭 최상위 `Chemical Structure` 메뉴 (16 DIP) | 연하늘 채움 + Fluent Blue 방향족 벤젠 고리 + 치환기 CPK 빨강(O) 포인트 |
+
+---
+
+### 📋 프로젝트에서 100% 검증된 `imageMso` 카탈로그 (32종)
 
 | 분류 | `imageMso` | 적용 위치 및 용도 |
 | :--- | :--- | :--- |
-| **구조 삽입** | `PensGallery` | `btnInsertMolecule` (Word·PowerPoint 기본 버튼 및 Excel `Insert / Edit Structure ∨` 스플릿 버튼 기본 동작) |
-| | `EquationInsertNew` | `btnInsertCellFormula` (Excel `Insert / Edit Structure ∨` 드롭다운 `Insert / Edit Cell Formula (=SMILES2IMG)` 및 우클릭 수식 삽입 메뉴) |
-| | `SmartArtInsert` | `btnInsertFloating2D` (Excel `Insert / Edit Structure ∨` 드롭다운 & 셀 우클릭 `Insert Freeform 2D Picture (KET)`), `btn*CopyKet` (`Copy SVG ∨` 드롭다운 `Copy KET`) |
+| **구조 삽입** | `SmartArtEditIn2D` | `btn*CopyKet` (`Copy SVG ∨` 드롭다운 `Copy KET (Ketcher)`) 및 우클릭 `Copy Canvas Data (KET)` — 2D 캔버스 편집/데이터 아이콘 (Excel·Word·PowerPoint 2016~365 검증) |
+| | `PensGallery` | *(검증 보유 ID — 기존 호환용)* |
+| | `EquationInsertNew` | 우클릭 `Copy Molecule Info` 내 `Copy Chemical Formula` |
+| | `SmartArtInsert` | *(검증 보유 ID — 기존 호환용)* |
 | | `TextBoxInsert` | *(검증 보유 ID — 텍스트 입력용)* |
 | | `Insert3DModelFromFile` | `btnInsertMolstar` (Mol* 3D 거대분자 뷰어) |
 | | `Paste` | `btnPasteStructure` (클립보드/셀 구조 즉시 붙여넣기 — SMILES/InChI/CDXML/Name) |
@@ -84,12 +106,11 @@ Office Fluent UI (RibbonX XML)에서 아이콘(`imageMso`)을 변경할 때 아�
 | | `TableInsert` | `btnRibbonExcelCopyTsv` (TSV 엑셀 행 복사) |
 | | `Bullets` | `btnRibbonExcelCopyMultiLine` (글머리 기호 목록 복사) |
 | | `TableOfContentsGallery` | `btnRibbonExcelCopyMarkdown` (마크다운 표 복사) |
-| **스타일 변환** | `PictureRecolorGallery` | `split*StylePresets` (`Style Presets` 스플릿 버튼, `btn*StylePresetDark`, 우클릭 `Edit Style...`) |
-| | `ColorMenu` | `btn*StylePresetStandard` (Standard Color) |
-| | `BlackAndWhiteGrayscale` | `btn*StylePresetAcs` (ACS Journal 1996 B&W) |
-| | `BlackAndWhiteLightGrayscale` | `btn*StylePresetPatent` (Patent Bold B&W) |
-| | `PensGallery` | `btn*StylePresetSlide` (Presentation Bold Color) |
-| | `BlackAndWhiteBlack` | `btn*StylePresetDarkMono` (Dark Slide Pure White) |
+| **스타일 변환** | `PictureRecolorGallery` | *(검증 보유 ID — 기존 호환용. Customize Style / Edit Style...은 커스텀 아이콘으로 대체됨)* |
+| | `ColorMenu` | *(검증 보유 ID — 컬러 스타일용)* |
+| | `BlackAndWhiteGrayscale` | *(검증 보유 ID — 흑백 스타일용)* |
+| | `BlackAndWhiteLightGrayscale` | *(검증 보유 ID — 특허 흑백용)* |
+| | `BlackAndWhiteBlack` | *(검증 보유 ID — 다크 단색용)* |
 | **진단 & 정보** | `WatchWindow` | `btnRibbonExcelDiagnostics` (시스템 상태 모니터링 안경) |
 | | `Info` | `btnRibbonExcelAbout` (버전 및 정보창) |
 | **컨텍스트 메뉴** | `DesignMode` | 우클릭 분자 편집 메뉴 |

@@ -8,7 +8,7 @@ This page explains where and how to configure the lock. There is intentionally *
 
 | Blocked (external network) | Still available (100% local) |
 | :--- | :--- |
-| PubChem name / CAS lookups (`=NAME2IMG`, `=NAME2SMILES`, `=SMILES2NAME`, `Molecule Info` ➔ `[Lookup Name on PubChem]`) | RDKit descriptors, SMARTS, InChI calculations |
+| PubChem name / CAS lookups (`=NAME2SMILES`, `=SMILES2NAME`, `=CAS2SMILES`, `=SMILES2CAS`, `=CAS2NAME`, `=NAME2CAS`, `Molecule Info` ➔ `[Lookup Name on PubChem]`) | RDKit descriptors, SMARTS, InChI calculations |
 | Mol\* remote fetch from RCSB PDB / PDBe / AlphaFold | Indigo 2D rendering, Ketcher 2D editing, Style Presets, SVG/CDXML/KET copy |
 | GitHub update check (`About` ➔ `[Check for Updates]`) | Built-in 115-compound catalog & local 30-day cache |
 | | Local Mol\* `.pdb` / `.cif` / `.sdf` files |

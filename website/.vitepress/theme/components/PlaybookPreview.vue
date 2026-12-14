@@ -87,8 +87,8 @@ const tabs: PlaybookTab[] = [
       },
       {
         img: '/examples/previews/excel-10.webp',
-        captionEn: 'Tab 9 · Ribbon & Reference — Complete 20-function offline reference',
-        captionKo: '탭 9 · 리본 · 레퍼런스 — 20종 전체 함수 및 오프라인 해결 가이드'
+        captionEn: 'Tab 9 · Ribbon & Reference — Complete 22-function offline reference',
+        captionKo: '탭 9 · 리본 · 레퍼런스 — 22종 전체 함수 및 오프라인 해결 가이드'
       }
     ]
   },

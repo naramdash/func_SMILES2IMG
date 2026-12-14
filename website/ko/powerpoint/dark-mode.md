@@ -35,7 +35,8 @@
 2. 상단 **`[SMILES]` ➔ `[Style Presets ∨]`** 에서 원하는 프리셋을 고르거나 상단 버튼(우클릭 ➔ **`Edit Style...`**)으로 라이브 **Style Editor**를 엽니다 (전체 규격은 [스타일 & 출력 상세 매뉴얼](/ko/editor/publishing) 참고):
    * **`Dark Slide (Pastel Color)` / `Dark Slide (Pure White)`** — 투명 배경 + 파스텔 CPK(흰색 탄소) 또는 순백 단색 굵은 결합선 (어두운 슬라이드 · 프로젝터용)
    * **`Presentation (Bold Color)` / `Standard Color`** — 투명 배경 + 굵은(`2.0`) 또는 표준 IUPAC 원소 컬러 (밝은 슬라이드 · 포스터용)
-   * **`ACS Journal (1996 B&W)` / `Patent (Bold B&W)`** — 투명 배경 + 순수 흑백 선화 (흑백 유인물 · 특허 도면용)
+   * **`ACS Journal (1996 B&W)` / `Patent (Bold B&W)` / `Exam / Expanded (Full H B&W)`** — 투명 배경 + 순수 흑백 선화 (흑백 유인물 · 특허 도면 · 수업 학습지용)
+   * **`Textbook (All-C Color)` / `ACS Journal (1996 Color)`** — 투명 배경 + 모든 탄소를 표기한 CPK 컬러(수업용) 또는 ACS 얇은 선 컬러(컬러 저널·학위논문용)
    * **`Customize Style... (Preview)`** — 라이브 **Style Editor**에서 불투명 흰색 카드(`bg=white`), `Wiley`, 커스텀 `ink=`, CIP 입체, SMARTS 하이라이트를 실시간 미리보기로 조정
 
 ::: warning 그룹화된 도형(`Ctrl+G`)은 그룹 해제 후 변환하세요
