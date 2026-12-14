@@ -24,10 +24,10 @@ Practice all 22 Excel chemical formulas, physicochemical & 3D screening tables, 
 | :--- | :--- | :--- |
 | **`0. Start Here`** | Interactive sandbox & 10-tab learning roadmap | Top 10 live formulas & double-click editing |
 | **`1. Structure Rendering`** | Render 2D structures from common names, CAS numbers, SMILES, and bridged IUPAC InChI | `=SMILES2IMG`, `=SMILES2IMG(NAME2SMILES(...))`, `=SMILES2IMG(CAS2SMILES(...))`, `=SMILES2IMG(INCHI2SMILES(...))` |
-| **`2. Properties & 3D`** | 15-column medicinal chemistry screening table + live `AVERAGE` / `COUNTIF` KPI row | `=SMILES2FORMULA`, `=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES2FSP3` |
+| **`2. Properties & 3D`** | 14-column medicinal chemistry screening table + live `AVERAGE` / `COUNTIF` KPI row | `=SMILES2FORMULA`, `=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES2FSP3` |
 | **`3. SAR & SMARTS`** | Editable query SMARTS (`$B$3`), red scaffold highlighting, LogP/TPSA triage & 12-group SMARTS dictionary | `=SMILES.MATCH`, `=SMILES2TPSA`, `=SMILES2IMG(C5, , $B$3)` |
 | **`4. Notation Conversions`** | Cross-notation standardization, bidirectional CAS bridges & automatic duplicate detection via `InChIKey` | `=CAS2SMILES`, `=SMILES2CAS`, `=CAS2NAME`, `=NAME2CAS`, `=SMILES2INCHIKEY`, `=INCHI2SMILES` |
-| **`5. Styles & Transforms`** | 20 `key=value` presets: ACS B&W, Dark Mode, custom ink, NMR numbers, stereo, alignment & rotations | `"theme=bw"`, `"theme=dark bg=#1E293B"`, `"ink=#1E40AF"`, `"label=num,stereo"`, `"align=..."`, `"rot=90"` |
+| **`5. Styles & Transforms`** | 23 `key=value` presets: ACS B&W, Dark Mode, custom ink, NMR numbers, stereo, alignment & rotations | `"theme=bw"`, `"theme=dark bg=#1E293B"`, `"ink=#1E40AF"`, `"label=num,stereo"`, `"align=..."`, `"rot=90"` |
 | **`6. Reaction SMILES`** | Aspirin, Paracetamol, Fischer esterification (`>H+>`), amide & Suzuki reaction SMILES + InChI bridge workflow | `=SMILES2IMG` (`>>`, `>agent>`, `theme=bw`, `[highlight]`), `=INCHI2SMILES`, double-click Ketcher editing |
 | **`7. Real-World Workflows`** | Copy-ready Organic Stoichiometry Scale-Up calculator (`mg` & `% yield`) + Hit-to-Lead MPO Triage | Live `=SMILES2MW(C6)*H6` scaling & `IF(AND(...))` candidate scoring |
 | **`8. Legacy Excel (.FLOAT)`** | Cell-anchored floating picture shapes for Excel 2016, 2019, and 2021 compatibility | `=SMILES2IMG.FLOAT` (direct & `NAME2SMILES` / `INCHI2SMILES` bridges) |

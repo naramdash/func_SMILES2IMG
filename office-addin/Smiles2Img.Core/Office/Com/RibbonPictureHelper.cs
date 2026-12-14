@@ -166,44 +166,11 @@ public static class RibbonPictureHelper
     }
 
     public static bool TryResolveStylePresetId(string? controlTag, string? controlId, out StylePresetId preset)
-    {
-        if (!string.IsNullOrWhiteSpace(controlTag))
-        {
-            switch (controlTag!.Trim().ToLowerInvariant())
-            {
-                case "standard": preset = StylePresetId.Default; return true;
-                case "acs": preset = StylePresetId.Acs; return true;
-                case "acs-color": preset = StylePresetId.AcsColor; return true;
-                case "patent": preset = StylePresetId.Patent; return true;
-                case "textbook": preset = StylePresetId.Textbook; return true;
-                case "expanded": preset = StylePresetId.Expanded; return true;
-                case "slide": preset = StylePresetId.Slide; return true;
-                case "dark": preset = StylePresetId.Dark; return true;
-                case "dark-mono": preset = StylePresetId.DarkMono; return true;
-            }
-        }
-
-        if (!string.IsNullOrWhiteSpace(controlId))
-        {
-            var id = controlId!.Trim();
-            if (id.EndsWith("StylePresetStandard", StringComparison.OrdinalIgnoreCase)) { preset = StylePresetId.Default; return true; }
-            if (id.EndsWith("StylePresetAcsColor", StringComparison.OrdinalIgnoreCase)) { preset = StylePresetId.AcsColor; return true; }
-            if (id.EndsWith("StylePresetAcs", StringComparison.OrdinalIgnoreCase)) { preset = StylePresetId.Acs; return true; }
-            if (id.EndsWith("StylePresetPatent", StringComparison.OrdinalIgnoreCase)) { preset = StylePresetId.Patent; return true; }
-            if (id.EndsWith("StylePresetTextbook", StringComparison.OrdinalIgnoreCase)) { preset = StylePresetId.Textbook; return true; }
-            if (id.EndsWith("StylePresetExpanded", StringComparison.OrdinalIgnoreCase)) { preset = StylePresetId.Expanded; return true; }
-            if (id.EndsWith("StylePresetSlide", StringComparison.OrdinalIgnoreCase)) { preset = StylePresetId.Slide; return true; }
-            if (id.EndsWith("StylePresetDarkMono", StringComparison.OrdinalIgnoreCase)) { preset = StylePresetId.DarkMono; return true; }
-            if (id.EndsWith("StylePresetDark", StringComparison.OrdinalIgnoreCase)) { preset = StylePresetId.Dark; return true; }
-        }
-
-        preset = StylePresetId.Default;
-        return false;
-    }
+        => StylePresetRegistry.TryResolveFromRibbonControl(controlTag, controlId, out preset);
 
     /// <summary>
     /// Shared Ribbon getImage callback helper for the 9 quick Style Preset buttons across Excel, Word, and PowerPoint.
-    /// Renders a crisp DPI-matched 32-bit vector icon and wraps it as an OLE IPictureDisp.
+    /// Uses cached DPI-matched 32-bit premultiplied PNG icons and wraps them as OLE IPictureDisp objects.
     /// </summary>
     public static object? GetStylePresetPicture(string? controlTag, string? controlId)
     {
@@ -212,8 +179,7 @@ public static class RibbonPictureHelper
 
         float dpiScale = DialogHelper.GetDpiScale(null);
         int iconPx = Math.Max(16, (int)Math.Round(16f * dpiScale));
-        using var bmp = UiIcons.CreateStylePresetRibbonBitmap(preset, iconPx);
-        return CreatePictureDisp(bmp);
+        return CreatePictureDisp(UiIcons.GetCachedStylePresetRibbonBitmap(preset, iconPx));
     }
 
     public static bool TryResolveStructureRibbonIcon(

@@ -166,14 +166,15 @@ if ($TargetApp -eq 'All' -or $TargetApp -eq 'Excel') {
         [void][LiveCaptureEngine]::PostMessage($x7, 0x0205, [IntPtr]0, $lpClient) # WM_RBUTTONUP
         Start-Sleep -Milliseconds 500
 
-        if (-not (Expand-CascadingChemicalMenu ([int]$xPid))) {
+        $expanded = Expand-CascadingChemicalMenu ([int]$xPid)
+        if (-not $expanded) {
             try { [void][LiveCaptureEngine]::SetForegroundWindow($hwnd) } catch {}
             [LiveCaptureEngine]::RightClickScreen(($r.L + $clientX), ($r.T + $clientY))
             Start-Sleep -Milliseconds 450
-            [void](Expand-CascadingChemicalMenu ([int]$xPid))
+            $expanded = Expand-CascadingChemicalMenu ([int]$xPid)
         }
 
-        if (Expand-CascadingChemicalMenu ([int]$xPid)) {
+        if ($expanded) {
             $n = [LiveCaptureEngine]::CaptureWithPopups($hwnd, $xPid, @(
                 (Join-Path $imagesDir 'excel-context-menu-guide.png')
             ))
@@ -245,14 +246,15 @@ if ($TargetApp -eq 'All' -or $TargetApp -eq 'PowerPoint') {
         [void][LiveCaptureEngine]::PostMessage($mdi, 0x0205, [IntPtr]0, $lpClient)
         Start-Sleep -Milliseconds 500
 
-        if (-not (Expand-CascadingChemicalMenu ([int]$pPid))) {
+        $expanded = Expand-CascadingChemicalMenu ([int]$pPid)
+        if (-not $expanded) {
             try { [void][LiveCaptureEngine]::SetForegroundWindow($hwnd) } catch {}
             [LiveCaptureEngine]::RightClickScreen(($r.L + $clientX), ($r.T + $clientY))
             Start-Sleep -Milliseconds 450
-            [void](Expand-CascadingChemicalMenu ([int]$pPid))
+            $expanded = Expand-CascadingChemicalMenu ([int]$pPid)
         }
 
-        if (Expand-CascadingChemicalMenu ([int]$pPid)) {
+        if ($expanded) {
             $n = [LiveCaptureEngine]::CaptureWithPopups($hwnd, $pPid, @(
                 (Join-Path $imagesDir 'powerpoint-context-menu-guide.png')
             ))

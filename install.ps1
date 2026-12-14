@@ -150,7 +150,9 @@ if ($tag -eq 'latest' -and $localZipXll -and (Test-Path -LiteralPath $localZipXl
     Write-Host "[+] Installing func_SMILES2IMG files from local build..." -ForegroundColor Cyan
     Copy-Item -Path "$localWordDir\*.dll" -Destination $suiteDir -Force
     Copy-Item -Path "$localPptDir\*.dll" -Destination $suiteDir -Force
-    Copy-Item -Path "$localBinDir\*.dll" -Destination $suiteDir -Force
+    Get-ChildItem -Path $localBinDir -Filter "*.dll" |
+        Where-Object { $_.Name -ne 'Microsoft.Web.WebView2.Wpf.dll' } |
+        ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $suiteDir -Force }
     Copy-Item -LiteralPath (Join-Path $localBinDir $unpackedXllName) -Destination (Join-Path $suiteDir $unpackedXllName) -Force
     Copy-Item -LiteralPath (Join-Path $localBinDir $dnaName) -Destination (Join-Path $suiteDir $dnaName) -Force
 } else {
@@ -204,15 +206,17 @@ if (-not (Test-Path $excelRegPath)) { New-Item -Path $excelRegPath -Force | Out-
 
 $props = Get-ItemProperty $excelRegPath -ErrorAction SilentlyContinue
 $openKeyToUse = $null
-$openProps = $props.PSObject.Properties | Where-Object { $_.Name -match '^OPEN(\d+)?$' }
-foreach ($p in $openProps) {
-    if ($p.Value -match 'Smiles2Img') {
-        $openKeyToUse = $p.Name
-        break
+if ($props) {
+    $openProps = $props.PSObject.Properties | Where-Object { $_.Name -match '^OPEN(\d+)?$' }
+    foreach ($p in $openProps) {
+        if ($p.Value -match 'Smiles2Img') {
+            $openKeyToUse = $p.Name
+            break
+        }
     }
 }
 if (-not $openKeyToUse) {
-    if (-not $props.OPEN) {
+    if (-not $props -or -not $props.OPEN) {
         $openKeyToUse = 'OPEN'
     } else {
         $idx = 1
@@ -392,6 +396,6 @@ if ($sacPolicy -and $sacPolicy.VerifiedAndReputablePolicyState -eq 1) {
     Write-Host "    If Excel shows '#NAME?' or 'file format and extension do not match' warnings:" -ForegroundColor Gray
     Write-Host "    1. Open Windows Security > App & browser control > Smart App Control settings" -ForegroundColor Gray
     Write-Host "    2. Set it to 'Off' (Real-time Microsoft Defender Antivirus remains 100% active)" -ForegroundColor Gray
-    Write-Host "    3. Restart Office to use SMILES2IMG normally." -ForegroundColor Gray
+    Write-Host "    3. Restart Office to use func_SMILES2IMG normally." -ForegroundColor Gray
     Write-Host "----------------------------------------------------------------------" -ForegroundColor Yellow
 }

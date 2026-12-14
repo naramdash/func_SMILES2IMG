@@ -136,14 +136,14 @@ internal static class RealSubstanceEdgeCaseTests
         new("Biphenyl", "c1ccc(-c2ccccc2)cc1", "C12H10", 154.21, 154.0783, 3.35, 0.0, 0.0, 12, 2, 2, 0.00, "ZUOUZKKEUPVFJK-UHFFFAOYSA-N")
     ];
 
-    public static void RunAll()
-    {
-        RunRealSubstanceBenchmarkMatrixTests();
-        RunStereochemistryAndNotationParityTests();
-        RunSmartsAndAdversarialGuardrailTests();
-        RunOfflineCatalogCasAndPasteStructureTests();
-        RunFormulaRewriterAndTpsaOptionMatrixTests();
-    }
+    public static readonly Action[] Suites =
+    [
+        RunRealSubstanceBenchmarkMatrixTests,
+        RunStereochemistryAndNotationParityTests,
+        RunSmartsAndAdversarialGuardrailTests,
+        RunOfflineCatalogCasAndPasteStructureTests,
+        RunFormulaRewriterAndTpsaOptionMatrixTests,
+    ];
 
     private static void AssertValidPng(byte[]? bytes, string label)
     {

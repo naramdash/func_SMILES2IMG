@@ -90,7 +90,10 @@ public sealed class ThreadMouseDoubleClickHook : IDisposable
         {
             if (Handle == IntPtr.Zero) return false;
             _queue.Enqueue(action);
-            return PostMessage(Handle, WM_APP_DISPATCH, IntPtr.Zero, IntPtr.Zero);
+            if (PostMessage(Handle, WM_APP_DISPATCH, IntPtr.Zero, IntPtr.Zero))
+                return true;
+            while (_queue.TryDequeue(out _)) { }
+            return false;
         }
 
         protected override void WndProc(ref Message m)
@@ -164,7 +167,8 @@ public sealed class ThreadMouseDoubleClickHook : IDisposable
             _dispatchWindow = new DispatchWindow(() => _isDispatching, b => _isDispatching = b);
         }
         catch { }
-        InstallHook();
+        if (_dispatchWindow != null)
+            InstallHook();
     }
 
     private static HashSet<string>? BuildClassSet(string[]? classes)

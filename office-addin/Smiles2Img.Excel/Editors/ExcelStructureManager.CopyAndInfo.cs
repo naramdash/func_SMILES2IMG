@@ -106,8 +106,9 @@ public static partial class ExcelStructureManager
         {
             var app = (MSExcel.Application)ExcelDnaUtil.Application;
             var targetShape = GetSelectedShape(app);
-            RenderOptions? svgOptions = null;
             string? targetData;
+            string? style = null;
+            string? hl = null;
 
             if (targetShape != null)
             {
@@ -115,36 +116,25 @@ public static partial class ExcelStructureManager
                 string? title = null, alt = null;
                 try { title = targetShape.Title; } catch { }
                 try { alt = targetShape.AlternativeText; } catch { }
-                var style = StructureMetadata.ExtractStyle(title, alt);
-                var hl = StructureMetadata.ExtractHighlight(title, alt);
-                if ((!string.IsNullOrWhiteSpace(style) || !string.IsNullOrWhiteSpace(hl)) &&
-                    RenderOptions.TryParse(style, hl, out var parsed, out _))
-                {
-                    svgOptions = parsed;
-                }
+                style = StructureMetadata.ExtractStyle(title, alt);
+                hl = StructureMetadata.ExtractHighlight(title, alt);
             }
             else if (app.ActiveCell is MSExcel.Range cell)
             {
                 targetData = ExtractKetFromCell(cell) ?? ExtractSmilesFromCell(cell);
-                if (app.ActiveSheet is MSExcel.Worksheet sheet &&
-                    TryExtractCellStyleAndHighlight(sheet, cell, out var cellStyle, out var cellHl) &&
-                    (!string.IsNullOrWhiteSpace(cellStyle) || !string.IsNullOrWhiteSpace(cellHl)) &&
-                    RenderOptions.TryParse(cellStyle, cellHl, out var parsed, out _))
-                {
-                    svgOptions = parsed;
-                }
+                if (app.ActiveSheet is MSExcel.Worksheet sheet)
+                    TryExtractCellStyleAndHighlight(sheet, cell, out style, out hl);
             }
             else
             {
                 targetData = null;
             }
 
-            MoleculeActionHelper.CopySvg(
+            MoleculeActionHelper.CopySvgWithStyle(
                 targetData,
-                "Could not render SVG from the selected cell or object.",
-                title: "Vector SVG",
-                successMessage: "Scalable SVG copied to clipboard",
-                options: svgOptions);
+                style,
+                hl,
+                "Could not render SVG from the selected cell or object.");
         }
         catch (Exception ex)
         {
@@ -177,7 +167,8 @@ public static partial class ExcelStructureManager
                 {
                     try { cell = (MSExcel.Range)cell.Cells[1, 1]; } catch { }
                 }
-                targetData = ExtractSmilesFromCell(cell) ?? ExtractKetFromCell(cell);
+                targetData = ExtractSmilesFromCell(cell, allowPlainTextNameLookup: true, resolvePubChem: resolvePubChem)
+                             ?? ExtractKetFromCell(cell, resolvePubChem);
             }
         }
 
@@ -226,14 +217,20 @@ public static partial class ExcelStructureManager
             ExcelDnaUtil.WindowHandle,
             "Cannot retrieve formula/molecular weight for the selected cell or image.\nPlease select a molecular structure cell or image.");
 
-    private static string EvaluateExcelArgAsString(MSExcel.Worksheet sheet, string rawArg)
+    private static string EvaluateExcelArgAsString(MSExcel.Worksheet sheet, string rawArg, bool allowEvaluation = true)
     {
         if (string.IsNullOrWhiteSpace(rawArg)) return "";
         if (ExcelFormulaRewriter.TryUnquoteExcelString(rawArg, out var literal))
             return literal.Trim();
         try
         {
-            var evaluated = sheet.Evaluate("=" + rawArg);
+            object? evaluated;
+            if (allowEvaluation)
+                evaluated = sheet.Evaluate("=" + rawArg);
+            else if (ExcelFormulaRewriter.IsSingleCellReference(rawArg))
+                evaluated = ResolveSingleRefCell((MSExcel.Application)sheet.Application, sheet, rawArg).Value2;
+            else
+                return "";
             if (evaluated is string s) return s.Trim();
             if (evaluated is double d) return d.ToString(CultureInfo.InvariantCulture);
             if (evaluated is MSExcel.Range rng)
@@ -251,7 +248,8 @@ public static partial class ExcelStructureManager
         MSExcel.Worksheet sheet,
         MSExcel.Range cell,
         out string styleText,
-        out string highlightText)
+        out string highlightText,
+        bool allowEvaluation = true)
     {
         styleText = "";
         highlightText = "";
@@ -263,8 +261,8 @@ public static partial class ExcelStructureManager
             if (!ExcelFormulaRewriter.TryExtractTopLevelArgs(formula, out _, out _, out var arg2, out var arg3))
                 return false;
 
-            styleText = EvaluateExcelArgAsString(sheet, arg2);
-            highlightText = EvaluateExcelArgAsString(sheet, arg3);
+            styleText = EvaluateExcelArgAsString(sheet, arg2, allowEvaluation);
+            highlightText = EvaluateExcelArgAsString(sheet, arg3, allowEvaluation);
             return true;
         }
         catch

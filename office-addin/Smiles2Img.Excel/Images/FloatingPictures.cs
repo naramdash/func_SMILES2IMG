@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
-using System.Text.RegularExpressions;
 using ExcelDna.Integration;
 using ExcelDna.Logging;
 using Microsoft.Office.Core;
+using Smiles2Img.Common;
+using Smiles2Img.Excel.Formulas;
+using Smiles2Img.Office;
 using MSExcel = Microsoft.Office.Interop.Excel;
 
 namespace Smiles2Img.Excel.Images;
@@ -21,13 +22,10 @@ internal static class FloatingPictures
     private const string TitleMarker = "SMILES2IMG.FLOAT|";
     private const string NamePrefix = "SMILES2IMG.FLOAT_";
     private const double Padding = 2.0;
-    private const int RenderCacheLimit = 1024;
-    private static readonly Regex FormulaPattern = new(@"SMILES2IMG\.FLOAT\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     // Bounded LRU cache prevents >256-row thrashing while bounding memory.
-    private static readonly object RenderCacheLock = new();
-    private static readonly Dictionary<string, LinkedListNode<(string Key, byte[] Png)>> RenderCacheMap = new(StringComparer.Ordinal);
-    private static readonly LinkedList<(string Key, byte[] Png)> RenderCacheLru = new();
+    private static readonly LruCache<string, byte[]> RenderCache =
+        new(capacity: 1024, comparer: StringComparer.Ordinal, threadSafe: true);
 
     // Per-sheet anchor index: avoids O(S) full-sheet Shapes COM scans on unrelated cell edits.
     private static readonly Dictionary<string, HashSet<(int Row, int Col)>> SheetAnchorIndex = new(StringComparer.OrdinalIgnoreCase);
@@ -36,37 +34,11 @@ internal static class FloatingPictures
 
     internal static byte[] Render(string key, Func<byte[]> render)
     {
-        lock (RenderCacheLock)
-        {
-            if (RenderCacheMap.TryGetValue(key, out var node))
-            {
-                if (node != RenderCacheLru.First)
-                {
-                    RenderCacheLru.Remove(node);
-                    RenderCacheLru.AddFirst(node);
-                }
-                return node.Value.Png;
-            }
-        }
+        if (RenderCache.TryGet(key, out var cached))
+            return cached;
 
         var png = render();
-        lock (RenderCacheLock)
-        {
-            if (RenderCacheMap.TryGetValue(key, out var existing))
-            {
-                existing.Value = (key, png);
-                return png;
-            }
-            if (RenderCacheMap.Count >= RenderCacheLimit && RenderCacheLru.Last != null)
-            {
-                var oldest = RenderCacheLru.Last;
-                RenderCacheLru.RemoveLast();
-                RenderCacheMap.Remove(oldest.Value.Key);
-            }
-            var node = new LinkedListNode<(string, byte[])>((key, png));
-            RenderCacheLru.AddFirst(node);
-            RenderCacheMap[key] = node;
-        }
+        RenderCache.Set(key, png);
         return png;
     }
 
@@ -106,7 +78,7 @@ internal static class FloatingPictures
     }
 
     internal static bool HasFormula(MSExcel.Range cell) =>
-        cell.Formula is string formula && formula.TrimStart().StartsWith("=") && FormulaPattern.IsMatch(formula);
+        cell.Formula is string formula && ExcelFormulaRewriter.ContainsFloatImageFormula(formula);
 
     private static string GetSheetKey(MSExcel.Worksheet sheet)
     {
@@ -211,7 +183,7 @@ internal static class FloatingPictures
                 catch { }
             }
         }
-        finally { application.ScreenUpdating = screenUpdating; }
+        finally { try { application.ScreenUpdating = screenUpdating; } catch { } }
     }
 
     internal static void Attach()
@@ -228,11 +200,7 @@ internal static class FloatingPictures
             try { events.SheetChange -= OnSheetChange; } catch { }
             events = null;
         }
-        lock (RenderCacheLock)
-        {
-            RenderCacheMap.Clear();
-            RenderCacheLru.Clear();
-        }
+        RenderCache.Clear();
         SheetAnchorIndex.Clear();
     }
 
@@ -315,22 +283,18 @@ internal static class FloatingPictures
         var aspect = Aspect(png);
         double areaLeft = Convert.ToDouble(area.Left), areaTop = Convert.ToDouble(area.Top);
         var (left, top, w, h) = Fit(areaLeft, areaTop, width, height, aspect);
-        var path = Path.Combine(Path.GetTempPath(), "smiles2img-float-" + Guid.NewGuid().ToString("N") + ".png");
-        try
+        MSExcel.Shape? created = null;
+        TempFileScope.WithTempFile(png, "float", "png", path =>
         {
-            File.WriteAllBytes(path, png);
             var shape = sheet.Shapes.AddPicture(path, MsoTriState.msoFalse, MsoTriState.msoTrue, (float)left, (float)top, (float)w, (float)h);
             shape.Name = NamePrefix + Guid.NewGuid().ToString("N").Substring(0, 12);
             shape.Title = Title(key, aspect);
             shape.AlternativeText = smiles;
             shape.LockAspectRatio = MsoTriState.msoTrue;
             shape.Placement = MSExcel.XlPlacement.xlMoveAndSize;
-            return shape;
-        }
-        finally
-        {
-            try { File.Delete(path); } catch { }
-        }
+            created = shape;
+        });
+        return created;
     }
 
     private static void FitTo(MSExcel.Shape shape, MSExcel.Range area, double aspect)

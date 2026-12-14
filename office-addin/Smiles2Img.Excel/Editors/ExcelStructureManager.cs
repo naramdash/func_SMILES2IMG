@@ -60,16 +60,24 @@ public static partial class ExcelStructureManager
             if (targetShape != null && HasStructureMetadataFast(targetShape))
             {
                 isEditing = true;
-                ExcelAsyncUtil.QueueAsMacro(() =>
+                try
                 {
-                    try
+                    ExcelAsyncUtil.QueueAsMacro(() =>
                     {
-                        if (!AddIn.IsOpen) return;
-                        EditShape(app, targetShape);
-                    }
-                    finally { isEditing = false; }
-                });
-                return true;
+                        try
+                        {
+                            if (!AddIn.IsOpen) return;
+                            EditShape(app, targetShape);
+                        }
+                        finally { isEditing = false; }
+                    });
+                    return true;
+                }
+                catch
+                {
+                    isEditing = false;
+                    return false;
+                }
             }
         }
         catch { }
@@ -154,20 +162,6 @@ public static partial class ExcelStructureManager
         }
     }
 
-    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Edit Structure")]
-    public static void EditSelectedMoleculeCommand()
-    {
-        try
-        {
-            var app = (MSExcel.Application)ExcelDnaUtil.Application;
-            EditSelectedMolecule(app);
-        }
-        catch (Exception ex)
-        {
-            LogDisplay.WriteLine("ExcelStructureManager edit error: " + ex.Message);
-        }
-    }
-
     [ExcelCommand(Name = "ToggleOnlineLookupOnCommand", MenuName = "func_SMILES2IMG", MenuText = "Enable Online Lookup")]
     public static void ToggleOnlineLookupOnCommand()
     {
@@ -178,33 +172,5 @@ public static partial class ExcelStructureManager
     public static void ToggleOnlineLookupOffCommand()
     {
         NetworkPolicyManager.SetOnlineLookupEnabled(false);
-    }
-
-    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Insert 3D Structure (Mol*)")]
-    public static void InsertMolstarCommand()
-    {
-        try
-        {
-            var app = (MSExcel.Application)ExcelDnaUtil.Application;
-            ExcelMolstarManager.InsertMolstarStructure(app);
-        }
-        catch (Exception ex)
-        {
-            LogDisplay.WriteLine("Mol* insert error: " + ex.Message);
-        }
-    }
-
-    [ExcelCommand(MenuName = "func_SMILES2IMG", MenuText = "Edit 3D Structure (Mol*)")]
-    public static void EditMolstarCommand()
-    {
-        try
-        {
-            var app = (MSExcel.Application)ExcelDnaUtil.Application;
-            ExcelMolstarManager.EditSelectedMolstar(app);
-        }
-        catch (Exception ex)
-        {
-            LogDisplay.WriteLine("Mol* edit error: " + ex.Message);
-        }
     }
 }

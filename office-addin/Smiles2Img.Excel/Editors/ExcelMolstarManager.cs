@@ -134,7 +134,7 @@ public static class ExcelMolstarManager
     {
         var sheet = (MSExcel.Worksheet)oldShape.Parent;
         var ownerWb = (sheet.Parent as MSExcel.Workbook) ?? app.ActiveWorkbook;
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(ownerWb, form, oldMeta.Id);
+        var meta = MolstarSessionManager.BuildReplacementMetadata(form, oldMeta);
 
         float left = Convert.ToSingle(oldShape.Left);
         float top = Convert.ToSingle(oldShape.Top);
@@ -152,9 +152,11 @@ public static class ExcelMolstarManager
 
         if (newShape != null)
         {
-            ApplyShapeMetadata(newShape, meta);
-            newShape.Placement = oldPlacement;
-            try { oldShape.Delete(); } catch { }
+            MolstarSessionManager.CommitReplacement(ownerWb, form, meta, () =>
+            {
+                ApplyShapeMetadata(newShape, meta);
+                newShape.Placement = oldPlacement;
+            }, () => newShape.Delete(), () => oldShape.Delete());
             newShape.Select();
         }
     }
@@ -181,8 +183,8 @@ public static class ExcelMolstarManager
 
     private static void ApplyShapeMetadata(MSExcel.Shape shape, MolstarMetadata meta)
     {
-        try { shape.AlternativeText = MolstarSessionManager.FormatAltText(meta); } catch { }
-        try { shape.Title = MolstarSessionManager.FormatTitle(meta.Pdb); } catch { }
+        shape.AlternativeText = MolstarSessionManager.FormatAltText(meta);
+        shape.Title = MolstarSessionManager.FormatTitle(meta.Pdb);
         try { shape.Placement = MSExcel.XlPlacement.xlMoveAndSize; } catch { }
         try { shape.LockAspectRatio = MsoTriState.msoTrue; } catch { }
     }

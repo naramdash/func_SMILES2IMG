@@ -14,14 +14,50 @@ namespace Smiles2Img.UI;
 public static class UiIcons
 {
 
-    public static Icon? ChemicalIcon => _brandWindowIcon.Value;
-    public static Icon? Molstar3DIcon => _molstar3DIcon.Value;
-    public static Icon? MoleculeInfoIcon => _moleculeInfoIcon.Value;
-    public static Icon? AboutIcon => _brandWindowIcon.Value;
+    private static readonly object IconCacheSync = new();
+    private static Icon? _brandWindowIcon;
+    private static Icon? _molstar3DIcon;
+    private static Icon? _moleculeInfoIcon;
 
-    private static readonly Lazy<Icon?> _brandWindowIcon = new(CreateBrandWindowIcon);
-    private static readonly Lazy<Icon?> _molstar3DIcon = new(CreateMolstar3DIcon);
-    private static readonly Lazy<Icon?> _moleculeInfoIcon = new(CreateMoleculeInfoIcon);
+    public static Icon? ChemicalIcon
+    {
+        get { lock (IconCacheSync) return _brandWindowIcon ??= CreateBrandWindowIcon(); }
+    }
+
+    public static Icon? Molstar3DIcon
+    {
+        get { lock (IconCacheSync) return _molstar3DIcon ??= CreateMolstar3DIcon(); }
+    }
+
+    public static Icon? MoleculeInfoIcon
+    {
+        get { lock (IconCacheSync) return _moleculeInfoIcon ??= CreateMoleculeInfoIcon(); }
+    }
+
+    public static Icon? AboutIcon => ChemicalIcon;
+
+    internal static void DisposeCachedResources()
+    {
+        lock (IconCacheSync)
+        {
+            try { _brandWindowIcon?.Dispose(); } catch { }
+            try { _molstar3DIcon?.Dispose(); } catch { }
+            try { _moleculeInfoIcon?.Dispose(); } catch { }
+            _brandWindowIcon = null;
+            _molstar3DIcon = null;
+            _moleculeInfoIcon = null;
+        }
+        foreach (var kv in _propIconCache)
+        {
+            try { kv.Value?.Dispose(); } catch { }
+        }
+        _propIconCache.Clear();
+        foreach (var kv in _embeddedStyleIconCache)
+        {
+            try { kv.Value?.Dispose(); } catch { }
+        }
+        _embeddedStyleIconCache.Clear();
+    }
 
     private static GraphicsPath CreateRoundedRectPath(RectangleF bounds, float radius)
     {
@@ -44,15 +80,7 @@ public static class UiIcons
             g.TranslateTransform(insetPx, insetPx);
             g.ScaleTransform(scale, scale);
 
-            PointF[] hex =
-            {
-                new(32f, 6f),
-                new(54.5f, 19f),
-                new(54.5f, 45f),
-                new(32f, 58f),
-                new(9.5f, 45f),
-                new(9.5f, 19f)
-            };
+            var hex = BuildHexPoints(32f, 32f, 26f);
             using (var hexPen = new Pen(inkColor, 4.2f) { LineJoin = LineJoin.Round })
             {
                 g.DrawPolygon(hexPen, hex);
@@ -196,15 +224,7 @@ public static class UiIcons
 
             // Small chemical structure on the left
             using var chemPen = new Pen(Color.FromArgb(56, 189, 248), 1.6f);
-            PointF[] hex =
-            {
-                new(11, 8),
-                new(16, 11),
-                new(16, 17),
-                new(11, 20),
-                new(6, 17),
-                new(6, 11)
-            };
+            var hex = BuildHexPoints(11f, 14f, 6f);
             g.DrawPolygon(chemPen, hex);
 
             // Atom node
@@ -367,15 +387,7 @@ public static class UiIcons
             {
                 // Royal Blue Bicyclic Aromatic Hexagon + Inner Ring
                 using var ringPen = new Pen(Color.FromArgb(37, 99, 235), 1.6f * s);
-                PointF[] hex =
-                {
-                    new(10 * s, 3 * s),
-                    new(16 * s, 6.5f * s),
-                    new(16 * s, 13.5f * s),
-                    new(10 * s, 17 * s),
-                    new(4 * s, 13.5f * s),
-                    new(4 * s, 6.5f * s)
-                };
+                var hex = BuildHexPoints(10f * s, 10f * s, 7f * s);
                 g.DrawPolygon(ringPen, hex);
                 using var aromPen = new Pen(Color.FromArgb(59, 130, 246), 1.2f * s);
                 g.DrawEllipse(aromPen, 6.8f * s, 6.8f * s, 6.4f * s, 6.4f * s);
@@ -400,15 +412,7 @@ public static class UiIcons
             {
                 // Slate Chemical Chain (Benzene Ring + Double Bond)
                 using var bondPen = new Pen(Color.FromArgb(51, 65, 85), 1.6f * s);
-                PointF[] pts =
-                {
-                    new(10 * s, 3.5f * s),
-                    new(16 * s, 7 * s),
-                    new(16 * s, 13 * s),
-                    new(10 * s, 16.5f * s),
-                    new(4 * s, 13 * s),
-                    new(4 * s, 7 * s)
-                };
+                var pts = BuildHexPoints(10f * s, 10f * s, 6.5f * s);
                 g.DrawPolygon(bondPen, pts);
                 using var innerPen = new Pen(Color.FromArgb(100, 116, 139), 1.0f * s);
                 g.DrawLine(innerPen, 6.5f * s, 8.5f * s, 6.5f * s, 11.5f * s);
@@ -460,16 +464,9 @@ public static class UiIcons
         return pts;
     }
 
-    private static void DrawTileCard(Graphics g, float s, Color fillColor, Color borderColor, float borderWidth = 1.0f)
-    {
-        float inset = 0.6f * s;
-        float span = 16f * s - inset * 2f;
-        using var cardPath = CreateRoundedRectPath(new RectangleF(inset, inset, span, span), 2.5f * s);
-        using var fill = new SolidBrush(fillColor);
-        using var border = new Pen(borderColor, Math.Max(1.0f, borderWidth * s));
-        g.FillPath(fill, cardPath);
-        g.DrawPath(border, cardPath);
-    }
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Bitmap> _embeddedStyleIconCache = new(StringComparer.Ordinal);
+    private static readonly int[] PresetIconSizes = [16, 20, 24, 32];
+    private static readonly int[] CustomizeStyleIconSizes = [16, 20, 24, 32, 40, 48, 64];
 
     private static void DrawAtomDot(Graphics g, PointF center, float radius, Color fillColor, Color? haloColor = null)
     {
@@ -484,28 +481,44 @@ public static class UiIcons
     }
 
     /// <summary>
-    /// Returns the designed ribbon icon for each of the 9 quick Style Presets (intended for the 3x3 icon-only
-    /// Styles ribbon group). Uses the embedded SVG-derived PNG set (assets/icons/styles/png), falling back to the
-    /// GDI+ vector drawing only if the embedded resource cannot be loaded.
+    /// Returns a caller-owned bitmap of the ribbon icon for each of the 9 quick Style Presets.
+    /// Uses cached embedded SVG-derived PNG assets (assets/icons/styles/png) with a minimal placeholder fallback.
     /// </summary>
     public static Bitmap CreateStylePresetRibbonBitmap(StylePresetId preset, int size = 24)
     {
+        var cached = GetCachedStylePresetRibbonBitmap(preset, size);
+        return (Bitmap)cached.Clone();
+    }
+
+    /// <summary>
+    /// Returns a shared cached 32bppPArgb bitmap (do NOT dispose the returned instance; disposed on shutdown).
+    /// </summary>
+    internal static Bitmap GetCachedStylePresetRibbonBitmap(StylePresetId preset, int size = 24)
+    {
         int px = Math.Max(16, size);
-        string? baseName = preset switch
+        string? baseName = StylePresetRegistry.Get(preset).IconBaseName;
+        if (baseName != null)
         {
-            StylePresetId.Default => "preset-standard",
-            StylePresetId.Acs => "preset-acs",
-            StylePresetId.AcsColor => "preset-acs-color",
-            StylePresetId.Patent => "preset-patent",
-            StylePresetId.Textbook => "preset-textbook",
-            StylePresetId.Expanded => "preset-expanded",
-            StylePresetId.Slide => "preset-slide",
-            StylePresetId.Dark => "preset-dark",
-            StylePresetId.DarkMono => "preset-dark-mono",
-            _ => null
-        };
-        return (baseName != null ? LoadEmbeddedStyleIcon(baseName, px, new[] { 16, 20, 24, 32 }) : null)
-               ?? CreateStylePresetRibbonBitmapVectorFallback(preset, px);
+            var cached = GetCachedEmbeddedStyleIcon(baseName, px, PresetIconSizes);
+            if (cached != null) return cached;
+        }
+        string fallbackKey = $"__fallback_{preset}_{px}";
+        return _embeddedStyleIconCache.GetOrAdd(fallbackKey, _ => CreateMinimalPresetPlaceholder(preset, px));
+    }
+
+    private static Bitmap? GetCachedEmbeddedStyleIcon(string baseName, int px, int[] availableSizes)
+    {
+        string cacheKey = $"{baseName}:{px}";
+        if (_embeddedStyleIconCache.TryGetValue(cacheKey, out var hit))
+            return hit;
+
+        var loaded = LoadEmbeddedStyleIcon(baseName, px, availableSizes);
+        if (loaded == null) return null;
+
+        var stored = _embeddedStyleIconCache.GetOrAdd(cacheKey, loaded);
+        if (!ReferenceEquals(stored, loaded))
+            loaded.Dispose();
+        return stored;
     }
 
     /// <summary>
@@ -548,148 +561,25 @@ public static class UiIcons
         }
     }
 
-    private static Bitmap CreateStylePresetRibbonBitmapVectorFallback(StylePresetId preset, int size = 24)
+    private static Bitmap CreateMinimalPresetPlaceholder(StylePresetId preset, int px)
     {
-        int px = Math.Max(16, size);
         var bmp = new Bitmap(px, px, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
         using var g = Graphics.FromImage(bmp);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         g.Clear(Color.Transparent);
 
+        bool dark = preset is StylePresetId.Dark or StylePresetId.DarkMono;
         float s = px / 16f;
+        using var card = CreateRoundedRectPath(new RectangleF(0.6f * s, 0.6f * s, 14.8f * s, 14.8f * s), 2.5f * s);
+        using var fill = new SolidBrush(dark ? Color.FromArgb(15, 23, 42) : Color.White);
+        using var border = new Pen(Color.FromArgb(148, 163, 184), Math.Max(1.0f, s));
+        g.FillPath(fill, card);
+        g.DrawPath(border, card);
 
-        switch (preset)
-        {
-            case StylePresetId.Default:
-            {
-                // Standard Color: white tile + medium slate hexagon + red O & blue N CPK dots
-                DrawTileCard(g, s, Color.White, Color.FromArgb(203, 213, 225), 0.95f);
-                var hex = BuildHexPoints(8f * s, 8.2f * s, 4.3f * s);
-                using (var pen = new Pen(Color.FromArgb(30, 41, 59), Math.Max(1.15f, 1.35f * s)) { LineJoin = LineJoin.Round })
-                    g.DrawPolygon(pen, hex);
-                using (var innerPen = new Pen(Color.FromArgb(71, 85, 105), Math.Max(0.9f, 0.95f * s)))
-                    g.DrawEllipse(innerPen, 5.8f * s, 6.0f * s, 4.4f * s, 4.4f * s);
-                DrawAtomDot(g, hex[0], 1.75f * s, Color.FromArgb(220, 38, 38), Color.White);
-                DrawAtomDot(g, hex[2], 1.75f * s, Color.FromArgb(37, 99, 235), Color.White);
-                break;
-            }
-            case StylePresetId.Acs:
-            {
-                // ACS Journal (1996 B&W): paper card + crisp thin pure black hexagon + inner double-bond bars
-                DrawTileCard(g, s, Color.White, Color.FromArgb(148, 163, 184), 0.95f);
-                var hex = BuildHexPoints(8f * s, 8f * s, 4.6f * s);
-                using (var pen = new Pen(Color.FromArgb(15, 23, 42), Math.Max(0.9f, 0.95f * s)) { LineJoin = LineJoin.Round })
-                    g.DrawPolygon(pen, hex);
-                using var dbl = new Pen(Color.FromArgb(15, 23, 42), Math.Max(0.8f, 0.8f * s));
-                g.DrawLine(dbl, 5.2f * s, 6.5f * s, 5.2f * s, 9.5f * s);
-                g.DrawLine(dbl, 8.0f * s, 4.9f * s, 10.6f * s, 6.4f * s);
-                g.DrawLine(dbl, 10.6f * s, 9.6f * s, 8.0f * s, 11.1f * s);
-                break;
-            }
-            case StylePresetId.AcsColor:
-            {
-                // ACS Journal (1996 Color): thin journal hexagon + CPK red/blue tips + subtle bottom journal accent bar
-                DrawTileCard(g, s, Color.White, Color.FromArgb(148, 163, 184), 0.95f);
-                using (var barBlue = new SolidBrush(Color.FromArgb(2, 132, 199)))
-                    g.FillRectangle(barBlue, 1.5f * s, 13.0f * s, 6.5f * s, 1.6f * s);
-                using (var barRed = new SolidBrush(Color.FromArgb(220, 38, 38)))
-                    g.FillRectangle(barRed, 8.0f * s, 13.0f * s, 6.5f * s, 1.6f * s);
-
-                var hex = BuildHexPoints(8f * s, 7.2f * s, 4.1f * s);
-                using (var pen = new Pen(Color.FromArgb(15, 23, 42), Math.Max(0.9f, 0.95f * s)) { LineJoin = LineJoin.Round })
-                    g.DrawPolygon(pen, hex);
-                DrawAtomDot(g, hex[1], 1.55f * s, Color.FromArgb(220, 38, 38), Color.White);
-                DrawAtomDot(g, hex[4], 1.55f * s, Color.FromArgb(37, 99, 235), Color.White);
-                break;
-            }
-            case StylePresetId.Patent:
-            {
-                // Patent (Bold B&W): heavy charcoal border + extra-bold black hexagon + terminal methyl stub
-                DrawTileCard(g, s, Color.White, Color.FromArgb(71, 85, 105), 1.15f);
-                var hex = BuildHexPoints(7.0f * s, 8.5f * s, 3.8f * s);
-                using (var pen = new Pen(Color.Black, Math.Max(1.8f, 2.0f * s)) { LineJoin = LineJoin.Round })
-                {
-                    g.DrawPolygon(pen, hex);
-                    g.DrawLine(pen, hex[1], new PointF(12.9f * s, 4.9f * s));
-                }
-                DrawAtomDot(g, new PointF(12.9f * s, 4.9f * s), 1.35f * s, Color.Black);
-                break;
-            }
-            case StylePresetId.Textbook:
-            {
-                // Textbook (All-C Color): soft sky card + bold vector 'C' (blue) bonded to CPK red & green heteroatoms
-                DrawTileCard(g, s, Color.FromArgb(239, 246, 255), Color.FromArgb(96, 165, 250), 1.0f);
-                using (var bondPen = new Pen(Color.FromArgb(51, 65, 85), Math.Max(1.1f, 1.25f * s)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                {
-                    g.DrawLine(bondPen, 8.8f * s, 6.8f * s, 12.2f * s, 4.8f * s);
-                    g.DrawLine(bondPen, 8.8f * s, 9.4f * s, 12.2f * s, 11.4f * s);
-                }
-                using (var cPen = new Pen(Color.FromArgb(29, 78, 216), Math.Max(1.6f, 1.85f * s)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                {
-                    g.DrawArc(cPen, 3.2f * s, 4.4f * s, 6.2f * s, 7.2f * s, 48f, 264f);
-                }
-                DrawAtomDot(g, new PointF(12.2f * s, 4.8f * s), 1.65f * s, Color.FromArgb(220, 38, 38));
-                DrawAtomDot(g, new PointF(12.2f * s, 11.4f * s), 1.65f * s, Color.FromArgb(22, 163, 74));
-                break;
-            }
-            case StylePresetId.Expanded:
-            {
-                // Exam / Expanded (Full H B&W): exam white card + bold monochrome 'H' with explicit bond ticks
-                DrawTileCard(g, s, Color.White, Color.FromArgb(51, 65, 85), 1.05f);
-                using (var tickPen = new Pen(Color.FromArgb(71, 85, 105), Math.Max(1.0f, 1.1f * s)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                {
-                    g.DrawLine(tickPen, 2.5f * s, 8.0f * s, 4.5f * s, 8.0f * s);
-                    g.DrawLine(tickPen, 11.5f * s, 8.0f * s, 13.5f * s, 8.0f * s);
-                }
-                using (var hPen = new Pen(Color.FromArgb(15, 23, 42), Math.Max(1.5f, 1.7f * s)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                {
-                    g.DrawLine(hPen, 5.5f * s, 4.2f * s, 5.5f * s, 11.8f * s);
-                    g.DrawLine(hPen, 10.5f * s, 4.2f * s, 10.5f * s, 11.8f * s);
-                    g.DrawLine(hPen, 5.5f * s, 8.0f * s, 10.5f * s, 8.0f * s);
-                }
-                break;
-            }
-            case StylePresetId.Slide:
-            {
-                // Presentation (Bold Color): bright slide card + amber top accent bar + bold vibrant CPK hexagon
-                DrawTileCard(g, s, Color.White, Color.FromArgb(245, 158, 11), 1.05f);
-                using (var topBar = new SolidBrush(Color.FromArgb(245, 158, 11)))
-                    g.FillRectangle(topBar, 1.5f * s, 1.4f * s, 13.0f * s, 2.0f * s);
-                var hex = BuildHexPoints(8f * s, 9.0f * s, 3.8f * s);
-                using (var pen = new Pen(Color.FromArgb(30, 58, 138), Math.Max(1.6f, 1.8f * s)) { LineJoin = LineJoin.Round })
-                    g.DrawPolygon(pen, hex);
-                DrawAtomDot(g, hex[0], 1.7f * s, Color.FromArgb(239, 68, 68), Color.White);
-                DrawAtomDot(g, hex[2], 1.7f * s, Color.FromArgb(16, 185, 129), Color.White);
-                DrawAtomDot(g, hex[4], 1.7f * s, Color.FromArgb(37, 99, 235), Color.White);
-                break;
-            }
-            case StylePresetId.Dark:
-            {
-                // Dark Slide (Pastel Color): deep navy card + crisp white hexagon + luminous pastel CPK dots
-                DrawTileCard(g, s, Color.FromArgb(15, 23, 42), Color.FromArgb(71, 85, 105), 1.0f);
-                var hex = BuildHexPoints(8f * s, 8.1f * s, 4.3f * s);
-                using (var pen = new Pen(Color.FromArgb(248, 250, 252), Math.Max(1.25f, 1.45f * s)) { LineJoin = LineJoin.Round })
-                    g.DrawPolygon(pen, hex);
-                DrawAtomDot(g, hex[0], 1.85f * s, Color.FromArgb(251, 113, 133)); // pastel coral O
-                DrawAtomDot(g, hex[2], 1.85f * s, Color.FromArgb(56, 189, 248));  // pastel sky N
-                DrawAtomDot(g, hex[4], 1.85f * s, Color.FromArgb(52, 211, 153));  // pastel mint Cl/F
-                break;
-            }
-            case StylePresetId.DarkMono:
-            default:
-            {
-                // Dark Slide (Pure White): deep charcoal card + crisp pure white monochrome hexagon + inner ring
-                DrawTileCard(g, s, Color.FromArgb(17, 24, 39), Color.FromArgb(100, 116, 139), 1.0f);
-                var hex = BuildHexPoints(8f * s, 8f * s, 4.4f * s);
-                using (var pen = new Pen(Color.White, Math.Max(1.35f, 1.55f * s)) { LineJoin = LineJoin.Round })
-                    g.DrawPolygon(pen, hex);
-                using (var innerPen = new Pen(Color.FromArgb(226, 232, 240), Math.Max(0.9f, 1.0f * s)))
-                    g.DrawEllipse(innerPen, 5.9f * s, 5.9f * s, 4.2f * s, 4.2f * s);
-                break;
-            }
-        }
-
+        var hex = BuildHexPoints(8f * s, 8f * s, 4.3f * s);
+        using var pen = new Pen(dark ? Color.White : Color.FromArgb(30, 41, 59), Math.Max(1.1f, 1.35f * s)) { LineJoin = LineJoin.Round };
+        g.DrawPolygon(pen, hex);
         return bmp;
     }
 
@@ -711,8 +601,8 @@ public static class UiIcons
     {
         if (kind == StructureRibbonIconKind.StyleCustomize)
         {
-            var styleIcon = LoadEmbeddedStyleIcon("customize-style", Math.Max(16, size), new[] { 16, 20, 24, 32, 40, 48, 64 });
-            if (styleIcon != null) return styleIcon;
+            var styleIcon = GetCachedEmbeddedStyleIcon("customize-style", Math.Max(16, size), CustomizeStyleIconSizes);
+            if (styleIcon != null) return (Bitmap)styleIcon.Clone();
             kind = StructureRibbonIconKind.ChemicalMenu;
         }
         int px = Math.Max(16, size);

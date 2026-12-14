@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useData, withBase } from 'vitepress'
-import { copyToClipboard } from '../clipboard'
+import { computed } from 'vue'
+import { withBase } from 'vitepress'
+import { useCopyFeedback } from '../useCopyFeedback'
+import { useLocale } from '../useLocale'
 
 export interface FormulaRow {
   cells?: string[]
@@ -18,13 +19,10 @@ const props = defineProps<{
   rows: FormulaRow[]
 }>()
 
-const { lang } = useData()
-const isKo = computed(() => lang.value.startsWith('ko'))
-
-const copiedAll = ref(false)
-const copiedIndex = ref<number | null>(null)
-let allTimer: ReturnType<typeof setTimeout> | undefined
-let rowTimer: ReturnType<typeof setTimeout> | undefined
+const isKo = useLocale()
+const { copied, copy } = useCopyFeedback<'all' | number>()
+const copiedAll = computed(() => copied.value === 'all')
+const copiedIndex = computed(() => typeof copied.value === 'number' ? copied.value : null)
 
 const baseRow = computed(() => props.startRow ?? 2)
 
@@ -44,8 +42,18 @@ const colCount = computed(() => {
   return hasInput ? 2 : 1
 })
 
+function indexToExcelCol(index: number): string {
+  let n = index
+  let label = ''
+  while (n >= 0) {
+    label = String.fromCharCode((n % 26) + 65) + label
+    n = Math.floor(n / 26) - 1
+  }
+  return label
+}
+
 const colLetters = computed(() =>
-  ['A', 'B', 'C', 'D', 'E', 'F'].slice(0, colCount.value)
+  Array.from({ length: colCount.value }, (_, i) => indexToExcelCol(i))
 )
 
 const excelHeaders = computed(() => {
@@ -140,27 +148,13 @@ async function copyAll() {
     excelHeaders.value.join('\t'),
     ...normalizedRows.value.map((r) => r.excelCells.join('\t'))
   ].join('\r\n')
-  if (await copyToClipboard(payload)) {
-    copiedIndex.value = null
-    copiedAll.value = true
-    if (allTimer) clearTimeout(allTimer)
-    allTimer = setTimeout(() => {
-      copiedAll.value = false
-    }, 2000)
-  }
+  await copy(payload, 'all')
 }
 
 async function copyRow(index: number) {
   const row = normalizedRows.value[index]
   if (!row || !row.copyPayload) return
-  if (await copyToClipboard(row.copyPayload)) {
-    copiedAll.value = false
-    copiedIndex.value = index
-    if (rowTimer) clearTimeout(rowTimer)
-    rowTimer = setTimeout(() => {
-      copiedIndex.value = null
-    }, 2000)
-  }
+  await copy(row.copyPayload, index)
 }
 </script>
 

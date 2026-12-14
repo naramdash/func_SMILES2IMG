@@ -20,18 +20,18 @@ internal static class RenderingUnitTests
 {
     public const string SampleKet = "{\"root\":{\"nodes\":[{\"$ref\":\"mol0\"}]},\"mol0\":{\"type\":\"molecule\",\"atoms\":[{\"label\":\"C\",\"location\":[0,0,0]},{\"label\":\"O\",\"location\":[1,0,0]}],\"bonds\":[{\"type\":1,\"atoms\":[0,1]}]}}";
 
-    public static void RunAll()
-    {
-        RunBasicPngRenderingTests();
-        RunInvalidInputTests();
-        RunExcelFunctionAttributeTests();
-        RunFloatingPictureGeometryTests();
-        RunParseOptionsAndDomainStyleTests();
-        RunKetAndInchiRenderingTests();
-        RunStructureMetadataAndMolstarSessionTests();
-        RunChemDrawBinaryCdxAndMdlctTests();
-        RunVectorSvgTests();
-    }
+    public static readonly Action[] Suites =
+    [
+        RunBasicPngRenderingTests,
+        RunInvalidInputTests,
+        RunExcelFunctionAttributeTests,
+        RunFloatingPictureGeometryTests,
+        RunParseOptionsAndDomainStyleTests,
+        RunKetAndInchiRenderingTests,
+        RunStructureMetadataAndMolstarSessionTests,
+        RunChemDrawBinaryCdxAndMdlctTests,
+        RunVectorSvgTests,
+    ];
 
     private static void RunBasicPngRenderingTests()
     {
@@ -871,6 +871,30 @@ internal static class RenderingUnitTests
               && thinFit.Left + thinFit.Width <= 948f
               && thinFit.Top + thinFit.Height <= 528f,
             $"FitTextBoxReplacementBounds expands thin single-line TextBox cleanly (h={thinFit.Height}, cx={thinCx}, cy={thinCy})");
+
+        using (var form = new MolstarForm("Word Document", "1CRN"))
+        {
+            var meta = MolstarSessionManager.BuildReplacementMetadata(form, new MolstarMetadata { Id = "old-session", Pdb = "1CRN" });
+            bool rolledBack = false;
+            bool deletedOriginal = false;
+            try
+            {
+                MolstarSessionManager.CommitReplacement(null, form, meta,
+                    () => throw new InvalidOperationException("Metadata write failed"),
+                    () => rolledBack = true, () => deletedOriginal = true);
+            }
+            catch (InvalidOperationException ex) when (ex.Message == "Metadata write failed") { }
+            Check(rolledBack && !deletedOriginal, "Mol* replacement removes the staged shape and preserves the original when configuration fails");
+
+            rolledBack = false;
+            try
+            {
+                MolstarSessionManager.CommitReplacement(null, form, meta,
+                    () => { }, () => rolledBack = true, () => throw new InvalidOperationException("Old shape deletion failed"));
+            }
+            catch (InvalidOperationException ex) when (ex.Message == "Old shape deletion failed") { }
+            Check(!rolledBack, "Mol* preserves its configured replacement after an ambiguous COM deletion failure");
+        }
 
         PassSuite("Unit: StructureMetadata, Format Conversions & MolstarSessionManager GZip Round-Trip");
     }

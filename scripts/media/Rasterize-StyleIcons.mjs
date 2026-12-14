@@ -101,10 +101,22 @@ async function render(svgText, size) {
 
 const tmpProfile = fs.mkdtempSync(path.join(os.tmpdir(), 's2i-raster-'));
 let child = null;
+let finished = false;
+let timeoutId = null;
 
 function cleanup() {
+  if (timeoutId) { clearTimeout(timeoutId); timeoutId = null; }
   try { if (child) child.kill(); } catch {}
   try { fs.rmSync(tmpProfile, { recursive: true, force: true }); } catch {}
+}
+
+function fail(message) {
+  if (finished) return;
+  finished = true;
+  console.error(message);
+  try { server.close(); } catch {}
+  cleanup();
+  process.exit(1);
 }
 
 const server = http.createServer((req, res) => {
@@ -117,6 +129,7 @@ const server = http.createServer((req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
+      finished = true;
       const out = JSON.parse(Buffer.concat(chunks).toString('utf8'));
       for (const [fname, b64] of Object.entries(out)) {
         fs.writeFileSync(path.join(pngDir, fname), Buffer.from(b64, 'base64'));
@@ -133,12 +146,9 @@ const server = http.createServer((req, res) => {
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
-      console.error('Rasterization failed:', Buffer.concat(chunks).toString('utf8'));
       res.writeHead(500);
       res.end('err');
-      server.close();
-      cleanup();
-      process.exit(1);
+      fail('Rasterization failed: ' + Buffer.concat(chunks).toString('utf8'));
     });
     return;
   }
@@ -148,6 +158,7 @@ const server = http.createServer((req, res) => {
 
 server.listen(0, '127.0.0.1', () => {
   const { port } = server.address();
+  timeoutId = setTimeout(() => fail('Rasterization timed out after 30s waiting for headless browser.'), 30000);
   child = spawn(browserPath, [
     '--headless=new',
     '--disable-gpu',
@@ -156,4 +167,10 @@ server.listen(0, '127.0.0.1', () => {
     `--user-data-dir=${tmpProfile}`,
     `http://127.0.0.1:${port}/`,
   ], { stdio: 'ignore' });
+  child.on('error', (err) => fail(`Failed to spawn headless browser: ${err.message}`));
+  child.on('exit', (code, signal) => {
+    if (!finished) {
+      fail(`Headless browser exited prematurely before rasterization completed (code=${code}, signal=${signal}).`);
+    }
+  });
 });

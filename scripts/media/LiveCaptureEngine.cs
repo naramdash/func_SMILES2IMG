@@ -43,6 +43,8 @@ public static class LiveCaptureEngine
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);
+    [DllImport("user32.dll")] public static extern bool UpdateWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool RedrawWindow(IntPtr h, IntPtr lprcUpdate, IntPtr hrgnUpdate, uint flags);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc f, IntPtr l);
     [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr p, EnumWindowsProc f, IntPtr l);
@@ -53,6 +55,10 @@ public static class LiveCaptureEngine
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
+
+    private const uint RDW_INVALIDATE = 0x0001;
+    private const uint RDW_UPDATENOW = 0x0100;
+    private const uint RDW_ALLCHILDREN = 0x0080;
 
     public static void InitDpi()
     {
@@ -86,21 +92,41 @@ public static class LiveCaptureEngine
         return p;
     }
 
+    public static void FlushWindowPaint(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        try
+        {
+            RedrawWindow(hwnd, IntPtr.Zero, IntPtr.Zero, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+            UpdateWindow(hwnd);
+        }
+        catch { }
+    }
+
+    public static Bitmap PrintWindowToBitmap(IntPtr hwnd, int width, int height, uint flags, out bool succeeded)
+    {
+        var bmp = new Bitmap(width, height, PixelFormat.Format32bppArgb);
+        succeeded = false;
+        using (var g = Graphics.FromImage(bmp))
+        {
+            var hdc = g.GetHdc();
+            try
+            {
+                succeeded = PrintWindow(hwnd, hdc, flags);
+            }
+            finally
+            {
+                g.ReleaseHdc(hdc);
+            }
+        }
+        return bmp;
+    }
+
     public static void SetMainWindowSize(IntPtr hwnd, int x, int y, int w, int h)
     {
         ShowWindow(hwnd, 9); // SW_RESTORE
         SetWindowPos(hwnd, IntPtr.Zero, x, y, w, h, 0x0040);
-        try
-        {
-            using (var tmp = new Bitmap(16, 16))
-            using (var g = Graphics.FromImage(tmp))
-            {
-                var hdc = g.GetHdc();
-                PrintWindow(hwnd, hdc, 0);
-                g.ReleaseHdc(hdc);
-            }
-        }
-        catch { }
+        FlushWindowPaint(hwnd);
     }
 
     public static Size SetMainWindowSizeLogical(IntPtr hwnd, int logicalX, int logicalY, int logicalW, int logicalH)
@@ -110,8 +136,8 @@ public static class LiveCaptureEngine
         Thread.Sleep(60);
 
         double scale = GetWindowDpiScale(hwnd);
-        int physX = (int)Math.Round(logicalX * scale / 2.25);
-        int physY = (int)Math.Round(logicalY * scale / 2.25);
+        int physX = (int)Math.Round(logicalX * scale);
+        int physY = (int)Math.Round(logicalY * scale);
         int physW = ((int)Math.Round(logicalW * scale) / 2) * 2;
         int physH = ((int)Math.Round(logicalH * scale) / 2) * 2;
 
@@ -126,6 +152,8 @@ public static class LiveCaptureEngine
                 physW = ((int)Math.Floor(physW * clamp) / 2) * 2;
                 physH = ((int)Math.Floor(physH * clamp) / 2) * 2;
             }
+            physX = Math.Max(bounds.Left, Math.Min(physX, bounds.Right - physW));
+            physY = Math.Max(bounds.Top, Math.Min(physY, bounds.Bottom - physH));
         }
         catch { }
 
@@ -184,7 +212,7 @@ public static class LiveCaptureEngine
 
     public static void SanitizeTitleBar(Bitmap bmp)
     {
-        SanitizeTitleBar(bmp, 2.25);
+        SanitizeTitleBar(bmp, GetWindowDpiScale(IntPtr.Zero));
     }
 
     public static void SanitizeTitleBar(Bitmap bmp, double dpiScale)
@@ -204,6 +232,81 @@ public static class LiveCaptureEngine
             int boxY = Math.Max(2, (int)Math.Round(2 * s));
             int boxH = Math.Max(20, (int)Math.Round(38 * s));
             g.FillRectangle(br, boxX, boxY, boxW, boxH);
+        }
+    }
+
+    /// <summary>
+    /// Fast LockBits conversion of solid dark Mol* WebGL canvas backgrounds (#000..#121212) to transparent RGBA.
+    /// </summary>
+    public static byte[] ConvertDarkBgToTransparent(byte[] pngBytes)
+    {
+        return ConvertBackgroundToTransparent(pngBytes, false);
+    }
+
+    public static byte[] ConvertSampledBgToTransparent(byte[] pngBytes)
+    {
+        return ConvertBackgroundToTransparent(pngBytes, true);
+    }
+
+    private static byte[] ConvertBackgroundToTransparent(byte[] pngBytes, bool matchCornerSample)
+    {
+        if (pngBytes == null || pngBytes.Length == 0) return pngBytes;
+        using (var msIn = new MemoryStream(pngBytes))
+        using (var srcRaw = new Bitmap(msIn))
+        using (var bmp = new Bitmap(srcRaw.Width, srcRaw.Height, PixelFormat.Format32bppArgb))
+        {
+            using (var g = Graphics.FromImage(bmp))
+                g.DrawImage(srcRaw, 0, 0, srcRaw.Width, srcRaw.Height);
+
+            var rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
+            var data = bmp.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+            try
+            {
+                int stride = data.Stride;
+                int total = Math.Abs(stride) * bmp.Height;
+                var buf = new byte[total];
+                Marshal.Copy(data.Scan0, buf, 0, total);
+
+                int sample = matchCornerSample ? 4 : 2;
+                int sx = Math.Min(sample, bmp.Width - 1);
+                int sy = Math.Min(sample, bmp.Height - 1);
+                int tlOff = sy * stride + sx * 4;
+                int red = buf[tlOff + 2], green = buf[tlOff + 1], blue = buf[tlOff];
+                bool isDarkSolid = buf[tlOff + 2] <= 18 && buf[tlOff + 1] <= 18 && buf[tlOff] <= 18 && buf[tlOff + 3] >= 240;
+
+                if (matchCornerSample || isDarkSolid)
+                {
+                    for (int y = 0; y < bmp.Height; y++)
+                    {
+                        int row = y * stride;
+                        for (int x = 0; x < bmp.Width; x++)
+                        {
+                            int off = row + x * 4;
+                            bool isBackground = matchCornerSample
+                                ? Math.Abs(buf[off + 2] - red) + Math.Abs(buf[off + 1] - green) + Math.Abs(buf[off] - blue) <= 18
+                                : buf[off + 2] <= 18 && buf[off + 1] <= 18 && buf[off] <= 18;
+                            if (isBackground)
+                            {
+                                buf[off] = 0;
+                                buf[off + 1] = 0;
+                                buf[off + 2] = 0;
+                                buf[off + 3] = 0;
+                            }
+                        }
+                    }
+                    Marshal.Copy(buf, 0, data.Scan0, total);
+                }
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
+
+            using (var msOut = new MemoryStream())
+            {
+                bmp.Save(msOut, ImageFormat.Png);
+                return msOut.ToArray();
+            }
         }
     }
 
@@ -277,7 +380,8 @@ public static class LiveCaptureEngine
                 title.IndexOf("Mol*", StringComparison.OrdinalIgnoreCase) < 0 &&
                 title.IndexOf("Molecule Info", StringComparison.OrdinalIgnoreCase) < 0 &&
                 title.IndexOf("func_SMILES2IMG", StringComparison.OrdinalIgnoreCase) < 0 &&
-                title.IndexOf("Diagnostics", StringComparison.OrdinalIgnoreCase) < 0)
+                title.IndexOf("Diagnostics", StringComparison.OrdinalIgnoreCase) < 0 &&
+                title.IndexOf("Style Editor", StringComparison.OrdinalIgnoreCase) < 0)
             {
                 return false;
             }
@@ -304,22 +408,19 @@ public static class LiveCaptureEngine
         int mh = ((mr.B - mr.T) / 2) * 2;
         if (mw <= 0 || mh <= 0) return;
 
-        using (var bmp = new Bitmap(mw, mh))
+        double dpiScale = GetWindowDpiScale(mainHwnd);
+        bool mainOk;
+        using (var bmp = PrintWindowToBitmap(mainHwnd, mw, mh, 2, out mainOk))
         using (var g = Graphics.FromImage(bmp))
         {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-            var hdc = g.GetHdc();
-            PrintWindow(mainHwnd, hdc, 2);
-            g.ReleaseHdc(hdc);
-            SanitizeTitleBar(bmp, GetWindowDpiScale(mainHwnd));
+            SanitizeTitleBar(bmp, dpiScale);
 
             var overlays = new List<IntPtr>();
             EnumWindows((h, _) =>
             {
                 if (IsCapturableChildWindow(h, mainHwnd, officePid, runnerPid))
-                {
                     overlays.Add(h);
-                }
                 return true;
             }, IntPtr.Zero);
 
@@ -331,20 +432,13 @@ public static class LiveCaptureEngine
                 int ow = or.R - or.L, ohh = or.B - or.T;
                 if (ow <= 0 || ohh <= 0) continue;
 
-                using (var obmp = new Bitmap(ow, ohh))
+                bool overlayOk;
+                using (var obmp = PrintWindowToBitmap(oh, ow, ohh, 2, out overlayOk))
                 {
-                    using (var og = Graphics.FromImage(obmp))
-                    {
-                        var ohdc = og.GetHdc();
-                        PrintWindow(oh, ohdc, 2);
-                        og.ReleaseHdc(ohdc);
-                    }
-
                     int drawW = ow, drawH = ohh;
                     int drawX = or.L - mr.L;
                     int drawY = or.T - mr.T;
 
-                    // If an editor window (like Ketcher/Mol* 2666x1702) exceeds mainHwnd, fit & center cleanly
                     if (drawW > mw - 60 || drawH > mh - 60)
                     {
                         double scale = Math.Min((mw - 80.0) / drawW, (mh - 80.0) / drawH);
@@ -359,20 +453,36 @@ public static class LiveCaptureEngine
                         drawY = Math.Max(20, Math.Min(drawY, mh - drawH - 20));
                     }
 
-                    // Subtle drop shadow under modal/popup
                     using (var sh = new SolidBrush(Color.FromArgb(65, 15, 23, 42)))
-                    {
                         g.FillRectangle(sh, drawX + 6, drawY + 8, drawW, drawH);
-                    }
                     g.DrawImage(obmp, drawX, drawY, drawW, drawH);
                 }
             }
 
-            DrawCursor(g, cursorX, cursorY, ripple, Math.Max(0.45f, mw / 2768.0f));
+            float cursorScale = Math.Max(0.45f, (float)(dpiScale / 2.25));
+            DrawCursor(g, cursorX, cursorY, ripple, cursorScale);
 
             var dir = Path.GetDirectoryName(outPngPath);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             bmp.Save(outPngPath, ImageFormat.Png);
+        }
+    }
+
+    private static byte[] CopyBitmapBgraBytes(Bitmap bmp, out int stride)
+    {
+        var rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
+        var data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            stride = data.Stride;
+            int total = Math.Abs(stride) * bmp.Height;
+            var buf = new byte[total];
+            Marshal.Copy(data.Scan0, buf, 0, total);
+            return buf;
+        }
+        finally
+        {
+            bmp.UnlockBits(data);
         }
     }
 
@@ -382,20 +492,26 @@ public static class LiveCaptureEngine
         {
             if (bmp.Width < minW || bmp.Height < minH)
                 throw new InvalidOperationException("Captured image too small: " + path + " (" + bmp.Width + "x" + bmp.Height + ")");
+
+            int stride;
+            var buf = CopyBitmapBgraBytes(bmp, out stride);
             var colors = new HashSet<int>();
             int sx = Math.Max(1, bmp.Width / 40);
             int sy = Math.Max(1, bmp.Height / 40);
             for (int y = 0; y < bmp.Height; y += sy)
+            {
+                int row = y * stride;
                 for (int x = 0; x < bmp.Width; x += sx)
-                    colors.Add(bmp.GetPixel(x, y).ToArgb());
+                {
+                    int off = row + x * 4;
+                    int argb = (buf[off + 3] << 24) | (buf[off + 2] << 16) | (buf[off + 1] << 8) | buf[off];
+                    colors.Add(argb);
+                }
+            }
             if (colors.Count < 8)
                 throw new InvalidOperationException("Captured image appears blank/uniform (" + colors.Count + " colors): " + path);
         }
     }
-
-    private static volatile bool _recordingModal = false;
-    private static ManualResetEvent _modalDone = new ManualResetEvent(true);
-    public static int LastActiveModalShotFrameIndex = 0;
 
     private static bool IsOverlayRendered(IntPtr oh, string titleSub)
     {
@@ -410,31 +526,28 @@ public static class LiveCaptureEngine
 
         try
         {
-            using (var bmp = new Bitmap(w, ht))
+            bool pwOk;
+            using (var bmp = PrintWindowToBitmap(oh, w, ht, 2, out pwOk))
             {
-                bool pwOk = false;
-                using (var g = Graphics.FromImage(bmp))
-                {
-                    var hdc = g.GetHdc();
-                    pwOk = PrintWindow(oh, hdc, 2);
-                    g.ReleaseHdc(hdc);
-                }
                 if (!pwOk) return false;
+                int stride;
+                var buf = CopyBitmapBgraBytes(bmp, out stride);
+
                 if (isKetcher)
                 {
-                    // Require BOTH white Ketcher canvas (brightWhite >= 200, rejecting all-black unrendered frames)
-                    // AND drawn dark/colored chemical ink pixels (darkInk >= 3 inside central canvas).
                     int brightWhite = 0;
                     int darkInk = 0;
                     for (int iy = 0; iy < 36; iy++)
                     {
-                        int py = (int)(ht * (0.20 + 0.60 * iy / 35.0));
+                        int py = Math.Min(ht - 1, (int)(ht * (0.20 + 0.60 * iy / 35.0)));
+                        int row = py * stride;
                         for (int ix = 0; ix < 36; ix++)
                         {
-                            int px = (int)(w * (0.16 + 0.68 * ix / 35.0));
-                            var c = bmp.GetPixel(px, py);
-                            if (c.R >= 245 && c.G >= 245 && c.B >= 245) brightWhite++;
-                            int mn = Math.Min(c.R, Math.Min(c.G, c.B));
+                            int px = Math.Min(w - 1, (int)(w * (0.16 + 0.68 * ix / 35.0)));
+                            int off = row + px * 4;
+                            byte b = buf[off], g = buf[off + 1], red = buf[off + 2];
+                            if (red >= 245 && g >= 245 && b >= 245) brightWhite++;
+                            int mn = Math.Min(red, Math.Min(g, b));
                             if (mn < 195) darkInk++;
                         }
                     }
@@ -442,18 +555,19 @@ public static class LiveCaptureEngine
                 }
                 else
                 {
-                    // Mol*: sample central 3D viewport (x: 15%..70%, y: 20%..85%) for non-uniform / colored geometry
                     var quantized = new HashSet<int>();
                     int vivid = 0;
                     for (int iy = 0; iy < 14; iy++)
                     {
-                        int py = (int)(ht * (0.20 + 0.65 * iy / 13.0));
+                        int py = Math.Min(ht - 1, (int)(ht * (0.20 + 0.65 * iy / 13.0)));
+                        int row = py * stride;
                         for (int ix = 0; ix < 14; ix++)
                         {
-                            int px = (int)(w * (0.15 + 0.55 * ix / 13.0));
-                            var c = bmp.GetPixel(px, py);
-                            quantized.Add(((c.R >> 4) << 8) | ((c.G >> 4) << 4) | (c.B >> 4));
-                            if (Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B)) > 20)
+                            int px = Math.Min(w - 1, (int)(w * (0.15 + 0.55 * ix / 13.0)));
+                            int off = row + px * 4;
+                            byte b = buf[off], g = buf[off + 1], red = buf[off + 2];
+                            quantized.Add(((red >> 4) << 8) | ((g >> 4) << 4) | (b >> 4));
+                            if (Math.Max(red, Math.Max(g, b)) - Math.Min(red, Math.Min(g, b)) > 20)
                                 vivid++;
                         }
                     }
@@ -467,6 +581,123 @@ public static class LiveCaptureEngine
         }
     }
 
+    public sealed class ModalSnapRecorder : IDisposable
+    {
+        private readonly ManualResetEventSlim _done = new ManualResetEventSlim(true);
+        private volatile bool _recording;
+        public int LastFrameIndex { get; private set; }
+        public int LastActiveShotFrameIndex { get; private set; }
+
+        public void Start(
+            IntPtr mainHwnd,
+            uint officePid,
+            uint runnerPid,
+            string framesDir,
+            int startIndex,
+            string autoCloseTitleSubstring,
+            int holdMsBeforeClose)
+        {
+            _done.Wait(2500);
+            _recording = true;
+            _done.Reset();
+            LastFrameIndex = startIndex;
+            LastActiveShotFrameIndex = 0;
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                int idx = startIndex;
+                int firstActiveIdx = 0;
+                bool closed = false;
+                bool readyToCount = false;
+                var sw = Stopwatch.StartNew();
+                IntPtr detectedHwnd = IntPtr.Zero;
+                var detectedSw = new Stopwatch();
+                try
+                {
+                    while (_recording && sw.ElapsedMilliseconds < 32000)
+                    {
+                        if (detectedHwnd == IntPtr.Zero && !string.IsNullOrEmpty(autoCloseTitleSubstring))
+                        {
+                            EnumWindows((h, __) =>
+                            {
+                                if (!IsCapturableChildWindow(h, mainHwnd, officePid, runnerPid)) return true;
+                                var sb = new StringBuilder(256);
+                                GetWindowText(h, sb, 256);
+                                if (sb.ToString().IndexOf(autoCloseTitleSubstring, StringComparison.OrdinalIgnoreCase) >= 0)
+                                {
+                                    detectedHwnd = h;
+                                    detectedSw.Start();
+                                    return false;
+                                }
+                                return true;
+                            }, IntPtr.Zero);
+                        }
+
+                        if (detectedHwnd != IntPtr.Zero)
+                        {
+                            if (!readyToCount)
+                            {
+                                if (IsOverlayRendered(detectedHwnd, autoCloseTitleSubstring) || detectedSw.ElapsedMilliseconds >= 13000)
+                                {
+                                    readyToCount = true;
+                                    detectedSw.Restart();
+                                }
+                            }
+
+                            if (readyToCount)
+                            {
+                                idx++;
+                                string firstPath = Path.Combine(framesDir, string.Format("f_{0:D4}.png", idx));
+                                CaptureCompositeFrame(mainHwnd, officePid, runnerPid, -1, -1, 0f, firstPath);
+                                int capturedIdx = idx;
+                                for (int dup = 0; dup < 2; dup++)
+                                {
+                                    idx++;
+                                    File.Copy(firstPath, Path.Combine(framesDir, string.Format("f_{0:D4}.png", idx)), true);
+                                }
+                                LastFrameIndex = idx;
+                                if (firstActiveIdx == 0) firstActiveIdx = capturedIdx;
+                                if (!closed)
+                                {
+                                    LastActiveShotFrameIndex = firstActiveIdx + Math.Max(0, ((capturedIdx - firstActiveIdx) * 2) / 3);
+                                }
+
+                                if (!closed && detectedSw.ElapsedMilliseconds >= holdMsBeforeClose)
+                                {
+                                    closed = true;
+                                    PostMessage(detectedHwnd, 0x0010, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
+                                }
+                            }
+                        }
+                        Thread.Sleep(85);
+                    }
+                }
+                finally
+                {
+                    LastFrameIndex = idx;
+                    _done.Set();
+                }
+            });
+        }
+
+        public int Stop()
+        {
+            _recording = false;
+            _done.Wait(2500);
+            return LastFrameIndex;
+        }
+
+        public void Dispose()
+        {
+            Stop();
+            _done.Dispose();
+        }
+    }
+
+    private static ModalSnapRecorder _activeRecorder;
+    public static int LastModalFrameIndex = 0;
+    public static int LastActiveModalShotFrameIndex = 0;
+
     public static void StartModalSnapLoop(
         IntPtr mainHwnd,
         uint officePid,
@@ -476,95 +707,31 @@ public static class LiveCaptureEngine
         string autoCloseTitleSubstring,
         int holdMsBeforeClose)
     {
-        _modalDone.WaitOne(2500);
-        _recordingModal = true;
-        _modalDone.Reset();
+        if (_activeRecorder != null)
+        {
+            _activeRecorder.Dispose();
+            _activeRecorder = null;
+        }
         LastModalFrameIndex = startIndex;
         LastActiveModalShotFrameIndex = 0;
-        ThreadPool.QueueUserWorkItem(_ =>
-        {
-            int idx = startIndex;
-            int firstActiveIdx = 0;
-            bool closed = false;
-            bool readyToCount = false;
-            var sw = Stopwatch.StartNew();
-            IntPtr detectedHwnd = IntPtr.Zero;
-            var detectedSw = new Stopwatch();
-            try
-            {
-                while (_recordingModal && sw.ElapsedMilliseconds < 32000)
-                {
-                    if (detectedHwnd == IntPtr.Zero && !string.IsNullOrEmpty(autoCloseTitleSubstring))
-                    {
-                        EnumWindows((h, __) =>
-                        {
-                            if (!IsCapturableChildWindow(h, mainHwnd, officePid, runnerPid)) return true;
-                            var sb = new StringBuilder(256);
-                            GetWindowText(h, sb, 256);
-                            if (sb.ToString().IndexOf(autoCloseTitleSubstring, StringComparison.OrdinalIgnoreCase) >= 0)
-                            {
-                                detectedHwnd = h;
-                                detectedSw.Start();
-                                return false;
-                            }
-                            return true;
-                        }, IntPtr.Zero);
-                    }
-
-                    if (detectedHwnd != IntPtr.Zero)
-                    {
-                        if (!readyToCount)
-                        {
-                            if (IsOverlayRendered(detectedHwnd, autoCloseTitleSubstring) || detectedSw.ElapsedMilliseconds >= 13000)
-                            {
-                                readyToCount = true;
-                                detectedSw.Restart();
-                            }
-                        }
-
-                        if (readyToCount)
-                        {
-                            idx++;
-                            string firstPath = Path.Combine(framesDir, string.Format("f_{0:D4}.png", idx));
-                            CaptureCompositeFrame(mainHwnd, officePid, runnerPid, -1, -1, 0f, firstPath);
-                            int capturedIdx = idx;
-                            for (int dup = 0; dup < 2; dup++)
-                            {
-                                idx++;
-                                File.Copy(firstPath, Path.Combine(framesDir, string.Format("f_{0:D4}.png", idx)), true);
-                            }
-                            LastModalFrameIndex = idx;
-                            if (firstActiveIdx == 0) firstActiveIdx = capturedIdx;
-                            if (!closed)
-                            {
-                                LastActiveModalShotFrameIndex = firstActiveIdx + Math.Max(0, ((capturedIdx - firstActiveIdx) * 2) / 3);
-                            }
-
-                            if (!closed && detectedSw.ElapsedMilliseconds >= holdMsBeforeClose)
-                            {
-                                closed = true;
-                                PostMessage(detectedHwnd, 0x0010, IntPtr.Zero, IntPtr.Zero); // WM_CLOSE
-                            }
-                        }
-                    }
-                    Thread.Sleep(85);
-                }
-            }
-            finally
-            {
-                LastModalFrameIndex = idx;
-                _modalDone.Set();
-            }
-        });
+        _activeRecorder = new ModalSnapRecorder();
+        _activeRecorder.Start(mainHwnd, officePid, runnerPid, framesDir, startIndex, autoCloseTitleSubstring, holdMsBeforeClose);
     }
-
-    public static int LastModalFrameIndex = 0;
 
     public static int StopModalSnapLoop()
     {
-        _recordingModal = false;
-        _modalDone.WaitOne(2500);
-        return LastModalFrameIndex;
+        if (_activeRecorder == null) return LastModalFrameIndex;
+        try
+        {
+            LastModalFrameIndex = _activeRecorder.Stop();
+            LastActiveModalShotFrameIndex = _activeRecorder.LastActiveShotFrameIndex;
+            return LastModalFrameIndex;
+        }
+        finally
+        {
+            _activeRecorder.Dispose();
+            _activeRecorder = null;
+        }
     }
 
     public static IntPtr FindChildWindowByTitle(IntPtr mainHwnd, uint officePid, string titleSub)
@@ -721,14 +888,9 @@ public static class LiveCaptureEngine
         using (var g = Graphics.FromImage(bmp))
         {
             g.Clear(Color.FromArgb(38, 38, 38));
-            using (var mainBmp = new Bitmap(mw, mh))
+            bool mainOk;
+            using (var mainBmp = PrintWindowToBitmap(mainHwnd, mw, mh, 2, out mainOk))
             {
-                using (var mg = Graphics.FromImage(mainBmp))
-                {
-                    var hdc = mg.GetHdc();
-                    PrintWindow(mainHwnd, hdc, 2);
-                    mg.ReleaseHdc(hdc);
-                }
                 SanitizeTitleBar(mainBmp, GetWindowDpiScale(mainHwnd));
                 g.DrawImage(mainBmp, 0, 0, mw, mh);
             }
@@ -738,16 +900,9 @@ public static class LiveCaptureEngine
                 IntPtr phwnd = item.Item1;
                 RECT pr = item.Item2;
                 int pw = pr.R - pr.L, ph = pr.B - pr.T;
-                using (var pbmp = new Bitmap(pw, ph))
-                {
-                    using (var pg = Graphics.FromImage(pbmp))
-                    {
-                        var phdc = pg.GetHdc();
-                        PrintWindow(phwnd, phdc, 2);
-                        pg.ReleaseHdc(phdc);
-                    }
+                bool popOk;
+                using (var pbmp = PrintWindowToBitmap(phwnd, pw, ph, 2, out popOk))
                     g.DrawImage(pbmp, pr.L - mr.L, pr.T - mr.T, pw, ph);
-                }
             }
 
             foreach (var p in outPaths)

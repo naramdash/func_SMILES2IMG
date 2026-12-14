@@ -24,10 +24,10 @@
 | :--- | :--- | :--- |
 | **`0. Start Here`** | 체험 샌드박스(셀 수정·더블클릭 실습) 및 10개 탭 전체 학습 로드맵 | 핵심 수식 10종 & 더블클릭 편집 |
 | **`1. Structure Rendering`** | 영문 화합물명, CAS 번호, SMILES, IUPAC InChI(브리지 변환) 12종 자동 2D 렌더링 | `=SMILES2IMG`, `=SMILES2IMG(NAME2SMILES(...))`, `=SMILES2IMG(CAS2SMILES(...))`, `=SMILES2IMG(INCHI2SMILES(...))` |
-| **`2. Properties & 3D`** | 15열 신약 SAR·3D 복잡도 표 + `AVERAGE` / `COUNTIF` 실시간 KPI 요약 행 | `=SMILES2FORMULA`, `=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES2FSP3` |
+| **`2. Properties & 3D`** | 14열 신약 SAR·3D 복잡도 표 + `AVERAGE` / `COUNTIF` 실시간 KPI 요약 행 | `=SMILES2FORMULA`, `=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES2FSP3` |
 | **`3. SAR & SMARTS`** | 쿼리 셀(`$B$3`) 수정 시 즉시 반응하는 하이라이트, LogP·TPSA 선별 & 12종 SMARTS 사전 | `=SMILES.MATCH`, `=SMILES2TPSA`, `=SMILES2IMG(C5, , $B$3)` |
 | **`4. Notation Conversions`** | SMILES·CAS·이름·InChI·InChIKey 상호 변환 및 `InChIKey` 기반 중복 화합물 자동 검출 | `=CAS2SMILES`, `=SMILES2CAS`, `=CAS2NAME`, `=NAME2CAS`, `=SMILES2INCHIKEY`, `=INCHI2SMILES` |
-| **`5. Styles & Transforms`** | ACS 흑백, 다크 모드, 커스텀 잉크, NMR 번호, 입체표시, 골격 정렬·회전 20종 비교 매트릭스 | `"theme=bw"`, `"theme=dark bg=#1E293B"`, `"ink=#1E40AF"`, `"label=num,stereo"`, `"align=..."`, `"rot=90"` |
+| **`5. Styles & Transforms`** | ACS 흑백, 다크 모드, 커스텀 잉크, NMR 번호, 입체표시, 골격 정렬·회전 23종 비교 매트릭스 | `"theme=bw"`, `"theme=dark bg=#1E293B"`, `"ink=#1E40AF"`, `"label=num,stereo"`, `"align=..."`, `"rot=90"` |
 | **`6. Reaction SMILES`** | 아스피린·파라세타몰·피셔 에스터화(`>H+>`), 아마이드·스즈키 반응식 SMILES & InChI 브리지 비교 | `=SMILES2IMG` (`>>`, `>시약>`, `theme=bw`, `[highlight]`), `=INCHI2SMILES`, 더블클릭 Ketcher 편집 |
 | **`7. Real-World Workflows`** | 바로 복사해 쓰는 유기 합성 당량 스케일업 계산기(`mg`·수율 `%`) & Hit-to-Lead MPO 선별표 | `=SMILES2MW(C6)*H6` 자동 환산 & `IF(AND(...))` 후보 판정 |
 | **`8. Legacy Excel (.FLOAT)`** | Excel 2016, 2019, 2021 환경을 위한 셀 고정 부동 그림(`.FLOAT`) 호환 수식 10종 | `=SMILES2IMG.FLOAT` (직접 및 `NAME2SMILES` · `INCHI2SMILES` 브리지) |

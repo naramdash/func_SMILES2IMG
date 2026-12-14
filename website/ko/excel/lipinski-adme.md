@@ -29,7 +29,7 @@
 | **입체 탄소 비율 (Fsp³)** | `=SMILES2FSP3(A2)` | `Double` | `0.11` | **≥ 0.25** ("Escape from Flatland" `sp³ C / 전체 C`; 무탄소 물질은 `0.00`) |
 
 ::: info 화학적 정확성 및 계산 규격 안내 (네이티브 Clang RDKit `2026.09.3` 엔진 기준)
-* **공식 RDKit 수치 일치:** 16개 물성·SMARTS·식별자 브리지 함수는 LLVM Clang으로 정적 빌드한 공식 **RDKit `2026.09.3`** + **IUPAC InChI `1.07.3`** 엔진에서 실행되어 Python RDKit과 비트 수준으로 일치합니다.
+* **RDKit 엔진:** 분자 물성 계산과 SMARTS 검색에는 LLVM Clang으로 정적 링크한 공식 **RDKit `2026.09.3`**을 사용합니다. InChI 변환에는 **IUPAC InChI `1.07.3`**을 사용합니다.
 * **TPSA 모드 (엄격한 논리 인자):** 기본값 `=SMILES2TPSA(A2)` (또는 `FALSE` / `0`)는 Ertl 표준(N, O 원자만 포함, `includeSandP=False`)을 따르며, 2번째 인수로 `TRUE` (또는 `1`)를 주면 S와 P 원자를 함께 포함해 PubChem 기준값과 맞출 수 있습니다 (`=SMILES2TPSA(A2, TRUE)`). 문자열이나 그 외 잘못된 값을 전달하면 조용히 폴백하지 않고 `#VALUE!`를 반환합니다.
 * **전하 표기 · 호변이성질체 · 염 · 금속 착물 가드:** `LogP`와 `TPSA`는 결합 차수와 양성자화/형식 전하 표기(예: 양성이온 vs 중성 아미노산, `[N+](=O)[O-]` vs `N(=O)=O`, `[S+]([O-])` vs `S=O`)에 민감합니다. 표준 `InChI=1S`의 이동 수소(mobile-H) 정규화는 2차 아마이드를 이미드산 호변이성질체로 복원해 수치를 왜곡할 수 있으므로, `func_SMILES2IMG`는 명시적 `SMILES`를 기준으로 물성을 계산합니다. 염·짝이온은 그려진 전체 단편 기준으로 계산되며 Molecule Info 창에 다성분 단편 안내가 표시됩니다. 또한 Wildman-Crippen `LogP` 및 Ertl `TPSA`는 유기분자 전용 모델이므로 **전이금속·란탄족·악티늄족**(`Z = 21~30, 39~48, 57~80, 89~112`, 예: Cisplatin, Ferrocene)이 포함된 착물은 부정확한 추정치 대신 의도적으로 **`#N/A`** 를 반환합니다(분자량·화학식·정밀질량은 정상 계산되며 유기 준금속 `B`, `Si`, `Se`는 계속 지원됩니다).
 * **모호한 HBD/HBA/Lipinski/카이랄 래퍼 미제공:** 툴킷마다 정의가 달라 불일치가 잦은 HBD/HBA/회전결합·블랙박스 `"PASS"`·명시 표기만 세는 카이랄 개수 대신, 분자량(`SMILES2MW`), `LogP`, `TPSA`, `Fsp3`, `Aromatic` 수치를 엑셀 `IF(AND(...))` 수식에 투명하게 조합해 사용하도록 설계했습니다.

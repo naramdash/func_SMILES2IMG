@@ -179,6 +179,23 @@ public static class MoleculeActionHelper
         }
     }
 
+    public static void CopySvgWithStyle(
+        string? targetData,
+        string? style,
+        string? highlight,
+        string emptyWarning,
+        string title = "Vector SVG",
+        string successMessage = "Scalable SVG copied to clipboard")
+    {
+        RenderOptions? opts = null;
+        if ((!string.IsNullOrWhiteSpace(style) || !string.IsNullOrWhiteSpace(highlight)) &&
+            RenderOptions.TryParse(style, highlight, out var parsed, out _))
+        {
+            opts = parsed;
+        }
+        CopySvg(targetData, emptyWarning, title: title, successMessage: successMessage, options: opts);
+    }
+
     public static void CopySvg(
         string? targetData,
         string emptyWarning,

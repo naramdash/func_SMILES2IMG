@@ -66,8 +66,8 @@ public static partial class ExcelStructureManager
                     {
                         hasSelectionTarget = true;
                         selectedFormulaCount = 1;
-                        previewStructure = ExtractSmilesFromCell(activeCell, allowPlainTextNameLookup: false);
-                        if (TryExtractCellStyleAndHighlight(sheet, activeCell, out var st, out var hl))
+                        previewStructure = ExtractSmilesFromCell(activeCell, allowPlainTextNameLookup: false, resolvePubChem: false);
+                        if (TryExtractCellStyleAndHighlight(sheet, activeCell, out var st, out var hl, allowEvaluation: false))
                         {
                             initialStyle = st;
                             initialHl = hl;
@@ -87,19 +87,49 @@ public static partial class ExcelStructureManager
                             if (fCells != null)
                             {
                                 selectedFormulaCount = 0;
-                                foreach (MSExcel.Range c in fCells.Cells)
+                                foreach (MSExcel.Range area in fCells.Areas)
                                 {
-                                    string cf = Convert.ToString((object?)c.Formula) ?? "";
-                                    if (!ExcelFormulaRewriter.TryExtractTopLevelArgs(cf, out _, out _, out _, out _))
-                                        continue;
-                                    selectedFormulaCount++;
-                                    if (previewStructure == null)
+                                    var rawFormulas = area.Formula;
+                                    if (rawFormulas is object[,] fGrid)
                                     {
-                                        previewStructure = ExtractSmilesFromCell(c, allowPlainTextNameLookup: false);
-                                        if (TryExtractCellStyleAndHighlight(sheet, c, out var st, out var hl))
+                                        int rows = fGrid.GetLength(0);
+                                        int cols = fGrid.GetLength(1);
+                                        for (int r = 1; r <= rows; r++)
                                         {
-                                            initialStyle = st;
-                                            initialHl = hl;
+                                            for (int col = 1; col <= cols; col++)
+                                            {
+                                                string cf = Convert.ToString(fGrid[r, col]) ?? "";
+                                                if (!ExcelFormulaRewriter.TryExtractTopLevelArgs(cf, out _, out _, out _, out _))
+                                                    continue;
+                                                selectedFormulaCount++;
+                                                if (previewStructure == null)
+                                                {
+                                                    var cellObj = (MSExcel.Range)area.Cells[r, col];
+                                                    previewStructure = ExtractSmilesFromCell(cellObj, allowPlainTextNameLookup: false, resolvePubChem: false);
+                                                    if (TryExtractCellStyleAndHighlight(sheet, cellObj, out var st, out var hl, allowEvaluation: false))
+                                                    {
+                                                        initialStyle = st;
+                                                        initialHl = hl;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    else
+                                    {
+                                        string cf = Convert.ToString(rawFormulas) ?? "";
+                                        if (ExcelFormulaRewriter.TryExtractTopLevelArgs(cf, out _, out _, out _, out _))
+                                        {
+                                            selectedFormulaCount++;
+                                            if (previewStructure == null)
+                                            {
+                                                previewStructure = ExtractSmilesFromCell(area, allowPlainTextNameLookup: false, resolvePubChem: false);
+                                                if (TryExtractCellStyleAndHighlight(sheet, area, out var st, out var hl, allowEvaluation: false))
+                                                {
+                                                    initialStyle = st;
+                                                    initialHl = hl;
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -119,16 +149,42 @@ public static partial class ExcelStructureManager
                     try { allFormulas = sheet.UsedRange?.SpecialCells(MSExcel.XlCellType.xlCellTypeFormulas); } catch { }
                     if (allFormulas != null)
                     {
-                        foreach (MSExcel.Range c in allFormulas.Cells)
+                        foreach (MSExcel.Range area in allFormulas.Areas)
                         {
-                            string cf = Convert.ToString((object?)c.Formula) ?? "";
-                            if (!ExcelFormulaRewriter.TryExtractTopLevelArgs(cf, out _, out _, out _, out _))
-                                continue;
-                            previewStructure = ExtractSmilesFromCell(c, allowPlainTextNameLookup: false);
-                            if (initialStyle == null && TryExtractCellStyleAndHighlight(sheet, c, out var st, out var hl))
+                            var rawFormulas = area.Formula;
+                            if (rawFormulas is object[,] fGrid)
                             {
-                                initialStyle = st;
-                                initialHl = hl;
+                                int rows = fGrid.GetLength(0);
+                                int cols = fGrid.GetLength(1);
+                                for (int r = 1; r <= rows && previewStructure == null; r++)
+                                {
+                                    for (int col = 1; col <= cols && previewStructure == null; col++)
+                                    {
+                                        string cf = Convert.ToString(fGrid[r, col]) ?? "";
+                                        if (!ExcelFormulaRewriter.TryExtractTopLevelArgs(cf, out _, out _, out _, out _))
+                                            continue;
+                                        var cellObj = (MSExcel.Range)area.Cells[r, col];
+                                        previewStructure = ExtractSmilesFromCell(cellObj, allowPlainTextNameLookup: false, resolvePubChem: false);
+                                        if (initialStyle == null && TryExtractCellStyleAndHighlight(sheet, cellObj, out var st, out var hl, allowEvaluation: false))
+                                        {
+                                            initialStyle = st;
+                                            initialHl = hl;
+                                        }
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                string cf = Convert.ToString(rawFormulas) ?? "";
+                                if (ExcelFormulaRewriter.TryExtractTopLevelArgs(cf, out _, out _, out _, out _))
+                                {
+                                    previewStructure = ExtractSmilesFromCell(area, allowPlainTextNameLookup: false, resolvePubChem: false);
+                                    if (initialStyle == null && TryExtractCellStyleAndHighlight(sheet, area, out var st, out var hl, allowEvaluation: false))
+                                    {
+                                        initialStyle = st;
+                                        initialHl = hl;
+                                    }
+                                }
                             }
                             if (previewStructure != null) break;
                         }

@@ -1,8 +1,10 @@
+using Smiles2Img.Rendering;
+
 namespace Smiles2Img.Office;
 
 /// <summary>
-/// Single source of truth for the nine quick Style Presets across Excel, Word, and PowerPoint.
-/// Guarantees identical preset= style strings, menu labels, and toast titles across all hosts.
+/// Single source of truth facade for the nine quick Style Presets across Excel, Word, and PowerPoint.
+/// Backed by <see cref="StylePresetRegistry"/> so preset= tokens, labels, and tooltips stay identical across hosts.
 /// </summary>
 public readonly struct StylePreset
 {
@@ -14,19 +16,25 @@ public readonly struct StylePreset
         Style = style;
         Label = label;
     }
+
+    internal static StylePreset FromRegistry(StylePresetId id)
+    {
+        var def = StylePresetRegistry.Get(id);
+        return new StylePreset(def.StyleString, def.MenuLabel);
+    }
 }
 
 public static class StylePresets
 {
     public const string NotificationTitle = "Style Presets";
 
-    public static readonly StylePreset StandardColor = new("", "Standard Color");
-    public static readonly StylePreset Acs = new("preset=acs", "ACS Journal (1996 B&W)");
-    public static readonly StylePreset AcsColor = new("preset=acs-color", "ACS Journal (1996 Color)");
-    public static readonly StylePreset Patent = new("preset=patent", "Patent (Bold B&W)");
-    public static readonly StylePreset Textbook = new("preset=textbook", "Textbook (All-C Color)");
-    public static readonly StylePreset Expanded = new("preset=expanded", "Exam / Expanded (Full H B&W)");
-    public static readonly StylePreset Slide = new("preset=slide", "Presentation (Bold Color)");
-    public static readonly StylePreset DarkMono = new("preset=dark-mono", "Dark Slide (Pure White)");
-    public static readonly StylePreset Dark = new("preset=dark", "Dark Slide (Pastel Color)");
+    public static readonly StylePreset StandardColor = StylePreset.FromRegistry(StylePresetId.Default);
+    public static readonly StylePreset Acs = StylePreset.FromRegistry(StylePresetId.Acs);
+    public static readonly StylePreset AcsColor = StylePreset.FromRegistry(StylePresetId.AcsColor);
+    public static readonly StylePreset Patent = StylePreset.FromRegistry(StylePresetId.Patent);
+    public static readonly StylePreset Textbook = StylePreset.FromRegistry(StylePresetId.Textbook);
+    public static readonly StylePreset Expanded = StylePreset.FromRegistry(StylePresetId.Expanded);
+    public static readonly StylePreset Slide = StylePreset.FromRegistry(StylePresetId.Slide);
+    public static readonly StylePreset DarkMono = StylePreset.FromRegistry(StylePresetId.DarkMono);
+    public static readonly StylePreset Dark = StylePreset.FromRegistry(StylePresetId.Dark);
 }

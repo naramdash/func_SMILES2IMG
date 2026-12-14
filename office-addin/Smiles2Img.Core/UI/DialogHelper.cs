@@ -91,7 +91,7 @@ public static class DialogHelper
         int targetH = Math.Min((int)(baseHeight * dpiScale), (int)(area.Height * maxScreenFraction));
 
         form.Text = title;
-        form.Font = SystemFonts.MessageBoxFont ?? new Font("Segoe UI", 9.0f);
+        form.Font = UiTheme.BaseUiFont;
         form.BackColor = SystemColors.Control;
         form.ForeColor = SystemColors.ControlText;
         form.ClientSize = new Size(Math.Max(targetW, Math.Min(minWidth, area.Width)), Math.Max(targetH, Math.Min(minHeight, area.Height)));
@@ -101,12 +101,6 @@ public static class DialogHelper
         form.MaximizeBox = sizable;
         form.MinimizeBox = false;
         form.ShowInTaskbar = false;
-        form.KeyPreview = true;
-        form.KeyDown += (_, e) =>
-        {
-            if (e.KeyCode == Keys.Escape)
-                form.Close();
-        };
 
         if (icon != null)
         {
@@ -174,7 +168,7 @@ public static class DialogHelper
         titleStack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         titleStack.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var baseFont = SystemFonts.MessageBoxFont ?? Control.DefaultFont;
+        var baseFont = UiTheme.BaseUiFont;
         var titleFont = new Font(baseFont.FontFamily, 12f, FontStyle.Bold);
         container.Disposed += (_, _) => titleFont.Dispose();
         int titleH = TextRenderer.MeasureText("Ag", titleFont).Height + 4;
@@ -299,17 +293,6 @@ public static class DialogHelper
         return form.ShowDialog();
     }
 
-    public static DialogResult ShowCommonDialog(CommonDialog dialog, IntPtr ownerHwnd = default)
-    {
-        var owner = ToOwner(ownerHwnd);
-        if (owner != null)
-        {
-            try { return dialog.ShowDialog(owner); }
-            catch { }
-        }
-        return dialog.ShowDialog();
-    }
-
     public static void RunOnStaThread(IWin32Window? owner, Action<IWin32Window?> action)
     {
         if (Thread.CurrentThread.GetApartmentState() == ApartmentState.STA)
@@ -376,16 +359,7 @@ public static class DialogHelper
     }
 
     public static void ShowAbout(IntPtr ownerHwnd = default, string? appName = null)
-    {
-        try
-        {
-            AboutDialog.ShowModal(ToOwner(ownerHwnd), appName);
-        }
-        catch
-        {
-            AboutDialog.ShowModal(null, appName);
-        }
-    }
+        => AboutDialog.ShowModal(ToOwner(ownerHwnd), appName);
 
     public static void OpenUrl(string url)
     {
@@ -393,9 +367,6 @@ public static class DialogHelper
         {
             Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
         }
-        catch
-        {
-            try { Process.Start(url); } catch { }
-        }
+        catch { }
     }
 }

@@ -1,36 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useData, withBase } from 'vitepress'
+import { withBase } from 'vitepress'
+import { useLocale } from '../useLocale'
+import { playbooks, playbookGuide } from '../playbooks'
 
-const { lang } = useData()
-const isKo = computed(() => lang.value.startsWith('ko'))
-
-const cards = computed(() => [
-  {
-    id: 'excel',
-    cls: 's2i-pb-toc-excel',
-    name: 'Excel',
-    icon: '/icons/excel.svg',
-    href: isKo.value ? '/ko/excel/playbook' : '/excel/playbook',
-    meta: isKo.value ? '10개 탭 · .xlsx · 22개 함수' : '10 tabs · .xlsx · 22 formulas'
-  },
-  {
-    id: 'word',
-    cls: 's2i-pb-toc-word',
-    name: 'Word',
-    icon: '/icons/word.svg',
-    href: isKo.value ? '/ko/word/playbook' : '/word/playbook',
-    meta: isKo.value ? '6페이지 · .docx · 라이브 메타데이터' : '6 pages · .docx · live metadata'
-  },
-  {
-    id: 'ppt',
-    cls: 's2i-pb-toc-ppt',
-    name: 'PowerPoint',
-    icon: '/icons/powerpoint.svg',
-    href: isKo.value ? '/ko/powerpoint/playbook' : '/powerpoint/playbook',
-    meta: isKo.value ? '8슬라이드 · .pptx · 다크 모드' : '8 slides · .pptx · dark mode'
-  }
-])
+const isKo = useLocale()
 </script>
 
 <template>
@@ -39,18 +12,18 @@ const cards = computed(() => [
     :aria-label="isKo ? 'Office 앱별 Playbook 가이드 이동' : 'Choose an Office Playbook guide'"
   >
     <a
-      v-for="card in cards"
+      v-for="card in playbooks"
       :key="card.id"
       class="s2i-pb-toc-card"
-      :class="card.cls"
-      :href="withBase(card.href)"
+      :class="`s2i-pb-toc-${card.id}`"
+      :href="withBase(playbookGuide(card, isKo))"
     >
       <span class="s2i-pb-toc-head">
         <img :src="withBase(card.icon)" alt="" width="18" height="18" aria-hidden="true" />
-        <span>{{ card.name }}</span>
+        <span>{{ card.shortName }}</span>
         <span class="s2i-pb-toc-arrow" aria-hidden="true">→</span>
       </span>
-      <span class="s2i-pb-toc-meta">{{ card.meta }}</span>
+      <span class="s2i-pb-toc-meta">{{ isKo ? card.metaKo : card.metaEn }}</span>
     </a>
   </div>
 </template>

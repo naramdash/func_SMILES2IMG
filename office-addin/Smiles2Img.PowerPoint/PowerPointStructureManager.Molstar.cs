@@ -151,7 +151,7 @@ public static partial class PowerPointStructureManager
     {
         var slide = (MSPowerPoint.Slide)oldShape.Parent;
         var ownerPres = (slide.Parent as MSPowerPoint.Presentation) ?? app.ActivePresentation;
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(ownerPres, form, oldMeta.Id);
+        var meta = MolstarSessionManager.BuildReplacementMetadata(form, oldMeta);
 
         float oldLeft = oldShape.Left;
         float oldTop = oldShape.Top;
@@ -188,8 +188,8 @@ public static partial class PowerPointStructureManager
 
         if (newShape != null)
         {
-            ApplyMolstarShapeMetadata(newShape, meta);
-            try { oldShape.Delete(); } catch { }
+            MolstarSessionManager.CommitReplacement(ownerPres, form, meta,
+                () => ApplyMolstarShapeMetadata(newShape, meta), () => newShape.Delete(), () => oldShape.Delete());
             newShape.Select();
         }
     }

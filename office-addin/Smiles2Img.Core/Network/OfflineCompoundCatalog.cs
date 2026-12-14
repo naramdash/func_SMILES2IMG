@@ -253,24 +253,18 @@ public static class OfflineCompoundCatalog
         foreach (var entry in Entries)
         {
             var pair = (entry.CommonName, entry.IupacName);
-            var rawCan = StructureConverter.TryConvertToSmiles(entry.Smiles);
-            if (!string.IsNullOrWhiteSpace(rawCan))
+            var canonical = StructureConverter.TryConvertToSmiles(entry.Smiles);
+            if (!string.IsNullOrWhiteSpace(canonical))
             {
-                compounds[rawCan!] = pair;
+                compounds[canonical!] = pair;
                 if (!string.IsNullOrWhiteSpace(entry.Cas))
-                    casMap[rawCan!] = entry.Cas!;
-            }
-            var aromCan = StructureConverter.TryGetAromatizedCanonicalSmiles(entry.Smiles);
-            if (!string.IsNullOrWhiteSpace(aromCan))
-            {
-                compounds[aromCan!] = pair;
-                if (!string.IsNullOrWhiteSpace(entry.Cas))
-                    casMap[aromCan!] = entry.Cas!;
+                    casMap[canonical!] = entry.Cas!;
             }
         }
         return (compounds, casMap);
     }
 
+    public static int Count => Entries.Length;
     public static IEnumerable<string> NameOrCasKeys => NameOrCasToSmiles.Keys;
     public static IEnumerable<string> SmilesKeys => SmilesToCompound.Keys;
     public static IEnumerable<string> CasKeys => CasToEntry.Keys;

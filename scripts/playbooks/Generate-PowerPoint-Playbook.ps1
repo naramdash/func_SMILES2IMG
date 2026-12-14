@@ -18,84 +18,14 @@ $docsPublicFile = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'website\pu
 New-Item -ItemType Directory -Path (Split-Path -Parent $targetFile) -Force | Out-Null
 New-Item -ItemType Directory -Path (Split-Path -Parent $docsPublicFile) -Force | Out-Null
 
-# Load Smiles2Img.Core + NativeIndigo
-$coreDll = (Resolve-Path (Join-Path $repoRoot 'office-addin\dist\x64\PowerPoint\Smiles2Img.Core.dll')).Path
-[System.Reflection.Assembly]::LoadFrom($coreDll) | Out-Null
-[Smiles2Img.Rendering.NativeIndigo]::Initialize((Split-Path $coreDll -Parent))
-
-$addinVersion = '2.0.0'
-try {
-    $propsXml = [xml](Get-Content (Join-Path $repoRoot 'office-addin\Directory.Build.props') -Raw)
-    if ($propsXml.Project.PropertyGroup.Version) { $addinVersion = [string]$propsXml.Project.PropertyGroup.Version }
-} catch {}
+Import-Module (Join-Path $repoRoot 'scripts\common\OfficeAutomation.psm1') -DisableNameChecking
+[void](Import-SmilesCoreAssembly -RepoRoot $repoRoot)
+$addinVersion = Get-RepoVersion -RepoRoot $repoRoot
 
 Write-Host "=== Generating func_SMILES2IMG v$addinVersion — 8-Slide Self-Contained PowerPoint Playbook ===" -ForegroundColor Cyan
 Write-Host "Output : $targetFile" -ForegroundColor Gray
 
 if (Test-Path -LiteralPath $targetFile) { Remove-Item -LiteralPath $targetFile -Force }
-
-function Convert-DarkBgToTransparent([byte[]]$pngBytes) {
-    $msIn = New-Object System.IO.MemoryStream(, $pngBytes)
-    $src = [System.Drawing.Bitmap]::FromStream($msIn)
-    $dst = New-Object System.Drawing.Bitmap($src.Width, $src.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
-    try {
-        $bg = $src.GetPixel(4, 4)
-        for ($y = 0; $y -lt $src.Height; $y++) {
-            for ($x = 0; $x -lt $src.Width; $x++) {
-                $px = $src.GetPixel($x, $y)
-                $d = [Math]::Abs([int]$px.R - [int]$bg.R) + [Math]::Abs([int]$px.G - [int]$bg.G) + [Math]::Abs([int]$px.B - [int]$bg.B)
-                if ($d -le 18) { $dst.SetPixel($x, $y, [System.Drawing.Color]::FromArgb(0, 0, 0, 0)) }
-                else { $dst.SetPixel($x, $y, $px) }
-            }
-        }
-        $msOut = New-Object System.IO.MemoryStream
-        $dst.Save($msOut, [System.Drawing.Imaging.ImageFormat]::Png)
-        $res = $msOut.ToArray(); $msOut.Dispose()
-        return ,$res
-    } finally {
-        $dst.Dispose(); $src.Dispose(); $msIn.Dispose()
-    }
-}
-
-function Get-1CrnPngBytes([IntPtr]$ownerHwnd) {
-    $diskCache = Join-Path ([System.IO.Path]::GetTempPath()) 's2i_cached_1crn_trans.png'
-    if (Test-Path -LiteralPath $diskCache) {
-        $b = [System.IO.File]::ReadAllBytes($diskCache)
-        if ($b.Length -gt 8000) { return ,$b }
-    }
-    $samplePng = Join-Path $repoRoot 'office-addin\output\samples\e2e_molstar_1crn.png'
-    if (Test-Path -LiteralPath $samplePng) {
-        $b = [System.IO.File]::ReadAllBytes($samplePng)
-        if ($b.Length -gt 8000) { return ,$b }
-    }
-    $wasOnline = [Smiles2Img.Network.NetworkPolicyManager]::IsOnlineEnabled
-    if (-not $wasOnline) { [void][Smiles2Img.Network.NetworkPolicyManager]::SetOnlineLookupEnabled($true) }
-    try {
-    for ($attempt = 1; $attempt -le 3; $attempt++) {
-        $form = New-Object Smiles2Img.Editors.MolstarForm('PowerPoint Slide', '1CRN', $null)
-        $form.AutoApplyAfterLoadForTest = $true
-        $owner = New-Object Smiles2Img.UI.Win32Window($ownerHwnd)
-        $t = New-Object System.Windows.Forms.Timer
-        $t.Tag = $form; $t.Interval = 15000
-        $t.Add_Tick({ param($s,$e); $s.Stop(); try { $s.Tag.Close() } catch {} })
-        $t.Start()
-        [void]$form.ShowDialog($owner)
-        $t.Dispose()
-        $img = $form.ResultImageBytes
-        if (-not $img) { $img = $form.ResultUiViewportPngBytes }
-        $form.Dispose()
-        if ($img -and $img.Length -gt 8000) {
-            $trans = Convert-DarkBgToTransparent $img
-            [System.IO.File]::WriteAllBytes($diskCache, $trans)
-            return ,$trans
-        }
-        Start-Sleep -Milliseconds 500
-    }
-    throw 'Could not obtain live 1CRN PNG from MolstarForm.'
-    } finally {
-        if (-not $wasOnline) { [void][Smiles2Img.Network.NetworkPolicyManager]::SetOnlineLookupEnabled($false) }
-    }
-}
 
 # BGR color palette (PowerPoint COM uses BGR 0xBBGGRR!)
 $C_BG_SLATE   = 0x2A170F # #0F172A Deep Slate
@@ -398,7 +328,7 @@ try {
         'Double-click the Crambin (1CRN) protein structure on the left to reopen Mol* 3D directly inside PowerPoint. Try switching between 3D Model (GLB) for 360-degree Morph transitions and 2D Picture (BG: Transparent) for ultra-light slide decks.'
 
     [void](Add-Card $s6 36 114 480 374 $C_CARD_DARK $C_TEAL_DARK)
-    $crnBytes = Get-1CrnPngBytes $pHwnd
+    $crnBytes = Get-PlaybookMolstarPreview -RepoRoot $repoRoot -HostTitle 'PowerPoint Slide' -OwnerHwnd $pHwnd
     $tmp1Crn = Join-Path ([System.IO.Path]::GetTempPath()) ("ppt_playbook_1crn_" + [Guid]::NewGuid().ToString('N') + '.png')
     [System.IO.File]::WriteAllBytes($tmp1Crn, $crnBytes)
     try {

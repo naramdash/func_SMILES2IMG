@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Xml.Linq;
 
 namespace Smiles2Img.Network;
@@ -52,31 +53,55 @@ public static class CustomXmlPolicyStorage
     /// Reads the per-file Online Lookup preference from an Office document's CustomXMLParts.
     /// Returns null when absent (which defaults to OFF).
     /// </summary>
+    private static void ReleaseIfComObject(object? obj)
+    {
+        if (obj != null && Marshal.IsComObject(obj))
+        {
+            try { Marshal.ReleaseComObject(obj); } catch { }
+        }
+    }
+
     public static bool? Load(object? document)
     {
         if (document == null) return null;
+        object? xmlPartsObj = null;
+        object? partsObj = null;
         try
         {
             dynamic doc = document;
-            dynamic? xmlParts = doc.CustomXMLParts;
-            if (xmlParts == null) return null;
+            xmlPartsObj = doc.CustomXMLParts;
+            if (xmlPartsObj == null) return null;
 
-            dynamic? parts = xmlParts.SelectByNamespace(Namespace);
-            if (parts == null) return null;
+            partsObj = ((dynamic)xmlPartsObj).SelectByNamespace(Namespace);
+            if (partsObj == null) return null;
 
+            dynamic parts = partsObj;
             int count = (int)parts.Count;
             for (int i = count; i >= 1; i--)
             {
-                object? pObj = parts.Item(i);
-                if (pObj == null) continue;
-                string? xml = Convert.ToString((object?)((dynamic)pObj).XML);
-                if (TryParsePolicyXml(xml, out bool parsed))
-                    return parsed;
+                object? pObj = null;
+                try
+                {
+                    pObj = parts.Item(i);
+                    if (pObj == null) continue;
+                    string? xml = Convert.ToString((object?)((dynamic)pObj).XML);
+                    if (TryParsePolicyXml(xml, out bool parsed))
+                        return parsed;
+                }
+                finally
+                {
+                    ReleaseIfComObject(pObj);
+                }
             }
         }
         catch (Exception ex)
         {
             DiagnosticLog.Warn("NetworkPolicy", "Failed to load policy from CustomXMLParts: " + ex.Message);
+        }
+        finally
+        {
+            ReleaseIfComObject(partsObj);
+            ReleaseIfComObject(xmlPartsObj);
         }
         return null;
     }
@@ -88,27 +113,37 @@ public static class CustomXmlPolicyStorage
     public static bool Save(object? document, bool onlineEnabled)
     {
         if (document == null) return false;
+        object? xmlPartsObj = null;
+        object? partsObj = null;
         try
         {
             dynamic doc = document;
-            dynamic? xmlParts = doc.CustomXMLParts;
-            if (xmlParts == null) return false;
+            xmlPartsObj = doc.CustomXMLParts;
+            if (xmlPartsObj == null) return false;
+            dynamic xmlParts = xmlPartsObj;
 
-            try
+            // Propagate deletion failures so turning Online Lookup OFF never falsely reports success
+            // while leaving an existing onlineLookup="true" part embedded in the document.
+            partsObj = xmlParts.SelectByNamespace(Namespace);
+            if (partsObj != null)
             {
-                dynamic? parts = xmlParts.SelectByNamespace(Namespace);
-                if (parts != null)
+                dynamic parts = partsObj;
+                int count = (int)parts.Count;
+                for (int i = count; i >= 1; i--)
                 {
-                    int count = (int)parts.Count;
-                    for (int i = count; i >= 1; i--)
+                    object? pObj = null;
+                    try
                     {
-                        object? pObj = parts.Item(i);
+                        pObj = parts.Item(i);
                         if (pObj != null)
                             ((dynamic)pObj).Delete();
                     }
+                    finally
+                    {
+                        ReleaseIfComObject(pObj);
+                    }
                 }
             }
-            catch { }
 
             if (onlineEnabled)
                 xmlParts.Add(BuildPolicyXml(true));
@@ -119,6 +154,11 @@ public static class CustomXmlPolicyStorage
         {
             DiagnosticLog.Warn("NetworkPolicy", "Failed to save policy to CustomXMLParts: " + ex.Message);
             return false;
+        }
+        finally
+        {
+            ReleaseIfComObject(partsObj);
+            ReleaseIfComObject(xmlPartsObj);
         }
     }
 }

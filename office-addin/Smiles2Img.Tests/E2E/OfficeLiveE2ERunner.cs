@@ -33,6 +33,12 @@ internal static class OfficeLiveE2ERunner
         proc.ErrorDataReceived += (_, e) => { if (e.Data != null) Console.Error.WriteLine("    " + e.Data); };
         proc.BeginOutputReadLine();
         proc.BeginErrorReadLine();
+        if (!proc.WaitForExit((int)TimeSpan.FromMinutes(8).TotalMilliseconds))
+        {
+            try { proc.Kill(); } catch (InvalidOperationException) { }
+            proc.WaitForExit(5000);
+            throw new TimeoutException("Live Office E2E did not finish within eight minutes. See the last Office step above.");
+        }
         proc.WaitForExit();
 
         Check(proc.ExitCode == 0, $"Live Office COM & XLL E2E suite failed with exit code {proc.ExitCode}");

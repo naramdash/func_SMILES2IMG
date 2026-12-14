@@ -63,8 +63,8 @@ public static class RibbonOnlineLookupHelper
 /// </summary>
 public sealed class RibbonPolicyBridge : IDisposable
 {
-    private IRibbonUI? _ribbon;
-    private Control? _uiMarshalControl;
+    private volatile IRibbonUI? _ribbon;
+    private volatile Control? _uiMarshalControl;
     private bool _policySubscribed;
 
     public void Attach(IRibbonUI ribbonUI)
@@ -98,17 +98,21 @@ public sealed class RibbonPolicyBridge : IDisposable
 
     private void OnNetworkPolicyChanged(bool isOnlineNow, bool transitionedToOnline)
     {
-        try
+        var marshal = _uiMarshalControl;
+        if (marshal != null && !marshal.IsDisposed && marshal.IsHandleCreated)
         {
-            var marshal = _uiMarshalControl;
-            if (marshal != null && !marshal.IsDisposed && marshal.IsHandleCreated && marshal.InvokeRequired)
+            if (marshal.InvokeRequired)
             {
-                marshal.BeginInvoke((Action)InvalidateOnlineToggle);
+                try { marshal.BeginInvoke((Action)InvalidateOnlineToggle); } catch { }
                 return;
             }
+            InvalidateOnlineToggle();
+            return;
         }
-        catch { }
-        InvalidateOnlineToggle();
+
+        // Never invoke Office COM IRibbonUI directly from a background MTA thread.
+        if (System.Threading.Thread.CurrentThread.GetApartmentState() == System.Threading.ApartmentState.STA)
+            InvalidateOnlineToggle();
     }
 
     public void Dispose()

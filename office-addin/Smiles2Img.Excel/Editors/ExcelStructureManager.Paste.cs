@@ -92,7 +92,8 @@ public static partial class ExcelStructureManager
                 }
                 catch { }
 
-                var funcName = CellImages.NativeImagesUnsupported ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
+                var activeWb = (targetCell.Parent as MSExcel.Worksheet)?.Parent as MSExcel.Workbook;
+                var funcName = CellImages.IsUnsupportedForWorkbook(activeWb) ? "SMILES2IMG.FLOAT" : "SMILES2IMG";
                 targetCell.Formula = $"={funcName}({expr})";
                 return;
             }
@@ -123,7 +124,7 @@ public static partial class ExcelStructureManager
             var adjVals = adjRange.Value2 as object[,];
             var adjForms = adjRange.Formula as object[,];
 
-            bool useFloat = CellImages.NativeImagesUnsupported;
+            bool useFloat = CellImages.IsUnsupportedForWorkbook(sheet.Parent as MSExcel.Workbook);
             var outGrid = new object[rows, 1];
             int converted = 0;
             int blockedNonEmpty = 0;
@@ -276,26 +277,53 @@ public static partial class ExcelStructureManager
                 int sheetDirty = 0;
                 foreach (MSExcel.Range area in errRange.Areas)
                 {
-                    foreach (MSExcel.Range cell in area.Cells)
+                    try
                     {
-                        if (++scanned > MaxCellsToScan) break;
-                        try
+                        var rawVals = area.Value2;
+                        var rawFormulas = area.Formula;
+                        if (rawVals is object[,] vGrid && rawFormulas is object[,] fGrid)
                         {
-                            var val = cell.Value2;
-                            if (val is int errCode && errCode == ExcelErrorNaComCode)
+                            int rows = vGrid.GetLength(0);
+                            int cols = vGrid.GetLength(1);
+                            for (int r = 1; r <= rows && scanned < MaxCellsToScan; r++)
                             {
-                                var formula = Convert.ToString((object?)cell.Formula);
+                                for (int c = 1; c <= cols && scanned < MaxCellsToScan; c++)
+                                {
+                                    scanned++;
+                                    if (vGrid[r, c] is int errCode && errCode == ExcelErrorNaComCode)
+                                    {
+                                        var formula = Convert.ToString(fGrid[r, c]);
+                                        if (ExcelFormulaRewriter.IsNameLookupFormula(formula))
+                                        {
+                                            try
+                                            {
+                                                ((MSExcel.Range)area.Cells[r, c]).Dirty();
+                                                recalculated++;
+                                                sheetDirty++;
+                                            }
+                                            catch { }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        else if (scanned < MaxCellsToScan)
+                        {
+                            scanned++;
+                            if (rawVals is int errCode && errCode == ExcelErrorNaComCode)
+                            {
+                                var formula = Convert.ToString(rawFormulas);
                                 if (ExcelFormulaRewriter.IsNameLookupFormula(formula))
                                 {
-                                    cell.Dirty();
+                                    area.Dirty();
                                     recalculated++;
                                     sheetDirty++;
                                 }
                             }
                         }
-                        catch { }
                     }
-                    if (scanned > MaxCellsToScan) break;
+                    catch { }
+                    if (scanned >= MaxCellsToScan) break;
                 }
 
                 if (sheetDirty > 0)

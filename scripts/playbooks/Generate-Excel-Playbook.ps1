@@ -41,22 +41,16 @@ $docsPublicFile = [System.IO.Path]::GetFullPath((Join-Path $repoRoot 'website\pu
 New-Item -ItemType Directory -Path (Split-Path -Parent $targetFile) -Force | Out-Null
 New-Item -ItemType Directory -Path (Split-Path -Parent $docsPublicFile) -Force | Out-Null
 
-# Load Smiles2Img.Core to verify canonical InChI strings for Tab 6 parity demos
-$coreDll = (Resolve-Path (Join-Path $repoRoot 'office-addin\dist\x64\Word\Smiles2Img.Core.dll')).Path
-[System.Reflection.Assembly]::LoadFrom($coreDll) | Out-Null
-[Smiles2Img.Rendering.NativeIndigo]::Initialize((Split-Path $coreDll -Parent))
-
-$addinVersion = '2.0.0'
-try {
-    $propsXml = [xml](Get-Content (Join-Path $repoRoot 'office-addin\Directory.Build.props') -Raw)
-    if ($propsXml.Project.PropertyGroup.Version) { $addinVersion = [string]$propsXml.Project.PropertyGroup.Version }
-} catch {}
+Import-Module (Join-Path $repoRoot 'scripts\common\OfficeAutomation.psm1') -DisableNameChecking
+# Load Smiles2Img.Core to verify canonical InChI strings for Tab 6 parity demos.
+[void](Import-SmilesCoreAssembly -RepoRoot $repoRoot)
+$addinVersion = Get-RepoVersion -RepoRoot $repoRoot
 
 Write-Host "=== Generating func_SMILES2IMG v$addinVersion — 10-Tab Self-Contained Excel Playbook ===" -ForegroundColor Cyan
 Write-Host "Add-in : $resolvedAddIn" -ForegroundColor Gray
 Write-Host "Output : $targetFile" -ForegroundColor Gray
 
-if (Test-Path -LiteralPath $targetFile) { Remove-Item -LiteralPath $targetFile -Force }
+$stagedFile = Join-Path (Split-Path -Parent $targetFile) ('.playbook-' + [Guid]::NewGuid().ToString('N') + '.xlsx')
 
 function Invoke-Excel([scriptblock]$operation, [int]$timeoutSec = 45) {
     $deadline = [DateTime]::UtcNow.AddSeconds($timeoutSec)
@@ -243,6 +237,7 @@ $inchiAspirin = [Smiles2Img.Rendering.MoleculeRenderer]::TryConvertToInchi('CC(=
 
 $excel = $null
 $workbook = $null
+$saved = $false
 
 try {
     Get-Process EXCEL -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '' } | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -291,7 +286,7 @@ try {
     $s0 = $sheets[0]
     Set-BannerAndCallout $s0 7 `
         "func_SMILES2IMG v$addinVersion — Self-Contained Microsoft Excel Playbook" `
-        "No web documentation needed! Explore all 10 tabs from basics to real-world lab workflows. Offline-by-Default (Online Lookup: OFF): RDKit 2026.09.3 descriptors/SMARTS/InChI (16 scalar formulas), Indigo 2D rendering (4 image formulas), Ketcher 2D, and the built-in 115-compound catalog run 100% offline. Toggle [SMILES] -> [Online Lookup] ON anytime to auto-recalculate unlisted PubChem names or fetch RCSB PDBs." `
+        "No web documentation needed! Explore all 10 tabs from basics to real-world lab workflows. Offline-by-Default (Online Lookup: OFF): RDKit 2026.09.3 descriptors/SMARTS/InChI (20 scalar formulas), Indigo 2D rendering (2 image formulas), Ketcher 2D, and the built-in 115-compound catalog run 100% offline. Toggle [SMILES] -> [Online Lookup] ON anytime to auto-recalculate unlisted PubChem names or fetch RCSB PDBs." `
         0x6E760F
 
     Add-SectionHeader $s0 4 7 'A. Interactive Sandbox — Try Editing Any Input (Col C) or Double-Click Any Structure Cell (Col E)'
@@ -319,8 +314,8 @@ try {
             '=SMILES2FORMULA(C11)',
             '=SMILES2TPSA(C12)',
             '=SMILES.MATCH(C13, "c1ccccc1")',
-            '=SMILES2IMG(C14, "theme=bw label=stereo")',
-            '=SMILES2IMG(C15, "theme=dark bg=#1E293B")'
+            '=SMILES2IMG(C14, "preset=acs label=stereo")',
+            '=SMILES2IMG(C15, "preset=dark bg=#1E293B")'
         )
     }
     Add-StyledTable $s0 5 $t0Headers $t0Rows $t0Formulas 0x88940D $t0Widths 72 @(2,3,4,6,7) @(3,4)
@@ -931,10 +926,9 @@ try {
     Write-Host "`nSaving Excel Playbook to: $targetFile" -ForegroundColor Cyan
     Invoke-Excel {
         $s0.Activate()
-        $workbook.SaveAs($targetFile, 51)
+        $workbook.SaveAs($stagedFile, 51)
     }
-    Copy-Item -LiteralPath $targetFile -Destination $docsPublicFile -Force
-    Write-Host "[OK] Synced copy to: $docsPublicFile" -ForegroundColor Green
+    $saved = $true
 
 } finally {
     if ($workbook) { try { $workbook.Close($false) } catch {} }
@@ -945,12 +939,17 @@ try {
         } catch {}
     }
     [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+    if (-not $saved -and (Test-Path -LiteralPath $stagedFile)) {
+        Remove-Item -LiteralPath $stagedFile -Force
+    }
 }
 
 # OpenXML Integrity Verification
-$fileSizeKB = [math]::Round((Get-Item -LiteralPath $targetFile).Length / 1KB, 1)
-$zip = [System.IO.Compression.ZipFile]::OpenRead($targetFile)
+$zip = $null
+$verified = $false
 try {
+    $fileSizeKB = [math]::Round((Get-Item -LiteralPath $stagedFile).Length / 1KB, 1)
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($stagedFile)
     $entries = @($zip.Entries | Select-Object -ExpandProperty FullName)
     $sheetCount = @($entries | Where-Object { $_ -like 'xl/worksheets/sheet*.xml' }).Count
     $pngCount   = @($entries | Where-Object { $_ -like 'xl/media/*.png' }).Count
@@ -975,8 +974,20 @@ try {
     }
     if ($sheetCount -lt 10) { throw "Expected >= 10 sheets, found $sheetCount" }
     if ($pngCount -lt 30)   { throw "Expected >= 30 embedded PNG images, found $pngCount" }
+    $verified = $true
 } finally {
-    $zip.Dispose()
+    if ($zip) { $zip.Dispose() }
+    if (-not $verified -and (Test-Path -LiteralPath $stagedFile)) {
+        Remove-Item -LiteralPath $stagedFile -Force
+    }
 }
+
+if (Test-Path -LiteralPath $targetFile) {
+    [System.IO.File]::Replace($stagedFile, $targetFile, [NullString]::Value)
+} else {
+    [System.IO.File]::Move($stagedFile, $targetFile)
+}
+Copy-Item -LiteralPath $targetFile -Destination $docsPublicFile -Force
+Write-Host "[OK] Synced copy to: $docsPublicFile" -ForegroundColor Green
 
 Write-Host "`n[PASS] func_SMILES2IMG_Excel_Playbook.xlsx generated and verified!" -ForegroundColor Green

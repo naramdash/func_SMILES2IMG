@@ -1,15 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Windows.Forms;
-using Smiles2Img.Rendering;
 using Smiles2Img.Network;
-using Smiles2Img.Editors;
-using Smiles2Img.UI;
 using Smiles2Img.Office;
 using Smiles2Img.Office.Com;
+using Smiles2Img.UI;
 using MSPowerPoint = Microsoft.Office.Interop.PowerPoint;
 
 namespace Smiles2Img.PowerPoint;
@@ -18,149 +14,66 @@ namespace Smiles2Img.PowerPoint;
 [Guid("A755973C-21FB-494A-A3C5-086AFFB7C2AC")]
 [ProgId("Smiles2Img.PowerPoint.AddIn")]
 [ClassInterface(ClassInterfaceType.AutoDual)]
-public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
+public class PowerPointAddIn : OfficeComAddInBase
 {
-    private MSPowerPoint.Application? pptApp;
-    private MSPowerPoint.EApplication_Event? pptEvents;
-    private object? addInInst;
-    private ThreadMouseDoubleClickHook? mouseHook;
-    private bool isEditing = false;
-    private readonly RibbonPolicyBridge _ribbonPolicy = new();
+    private MSPowerPoint.Application? _pptApp;
+    private MSPowerPoint.EApplication_Event? _pptEvents;
     private string? _savingPresentationKey;
-    private int _runtimeCleanedUp;
 
-    public void OnConnection(object Application, ext_ConnectMode ConnectMode, object AddInInst, ref Array custom)
+    protected override string HostDisplayName => "PowerPoint";
+    protected override string DocumentNoun => "presentation";
+    protected override string LogTag => "PowerPointAddIn";
+    protected override Assembly AddInAssembly => Assembly.GetExecutingAssembly();
+
+    protected override void OnHostConnected(object application)
     {
-        try
-        {
-            System.Threading.Interlocked.Exchange(ref _runtimeCleanedUp, 0);
-            pptApp = (MSPowerPoint.Application)Application;
-            addInInst = AddInInst;
-            try
-            {
-                if (AddInInst != null)
-                    ((dynamic)AddInInst).Object = this;
-            }
-            catch { }
-            var asmDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? "";
-            NativeIndigo.Initialize(asmDir);
-
-            pptEvents = (MSPowerPoint.EApplication_Event)pptApp;
-            pptEvents.WindowBeforeDoubleClick += PowerPointStructureManager.OnWindowBeforeDoubleClick;
-            pptEvents.NewPresentation += OnNewPresentation;
-            pptEvents.AfterNewPresentation += OnNewPresentation;
-            pptEvents.PresentationOpen += OnPresentationOpen;
-            pptEvents.AfterPresentationOpen += OnPresentationOpen;
-            pptEvents.WindowActivate += OnWindowActivate;
-            pptEvents.PresentationBeforeSave += OnPresentationBeforeSave;
-            pptEvents.PresentationSave += OnPresentationSave;
-            pptEvents.PresentationCloseFinal += OnPresentationCloseFinal;
-            MoleculeNotification.AttachToNetworkPolicy();
-            NetworkPolicyManager.RegisterActiveDocumentProvider(GetActivePresentationContext);
-
-            // PowerPoint's native WindowBeforeDoubleClick event does not fire for shapes/pictures in Normal view.
-            // Install an in-process thread-level mouse hook on the slide viewport that defers modal editor calls cleanly.
-            mouseHook = new ThreadMouseDoubleClickHook(TryPrepareDoubleClickAction, "mdiClass", "paneClassDC");
-            SyncAllOpenPresentations(showOpenToastForSavedActive: true);
-        }
-        catch (Exception ex)
-        {
-            DialogHelper.ShowWarning("Failed to initialize func_SMILES2IMG:\n" + ex.Message);
-        }
+        _pptApp = (MSPowerPoint.Application)application;
+        _pptEvents = (MSPowerPoint.EApplication_Event)_pptApp;
+        _pptEvents.WindowBeforeDoubleClick += PowerPointStructureManager.OnWindowBeforeDoubleClick;
+        _pptEvents.NewPresentation += OnNewPresentation;
+        _pptEvents.AfterNewPresentation += OnNewPresentation;
+        _pptEvents.PresentationOpen += OnPresentationOpen;
+        _pptEvents.AfterPresentationOpen += OnPresentationOpen;
+        _pptEvents.WindowActivate += OnWindowActivate;
+        _pptEvents.PresentationBeforeSave += OnPresentationBeforeSave;
+        _pptEvents.PresentationSave += OnPresentationSave;
+        _pptEvents.PresentationCloseFinal += OnPresentationCloseFinal;
     }
 
-    private void CleanupRuntimeResources()
+    protected override void DetachHostEvents()
     {
-        if (System.Threading.Interlocked.Exchange(ref _runtimeCleanedUp, 1) != 0)
-            return;
+        if (_pptEvents != null)
+        {
+            try { _pptEvents.WindowBeforeDoubleClick -= PowerPointStructureManager.OnWindowBeforeDoubleClick; } catch { }
+            try { _pptEvents.NewPresentation -= OnNewPresentation; } catch { }
+            try { _pptEvents.AfterNewPresentation -= OnNewPresentation; } catch { }
+            try { _pptEvents.PresentationOpen -= OnPresentationOpen; } catch { }
+            try { _pptEvents.AfterPresentationOpen -= OnPresentationOpen; } catch { }
+            try { _pptEvents.WindowActivate -= OnWindowActivate; } catch { }
+            try { _pptEvents.PresentationBeforeSave -= OnPresentationBeforeSave; } catch { }
+            try { _pptEvents.PresentationSave -= OnPresentationSave; } catch { }
+            try { _pptEvents.PresentationCloseFinal -= OnPresentationCloseFinal; } catch { }
+            _pptEvents = null;
+        }
+        _savingPresentationKey = null;
+        _pptApp = null;
+    }
 
+    // PowerPoint's native WindowBeforeDoubleClick event does not fire for shapes/pictures in Normal view.
+    // Install an in-process thread-level mouse hook on the slide viewport that defers modal editor calls cleanly.
+    protected override ThreadMouseDoubleClickHook? CreateDoubleClickHook()
+        => new(() => _pptApp != null ? PowerPointStructureManager.TryPrepareFloatingDoubleClickAction(_pptApp) : null, "mdiClass", "paneClassDC");
+
+    protected override IntPtr GetHostWindowHandle()
+    {
         try
         {
-            try { mouseHook?.Dispose(); } catch { }
-            mouseHook = null;
-
-            if (pptEvents != null)
-            {
-                try { pptEvents.WindowBeforeDoubleClick -= PowerPointStructureManager.OnWindowBeforeDoubleClick; } catch { }
-                try { pptEvents.NewPresentation -= OnNewPresentation; } catch { }
-                try { pptEvents.AfterNewPresentation -= OnNewPresentation; } catch { }
-                try { pptEvents.PresentationOpen -= OnPresentationOpen; } catch { }
-                try { pptEvents.AfterPresentationOpen -= OnPresentationOpen; } catch { }
-                try { pptEvents.WindowActivate -= OnWindowActivate; } catch { }
-                try { pptEvents.PresentationBeforeSave -= OnPresentationBeforeSave; } catch { }
-                try { pptEvents.PresentationSave -= OnPresentationSave; } catch { }
-                try { pptEvents.PresentationCloseFinal -= OnPresentationCloseFinal; } catch { }
-                pptEvents = null;
-            }
-            _savingPresentationKey = null;
-
-            try { _ribbonPolicy.Dispose(); } catch { }
-            OfficeRuntimeShutdown.CleanupCommon();
+            if (_pptApp != null)
+                return (IntPtr)_pptApp.HWND;
         }
         catch { }
+        return IntPtr.Zero;
     }
-
-    public void OnDisconnection(ext_DisconnectMode RemoveMode, ref Array custom)
-    {
-        try
-        {
-            CleanupRuntimeResources();
-
-            if (addInInst != null)
-            {
-                try { ((dynamic)addInInst).Object = null; } catch { }
-                try { if (Marshal.IsComObject(addInInst)) Marshal.ReleaseComObject(addInInst); } catch { }
-                addInInst = null;
-            }
-            if (pptApp != null)
-            {
-                try { if (Marshal.IsComObject(pptApp)) Marshal.ReleaseComObject(pptApp); } catch { }
-                pptApp = null;
-            }
-        }
-        catch { }
-    }
-
-    private Action? TryPrepareDoubleClickAction()
-    {
-        if (isEditing || pptApp == null) return null;
-        try
-        {
-            var sel = pptApp.ActiveWindow?.Selection;
-            if (sel != null && sel.Type == MSPowerPoint.PpSelectionType.ppSelectionShapes && sel.ShapeRange.Count > 0)
-            {
-                var targetShape = sel.ShapeRange[1];
-                var structStr = PowerPointStructureManager.ExtractStructure(targetShape);
-                if (!string.IsNullOrEmpty(structStr))
-                {
-                    var app = pptApp;
-                    var isMolstar = StructureMetadata.IsMolstar(targetShape.AlternativeText, targetShape.Title);
-                    return () =>
-                    {
-                        if (isEditing) return;
-                        isEditing = true;
-                        try
-                        {
-                            if (isMolstar)
-                                PowerPointStructureManager.EditSelectedMolstar(app, targetShape);
-                            else
-                                PowerPointStructureManager.EditSelectedMolecule(app, targetShape);
-                        }
-                        finally
-                        {
-                            isEditing = false;
-                        }
-                    };
-                }
-            }
-        }
-        catch { }
-        return null;
-    }
-
-    public void OnAddInsUpdate(ref Array custom) { }
-    public void OnStartupComplete(ref Array custom) => SyncAllOpenPresentations(showOpenToastForSavedActive: true);
-    public void OnBeginShutdown(ref Array custom) => CleanupRuntimeResources();
 
     private static string GetPresentationKey(MSPowerPoint.Presentation pres)
     {
@@ -185,12 +98,12 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         return GetPresentationKey(pres);
     }
 
-    private ActiveDocumentContext? GetActivePresentationContext()
+    protected override ActiveDocumentContext? GetActiveDocumentContext()
     {
         try
         {
-            if (pptApp == null || pptApp.Presentations.Count == 0) return null;
-            var pres = pptApp.ActivePresentation;
+            if (_pptApp == null || _pptApp.Presentations.Count == 0) return null;
+            var pres = _pptApp.ActivePresentation;
             if (pres == null) return null;
             var key = GetPresentationKey(pres);
             if (string.IsNullOrWhiteSpace(key)) return null;
@@ -207,8 +120,8 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         var keys = new List<string>();
         try
         {
-            if (pptApp == null) return keys;
-            foreach (MSPowerPoint.Presentation pres in pptApp.Presentations)
+            if (_pptApp == null) return keys;
+            foreach (MSPowerPoint.Presentation pres in _pptApp.Presentations)
             {
                 var key = GetPresentationKey(pres);
                 if (!string.IsNullOrWhiteSpace(key) &&
@@ -222,17 +135,17 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         return keys;
     }
 
-    private void SyncAllOpenPresentations(bool showOpenToastForSavedActive)
+    protected override void SyncAllOpenDocuments(bool showOpenToastForSavedActive)
     {
         try
         {
-            if (pptApp == null) return;
+            if (_pptApp == null) return;
             var openPres = new List<MSPowerPoint.Presentation>();
-            foreach (MSPowerPoint.Presentation pres in pptApp.Presentations)
+            foreach (MSPowerPoint.Presentation pres in _pptApp.Presentations)
                 openPres.Add(pres);
 
             MSPowerPoint.Presentation? activePres = null;
-            try { if (pptApp.Presentations.Count > 0) activePres = pptApp.ActivePresentation; } catch { }
+            try { if (_pptApp.Presentations.Count > 0) activePres = _pptApp.ActivePresentation; } catch { }
 
             DocumentPolicySyncHelper.SyncAllOpen(
                 openPres,
@@ -315,9 +228,9 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
                 return;
             }
 
-            if (pptApp != null)
+            if (_pptApp != null)
             {
-                foreach (MSPowerPoint.Presentation candidate in pptApp.Presentations)
+                foreach (MSPowerPoint.Presentation candidate in _pptApp.Presentations)
                 {
                     var key = GetPresentationKey(candidate);
                     if (string.IsNullOrWhiteSpace(key) ||
@@ -339,16 +252,7 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
         catch { }
     }
 
-    public bool ExecuteRibbonAction(string actionName)
-        => RibbonOnlineLookupHelper.TryInvokeRibbonAction(this, actionName, new object?[] { null });
-
-    public bool ExecuteRibbonToggleAction(string actionName, bool pressed)
-        => RibbonOnlineLookupHelper.TryInvokeRibbonAction(this, actionName, null, pressed);
-
-    public bool IsOnlineLookupEnabled() => NetworkPolicyManager.IsOnlineEnabled;
-    public string GetOnlineLookupRibbonLabel() => NetworkPolicyManager.GetRibbonLabel();
-
-    public string GetCustomUI(string RibbonID)
+    public override string GetCustomUI(string RibbonID)
     {
         return RibbonXmlBuilder.BuildCustomUiDocument(
             onLoad: "OnRibbonLoad",
@@ -378,72 +282,23 @@ public class PowerPointAddIn : IDTExtensibility2, IRibbonExtensibility
             ]);
     }
 
-    public void OnRibbonLoad(IRibbonUI ribbonUI)
-    {
-        _ribbonPolicy.Attach(ribbonUI);
-        SyncAllOpenPresentations(showOpenToastForSavedActive: true);
-    }
-
-    public bool GetOnlineLookupPressed(IRibbonControl control) => NetworkPolicyManager.IsOnlineEnabled;
-    public bool GetOnlineLookupEnabled(IRibbonControl control) => !NetworkPolicyManager.IsPolicyLocked;
-    public string GetOnlineLookupLabel(IRibbonControl control) => NetworkPolicyManager.GetRibbonLabel();
-    public string GetOnlineLookupScreentip(IRibbonControl control) => NetworkPolicyManager.GetRibbonScreentip();
-    public string GetOnlineLookupSupertip(IRibbonControl control) => NetworkPolicyManager.GetRibbonSupertip();
-
-    public void OnToggleOnlineLookup(IRibbonControl control, bool pressed)
-        => _ribbonPolicy.HandleToggle(pressed, "presentation", "PowerPointAddIn");
-
-    private void RunSafe(Action<MSPowerPoint.Application> action)
-    {
-        if (pptApp == null) return;
-        try { action(pptApp); }
-        catch (Exception ex) { DiagnosticLog.Error("PowerPointAddIn", "Ribbon error: " + ex.Message); }
-    }
-
-    public void OnInsertMolecule(IRibbonControl control) => RunSafe(PowerPointStructureManager.InsertMolecule);
-    public void OnPasteStructure(IRibbonControl control) => RunSafe(PowerPointStructureManager.PasteStructureFromClipboard);
-    public void OnCopySmiles(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeSmiles);
-    public void OnCopyInchi(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeInchi);
-    public void OnCopyCdxml(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeCdxml);
-    public void OnCopyKet(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeKet);
-    public void OnCopySvg(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeSvg);
-
-    public void OnOpenStyleEditor(IRibbonControl control) => RunSafe(PowerPointStructureManager.OpenStyleEditor);
-    public object? GetStylePresetImage(IRibbonControl control) => RibbonPictureHelper.GetStylePresetPicture(control?.Tag, control?.Id);
-    public object? GetStructureRibbonImage(IRibbonControl control) => RibbonPictureHelper.GetStructureRibbonPicture(control?.Tag, control?.Id);
-    public void OnStylePresetStandard(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.StandardColor));
-    public void OnStylePresetAcs(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Acs));
-    public void OnStylePresetAcsColor(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.AcsColor));
-    public void OnStylePresetPatent(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Patent));
-    public void OnStylePresetTextbook(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Textbook));
-    public void OnStylePresetExpanded(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Expanded));
-    public void OnStylePresetSlide(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Slide));
-    public void OnStylePresetDarkMono(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.DarkMono));
-    public void OnStylePresetDark(IRibbonControl control) => RunSafe(a => PowerPointStructureManager.ApplyStylePreset(a, StylePresets.Dark));
-
-    public void OnCopyMoleculeInfo(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMoleculeInfo);
-    public void OnCopySubstanceName(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedSubstanceName);
-    public void OnCopyFormula(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedFormula);
-    public void OnCopyMolecularWeight(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMolecularWeight);
-    public void OnCopyInchiKey(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedInchiKey);
-    public void OnCopyAllSummary(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedAllSummary);
-    public void OnCopyMultiLine(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMultiLine);
-    public void OnCopyTsvRow(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedTsvRow);
-    public void OnCopyMarkdown(IRibbonControl control) => RunSafe(PowerPointStructureManager.CopySelectedMarkdown);
-    public void OnInsertMolstar(IRibbonControl control) => RunSafe(PowerPointStructureManager.InsertMolstarStructure);
-
-    public void OnOpenDocs(IRibbonControl control)
-        => DialogHelper.OpenUrl(AboutDialog.GetDocsUrl("PowerPoint"));
-
-    public void OnAbout(IRibbonControl control)
-    {
-        IntPtr hwnd = IntPtr.Zero;
-        try
-        {
-            if (pptApp != null)
-                hwnd = (IntPtr)pptApp.HWND;
-        }
-        catch { }
-        DialogHelper.ShowAbout(hwnd, "PowerPoint");
-    }
+    protected override void HandleInsertMolecule() => PowerPointStructureManager.InsertMolecule(_pptApp!);
+    protected override void HandleInsertMolstar() => PowerPointStructureManager.InsertMolstarStructure(_pptApp!);
+    protected override void HandlePasteStructure() => PowerPointStructureManager.PasteStructureFromClipboard(_pptApp!);
+    protected override void HandleCopySmiles() => PowerPointStructureManager.CopySelectedMoleculeSmiles(_pptApp!);
+    protected override void HandleCopyInchi() => PowerPointStructureManager.CopySelectedMoleculeInchi(_pptApp!);
+    protected override void HandleCopyCdxml() => PowerPointStructureManager.CopySelectedMoleculeCdxml(_pptApp!);
+    protected override void HandleCopyKet() => PowerPointStructureManager.CopySelectedMoleculeKet(_pptApp!);
+    protected override void HandleCopySvg() => PowerPointStructureManager.CopySelectedMoleculeSvg(_pptApp!);
+    protected override void HandleOpenStyleEditor() => PowerPointStructureManager.OpenStyleEditor(_pptApp!);
+    protected override void HandleApplyStylePreset(StylePreset preset) => PowerPointStructureManager.ApplyStylePreset(_pptApp!, preset);
+    protected override void HandleCopyMoleculeInfo() => PowerPointStructureManager.CopySelectedMoleculeInfo(_pptApp!);
+    protected override void HandleCopySubstanceName() => PowerPointStructureManager.CopySelectedSubstanceName(_pptApp!);
+    protected override void HandleCopyFormula() => PowerPointStructureManager.CopySelectedFormula(_pptApp!);
+    protected override void HandleCopyMolecularWeight() => PowerPointStructureManager.CopySelectedMolecularWeight(_pptApp!);
+    protected override void HandleCopyInchiKey() => PowerPointStructureManager.CopySelectedInchiKey(_pptApp!);
+    protected override void HandleCopyAllSummary() => PowerPointStructureManager.CopySelectedAllSummary(_pptApp!);
+    protected override void HandleCopyMultiLine() => PowerPointStructureManager.CopySelectedMultiLine(_pptApp!);
+    protected override void HandleCopyTsvRow() => PowerPointStructureManager.CopySelectedTsvRow(_pptApp!);
+    protected override void HandleCopyMarkdown() => PowerPointStructureManager.CopySelectedMarkdown(_pptApp!);
 }

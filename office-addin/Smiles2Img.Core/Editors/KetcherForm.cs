@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
+using Smiles2Img.Common;
 using Smiles2Img.Rendering;
 using Smiles2Img.UI;
 
@@ -29,10 +30,10 @@ public sealed class KetcherForm : PooledWebView2DialogForm
     /// or false to remain open in Ketcher without discarding the user's drawing.
     /// </summary>
     public Func<string?, string?, IntPtr, bool>? BeforeAcceptConfirm { get; set; }
-    public bool AutoApplyAfterLoadForTest { get; set; }
-    public bool ToggleWhiteBackgroundForTest { get; set; }
-    public bool RunKeymapProbeForTest { get; set; }
-    public bool OpenShortcutsModalForCaptureForTest { get; set; }
+    internal bool AutoApplyAfterLoadForTest { get; set; }
+    internal bool ToggleWhiteBackgroundForTest { get; set; }
+    internal string? KeymapProbeScriptForTest { get; set; }
+    internal bool OpenShortcutsModalForCaptureForTest { get; set; }
     public string? ResultKeymapProbeJson { get; private set; }
 
     protected override string VirtualHostName => "ketcher.local";
@@ -45,11 +46,16 @@ public sealed class KetcherForm : PooledWebView2DialogForm
     /// </summary>
     public static KetcherForm Rent(string cellAddress, string initialStructure, string? initialStyle = null)
     {
-        if (_pooledInstance != null && !_pooledInstance.IsDisposed)
+        if (CanReusePooledInstance(_pooledInstance))
         {
-            _pooledInstance.Reconfigure(cellAddress, initialStructure, initialStyle);
+            _pooledInstance!.Reconfigure(cellAddress, initialStructure, initialStyle);
             return _pooledInstance;
         }
+
+        // If a pooled instance is currently visible (re-entrant open) or bound to another thread,
+        // return an isolated non-pooled instance so we never mutate a live session.
+        if (_pooledInstance != null && !_pooledInstance.IsDisposed)
+            return new KetcherForm(cellAddress, initialStructure, initialStyle);
 
         _pooledInstance = new KetcherForm(cellAddress, initialStructure, initialStyle)
         {
@@ -76,6 +82,7 @@ public sealed class KetcherForm : PooledWebView2DialogForm
         BeforeAcceptValidator = null;
         BeforeAcceptConfirm = null;
         ClearResultBuffers();
+        ResetBlockedRequestCount();
         DialogResult = DialogResult.None;
         UpdateWindowTitle();
         NeedsReinitOnShow = true;
@@ -158,8 +165,7 @@ public sealed class KetcherForm : PooledWebView2DialogForm
     public static string BuildCanvasOptionsJson(string? styleText, out bool initialWhiteBackground)
     {
         var opts = BuildCanvasOptions(styleText, out initialWhiteBackground);
-        var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
-        return serializer.Serialize(opts);
+        return JsonHelper.Serialize(opts);
     }
 
     protected override void ClearResultBuffers()
@@ -231,77 +237,6 @@ public sealed class KetcherForm : PooledWebView2DialogForm
         if (AutoApplyAfterLoadForTest)
         {
             var toggleJs = ToggleWhiteBackgroundForTest ? "if (window.toggleBackground) window.toggleBackground();" : "";
-            var probeJs = RunKeymapProbeForTest ? @"
-                (function() {
-                    try {
-                        var res = {};
-                        res.defaultMode = window.getKeymapMode ? window.getKeymapMode() : '';
-                        res.defaultLabel = (document.getElementById('keymap-label') || {}).innerText || '';
-                        // 1. Toggle ChemDraw -> Ketcher -> ChemDraw
-                        window.toggleKeymapMode();
-                        res.afterToggleToKetcher = window.getKeymapMode();
-                        res.ketcherLabel = (document.getElementById('keymap-label') || {}).innerText || '';
-                        // Ctrl+Shift+K should NOT show our ChemDraw Clean Up toast in Ketcher mode
-                        var toastEl = document.getElementById('keymap-toast');
-                        if (toastEl) toastEl.textContent = '';
-                        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-                        res.ketcherModeDidNotToastCleanup = !(toastEl && (toastEl.textContent || '').indexOf('Clean Up Structure') >= 0);
-
-                        // Switch back to ChemDraw mode
-                        window.toggleKeymapMode();
-                        res.afterToggleBack = window.getKeymapMode();
-
-                        // 2. Spacebar in ChemDraw mode selects all, then deselects
-                        var ed = window.ketcher && window.ketcher.editor;
-                        if (ed && ed.selection) ed.selection(null);
-                        var evSpace1 = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
-                        window.dispatchEvent(evSpace1);
-                        var sel1 = ed && ed.selection ? ed.selection() : null;
-                        res.spaceSelectedCount = sel1 && sel1.atoms ? sel1.atoms.length : 0;
-                        var evSpace2 = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
-                        window.dispatchEvent(evSpace2);
-                        var sel2 = ed && ed.selection ? ed.selection() : null;
-                        res.spaceAfterDeselectCount = sel2 && sel2.atoms ? sel2.atoms.length : 0;
-
-                        // 3. Ctrl+Shift+K in ChemDraw mode triggers Clean Up Structure
-                        if (toastEl) toastEl.textContent = '';
-                        var evClean = new KeyboardEvent('keydown', { key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
-                        window.dispatchEvent(evClean);
-                        res.ctrlShiftKPrevented = !!evClean.defaultPrevented;
-                        res.ctrlShiftKToast = toastEl ? (toastEl.textContent || '') : '';
-
-                        // 4. '?' opens offline shortcuts modal and Esc closes modal without closing editor
-                        var evHelp = new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true, cancelable: true });
-                        window.dispatchEvent(evHelp);
-                        res.modalOpenedByQuestion = !!window.isShortcutsModalOpen();
-                        var evEscModal = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
-                        window.dispatchEvent(evEscModal);
-                        res.modalClosedByEsc = !window.isShortcutsModalOpen();
-
-                        // 5. Typing guard: inside a focused text <input>, Space / ? / Ctrl+Shift+K are NOT intercepted
-                        var inp = document.createElement('input');
-                        inp.type = 'text';
-                        document.body.appendChild(inp);
-                        inp.focus();
-                        var evInSpace = new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true });
-                        inp.dispatchEvent(evInSpace);
-                        var evInHelp = new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true, cancelable: true });
-                        inp.dispatchEvent(evInHelp);
-                        var evInClean = new KeyboardEvent('keydown', { key: 'K', code: 'KeyK', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true });
-                        inp.dispatchEvent(evInClean);
-                        res.inputGuardProtected = !evInSpace.defaultPrevented && !evInHelp.defaultPrevented && !evInClean.defaultPrevented && !window.isShortcutsModalOpen();
-                        inp.remove();
-
-                        if (window.chrome && window.chrome.webview) {
-                            window.chrome.webview.postMessage('keymapProbe:' + JSON.stringify(res));
-                        }
-                    } catch (err) {
-                        if (window.chrome && window.chrome.webview) {
-                            window.chrome.webview.postMessage('keymapProbe:' + JSON.stringify({ error: String(err) }));
-                        }
-                    }
-                })();
-            " : "";
             var openModalJs = OpenShortcutsModalForCaptureForTest ? "if (window.openShortcutsModal) window.openShortcutsModal();" : "";
             script += $@"
                 (function() {{
@@ -312,7 +247,7 @@ public sealed class KetcherForm : PooledWebView2DialogForm
                             clearInterval(iv);
                             setTimeout(function() {{
                                 {toggleJs}
-                                {probeJs}
+                                {KeymapProbeScriptForTest}
                                 {openModalJs}
                                 if (window.onApply) window.onApply();
                             }}, 1000);
@@ -344,21 +279,24 @@ public sealed class KetcherForm : PooledWebView2DialogForm
             {
                 try
                 {
-                    var serializer = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-                    var dict = serializer.Deserialize<Dictionary<string, object>>(msg);
-                    if (dict != null)
+                    if (JsonHelper.DeserializeObject(msg) is Dictionary<string, object> dict)
                     {
-                        if (dict.TryGetValue("smiles", out var s) && s is string smilesStr)
+                        var smilesStr = JsonHelper.GetString(dict, "smiles");
+                        if (smilesStr != null)
                             ResultSmiles = smilesStr.Trim();
-                        if (dict.TryGetValue("ket", out var k) && k is string ketStr)
+                        var ketStr = JsonHelper.GetString(dict, "ket");
+                        if (ketStr != null)
                             ResultKet = ketStr;
-                        if (dict.TryGetValue("molfile", out var m) && m is string molStr)
+                        var molStr = JsonHelper.GetString(dict, "molfile");
+                        if (molStr != null)
                             ResultMolfile = molStr;
-                        if (dict.TryGetValue("background", out var bg) && bg is string bgStr && !string.IsNullOrWhiteSpace(bgStr))
-                            ResultBackground = bgStr.Trim();
-                        if (dict.TryGetValue("imageBase64", out var img) && img is string imgBase64 && !string.IsNullOrWhiteSpace(imgBase64))
+                        var bgStr = JsonHelper.GetString(dict, "background");
+                        if (!string.IsNullOrWhiteSpace(bgStr))
+                            ResultBackground = bgStr!.Trim();
+                        var imgBase64 = JsonHelper.GetString(dict, "imageBase64");
+                        if (!string.IsNullOrWhiteSpace(imgBase64))
                         {
-                            try { ResultPngBytes = Convert.FromBase64String(imgBase64); } catch { }
+                            try { ResultPngBytes = Convert.FromBase64String(imgBase64!); } catch { }
                         }
                     }
                     if (BeforeAcceptConfirm != null && !BeforeAcceptConfirm(ResultSmiles, ResultKet, Handle))
@@ -383,32 +321,12 @@ public sealed class KetcherForm : PooledWebView2DialogForm
                     DialogResult = DialogResult.OK;
                     Close();
                 }
-                catch
+                catch (Exception ex)
                 {
+                    DiagnosticLog.Warn("KetcherForm", "Failed to process Ketcher apply payload: " + ex.Message);
                     DialogResult = DialogResult.Cancel;
                     Close();
                 }
-            }
-            else if (msg.StartsWith("apply:", StringComparison.Ordinal))
-            {
-                ResultSmiles = msg.Substring("apply:".Length);
-                if (BeforeAcceptConfirm != null && !BeforeAcceptConfirm(ResultSmiles, ResultKet, Handle))
-                {
-                    ClearResultBuffers();
-                    return;
-                }
-                if (BeforeAcceptValidator != null)
-                {
-                    var validationWarning = BeforeAcceptValidator(ResultSmiles, ResultKet);
-                    if (!string.IsNullOrWhiteSpace(validationWarning))
-                    {
-                        ClearResultBuffers();
-                        DialogHelper.ShowWarning(validationWarning!, Handle);
-                        return;
-                    }
-                }
-                DialogResult = DialogResult.OK;
-                Close();
             }
             else if (msg.StartsWith("keymapProbe:", StringComparison.Ordinal))
             {
@@ -420,6 +338,9 @@ public sealed class KetcherForm : PooledWebView2DialogForm
                 Close();
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Warn("KetcherForm", "WebMessage error: " + ex.Message);
+        }
     }
 }

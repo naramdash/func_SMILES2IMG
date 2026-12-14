@@ -25,16 +25,16 @@ namespace Smiles2Img.Tests.Unit;
 
 internal static class NetworkPolicyUnitTests
 {
-    public static void RunAll()
-    {
-        RunPolicyDefaultsLockAndSyncTests();
-        RunPerFileCustomXmlAndIsolationTests();
-        RunToastBrandingTests();
-        RunWebViewFirewallRulesTests();
-        RunZeroNetworkOfflineAndPubChemRateLimitBackoffTests();
-        RunExcelNameFormulaDetectionTests();
-        RunDialogOptInAndOfflineUiTests();
-    }
+    public static readonly Action[] Suites =
+    [
+        RunPolicyDefaultsLockAndSyncTests,
+        RunPerFileCustomXmlAndIsolationTests,
+        RunToastBrandingTests,
+        RunWebViewFirewallRulesTests,
+        RunZeroNetworkOfflineAndPubChemRateLimitBackoffTests,
+        RunExcelNameFormulaDetectionTests,
+        RunDialogOptInAndOfflineUiTests,
+    ];
 
     private static void RunPolicyDefaultsLockAndSyncTests()
     {

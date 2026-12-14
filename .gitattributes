@@ -4,3 +4,5 @@
 *.xlsx binary
 *.xll binary
 *.dll binary
+# Preserve the upstream mmCIF fixture, including its padded lines.
+office-addin/Smiles2Img.Tests/Fixtures/1crn.cif -text whitespace=-blank-at-eol

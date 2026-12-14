@@ -25,11 +25,15 @@ public abstract class PooledWebView2DialogForm : Form
     private bool _initialized;
     private bool _forceDispose;
 
-    public bool IsPooled { get; set; }
+    public bool IsPooled { get; protected set; }
     public int BlockedExternalRequestCount { get; private set; }
 
     protected void ResetBlockedRequestCount() => BlockedExternalRequestCount = 0;
     protected virtual void OnBlockedExternalRequest(string uri) { }
+    protected virtual void OnForceDisposing() { }
+
+    protected static bool CanReusePooledInstance(PooledWebView2DialogForm? instance)
+        => instance != null && !instance.IsDisposed && !instance.Visible && (!instance.IsHandleCreated || !instance.InvokeRequired);
 
     protected PooledWebView2DialogForm(
         int targetBaseW,
@@ -101,6 +105,9 @@ public abstract class PooledWebView2DialogForm : Form
                     OnBlockedExternalRequest(uri);
                 });
 
+            if (IsDisposed || Disposing || WebView.IsDisposed || WebView.CoreWebView2 == null)
+                return;
+
             WebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
             WebView.CoreWebView2.Navigate($"https://{VirtualHostName}/index.html");
         }
@@ -108,13 +115,14 @@ public abstract class PooledWebView2DialogForm : Form
         {
             _forceDispose = true;
             ClearStaticPoolReference();
+            if (IsDisposed || Disposing) return;
             string msg = ex.Message;
             if (ex is DllNotFoundException || ex.GetType().Name.Contains("WebView2"))
             {
                 msg += "\n\n(Please verify that the Microsoft Edge WebView2 Runtime is installed.)";
             }
             DialogHelper.ShowError($"An error occurred while initializing {EditorDisplayName}:\n" + msg, this);
-            Close();
+            if (!IsDisposed) Close();
         }
     }
 
@@ -170,6 +178,7 @@ public abstract class PooledWebView2DialogForm : Form
 
         if (disposing)
         {
+            try { OnForceDisposing(); } catch { }
             ClearResultBuffers();
             WebView?.Dispose();
         }

@@ -434,28 +434,4 @@ public static class PasteStructureWorkflow
 
         return PasteStructureOutcome.NotFound;
     }
-
-    /// <summary>
-    /// Renders Paste Structure input from SMILES, InChI, KET, or chemical name/CAS (with offline dictionary + optional PubChem lookup).
-    /// </summary>
-    public static bool TryRenderInput(
-        string? rawInput,
-        RenderOptions? options,
-        out byte[]? pngBytes,
-        out string? ket,
-        out string? smiles,
-        bool resolvePubChem = true)
-    {
-        if (TryResolveInput(rawInput, options, out var res, resolvePubChem) && res != null)
-        {
-            pngBytes = res.PngBytes;
-            ket = res.Ket;
-            smiles = res.Smiles;
-            return true;
-        }
-        pngBytes = null;
-        ket = null;
-        smiles = null;
-        return false;
-    }
 }

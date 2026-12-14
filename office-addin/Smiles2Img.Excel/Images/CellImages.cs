@@ -51,6 +51,28 @@ internal static class CellImages
         WorkbookUnsupported.TryGetValue(workbookPrefix, out var unsupported) &&
         unsupported;
 
+    internal static bool IsUnsupportedForWorkbook(MSExcel.Workbook? workbook)
+    {
+        if (workbook == null) return _lastKnownUnsupported;
+        try
+        {
+            var name = workbook.Name;
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                var prefix = "[" + name + "]";
+                if (WorkbookUnsupported.TryGetValue(prefix, out var unsupported))
+                    return unsupported;
+                if (WorkbookVerifiedSupported.ContainsKey(prefix))
+                    return false;
+                // Legacy .xls binary workbooks never support Excel 365 rich cell images.
+                if (name.EndsWith(".xls", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+        }
+        catch { }
+        return _lastKnownUnsupported;
+    }
+
     internal static void ClearSessionCaches()
     {
         WorkbookUnsupported.Clear();
@@ -111,15 +133,6 @@ internal static class CellImages
             }
             catch (XlCallException) { return null; } // cache sheet does not exist yet
         }
-    }
-
-    internal static void Put(ExcelReference caller, MSExcel.Range cell, string smiles, RenderOptions options, byte[] png)
-    {
-        if (Find(caller, smiles, options) != null) return;
-        var workbook = (MSExcel.Workbook)cell.Worksheet.Parent;
-        var prefix = "[" + workbook.Name + "]";
-        var key = Key(smiles, options);
-        PutBatch(workbook, prefix, [(key, smiles, png)]);
     }
 
     /// <summary>
@@ -222,7 +235,10 @@ internal static class CellImages
                     if (isInvalid && !HoldsRichValue(startCell))
                     {
                         WorkbookUnsupported[workbookPrefix] = true;
-                        _lastKnownUnsupported = true;
+                        // Only set global fallback for non-.xls workbooks so opening a single legacy .xls
+                        // file never contaminates subsequent modern .xlsx workbooks in the session.
+                        if (!workbookPrefix.EndsWith(".xls]", StringComparison.OrdinalIgnoreCase))
+                            _lastKnownUnsupported = true;
                         store.Range[$"A{nextRow}:A{nextRow + chunkCount - 1}"].Clear();
                         if (nextRow == 2)
                         {
@@ -254,11 +270,21 @@ internal static class CellImages
         {
             try
             {
-                if (previousSheet != null) ((dynamic)previousSheet).Activate();
-                if (previousSelection != null) ((dynamic)previousSelection).Select();
-                if (store != null) store.Visible = MSExcel.XlSheetVisibility.xlSheetVeryHidden;
+                // Isolate each restoration step and ALWAYS hide __SMILES2IMG before restoring selection
+                // so a thrown Select() on a stale shape/range can never leave the cache sheet visible.
+                if (previousSheet != null)
+                {
+                    try { ((dynamic)previousSheet).Activate(); } catch { }
+                }
+                if (store != null)
+                {
+                    try { store.Visible = MSExcel.XlSheetVisibility.xlSheetVeryHidden; } catch { }
+                }
+                if (previousSelection != null)
+                {
+                    try { ((dynamic)previousSelection).Select(); } catch { }
+                }
             }
-            catch { }
             finally
             {
                 if (hasCalc)
@@ -317,19 +343,36 @@ internal static class CellImages
 
                     foreach (MSExcel.Range area in formulaCells.Areas)
                     {
-                        foreach (MSExcel.Range cell in area.Cells)
+                        try
                         {
-                            try
+                            var rawFormulas = area.Formula;
+                            if (rawFormulas is object[,] fGrid)
                             {
-                                var f = Convert.ToString((object?)cell.Formula) ?? "";
+                                int rows = fGrid.GetLength(0);
+                                int cols = fGrid.GetLength(1);
+                                for (int r = 1; r <= rows; r++)
+                                {
+                                    for (int c = 1; c <= cols; c++)
+                                    {
+                                        var f = Convert.ToString(fGrid[r, c]) ?? "";
+                                        if (CellImageUpdates.IsNativeImageFormula(f))
+                                        {
+                                            try { ((MSExcel.Range)area.Cells[r, c]).Dirty(); dirtyCount++; } catch { }
+                                        }
+                                    }
+                                }
+                            }
+                            else
+                            {
+                                var f = Convert.ToString(rawFormulas) ?? "";
                                 if (CellImageUpdates.IsNativeImageFormula(f))
                                 {
-                                    cell.Dirty();
+                                    area.Dirty();
                                     dirtyCount++;
                                 }
                             }
-                            catch { }
                         }
+                        catch { }
                     }
                 }
 
@@ -381,8 +424,9 @@ internal static class CellImages
     internal static string PrefixFromSheetId(IntPtr sheetId)
     {
         var sheet = (string)XlCall.Excel(XlCall.xlSheetNm, new ExcelReference(0, 0, 0, 0, sheetId));
-        var idx = sheet.IndexOf(']');
-        return idx >= 0 ? sheet.Substring(0, idx + 1) : "";
+        return ExcelCallerResolver.TryParseWorkbookAndSheet(sheet, out var bookName, out _)
+            ? "[" + bookName + "]"
+            : "";
     }
 
     internal static string Key(string smiles, RenderOptions options)

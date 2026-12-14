@@ -5,54 +5,6 @@ using Smiles2Img.Rendering;
 
 namespace Smiles2Img.UI;
 
-public sealed class StylePresetsMenuSpec
-{
-    public string AppTag { get; set; } = "";
-    public string GroupId { get; set; } = "grpStyles";
-    public string Screentip { get; set; } = "";
-    public string Supertip { get; set; } = "";
-    public string StandardBtnId { get; set; } = "";
-    public string AcsBtnId { get; set; } = "";
-    public string AcsColorBtnId { get; set; } = "";
-    public string PatentBtnId { get; set; } = "";
-    public string TextbookBtnId { get; set; } = "";
-    public string ExpandedBtnId { get; set; } = "";
-    public string SlideBtnId { get; set; } = "";
-    public string DarkMonoBtnId { get; set; } = "";
-    public string DarkBtnId { get; set; } = "";
-
-    public static StylePresetsMenuSpec CreateStandard(string appTag) => new()
-    {
-        AppTag = appTag,
-        GroupId = "grpStyles",
-        Screentip = "Customize Style (Live Preview)",
-        Supertip = "Opens the live-preview Style Editor to customize presets, bond thickness, theme, carbon labels, background, rotation, and substructure highlighting.",
-        StandardBtnId = $"btn{appTag}StylePresetStandard",
-        AcsBtnId = $"btn{appTag}StylePresetAcs",
-        AcsColorBtnId = $"btn{appTag}StylePresetAcsColor",
-        PatentBtnId = $"btn{appTag}StylePresetPatent",
-        TextbookBtnId = $"btn{appTag}StylePresetTextbook",
-        ExpandedBtnId = $"btn{appTag}StylePresetExpanded",
-        SlideBtnId = $"btn{appTag}StylePresetSlide",
-        DarkMonoBtnId = $"btn{appTag}StylePresetDarkMono",
-        DarkBtnId = $"btn{appTag}StylePresetDark"
-    };
-}
-
-public sealed class StructureToolsGroupSpec
-{
-    public string AppTag { get; set; } = "";
-    public string CopySmilesScreentip { get; set; } = "";
-    public string CopySmilesSupertip { get; set; } = "";
-    public string CopyInchiSupertip { get; set; } = "";
-    public string CopyInchiKeySupertip { get; set; } = "Extracts or converts the selected structure into a 27-character Standard InChIKey hash and copies it to the clipboard.";
-    public string CopyCdxmlSupertip { get; set; } = "";
-    public string CopyKetSupertip { get; set; } = "";
-    public string CopySvgBtnId { get; set; } = "btnCopySvg";
-    public string CopySvgScreentip { get; set; } = "Copy Scalable Vector Graphics (SVG)";
-    public string CopySvgSupertip { get; set; } = "";
-}
-
 public sealed class ContextMenuSpec
 {
     public string ContextMenuIdMso { get; set; } = "";
@@ -228,51 +180,36 @@ public static class RibbonXmlBuilder
         string copyKetSupertip = "Extracts or converts the selected molecule image into native Ketcher JSON (KET) and copies it to the clipboard.",
         string copySvgScreentip = "Copy Scalable Vector Graphics (SVG)",
         string copySvgSupertip = "Renders the selected molecule or reaction into crisp vector SVG and copies it to the clipboard for Office 365, Illustrator, Inkscape, or HTML.") =>
-        BuildRibbonStructureToolsGroup(new StructureToolsGroupSpec
-        {
-            AppTag = appTag,
-            CopySmilesScreentip = copySmilesScreentip,
-            CopySmilesSupertip = copySmilesSupertip,
-            CopyInchiSupertip = copyInchiSupertip,
-            CopyInchiKeySupertip = copyInchiKeySupertip,
-            CopyCdxmlSupertip = copyCdxmlSupertip,
-            CopyKetSupertip = copyKetSupertip,
-            CopySvgBtnId = copySvgBtnId ?? $"btn{appTag}CopySvg",
-            CopySvgScreentip = copySvgScreentip,
-            CopySvgSupertip = copySvgSupertip
-        });
-
-    public static XElement BuildRibbonStructureToolsGroup(StructureToolsGroupSpec spec) =>
         Elem("group",
             new XAttribute("id", "grpStructureTools"),
             new XAttribute("label", "Structure Tools"),
             Elem("splitButton",
-                new XAttribute("id", $"split{spec.AppTag}CopySmiles"),
+                new XAttribute("id", $"split{appTag}CopySmiles"),
                 new XAttribute("size", "large"),
                 Button("btnCopySmiles", "Copy SMILES", "Copy", "OnCopySmiles",
-                    screentip: spec.CopySmilesScreentip, supertip: spec.CopySmilesSupertip),
+                    screentip: copySmilesScreentip, supertip: copySmilesSupertip),
                 Elem("menu",
-                    new XAttribute("id", $"menu{spec.AppTag}CopySmilesMore"),
-                    Button($"btn{spec.AppTag}CopyInchi", "Copy InChI", "SignatureLineInsert", "OnCopyInchi",
+                    new XAttribute("id", $"menu{appTag}CopySmilesMore"),
+                    Button($"btn{appTag}CopyInchi", "Copy InChI", "SignatureLineInsert", "OnCopyInchi",
                         screentip: "Copy IUPAC InChI",
-                        supertip: spec.CopyInchiSupertip),
-                    Button($"btn{spec.AppTag}CopyInchiKey", "Copy InChIKey", "FilePermission", "OnCopyInchiKey",
+                        supertip: copyInchiSupertip),
+                    Button($"btn{appTag}CopyInchiKey", "Copy InChIKey", "FilePermission", "OnCopyInchiKey",
                         screentip: "Copy Standard InChIKey (27-char)",
-                        supertip: spec.CopyInchiKeySupertip))),
+                        supertip: copyInchiKeySupertip))),
             Elem("splitButton",
-                new XAttribute("id", $"split{spec.AppTag}CopySvg"),
+                new XAttribute("id", $"split{appTag}CopySvg"),
                 new XAttribute("size", "large"),
-                Button(spec.CopySvgBtnId, "Copy SVG", "CopyPicture", "OnCopySvg",
-                    screentip: spec.CopySvgScreentip, supertip: spec.CopySvgSupertip),
+                Button(copySvgBtnId ?? $"btn{appTag}CopySvg", "Copy SVG", "CopyPicture", "OnCopySvg",
+                    screentip: copySvgScreentip, supertip: copySvgSupertip),
                 Elem("menu",
-                    new XAttribute("id", $"menu{spec.AppTag}CopySvgMore"),
-                    Button($"btn{spec.AppTag}CopyCdxml", "Copy CDXML (ChemDraw)", "Copy", "OnCopyCdxml",
+                    new XAttribute("id", $"menu{appTag}CopySvgMore"),
+                    Button($"btn{appTag}CopyCdxml", "Copy CDXML (ChemDraw)", "Copy", "OnCopyCdxml",
                         screentip: "Copy for ChemDraw (CDX + CDXML)",
-                        supertip: spec.CopyCdxmlSupertip),
-                    Button($"btn{spec.AppTag}CopyKet", "Copy KET (Ketcher)", "SmartArtEditIn2D", "OnCopyKet",
+                        supertip: copyCdxmlSupertip),
+                    Button($"btn{appTag}CopyKet", "Copy KET (Ketcher)", "SmartArtEditIn2D", "OnCopyKet",
                         screentip: "Copy Canvas Data (KET)",
-                        supertip: spec.CopyKetSupertip))),
-            BuildRibbonMoleculeInfoMenu(spec.AppTag));
+                        supertip: copyKetSupertip))),
+            BuildRibbonMoleculeInfoMenu(appTag));
 
     public static XElement BuildExcelDiagnosticsGroup() =>
         Elem("group",
@@ -318,105 +255,90 @@ public static class RibbonXmlBuilder
                 "About func_SMILES2IMG",
                 "Displays creator info, online documentation, GitHub repository link, and open-source third-party licenses."));
 
-    public static XElement BuildRibbonMoleculeInfoMenu(string appTag) =>
-        Elem("menu",
-            new XAttribute("id", $"menuRibbon{appTag}MoleculeInfo"),
-            new XAttribute("label", "Molecule Info"),
-            new XAttribute("screentip", "Copy Molecule Info & Substance Properties"),
-            new XAttribute("supertip", "Directly copy substance name, formula, MW, InChI, or open the detailed molecule properties window."),
-            new XAttribute("imageMso", "FileProperties"),
-            new XAttribute("size", "large"),
-            Button($"btnRibbon{appTag}CopyName", "Copy Substance Name", "FontSize", "OnCopySubstanceName"),
-            Button($"btnRibbon{appTag}CopyFormula", "Copy Chemical Formula", "Subscript", "OnCopyFormula"),
-            Button($"btnRibbon{appTag}CopyMW", "Copy Molecular Weight (MW)", "Calculator", "OnCopyMolecularWeight"),
-            Button($"btnRibbon{appTag}SubCopySmiles", "Copy SMILES", "Copy", "OnCopySmiles"),
-            Button($"btnRibbon{appTag}SubCopyInchi", "Copy InChI", "SignatureLineInsert", "OnCopyInchi"),
-            Button($"btnRibbon{appTag}SubCopyInchiKey", "Copy InChIKey", "FilePermission", "OnCopyInchiKey"),
-            Button($"btnRibbon{appTag}SubCopySvg", "Copy Vector SVG", "CopyPicture", "OnCopySvg"),
-            Button($"btnRibbon{appTag}CopyAllSummary", "Copy All Summary (Text)", "FileDocumentInspect", "OnCopyAllSummary"),
-            Button($"btnRibbon{appTag}CopyTsvRow", "Copy as Excel Row (TSV Columns)", "TableInsert", "OnCopyTsvRow"),
-            Button($"btnRibbon{appTag}CopyMultiLine", "Copy as Multi-Line List", "Bullets", "OnCopyMultiLine"),
-            Button($"btnRibbon{appTag}CopyMarkdown", "Copy as Markdown Table", "TableOfContentsGallery", "OnCopyMarkdown"),
-            Separator($"sepRibbon{appTag}SubDialog"),
-            Button($"btnRibbon{appTag}ShowDialog", "Detailed Molecule Info Window...", "FileProperties", "OnCopyMoleculeInfo"));
+    public static XElement BuildRibbonMoleculeInfoMenu(string appTag)
+        => BuildMoleculeInfoMenuCore(
+            menuId: $"menuRibbon{appTag}MoleculeInfo",
+            label: "Molecule Info",
+            menuImageMso: "FileProperties",
+            btnPrefix: $"btnRibbon{appTag}",
+            sepPrefix: $"sepRibbon{appTag}",
+            isRibbon: true);
 
-    public static XElement BuildRibbonStylesGroup(string appTag) =>
-        BuildRibbonStylesGroup(StylePresetsMenuSpec.CreateStandard(appTag), appTag);
+    private static XElement BuildContextMoleculeInfoMenu(string menuId, string prefix)
+        => BuildMoleculeInfoMenuCore(
+            menuId: menuId,
+            label: "Copy Molecule Info",
+            menuImageMso: "GroupTaskProperties",
+            btnPrefix: $"btnContext{prefix}",
+            sepPrefix: $"sepContext{prefix}",
+            isRibbon: false);
 
-    public static XElement BuildRibbonStylesGroup(StylePresetsMenuSpec spec, string appTag = "")
+    private static XElement BuildMoleculeInfoMenuCore(
+        string menuId,
+        string label,
+        string menuImageMso,
+        string btnPrefix,
+        string sepPrefix,
+        bool isRibbon)
     {
-        var tag = !string.IsNullOrEmpty(spec.AppTag) ? spec.AppTag : appTag;
-        var groupId = !string.IsNullOrEmpty(spec.GroupId) ? spec.GroupId : "grpStyles";
-        var standardId = !string.IsNullOrEmpty(spec.StandardBtnId) ? spec.StandardBtnId : $"btn{tag}StylePresetStandard";
-        var acsId = !string.IsNullOrEmpty(spec.AcsBtnId) ? spec.AcsBtnId : $"btn{tag}StylePresetAcs";
-        var acsColorId = !string.IsNullOrEmpty(spec.AcsColorBtnId) ? spec.AcsColorBtnId : $"btn{tag}StylePresetAcsColor";
-        var patentId = !string.IsNullOrEmpty(spec.PatentBtnId) ? spec.PatentBtnId : $"btn{tag}StylePresetPatent";
-        var textbookId = !string.IsNullOrEmpty(spec.TextbookBtnId) ? spec.TextbookBtnId : $"btn{tag}StylePresetTextbook";
-        var expandedId = !string.IsNullOrEmpty(spec.ExpandedBtnId) ? spec.ExpandedBtnId : $"btn{tag}StylePresetExpanded";
-        var slideId = !string.IsNullOrEmpty(spec.SlideBtnId) ? spec.SlideBtnId : $"btn{tag}StylePresetSlide";
-        var darkMonoId = !string.IsNullOrEmpty(spec.DarkMonoBtnId) ? spec.DarkMonoBtnId : $"btn{tag}StylePresetDarkMono";
-        var darkId = !string.IsNullOrEmpty(spec.DarkBtnId) ? spec.DarkBtnId : $"btn{tag}StylePresetDark";
-
-        return Elem("group",
-            new XAttribute("id", groupId),
-            new XAttribute("label", "Styles"),
-            CustomStructureButton($"btn{tag}OpenStyleEditor", "Customize Style", "style-customize-32", "OnOpenStyleEditor", "large",
-                screentip: spec.Screentip, supertip: spec.Supertip),
-            Elem("box",
-                new XAttribute("id", $"box{tag}StylesCol1"),
-                new XAttribute("boxStyle", "vertical"),
-                CompactIconButton(standardId, "Standard Color", "standard", "OnStylePresetStandard",
-                    "Standard Color",
-                    "Applies the default CPK color palette on a transparent background (resets style preset tokens)."),
-                CompactIconButton(acsId, "ACS Journal (1996 B&W)", "acs", "OnStylePresetAcs",
-                    "ACS Journal (1996 B&W)",
-                    "Applies crisp black-and-white ACS Document 1996 journal proportions (preset=acs)."),
-                CompactIconButton(acsColorId, "ACS Journal (1996 Color)", "acs-color", "OnStylePresetAcsColor",
-                    "ACS Journal (1996 Color)",
-                    "Applies ACS Document 1996 proportions with CPK heteroatom colors for theses, TOCs, and color journals (preset=acs-color).")),
-            Elem("box",
-                new XAttribute("id", $"box{tag}StylesCol2"),
-                new XAttribute("boxStyle", "vertical"),
-                CompactIconButton(patentId, "Patent (Bold B&W)", "patent", "OnStylePresetPatent",
-                    "Patent (Bold B&W)",
-                    "Applies bold black-and-white patent drawing strokes with terminal methyl labels (preset=patent)."),
-                CompactIconButton(textbookId, "Textbook (All-C Color)", "textbook", "OnStylePresetTextbook",
-                    "Textbook (All-C Color)",
-                    "Displays explicit carbon labels (CH3/CH2/CH/C) in CPK color for textbooks and lecture notes (preset=textbook)."),
-                CompactIconButton(expandedId, "Exam / Expanded (Full H B&W)", "expanded", "OnStylePresetExpanded",
-                    "Exam / Expanded (Full H B&W)",
-                    "Expands all carbon atoms and explicit C-H bonds in bold black-and-white for exams and worksheets (preset=expanded).")),
-            Elem("box",
-                new XAttribute("id", $"box{tag}StylesCol3"),
-                new XAttribute("boxStyle", "vertical"),
-                CompactIconButton(slideId, "Presentation (Bold Color)", "slide", "OnStylePresetSlide",
-                    "Presentation (Bold Color)",
-                    "Applies bold high-contrast CPK strokes suited for light slides and posters (preset=slide)."),
-                CompactIconButton(darkId, "Dark Slide (Pastel Color)", "dark", "OnStylePresetDark",
-                    "Dark Slide (Pastel Color)",
-                    "Applies pastel CPK colors with white carbon bonds on a transparent background for dark slides (preset=dark)."),
-                CompactIconButton(darkMonoId, "Dark Slide (Pure White)", "dark-mono", "OnStylePresetDarkMono",
-                    "Dark Slide (Pure White)",
-                    "Applies pure white monochrome strokes on a transparent background for dark slides and projectors (preset=dark-mono).")));
+        var items = new List<object?>
+        {
+            new XAttribute("id", menuId),
+            new XAttribute("label", label),
+            isRibbon ? new XAttribute("screentip", "Copy Molecule Info & Substance Properties") : null,
+            isRibbon ? new XAttribute("supertip", "Directly copy substance name, formula, MW, InChI, or open the detailed molecule properties window.") : null,
+            new XAttribute("imageMso", menuImageMso),
+            isRibbon ? new XAttribute("size", "large") : null,
+            Button($"{btnPrefix}CopyName", "Copy Substance Name", isRibbon ? "FontSize" : "PropertySheet", "OnCopySubstanceName"),
+            Button($"{btnPrefix}CopyFormula", "Copy Chemical Formula", isRibbon ? "Subscript" : "EquationInsertNew", "OnCopyFormula"),
+            Button($"{btnPrefix}CopyMW", "Copy Molecular Weight (MW)", "Calculator", "OnCopyMolecularWeight"),
+            Button($"{btnPrefix}SubCopySmiles", "Copy SMILES", "Copy", "OnCopySmiles"),
+            Button($"{btnPrefix}SubCopyInchi", "Copy InChI", "SignatureLineInsert", "OnCopyInchi"),
+            Button($"{btnPrefix}SubCopyInchiKey", "Copy InChIKey", "FilePermission", "OnCopyInchiKey"),
+            isRibbon ? Button($"{btnPrefix}SubCopySvg", "Copy Vector SVG", "CopyPicture", "OnCopySvg") : null,
+            Button($"{btnPrefix}CopyAllSummary", "Copy All Summary (Text)", "FileDocumentInspect", "OnCopyAllSummary"),
+            Button($"{btnPrefix}CopyTsvRow", "Copy as Excel Row (TSV Columns)", "TableInsert", "OnCopyTsvRow"),
+            Button($"{btnPrefix}CopyMultiLine", "Copy as Multi-Line List", "Bullets", "OnCopyMultiLine"),
+            Button($"{btnPrefix}CopyMarkdown", "Copy as Markdown Table", "TableOfContentsGallery", "OnCopyMarkdown"),
+            Separator($"{sepPrefix}SubDialog"),
+            Button($"{btnPrefix}ShowDialog", "Detailed Molecule Info Window...", menuImageMso, "OnCopyMoleculeInfo")
+        };
+        return Elem("menu", items.ToArray());
     }
 
-    private static XElement BuildContextMoleculeInfoMenu(string menuId, string prefix) =>
-        Elem("menu",
-            new XAttribute("id", menuId),
-            new XAttribute("label", "Copy Molecule Info"),
-            new XAttribute("imageMso", "GroupTaskProperties"),
-            Button($"btnContext{prefix}CopyName", "Copy Substance Name", "PropertySheet", "OnCopySubstanceName"),
-            Button($"btnContext{prefix}CopyFormula", "Copy Chemical Formula", "EquationInsertNew", "OnCopyFormula"),
-            Button($"btnContext{prefix}CopyMW", "Copy Molecular Weight (MW)", "Calculator", "OnCopyMolecularWeight"),
-            Button($"btnContext{prefix}SubCopySmiles", "Copy SMILES", "Copy", "OnCopySmiles"),
-            Button($"btnContext{prefix}SubCopyInchi", "Copy InChI", "SignatureLineInsert", "OnCopyInchi"),
-            Button($"btnContext{prefix}SubCopyInchiKey", "Copy InChIKey", "FilePermission", "OnCopyInchiKey"),
-            Button($"btnContext{prefix}CopyAllSummary", "Copy All Summary (Text)", "FileDocumentInspect", "OnCopyAllSummary"),
-            Button($"btnContext{prefix}CopyTsvRow", "Copy as Excel Row (TSV Columns)", "TableInsert", "OnCopyTsvRow"),
-            Button($"btnContext{prefix}CopyMultiLine", "Copy as Multi-Line List", "Bullets", "OnCopyMultiLine"),
-            Button($"btnContext{prefix}CopyMarkdown", "Copy as Markdown Table", "TableOfContentsGallery", "OnCopyMarkdown"),
-            Separator($"sepContext{prefix}SubDialog"),
-            Button($"btnContext{prefix}ShowDialog", "Detailed Molecule Info Window...", "GroupTaskProperties", "OnCopyMoleculeInfo"));
+    public static XElement BuildRibbonStylesGroup(string appTag)
+    {
+        var groupItems = new List<object>
+        {
+            new XAttribute("id", "grpStyles"),
+            new XAttribute("label", "Styles"),
+            CustomStructureButton($"btn{appTag}OpenStyleEditor", "Customize Style", "style-customize-32", "OnOpenStyleEditor", "large",
+                screentip: "Customize Style (Live Preview)",
+                supertip: "Opens the live-preview Style Editor to customize presets, bond thickness, theme, carbon labels, background, rotation, and substructure highlighting.")
+        };
+
+        for (int col = 0; col < 3; col++)
+        {
+            var colItems = new List<object>
+            {
+                new XAttribute("id", $"box{appTag}StylesCol{col + 1}"),
+                new XAttribute("boxStyle", "vertical")
+            };
+            foreach (var preset in StylePresetRegistry.QuickPresets.Where(p => p.RibbonColumn == col))
+            {
+                colItems.Add(CompactIconButton(
+                    id: $"btn{appTag}{preset.RibbonButtonSuffix}",
+                    label: preset.MenuLabel,
+                    tag: preset.RibbonTag,
+                    onAction: preset.RibbonOnAction,
+                    screentip: preset.MenuLabel,
+                    supertip: preset.RibbonSupertip));
+            }
+            groupItems.Add(Elem("box", colItems.ToArray()));
+        }
+
+        return Elem("group", groupItems.ToArray());
+    }
 
     private static XElement[] BuildContextStructureCopyButtons(
         string smilesBtnId,
@@ -439,37 +361,28 @@ public static class RibbonXmlBuilder
         BuildStandardContextMenu(spec, new XAttribute("insertAfterMso", "PasteGalleryMini"));
 
     private static XElement BuildStandardContextMenu(ContextMenuSpec spec, XAttribute anchor)
-    {
-        var copyButtons = BuildContextStructureCopyButtons(
-            $"{spec.BtnPrefix}CopySmiles",
-            $"{spec.BtnPrefix}CopyInchi",
-            $"{spec.BtnPrefix}CopySvg",
-            $"{spec.BtnPrefix}CopyCdxml",
-            $"{spec.BtnPrefix}CopyKet");
-
-        var menuChildren = new List<object>
-        {
-            new XAttribute("id", spec.MenuId),
-            new XAttribute("label", "Chemical Structure"),
-            new XAttribute("tag", "struct-menu-16"),
-            new XAttribute("getImage", "GetStructureRibbonImage"),
-            new XAttribute(anchor),
-            CustomStructureButton($"{spec.BtnPrefix}Insert", "Insert / Edit Structure...", "struct-float-16", "OnInsertMolecule"),
-            Button($"{spec.BtnPrefix}InsertMolstar", "3D Structure (Mol*)...", "Insert3DModelFromFile", "OnInsertMolstar"),
-            Button($"{spec.BtnPrefix}PasteStructure", "Paste Structure", "Paste", "OnPasteStructure"),
-            Separator($"{spec.SepPrefix}SubCopy")
-        };
-        menuChildren.AddRange(copyButtons);
-        menuChildren.Add(Separator($"{spec.SepPrefix}SubInfo"));
-        menuChildren.Add(BuildContextMoleculeInfoMenu(spec.InfoMenuId, spec.InfoPrefix));
-        menuChildren.Add(Separator($"{spec.SepPrefix}SubStyle"));
-        menuChildren.Add(CustomStructureButton($"{spec.BtnPrefix}EditStyle", "Edit Style...", "style-customize-16", "OnOpenStyleEditor"));
-
-        return Elem("contextMenu",
-            new XAttribute("idMso", spec.ContextMenuIdMso),
-            Elem("menu", menuChildren.ToArray()),
-            Separator(spec.OuterSeparatorId, new XAttribute(anchor)));
-    }
+        => BuildChemicalContextMenuCore(
+            contextMenuIdMso: spec.ContextMenuIdMso,
+            menuId: spec.MenuId,
+            anchor: anchor,
+            insertButtons:
+            [
+                CustomStructureButton($"{spec.BtnPrefix}Insert", "Insert / Edit Structure...", "struct-float-16", "OnInsertMolecule"),
+                Button($"{spec.BtnPrefix}InsertMolstar", "3D Structure (Mol*)...", "Insert3DModelFromFile", "OnInsertMolstar"),
+                Button($"{spec.BtnPrefix}PasteStructure", "Paste Structure", "Paste", "OnPasteStructure")
+            ],
+            sepPrefix: spec.SepPrefix,
+            copyButtons: BuildContextStructureCopyButtons(
+                $"{spec.BtnPrefix}CopySmiles",
+                $"{spec.BtnPrefix}CopyInchi",
+                $"{spec.BtnPrefix}CopySvg",
+                $"{spec.BtnPrefix}CopyCdxml",
+                $"{spec.BtnPrefix}CopyKet"),
+            infoMenuId: spec.InfoMenuId,
+            infoPrefix: spec.InfoPrefix,
+            editStyleBtnId: $"{spec.BtnPrefix}EditStyle",
+            preSeparatorId: null,
+            trailingSeparatorId: spec.OuterSeparatorId);
 
     public static XElement BuildPptFrameContextMenu()
     {
@@ -489,38 +402,63 @@ public static class RibbonXmlBuilder
     }
 
     public static XElement BuildExcelRangeContextMenu(ExcelRangeContextMenuSpec spec)
-    {
-        var anchor = new XAttribute("insertAfterMso", "PasteGalleryMini");
-        var copyButtons = BuildContextStructureCopyButtons(
-            $"{spec.CopyBtnPrefix}CopySmilesCell",
-            $"{spec.CopyBtnPrefix}CopyInchiCell",
-            $"{spec.CopyBtnPrefix}CopySvgCell",
-            $"{spec.CopyBtnPrefix}CopyCdxmlCell",
-            $"{spec.CopyBtnPrefix}CopyKetCell");
+        => BuildChemicalContextMenuCore(
+            contextMenuIdMso: spec.ContextMenuIdMso,
+            menuId: spec.MenuId,
+            anchor: new XAttribute("insertAfterMso", "PasteGalleryMini"),
+            insertButtons:
+            [
+                CustomStructureButton($"{spec.InsertBtnPrefix}InsertMolecule", "Insert / Edit In-cell...", "struct-incell-16", "OnInsertCellFormula"),
+                CustomStructureButton($"{spec.InsertBtnPrefix}InsertFloating2D", "Insert / Edit Float...", "struct-float-16", "OnInsertFloating2D"),
+                Button(spec.InsertMolstarBtnId, "3D Structure (Mol*)...", "Insert3DModelFromFile", "OnInsertMolstar"),
+                Button(spec.PasteStructureBtnId, "Paste Structure", "Paste", "OnPasteStructure")
+            ],
+            sepPrefix: spec.SepPrefix,
+            copyButtons: BuildContextStructureCopyButtons(
+                $"{spec.CopyBtnPrefix}CopySmilesCell",
+                $"{spec.CopyBtnPrefix}CopyInchiCell",
+                $"{spec.CopyBtnPrefix}CopySvgCell",
+                $"{spec.CopyBtnPrefix}CopyCdxmlCell",
+                $"{spec.CopyBtnPrefix}CopyKetCell"),
+            infoMenuId: spec.InfoMenuId,
+            infoPrefix: spec.InfoPrefix,
+            editStyleBtnId: $"{spec.CopyBtnPrefix}EditStyleCell",
+            preSeparatorId: spec.PreSeparatorId,
+            trailingSeparatorId: spec.TrailingSeparatorId);
 
+    private static XElement BuildChemicalContextMenuCore(
+        string contextMenuIdMso,
+        string menuId,
+        XAttribute anchor,
+        XElement[] insertButtons,
+        string sepPrefix,
+        XElement[] copyButtons,
+        string infoMenuId,
+        string infoPrefix,
+        string editStyleBtnId,
+        string? preSeparatorId,
+        string trailingSeparatorId)
+    {
         var menuChildren = new List<object>
         {
-            new XAttribute("id", spec.MenuId),
+            new XAttribute("id", menuId),
             new XAttribute("label", "Chemical Structure"),
             new XAttribute("tag", "struct-menu-16"),
             new XAttribute("getImage", "GetStructureRibbonImage"),
-            new XAttribute(anchor),
-            CustomStructureButton($"{spec.InsertBtnPrefix}InsertMolecule", "Insert / Edit In-cell...", "struct-incell-16", "OnInsertCellFormula"),
-            CustomStructureButton($"{spec.InsertBtnPrefix}InsertFloating2D", "Insert / Edit Float...", "struct-float-16", "OnInsertFloating2D"),
-            Button(spec.InsertMolstarBtnId, "3D Structure (Mol*)...", "Insert3DModelFromFile", "OnInsertMolstar"),
-            Button(spec.PasteStructureBtnId, "Paste Structure", "Paste", "OnPasteStructure"),
-            Separator($"{spec.SepPrefix}SubCopy")
+            new XAttribute(anchor)
         };
+        menuChildren.AddRange(insertButtons);
+        menuChildren.Add(Separator($"{sepPrefix}SubCopy"));
         menuChildren.AddRange(copyButtons);
-        menuChildren.Add(Separator($"{spec.SepPrefix}SubInfo"));
-        menuChildren.Add(BuildContextMoleculeInfoMenu(spec.InfoMenuId, spec.InfoPrefix));
-        menuChildren.Add(Separator($"{spec.SepPrefix}SubStyle"));
-        menuChildren.Add(CustomStructureButton($"{spec.CopyBtnPrefix}EditStyleCell", "Edit Style...", "style-customize-16", "OnOpenStyleEditor"));
+        menuChildren.Add(Separator($"{sepPrefix}SubInfo"));
+        menuChildren.Add(BuildContextMoleculeInfoMenu(infoMenuId, infoPrefix));
+        menuChildren.Add(Separator($"{sepPrefix}SubStyle"));
+        menuChildren.Add(CustomStructureButton(editStyleBtnId, "Edit Style...", "style-customize-16", "OnOpenStyleEditor"));
 
         return Elem("contextMenu",
-            new XAttribute("idMso", spec.ContextMenuIdMso),
-            Separator(spec.PreSeparatorId, new XAttribute(anchor)),
+            new XAttribute("idMso", contextMenuIdMso),
+            string.IsNullOrEmpty(preSeparatorId) ? null : Separator(preSeparatorId!, new XAttribute(anchor)),
             Elem("menu", menuChildren.ToArray()),
-            Separator(spec.TrailingSeparatorId, new XAttribute(anchor)));
+            Separator(trailingSeparatorId, new XAttribute(anchor)));
     }
 }

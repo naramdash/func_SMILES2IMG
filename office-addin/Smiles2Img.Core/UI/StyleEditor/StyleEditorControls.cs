@@ -136,6 +136,8 @@ internal sealed class PreviewCanvasPanel : Panel
     private readonly float _dpi;
     private Image? _image;
     private InteractivePreviewMap? _map;
+    private Bitmap? _checkerTile;
+    private TextureBrush? _checkerBrush;
     private PreviewBackdrop _backdrop = PreviewBackdrop.Checkerboard;
     private string? _statusOverlay;
 
@@ -387,6 +389,17 @@ internal sealed class PreviewCanvasPanel : Panel
         }
     }
 
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (!Capture && (_isMouseDown || _isDragging))
+        {
+            _isMouseDown = false;
+            _isDragging = false;
+            Invalidate();
+        }
+    }
+
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
@@ -417,17 +430,7 @@ internal sealed class PreviewCanvasPanel : Panel
         }
         else
         {
-            const int cell = 12;
-            using var brLight = new SolidBrush(Color.FromArgb(245, 247, 250));
-            using var brDark = new SolidBrush(Color.FromArgb(226, 232, 240));
-            for (int y = 0; y < rect.Height; y += cell)
-            {
-                for (int x = 0; x < rect.Width; x += cell)
-                {
-                    bool alt = ((x / cell) + (y / cell)) % 2 == 1;
-                    g.FillRectangle(alt ? brDark : brLight, x, y, cell, cell);
-                }
-            }
+            g.FillRectangle(EnsureCheckerBrush(), rect);
         }
 
         bool hasTransform = TryGetImageTransform(out var drawX, out var drawY, out var scale);
@@ -570,12 +573,33 @@ internal sealed class PreviewCanvasPanel : Panel
         }
     }
 
+    private TextureBrush EnsureCheckerBrush()
+    {
+        if (_checkerBrush != null) return _checkerBrush;
+        const int cell = 12;
+        _checkerTile = new Bitmap(cell * 2, cell * 2);
+        using (var g = Graphics.FromImage(_checkerTile))
+        using (var brLight = new SolidBrush(Color.FromArgb(245, 247, 250)))
+        using (var brDark = new SolidBrush(Color.FromArgb(226, 232, 240)))
+        {
+            g.FillRectangle(brLight, 0, 0, cell * 2, cell * 2);
+            g.FillRectangle(brDark, cell, 0, cell, cell);
+            g.FillRectangle(brDark, 0, cell, cell, cell);
+        }
+        _checkerBrush = new TextureBrush(_checkerTile, WrapMode.Tile);
+        return _checkerBrush;
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
             _image?.Dispose();
             _image = null;
+            _checkerBrush?.Dispose();
+            _checkerBrush = null;
+            _checkerTile?.Dispose();
+            _checkerTile = null;
             _map = null;
         }
         base.Dispose(disposing);

@@ -17,16 +17,32 @@ namespace Smiles2Img.Tests.E2E;
 
 internal static class WebView2EditorE2ETests
 {
-    public static void RunAll()
-    {
-        _ = SamplesOutputDir;
+    internal static bool UseLiveNetwork { get; set; }
 
-        RunKetcherWebView2UiE2E();
-        RunMolstarWebView2UiE2E();
-        RunMoleculeInfoDialogUiE2E();
-        RunAboutDialogAndToastUiE2E();
-        RunStyleEditorDialogUiE2E();
+    private static DialogResult ShowEditorDialog(Form editor)
+    {
+        using var timer = new Timer { Interval = 45000 };
+        bool timedOut = false;
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            timedOut = true;
+            editor.Close();
+        };
+        timer.Start();
+        var result = editor.ShowDialog();
+        if (timedOut) throw new TimeoutException($"The {editor.GetType().Name} editor did not finish within 45 seconds.");
+        return result;
     }
+
+    public static readonly Action[] Suites =
+    [
+        RunKetcherWebView2UiE2E,
+        RunMolstarWebView2UiE2E,
+        RunMoleculeInfoDialogUiE2E,
+        RunAboutDialogAndToastUiE2E,
+        RunStyleEditorDialogUiE2E,
+    ];
 
     private static void RunKetcherWebView2UiE2E()
     {
@@ -38,7 +54,7 @@ internal static class WebView2EditorE2ETests
             ToggleWhiteBackgroundForTest = false
         })
         {
-            var dr1 = form1.ShowDialog();
+            var dr1 = ShowEditorDialog(form1);
             Check(dr1 == DialogResult.OK, "E2E KetcherForm #1 returned DialogResult.OK");
             Check(form1.Width >= 850 && form1.Height >= 550, $"E2E KetcherForm #1 window size valid ({form1.Width}x{form1.Height})");
             Check(!string.IsNullOrWhiteSpace(form1.ResultKet) && form1.ResultKet!.Contains("\"root\""), "E2E KetcherForm #1 returned valid KET JSON");
@@ -70,7 +86,7 @@ internal static class WebView2EditorE2ETests
             ToggleWhiteBackgroundForTest = true
         })
         {
-            var dr2 = form2.ShowDialog();
+            var dr2 = ShowEditorDialog(form2);
             Check(dr2 == DialogResult.OK, "E2E KetcherForm #2 returned DialogResult.OK");
             Check(!string.IsNullOrWhiteSpace(form2.ResultKet) && form2.ResultKet!.Contains("\"root\""), "E2E KetcherForm #2 round-tripped KET JSON");
             Check(form2.ResultBackground == "white", "E2E KetcherForm #2 background toggled to white");
@@ -92,7 +108,7 @@ internal static class WebView2EditorE2ETests
             ToggleWhiteBackgroundForTest = false
         })
         {
-            var dr3 = form3.ShowDialog();
+            var dr3 = ShowEditorDialog(form3);
             Check(dr3 == DialogResult.OK, "E2E KetcherForm #3 returned DialogResult.OK");
             Check(!string.IsNullOrWhiteSpace(form3.ResultKet) && form3.ResultKet!.Contains("\"root\""), "E2E KetcherForm #3 returned valid KET JSON");
             var caffeineInfo = MoleculeRenderer.TryGetMoleculeInfo(form3.ResultKet!);
@@ -110,7 +126,7 @@ internal static class WebView2EditorE2ETests
             ToggleWhiteBackgroundForTest = false
         })
         {
-            var drAcs = formAcs.ShowDialog();
+            var drAcs = ShowEditorDialog(formAcs);
             Check(drAcs == DialogResult.OK, "E2E KetcherForm #3B (preset=acs) returned DialogResult.OK");
             Check(formAcs.ResultPngBytes != null && formAcs.ResultPngBytes.Length > 500, "E2E KetcherForm #3B captured ACS B&W canvas PNG bytes");
             using (var msAcs = new MemoryStream(formAcs.ResultPngBytes!))
@@ -141,11 +157,11 @@ internal static class WebView2EditorE2ETests
         {
             AutoApplyAfterLoadForTest = true,
             ToggleWhiteBackgroundForTest = false,
-            RunKeymapProbeForTest = true,
+            KeymapProbeScriptForTest = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Fixtures", "KetcherKeymapProbe.js")),
             OpenShortcutsModalForCaptureForTest = true
         })
         {
-            var drKm = formKeymap.ShowDialog();
+            var drKm = ShowEditorDialog(formKeymap);
             Check(drKm == DialogResult.OK, "E2E KetcherForm #3C (ChemDraw Keymap) returned DialogResult.OK");
             Check(!string.IsNullOrWhiteSpace(formKeymap.ResultKeymapProbeJson),
                 "E2E KetcherForm #3C returned keymap probe diagnostics");
@@ -185,9 +201,9 @@ internal static class WebView2EditorE2ETests
             using var molOffline = new MolstarForm("PowerPoint Slide", "")
             {
                 AutoApplyAfterLoadForTest = true,
-                ProbeExternalUrlForTest = "https://data.rcsb.org/rest/v1/core/entry/1CRN"
+                AfterInitializeScriptForTest = "try { await fetch('https://data.rcsb.org/rest/v1/core/entry/1CRN'); } catch (e) {}"
             };
-            var drOffline = molOffline.ShowDialog();
+            var drOffline = ShowEditorDialog(molOffline);
             Check(drOffline == DialogResult.OK, "E2E MolstarForm #4A (Offline) returned DialogResult.OK");
             Check(molOffline.BlockedExternalRequestCount >= 1,
                 $"E2E MolstarForm #4A WebView2 firewall blocked external request (blocked={molOffline.BlockedExternalRequestCount})");
@@ -195,16 +211,27 @@ internal static class WebView2EditorE2ETests
                 "E2E MolstarForm #4A captured offline banner + WebView2 viewport screenshot");
             File.WriteAllBytes(SamplePath("e2e_ui_molstar_offline.png"), molOffline.ResultUiViewportPngBytes!);
 
-            // E2E 4B: Live WebView2 + Mol* 3D Viewer with Online Lookup ON (1CRN WebGL Render -> Viewport + 3D PNG + Snapshot)
-            NetworkPolicyManager.SetOnlineLookupEnabled(true);
-            using var molForm = new MolstarForm("PowerPoint Slide", "1CRN")
+            // Render a checked-in 1CRN fixture in CI. The live network path is opt-in.
+            string? localLoad = null;
+            if (UseLiveNetwork)
+                NetworkPolicyManager.SetOnlineLookupEnabled(true);
+            else
             {
-                AutoApplyAfterLoadForTest = true
+                var fixture = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Fixtures", "1crn.cif"));
+                localLoad = $"await viewer.loadStructureFromData('{WebView2HostHelper.EscapeJs(fixture)}', 'mmcif', false);";
+            }
+            using var molForm = new MolstarForm("PowerPoint Slide", UseLiveNetwork ? "1CRN" : "")
+            {
+                AutoApplyAfterLoadForTest = true,
+                AfterInitializeScriptForTest = localLoad
             };
-            var dr4 = molForm.ShowDialog();
+            var dr4 = ShowEditorDialog(molForm);
             Check(dr4 == DialogResult.OK, "E2E MolstarForm #4 returned DialogResult.OK");
-            Check(molForm.BlockedExternalRequestCount == 0,
-                $"E2E MolstarForm #4 Online Mode blocked 0 requests (blocked={molForm.BlockedExternalRequestCount})");
+            if (UseLiveNetwork)
+                Check(molForm.BlockedExternalRequestCount == 0,
+                    $"E2E MolstarForm #4 online render blocked 0 requests (blocked={molForm.BlockedExternalRequestCount})");
+            else
+                Check(NetworkPolicyManager.IsOffline, "E2E MolstarForm #4 local fixture rendered with the network firewall enabled.");
             Check(molForm.Width >= 900 && molForm.Height >= 600, $"E2E MolstarForm #4 window size valid ({molForm.Width}x{molForm.Height})");
             Check(molForm.ResultImageBytes != null && molForm.ResultImageBytes.Length > 500, "E2E MolstarForm #4 captured 3D WebGL screenshot PNG bytes");
             Check(molForm.ResultUiViewportPngBytes != null && molForm.ResultUiViewportPngBytes.Length > 5000, "E2E MolstarForm #4 captured full WebView2 UI viewport screenshot");
@@ -218,14 +245,15 @@ internal static class WebView2EditorE2ETests
                 Check(bmp4.Width >= 100 && bmp4.Height >= 100, $"E2E MolstarForm #4 screenshot dimensions ({bmp4.Width}x{bmp4.Height}) are valid");
             }
             File.WriteAllBytes(SamplePath("e2e_molstar_1crn.png"), molForm.ResultImageBytes!);
-            PassSuite($"E2E UI + WebView2 Mol* 3D #4: Offline Firewall ({molOffline.BlockedExternalRequestCount} blocked) + Online 1CRN WebGL PNG ({molForm.ResultImageBytes!.Length} B)");
+            var source = UseLiveNetwork ? "Online" : "Local";
+            PassSuite($"E2E UI + WebView2 Mol* 3D #4: Offline Firewall ({molOffline.BlockedExternalRequestCount} blocked) + {source} 1CRN WebGL PNG ({molForm.ResultImageBytes!.Length} B)");
         }
     }
 
     private static void RunMoleculeInfoDialogUiE2E()
     {
         // E2E 5A: Small Molecule MoleculeInfoDialog Live Display, GDI+ CellPainting, Format Combo & Button Clicks
-        var aspirinInfo = CompoundInfoResolver.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: true)!;
+        var aspirinInfo = CompoundInfoResolver.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O", resolvePubChem: false)!;
         using (var dlg = new MoleculeInfoDialog(aspirinInfo))
         {
             dlg.Show();

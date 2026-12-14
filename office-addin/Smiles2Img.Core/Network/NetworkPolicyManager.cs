@@ -33,7 +33,7 @@ public sealed class ActiveDocumentContext
 /// Supports enterprise lock via SMILES2IMG_OFFLINE=1 or HKLM/HKCU GPO registry,
 /// and per-user granular service preferences in %LOCALAPPDATA%\Smiles2Img\settings.json.
 /// </summary>
-public static class NetworkPolicyManager
+public static partial class NetworkPolicyManager
 {
     public const string EnvOfflineVar = EnterprisePolicyLock.EnvOfflineVar;
     public const string CustomXmlNamespace = CustomXmlPolicyStorage.Namespace;
@@ -53,7 +53,7 @@ public static class NetworkPolicyManager
     private static bool _standaloneOnlineEnabled; // Default: false (used when no Office document is attached, e.g., tests/scripts)
 
     // Per-user granular service preferences (persisted in %LOCALAPPDATA%\Smiles2Img\settings.json)
-    private static bool _loaded;
+    private static volatile bool _loaded;
     private static bool _allowPubChemLookup = true;
     private static bool _allowMolstarRemoteFetch = true;
     private static bool _allowUpdateCheck = true;
@@ -67,7 +67,7 @@ public static class NetworkPolicyManager
     private static Timer? _watcherDebounceTimer;
 
     // Test isolation seams (internal only)
-    private static string? _customSettingsPath;
+    private static volatile string? _customSettingsPath;
     private static bool? _testEnvOfflineOverride;
     private static bool? _testGpoOfflineOverride;
     internal static bool SuppressToastForTest { get; set; }
@@ -209,278 +209,6 @@ public static class NetworkPolicyManager
 
     public static bool SaveToCustomXmlParts(object? document, bool onlineEnabled)
         => CustomXmlPolicyStorage.Save(document, onlineEnabled);
-
-    // ================= Per-Document Lifecycle Tracking =================
-
-    /// <summary>
-    /// Registers a non-active open document's policy state in memory (for background Excel workbook isolation).
-    /// </summary>
-    public static void RegisterDocumentState(string documentKey, bool onlineEnabled, bool suppressOpenToast = false)
-    {
-        if (string.IsNullOrWhiteSpace(documentKey)) return;
-        var key = documentKey.Trim();
-        DocumentOnlineStates[key] = onlineEnabled;
-        if (suppressOpenToast)
-            OpenToastShownKeys.TryAdd(key, 0);
-    }
-
-    /// <summary>
-    /// Activates an Office document as the current foreground document and syncs its per-file Online Lookup state.
-    /// When opening a file saved with Online Lookup ON (and not policy-locked), emits a non-blocking
-    /// func_SMILES2IMG toast once per file open.
-    /// </summary>
-    public static bool ActivateDocument(
-        string? documentKey,
-        string? displayName,
-        bool? storedOnlineState,
-        bool forceReplaceState = false,
-        bool showOpenToastIfOnline = false)
-    {
-        if (string.IsNullOrWhiteSpace(documentKey))
-        {
-            SetNoActiveDocument();
-            return false;
-        }
-
-        var key = documentKey!.Trim();
-        var name = string.IsNullOrWhiteSpace(displayName) ? key : displayName!.Trim();
-
-        bool isOnlineNow;
-        bool docTransitionedToOnline;
-        bool shouldNotifyPolicyChanged;
-
-        lock (Sync)
-        {
-            bool locked = IsPolicyLocked;
-            bool prevActiveOnline = !locked && GetActiveOnlineLocked();
-            bool activeChanged = !string.Equals(_activeDocumentKey, key, StringComparison.OrdinalIgnoreCase);
-
-            bool hadState = DocumentOnlineStates.TryGetValue(key, out bool prevDocOnline);
-            bool nextDocOnline;
-            if (forceReplaceState)
-                nextDocOnline = storedOnlineState ?? false;
-            else if (storedOnlineState.HasValue)
-                nextDocOnline = storedOnlineState.Value;
-            else if (hadState)
-                nextDocOnline = prevDocOnline;
-            else
-                nextDocOnline = false;
-
-            DocumentOnlineStates[key] = nextDocOnline;
-            _activeDocumentKey = key;
-            _activeDocumentName = name;
-
-            isOnlineNow = !locked && nextDocOnline;
-            docTransitionedToOnline = isOnlineNow && (!hadState || !prevDocOnline);
-            shouldNotifyPolicyChanged = activeChanged || prevActiveOnline != isOnlineNow || docTransitionedToOnline;
-        }
-
-        if (docTransitionedToOnline)
-        {
-            Interlocked.Increment(ref _onlineGeneration);
-            try { PubChemResolver.ClearNegativeCaches(); } catch { }
-        }
-
-        if (shouldNotifyPolicyChanged)
-            RaisePolicyChanged(isOnlineNow, docTransitionedToOnline);
-
-        if (showOpenToastIfOnline && isOnlineNow && !SuppressToastForTest && OpenToastShownKeys.TryAdd(key, 0))
-        {
-            var targetLabel = string.IsNullOrWhiteSpace(name) ? "this file" : $"\"{name}\"";
-            EmitWarningNotification(
-                "Online Lookup: ON (This File)",
-                $"Enabled by {targetLabel}. Turn OFF on SMILES ribbon for proprietary structures.",
-                OpenFileToastDurationMs);
-        }
-
-        return isOnlineNow;
-    }
-
-    /// <summary>
-    /// Updates the Online Lookup toggle for a specific document and persists it into its CustomXMLParts.
-    /// </summary>
-    public static bool SetDocumentOnlineLookup(
-        string documentKey,
-        string? displayName,
-        object? documentObject,
-        bool enabled,
-        out bool persistedToDocument)
-    {
-        persistedToDocument = false;
-        if (IsPolicyLocked)
-            return false;
-
-        if (string.IsNullOrWhiteSpace(documentKey))
-            return SetStandaloneOnlineLookup(enabled);
-
-        var key = documentKey.Trim();
-        var name = string.IsNullOrWhiteSpace(displayName) ? key : displayName!.Trim();
-
-        if (documentObject != null)
-            persistedToDocument = SaveToCustomXmlParts(documentObject, enabled);
-
-        bool isOnlineNow;
-        bool transitionedToOnline;
-        bool changed;
-
-        lock (Sync)
-        {
-            bool locked = IsPolicyLocked;
-            bool hadState = DocumentOnlineStates.TryGetValue(key, out bool prevDocOnline);
-            bool wasDocOnline = !locked && hadState && prevDocOnline;
-            bool activeChanged = !string.Equals(_activeDocumentKey, key, StringComparison.OrdinalIgnoreCase);
-
-            DocumentOnlineStates[key] = enabled;
-            _activeDocumentKey = key;
-            _activeDocumentName = name;
-
-            isOnlineNow = !locked && enabled;
-            transitionedToOnline = !wasDocOnline && isOnlineNow;
-            changed = activeChanged || !hadState || prevDocOnline != enabled;
-        }
-
-        if (enabled)
-            OpenToastShownKeys.TryAdd(key, 0);
-        else
-            OpenToastShownKeys.TryRemove(key, out _);
-
-        if (transitionedToOnline)
-        {
-            Interlocked.Increment(ref _onlineGeneration);
-            try { PubChemResolver.ClearNegativeCaches(); } catch { }
-        }
-
-        if (changed || transitionedToOnline)
-            RaisePolicyChanged(isOnlineNow, transitionedToOnline);
-
-        return true;
-    }
-
-    public static void RenameDocumentState(string? oldKey, string? newKey, string? newDisplayName = null)
-    {
-        if (string.IsNullOrWhiteSpace(oldKey) || string.IsNullOrWhiteSpace(newKey))
-            return;
-
-        var oldTrim = oldKey!.Trim();
-        var newTrim = newKey!.Trim();
-        if (string.Equals(oldTrim, newTrim, StringComparison.OrdinalIgnoreCase))
-        {
-            lock (Sync)
-            {
-                if (string.Equals(_activeDocumentKey, newTrim, StringComparison.OrdinalIgnoreCase) &&
-                    !string.IsNullOrWhiteSpace(newDisplayName))
-                {
-                    _activeDocumentName = newDisplayName!.Trim();
-                }
-            }
-            return;
-        }
-
-        lock (Sync)
-        {
-            if (DocumentOnlineStates.TryRemove(oldTrim, out bool val))
-                DocumentOnlineStates[newTrim] = val;
-            if (OpenToastShownKeys.TryRemove(oldTrim, out byte shown))
-                OpenToastShownKeys[newTrim] = shown;
-
-            if (string.Equals(_activeDocumentKey, oldTrim, StringComparison.OrdinalIgnoreCase))
-            {
-                _activeDocumentKey = newTrim;
-                _activeDocumentName = string.IsNullOrWhiteSpace(newDisplayName) ? newTrim : newDisplayName!.Trim();
-            }
-        }
-    }
-
-    public static void RemoveDocumentState(string? documentKey)
-    {
-        if (string.IsNullOrWhiteSpace(documentKey)) return;
-        var key = documentKey!.Trim();
-        DocumentOnlineStates.TryRemove(key, out _);
-        OpenToastShownKeys.TryRemove(key, out _);
-
-        bool shouldNotify = false;
-        lock (Sync)
-        {
-            if (string.Equals(_activeDocumentKey, key, StringComparison.OrdinalIgnoreCase))
-            {
-                _activeDocumentKey = null;
-                _activeDocumentName = null;
-                if (_activeDocumentProvider != null)
-                    _standaloneOnlineEnabled = false;
-                shouldNotify = true;
-            }
-        }
-
-        if (shouldNotify)
-            RaisePolicyChanged(IsOnlineEnabled, false);
-    }
-
-    public static void PruneClosedDocuments(IEnumerable<string> openDocumentKeys)
-    {
-        var openSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (openDocumentKeys != null)
-        {
-            foreach (var k in openDocumentKeys)
-            {
-                if (!string.IsNullOrWhiteSpace(k))
-                    openSet.Add(k.Trim());
-            }
-        }
-
-        foreach (var existing in DocumentOnlineStates.Keys)
-        {
-            if (!openSet.Contains(existing))
-                DocumentOnlineStates.TryRemove(existing, out _);
-        }
-
-        foreach (var shown in OpenToastShownKeys.Keys)
-        {
-            if (!openSet.Contains(shown))
-                OpenToastShownKeys.TryRemove(shown, out _);
-        }
-
-        bool clearedActive = false;
-        lock (Sync)
-        {
-            if (!string.IsNullOrEmpty(_activeDocumentKey) && !openSet.Contains(_activeDocumentKey!))
-            {
-                _activeDocumentKey = null;
-                _activeDocumentName = null;
-                if (_activeDocumentProvider != null)
-                    _standaloneOnlineEnabled = false;
-                clearedActive = true;
-            }
-        }
-
-        if (clearedActive)
-            RaisePolicyChanged(IsOnlineEnabled, false);
-    }
-
-    public static void SetNoActiveDocument()
-    {
-        bool wasOnline;
-        bool hadActive;
-        lock (Sync)
-        {
-            wasOnline = !IsPolicyLocked && GetActiveOnlineLocked();
-            hadActive = !string.IsNullOrEmpty(_activeDocumentKey);
-            _activeDocumentKey = null;
-            _activeDocumentName = null;
-            if (_activeDocumentProvider != null)
-                _standaloneOnlineEnabled = false;
-        }
-
-        bool isOnlineNow = IsOnlineEnabled;
-        if (hadActive || wasOnline != isOnlineNow)
-            RaisePolicyChanged(isOnlineNow, false);
-    }
-
-    private static bool GetActiveOnlineLocked()
-    {
-        if (!string.IsNullOrEmpty(_activeDocumentKey))
-            return DocumentOnlineStates.TryGetValue(_activeDocumentKey!, out var enabled) && enabled;
-        return _standaloneOnlineEnabled;
-    }
 
     internal static bool IsWatcherRunning
     {
@@ -706,7 +434,17 @@ public static class NetworkPolicyManager
             pubChemReEnabled = isOnlineNow && !prevPubChem && _allowPubChemLookup;
         }
 
-        CompletePreferenceTransition(isOnlineNow, changed, pubChemReEnabled);
+        if (changed)
+        {
+            if (pubChemReEnabled)
+            {
+                Interlocked.Increment(ref _onlineGeneration);
+                try { PubChemResolver.ClearNegativeCaches(); } catch { }
+            }
+            // Dispatch asynchronously so read-only property getters called from Excel UDF calc threads
+            // never synchronously re-enter UI Ribbon/Event handlers.
+            ThreadPool.QueueUserWorkItem(_ => RaisePolicyChanged(isOnlineNow, pubChemReEnabled));
+        }
     }
 
     private static bool LoadSettingsFromDiskLocked(bool force)
@@ -752,118 +490,6 @@ public static class NetworkPolicyManager
     private static bool TryGetPolicyLockReason(out string reason)
         => EnterprisePolicyLock.TryGetLockReason(_testEnvOfflineOverride, _testGpoOfflineOverride, out reason);
 
-    /// <summary>
-    /// Evaluates whether a WebView2 network request should be blocked by the active privacy policy.
-    /// Ketcher (ketcher.local) is strictly local-only at all times; Mol* (molstar.local) allows
-    /// external requests only when Online Lookup (for the active file) and Mol* Remote Fetch are enabled.
-    /// </summary>
-    public static bool ShouldBlockWebViewRequest(string virtualHostName, string? requestUri)
-    {
-        if (string.IsNullOrWhiteSpace(requestUri))
-            return false;
-
-        if (!Uri.TryCreate(requestUri, UriKind.Absolute, out var uri))
-            return false;
-
-        var scheme = uri.Scheme;
-        if (string.Equals(scheme, "data", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(scheme, "blob", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(scheme, "about", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(scheme, "javascript", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        if (string.Equals(scheme, "https", StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(virtualHostName) &&
-            string.Equals(uri.Host, virtualHostName, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        // Ketcher is a 100% self-contained offline bundle; enforce defensive local whitelist unconditionally.
-        if (string.Equals(virtualHostName, "ketcher.local", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        if (string.Equals(virtualHostName, "molstar.local", StringComparison.OrdinalIgnoreCase))
-            return !CanUseMolstarRemoteFetch;
-
-        return !IsOnlineEnabled;
-    }
-
-    /// <summary>
-    /// Returns a concise user-facing explanation when an external PubChem/RCSB lookup is blocked.
-    /// </summary>
-    public static string GetPubChemBlockedMessage(string? query = null, string? documentKey = null)
-    {
-        var subject = string.IsNullOrWhiteSpace(query) ? "External lookup" : $"\"{query!.Trim()}\"";
-        if (IsPolicyLocked)
-            return $"{subject} blocked by administrator policy ({PolicyLockReason}).";
-        if (!IsOnlineEnabledForDocument(documentKey))
-            return $"{subject} blocked (Online Lookup is OFF for this file). Enable Online Lookup on the SMILES ribbon.";
-        if (!AllowPubChemLookup)
-            return $"{subject} blocked (PubChem Lookup disabled in About -> Network & Privacy).";
-        return "";
-    }
-
-    /// <summary>
-    /// Logs a blocked worksheet formula lookup to Diagnostics and emits at most one non-intrusive
-    /// func_SMILES2IMG toast per cooldown window so bulk formula drags never spam popups.
-    /// </summary>
-    public static void NotifyFormulaLookupBlocked(string functionName, string query, string? documentKey = null)
-    {
-        var msg = GetPubChemBlockedMessage(query, documentKey);
-        DiagnosticLog.Warn("OfflineMode", $"{functionName}: {msg}");
-
-        if (SuppressToastForTest) return;
-
-        long now = DateTime.UtcNow.Ticks;
-        long prev = Volatile.Read(ref _lastBlockedToastUtcTicks);
-        if (now - prev >= ToastCooldownTicks &&
-            Interlocked.CompareExchange(ref _lastBlockedToastUtcTicks, now, prev) == prev)
-        {
-            string toastTitle = IsPolicyLocked ? "Offline Policy Active" : "Online Lookup: OFF";
-            string toastBody = IsPolicyLocked
-                ? $"Blocked by {PolicyLockReason}"
-                : $"'{query}' skipped for this file. Enable Online Lookup on SMILES ribbon.";
-            EmitWarningNotification(toastTitle, toastBody);
-        }
-    }
-
-    // ================= Shared Ribbon Display Helpers (Excel / Word / PowerPoint) =================
-
-    public static string GetRibbonLabel()
-    {
-        if (IsPolicyLocked) return "Online Lookup (Locked)";
-        return IsOnlineEnabled ? "Online Lookup: ON" : "Online Lookup: OFF";
-    }
-
-    public static string GetRibbonScreentip()
-    {
-        if (IsPolicyLocked) return "Online Lookup Disabled (Administrator Policy)";
-        return IsOnlineEnabled
-            ? "Online Lookup: ON (Saved in This File)"
-            : "Online Lookup: OFF (Offline Mode for This File)";
-    }
-
-    public static string GetRibbonSupertip()
-    {
-        if (IsPolicyLocked)
-        {
-            return $"External network access is locked OFF by {PolicyLockReason}.\n\n" +
-                   "All 2D Indigo rendering, RDKit properties, Ketcher editing, built-in offline catalog, local 30-day cache, and local Mol* .pdb/.cif files remain 100% available offline.";
-        }
-
-        if (IsOnlineEnabled)
-        {
-            return "External network lookups are ENABLED for this file (PubChem Name/SMILES, RCSB PDB / AlphaFold 3D fetch, GitHub update check).\n\n" +
-                   "Saved inside this document (CustomXMLParts) so the setting travels with the file. Click to turn OFF and block all external requests for proprietary structures.";
-        }
-
-        return "Offline Mode is active for this file (default for all new files). No chemical structures (SMILES) or requests are sent to external servers.\n\n" +
-               "Click to enable Online Lookup for this document (saved in the file's CustomXMLParts). In Excel, #N/A name formulas in this workbook recalculate automatically when enabled.";
-    }
-
     // ================= Test Isolation Helpers =================
 
     internal static IDisposable UseIsolatedTestScope(
@@ -879,6 +505,7 @@ public static class NetworkPolicyManager
 
     private sealed class IsolatedTestScope : IDisposable
     {
+        private readonly bool _hadWatcher;
         private readonly string? _prevCustomPath;
         private readonly bool? _prevEnv;
         private readonly bool? _prevGpo;
@@ -894,6 +521,11 @@ public static class NetworkPolicyManager
 
         public IsolatedTestScope(string? tempSettingsPath, bool? envOfflineOverride, bool? gpoOfflineOverride)
         {
+            // Pause any live settings.json watcher so real user disk edits never bleed into isolated tests.
+            _hadWatcher = IsWatcherRunning;
+            if (_hadWatcher)
+                StopWatcher();
+
             lock (Sync)
             {
                 _prevCustomPath = _customSettingsPath;
@@ -939,6 +571,8 @@ public static class NetworkPolicyManager
 
         public void Dispose()
         {
+            StopWatcher();
+
             lock (Sync)
             {
                 _customSettingsPath = _prevCustomPath;
@@ -963,6 +597,9 @@ public static class NetworkPolicyManager
                 Volatile.Write(ref _lastStatCheckUtcTicks, 0);
                 LoadSettingsFromDiskLocked(force: true);
             }
+
+            if (_hadWatcher)
+                EnsureWatcherStarted();
 
             if (_ownedTempFile != null)
             {

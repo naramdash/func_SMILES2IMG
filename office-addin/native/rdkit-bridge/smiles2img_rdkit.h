@@ -100,6 +100,18 @@ S2I_API int32_t S2I_CALL s2i_rdkit_to_inchi(
     int32_t out_buf_len,
     int32_t* out_required_len);
 
+/* Returns Standard InChI and its key after parsing the molecule once.
+ * On S2I_ERR_BUFFER_TOO_SMALL both lengths include their NUL terminators. */
+S2I_API int32_t S2I_CALL s2i_rdkit_to_inchi_and_key(
+    const char* input,
+    int32_t input_format,
+    char* inchi_buf,
+    int32_t inchi_buf_len,
+    int32_t* out_inchi_len,
+    char* key_buf,
+    int32_t key_buf_len,
+    int32_t* out_key_len);
+
 /* Computes Standard InChIKey directly from an InChI string (validating the InChI first). */
 S2I_API int32_t S2I_CALL s2i_rdkit_inchi_to_inchikey(
     const char* inchi,

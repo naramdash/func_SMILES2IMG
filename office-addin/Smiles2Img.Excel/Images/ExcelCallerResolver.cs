@@ -14,19 +14,33 @@ internal static class ExcelCallerResolver
     internal static string GetCellKey(ExcelReference caller)
         => $"{caller.SheetId}:{caller.RowFirst}:{caller.ColumnFirst}";
 
+    internal static bool TryParseWorkbookAndSheet(string? rawSheetRef, out string bookName, out string sheetName)
+    {
+        bookName = "";
+        sheetName = "";
+        if (string.IsNullOrEmpty(rawSheetRef)) return false;
+
+        var sheetRef = rawSheetRef!;
+        if (sheetRef.Length >= 2 && sheetRef[0] == '\'' && sheetRef[sheetRef.Length - 1] == '\'')
+            sheetRef = sheetRef.Substring(1, sheetRef.Length - 2).Replace("''", "'");
+
+        int openBracket = sheetRef.IndexOf('[');
+        int closeBracket = sheetRef.IndexOf(']');
+        if (openBracket < 0 || closeBracket <= openBracket + 1)
+            return false;
+
+        bookName = sheetRef.Substring(openBracket + 1, closeBracket - openBracket - 1);
+        sheetName = closeBracket + 1 < sheetRef.Length ? sheetRef.Substring(closeBracket + 1) : "";
+        return !string.IsNullOrEmpty(bookName);
+    }
+
     internal static MSExcel.Worksheet? ResolveWorksheet(MSExcel.Application application, ExcelReference caller)
     {
         try
         {
             var sheetRef = (string)XlCall.Excel(XlCall.xlSheetNm, caller);
-            if (sheetRef.Length >= 2 && sheetRef[0] == '\'' && sheetRef[sheetRef.Length - 1] == '\'')
-                sheetRef = sheetRef.Substring(1, sheetRef.Length - 2).Replace("''", "'");
-
-            var closeBracket = sheetRef.IndexOf(']');
-            if (closeBracket > 1)
+            if (TryParseWorkbookAndSheet(sheetRef, out var bookName, out var sheetName) && !string.IsNullOrEmpty(sheetName))
             {
-                var bookName = sheetRef.Substring(1, closeBracket - 1);
-                var sheetName = sheetRef.Substring(closeBracket + 1);
                 try
                 {
                     return (MSExcel.Worksheet)application.Workbooks[bookName].Worksheets[sheetName];

@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using System.Xml.Linq;
 using Smiles2Img.UI;
@@ -31,8 +33,35 @@ public static class MolstarSessionManager
     private static JavaScriptSerializer? _threadSerializer;
     private static JavaScriptSerializer Serializer => _threadSerializer ??= new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
 
-    private static readonly System.Text.RegularExpressions.Regex PdbIdPattern =
-        new(@"^[1-9][0-9A-Za-z]{3}$", System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly Regex PdbIdPattern =
+        new(@"^[1-9][0-9A-Za-z]{3}$", RegexOptions.Compiled);
+
+    private static readonly Regex SafeSessionIdPattern =
+        new(@"^[0-9A-Za-z_-]{1,64}$", RegexOptions.Compiled);
+
+    internal static bool IsValidSessionId(string? sessionId)
+        => !string.IsNullOrWhiteSpace(sessionId) && SafeSessionIdPattern.IsMatch(sessionId!.Trim());
+
+    private static string SanitizeOrGenerateSessionId(string? sessionId)
+        => IsValidSessionId(sessionId) ? sessionId!.Trim() : Guid.NewGuid().ToString("N");
+
+    private static string? TryResolveSafeCachePath(string dir, string? sessionId)
+    {
+        if (!IsValidSessionId(sessionId)) return null;
+        var fullDir = Path.GetFullPath(dir);
+        if (!fullDir.EndsWith(Path.DirectorySeparatorChar.ToString(), StringComparison.Ordinal))
+            fullDir += Path.DirectorySeparatorChar;
+        var candidate = Path.GetFullPath(Path.Combine(fullDir, $"{sessionId!.Trim()}.molj.gz"));
+        return candidate.StartsWith(fullDir, StringComparison.OrdinalIgnoreCase) ? candidate : null;
+    }
+
+    private static void ReleaseIfComObject(object? obj)
+    {
+        if (obj != null && Marshal.IsComObject(obj))
+        {
+            try { Marshal.ReleaseComObject(obj); } catch { }
+        }
+    }
 
     /// <summary>
     /// Extracts a PDB ID (e.g. "4HHB", "PDB:1CRN") or local macromolecular structure path
@@ -69,27 +98,53 @@ public static class MolstarSessionManager
 
     public static MolstarMetadata BuildAndPersistMetadata(object? hostDocument, MolstarForm form, string? existingSessionId = null)
     {
-        var sessionId = string.IsNullOrEmpty(existingSessionId) ? Guid.NewGuid().ToString("N") : existingSessionId!;
-        var meta = new MolstarMetadata
+        var meta = BuildMetadata(form, existingSessionId);
+        TryPersistSnapshot(hostDocument, form, meta);
+        return meta;
+    }
+
+    private static MolstarMetadata BuildMetadata(MolstarForm form, string? existingSessionId)
+        => new()
         {
-            Id = sessionId,
+            Id = SanitizeOrGenerateSessionId(existingSessionId),
             Pdb = form.ResultPdbId,
             Mode = form.ResultMode,
             Embed = form.ResultEmbedInDoc,
             Background = form.ResultBackground
         };
 
-        if (!string.IsNullOrEmpty(form.ResultSnapshotJson))
+    internal static MolstarMetadata BuildReplacementMetadata(MolstarForm form, MolstarMetadata original)
+        => BuildMetadata(form, string.IsNullOrEmpty(form.ResultSnapshotJson) &&
+            string.Equals(form.ResultPdbId, original.Pdb, StringComparison.OrdinalIgnoreCase) ? original.Id : null);
+
+    private static bool TryPersistSnapshot(object? hostDocument, MolstarForm form, MolstarMetadata meta)
+    {
+        if (string.IsNullOrEmpty(form.ResultSnapshotJson)) return true;
+
+        var gz = CompressGzip(form.ResultSnapshotJson!);
+        bool cached = SaveLocalCacheBytes(meta.Id, gz);
+        return meta.Embed && hostDocument != null
+            ? SaveToCustomXmlPartsBytes(hostDocument, meta.Id, meta.Pdb, gz)
+            : cached;
+    }
+
+    internal static void CommitReplacement(object? document, MolstarForm form, MolstarMetadata meta,
+        Action configureNew, Action deleteNew, Action deleteOld)
+    {
+        try
         {
-            // Compress once and reuse across both local cache and embedded Office CustomXMLParts.
-            var gz = CompressGzip(form.ResultSnapshotJson!);
-            SaveLocalCacheBytes(sessionId, gz);
-            if (form.ResultEmbedInDoc && hostDocument != null)
-            {
-                SaveToCustomXmlPartsBytes(hostDocument, sessionId, form.ResultPdbId, gz);
-            }
+            configureNew();
+            if (!TryPersistSnapshot(document, form, meta))
+                throw new InvalidOperationException("The edited Mol* session could not be saved.");
         }
-        return meta;
+        catch
+        {
+            try { deleteNew(); } catch { }
+            throw;
+        }
+        // A COM deletion error may leave the old shape's state ambiguous.
+        // Keep the configured replacement once its snapshot has been saved.
+        deleteOld();
     }
 
     public static string FormatTitle(string? pdbId) =>
@@ -122,9 +177,10 @@ public static class MolstarSessionManager
                 var dict = Serializer.Deserialize<Dictionary<string, object>>(jsonPart);
                 if (dict != null)
                 {
+                    var rawId = dict.TryGetValue("id", out var id) && id is string sId ? sId.Trim() : "";
                     return new MolstarMetadata
                     {
-                        Id = dict.TryGetValue("id", out var id) && id is string sId ? sId : "",
+                        Id = IsValidSessionId(rawId) ? rawId : "",
                         Pdb = dict.TryGetValue("pdb", out var pdb) && pdb is string sPdb ? sPdb : "",
                         Mode = dict.TryGetValue("mode", out var mode) && mode is string sMode ? sMode : "image",
                         Embed = dict.TryGetValue("embed", out var embed) && embed is bool bEmbed ? bEmbed : true,
@@ -164,13 +220,14 @@ public static class MolstarSessionManager
         SaveLocalCacheBytes(sessionId, CompressGzip(snapshotJson));
     }
 
-    private static void SaveLocalCacheBytes(string sessionId, byte[] gz)
+    private static bool SaveLocalCacheBytes(string sessionId, byte[] gz)
     {
-        if (string.IsNullOrWhiteSpace(sessionId) || gz == null || gz.Length == 0) return;
+        if (!IsValidSessionId(sessionId) || gz == null || gz.Length == 0) return false;
         try
         {
             var dir = GetCacheDirectory(ensureExists: true);
-            var path = Path.Combine(dir, $"{sessionId}.molj.gz");
+            var path = TryResolveSafeCachePath(dir, sessionId);
+            if (path == null) return false;
             var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             File.WriteAllBytes(tempPath, gz);
             try
@@ -185,8 +242,13 @@ public static class MolstarSessionManager
                 try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
             }
             TrimLocalCacheIfNeeded(dir);
+            return true;
         }
-        catch { }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Warn("Molstar", "Failed to write the local session cache: " + ex.Message);
+            return false;
+        }
     }
 
     private static void TrimLocalCacheIfNeeded(string dir)
@@ -220,11 +282,11 @@ public static class MolstarSessionManager
 
     public static string? LoadLocalCache(string sessionId)
     {
-        if (string.IsNullOrWhiteSpace(sessionId)) return null;
+        if (!IsValidSessionId(sessionId)) return null;
         try
         {
-            var path = Path.Combine(GetCacheDirectory(ensureExists: false), $"{sessionId}.molj.gz");
-            if (File.Exists(path))
+            var path = TryResolveSafeCachePath(GetCacheDirectory(ensureExists: false), sessionId);
+            if (path != null && File.Exists(path))
             {
                 var gz = File.ReadAllBytes(path);
                 return DecompressGzip(gz);
@@ -248,26 +310,37 @@ public static class MolstarSessionManager
         return element.ToString(SaveOptions.DisableFormatting);
     }
 
-    private static bool PartMatchesSessionId(dynamic part, string sessionId)
+    private static bool TryMatchSessionPart(dynamic part, string sessionId, out XDocument? parsedDoc)
     {
+        parsedDoc = null;
+        object? idNodeObj = null;
         try
         {
             // Fast path: check only the root @id attribute via Office XPath without marshalling MBs of Base64 XML.
-            dynamic? idNode = part.SelectSingleNode("/*/@id");
-            if (idNode != null)
+            idNodeObj = part.SelectSingleNode("/*/@id");
+            if (idNodeObj != null)
             {
-                string? idVal = Convert.ToString((object?)idNode.NodeValue);
+                string? idVal = Convert.ToString((object?)((dynamic)idNodeObj).NodeValue);
                 return string.Equals(idVal, sessionId, StringComparison.Ordinal);
             }
         }
         catch { }
+        finally
+        {
+            ReleaseIfComObject(idNodeObj);
+        }
 
         try
         {
             string? pXml = Convert.ToString((object?)part.XML);
             if (string.IsNullOrEmpty(pXml)) return false;
-            var root = XDocument.Parse(pXml!).Root;
-            return string.Equals(root?.Attribute("id")?.Value, sessionId, StringComparison.Ordinal);
+            var xdoc = XDocument.Parse(pXml!);
+            if (string.Equals(xdoc.Root?.Attribute("id")?.Value, sessionId, StringComparison.Ordinal))
+            {
+                parsedDoc = xdoc;
+                return true;
+            }
+            return false;
         }
         catch
         {
@@ -291,26 +364,39 @@ public static class MolstarSessionManager
         if (document == null || string.IsNullOrWhiteSpace(sessionId) || gz == null || gz.Length == 0)
             return false;
 
+        object? xmlPartsObj = null;
+        object? partsObj = null;
         try
         {
             dynamic doc = document;
-            dynamic? xmlParts = doc.CustomXMLParts;
-            if (xmlParts == null) return false;
+            xmlPartsObj = doc.CustomXMLParts;
+            if (xmlPartsObj == null) return false;
+            dynamic xmlParts = xmlPartsObj;
 
             var xml = BuildSessionXml(sessionId, pdbId, gz);
 
             // Remove any existing part with the same sessionId
             try
             {
-                dynamic parts = xmlParts.SelectByNamespace(CustomXmlNamespace);
-                if (parts != null)
+                partsObj = xmlParts.SelectByNamespace(CustomXmlNamespace);
+                if (partsObj != null)
                 {
-                    for (int i = parts.Count; i >= 1; i--)
+                    dynamic parts = partsObj;
+                    int count = (int)parts.Count;
+                    for (int i = count; i >= 1; i--)
                     {
-                        object? pObj = parts.Item(i);
-                        if (pObj != null && PartMatchesSessionId(pObj, sessionId))
+                        object? pObj = null;
+                        try
                         {
-                            ((dynamic)pObj).Delete();
+                            pObj = parts.Item(i);
+                            if (pObj != null && TryMatchSessionPart(pObj, sessionId, out _))
+                            {
+                                ((dynamic)pObj).Delete();
+                            }
+                        }
+                        finally
+                        {
+                            ReleaseIfComObject(pObj);
                         }
                     }
                 }
@@ -325,6 +411,11 @@ public static class MolstarSessionManager
             DiagnosticLog.Warn("Molstar", "Failed to save to CustomXMLParts: " + ex.Message);
             return false;
         }
+        finally
+        {
+            ReleaseIfComObject(partsObj);
+            ReleaseIfComObject(xmlPartsObj);
+        }
     }
 
     /// <summary>
@@ -335,36 +426,56 @@ public static class MolstarSessionManager
         if (document == null || string.IsNullOrWhiteSpace(sessionId))
             return null;
 
+        object? xmlPartsObj = null;
+        object? partsObj = null;
         try
         {
             dynamic doc = document;
-            dynamic? xmlParts = doc.CustomXMLParts;
-            if (xmlParts == null) return null;
+            xmlPartsObj = doc.CustomXMLParts;
+            if (xmlPartsObj == null) return null;
+            dynamic xmlParts = xmlPartsObj;
 
-            dynamic parts = xmlParts.SelectByNamespace(CustomXmlNamespace);
-            if (parts == null) return null;
+            partsObj = xmlParts.SelectByNamespace(CustomXmlNamespace);
+            if (partsObj == null) return null;
+            dynamic parts = partsObj;
 
-            for (int i = 1; i <= parts.Count; i++)
+            int count = (int)parts.Count;
+            for (int i = 1; i <= count; i++)
             {
-                object? pObj = parts.Item(i);
-                if (pObj == null || !PartMatchesSessionId(pObj, sessionId)) continue;
-
-                string? xml = Convert.ToString((object?)((dynamic)pObj).XML);
-                if (!string.IsNullOrEmpty(xml))
+                object? pObj = null;
+                try
                 {
-                    var xdoc = XDocument.Parse(xml!);
-                    var b64 = xdoc.Root?.Value;
+                    pObj = parts.Item(i);
+                    if (pObj == null || !TryMatchSessionPart(pObj, sessionId, out var xdoc)) continue;
+
+                    if (xdoc == null)
+                    {
+                        string? xml = Convert.ToString((object?)((dynamic)pObj).XML);
+                        if (!string.IsNullOrEmpty(xml))
+                            xdoc = XDocument.Parse(xml!);
+                    }
+
+                    var b64 = xdoc?.Root?.Value;
                     if (!string.IsNullOrWhiteSpace(b64))
                     {
                         var gz = Convert.FromBase64String(b64!.Trim());
                         return DecompressGzip(gz);
                     }
                 }
+                finally
+                {
+                    ReleaseIfComObject(pObj);
+                }
             }
         }
         catch (Exception ex)
         {
             DiagnosticLog.Warn("Molstar", "Failed to load from CustomXMLParts: " + ex.Message);
+        }
+        finally
+        {
+            ReleaseIfComObject(partsObj);
+            ReleaseIfComObject(xmlPartsObj);
         }
         return null;
     }

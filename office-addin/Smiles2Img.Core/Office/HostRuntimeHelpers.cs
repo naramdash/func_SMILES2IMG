@@ -20,6 +20,9 @@ public static class OfficeRuntimeShutdown
         try { NetworkPolicyManager.StopWatcher(); } catch { }
         try { PooledWebView2DialogForm.DisposeAllPooled(); } catch { }
         try { PubChemResolver.FlushDirtyCaches(); } catch { }
+        try { UiIcons.DisposeCachedResources(); } catch { }
+        try { UiTheme.DisposeCachedFonts(); } catch { }
+        try { Smiles2Img.Rendering.MoleculeRenderer.DisposeTrackedSessions(); } catch { }
     }
 }
 

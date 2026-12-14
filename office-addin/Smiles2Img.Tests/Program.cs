@@ -2,9 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Reflection;
 using System.Windows.Forms;
-using System.Xml.Linq;
 using Smiles2Img.Tests.E2E;
 using Smiles2Img.Tests.Unit;
 using Smiles2Img.Tests.Unit.Strict;
@@ -12,7 +10,6 @@ using static Smiles2Img.Tests.TestAssert;
 using Smiles2Img.Rendering;
 using Smiles2Img.Network;
 using Smiles2Img.UI;
-using Smiles2Img.Office;
 
 namespace Smiles2Img.Tests;
 
@@ -42,6 +39,7 @@ internal static class Program
         bool runOfficeLiveE2E = false;
         bool continueOnError = args.Any(a => string.Equals(a, "--continue-on-error", StringComparison.OrdinalIgnoreCase));
         bool listOnly = args.Any(a => string.Equals(a, "--list", StringComparison.OrdinalIgnoreCase));
+        WebView2EditorE2ETests.UseLiveNetwork = args.Any(a => string.Equals(a, "--live-network", StringComparison.OrdinalIgnoreCase));
         string? filter = null;
 
         for (int i = 0; i < args.Length; i++)
@@ -81,54 +79,64 @@ internal static class Program
             runOfficeLiveE2E = true;
         }
 
-        (string Category, string Name, Action Run)[] unitGroups =
+        (string Category, string Name, Action[] Suites)[] unitGroups =
         [
-            ("unit", "RdkitEngineUnitTests", RdkitEngineUnitTests.RunAll),
-            ("unit", "RenderingUnitTests", RenderingUnitTests.RunAll),
-            ("unit", "CheminformaticsUnitTests", CheminformaticsUnitTests.RunAll),
-            ("unit", "RealSubstanceEdgeCaseTests", RealSubstanceEdgeCaseTests.RunAll),
-            ("unit", "UiAndRibbonUnitTests", UiAndRibbonUnitTests.RunAll),
-            ("unit", "NetworkPolicyUnitTests", NetworkPolicyUnitTests.RunAll),
-            ("strict", "ExcelRenderingAndParsingStrictTests", ExcelRenderingAndParsingStrictTests.RunAll),
-            ("strict", "ExcelCorePropertiesStrictTests", ExcelCorePropertiesStrictTests.RunAll),
-            ("strict", "ExcelPhysicochemicalAnd3DStrictTests", ExcelPhysicochemicalAnd3DStrictTests.RunAll),
-            ("strict", "ExcelSmartsAndSubstructureStrictTests", ExcelSmartsAndSubstructureStrictTests.RunAll),
-            ("strict", "ExcelIdentifiersAndCatalogStrictTests", ExcelIdentifiersAndCatalogStrictTests.RunAll),
-            ("strict", "ExcelFormulaRewriterAndUtilitiesStrictTests", ExcelFormulaRewriterAndUtilitiesStrictTests.RunAll),
-            ("strict", "MoleculeInfoAndActionsStrictTests", MoleculeInfoAndActionsStrictTests.RunAll)
+            ("unit", nameof(RdkitEngineUnitTests), RdkitEngineUnitTests.Suites),
+            ("unit", nameof(RenderingUnitTests), RenderingUnitTests.Suites),
+            ("unit", nameof(CheminformaticsUnitTests), CheminformaticsUnitTests.Suites),
+            ("unit", nameof(RealSubstanceEdgeCaseTests), RealSubstanceEdgeCaseTests.Suites),
+            ("unit", nameof(UiAndRibbonUnitTests), UiAndRibbonUnitTests.Suites),
+            ("unit", nameof(NetworkPolicyUnitTests), NetworkPolicyUnitTests.Suites),
+            ("strict", nameof(ExcelRenderingAndParsingStrictTests), [ExcelRenderingAndParsingStrictTests.RunAll]),
+            ("strict", nameof(ExcelCorePropertiesStrictTests), [ExcelCorePropertiesStrictTests.RunAll]),
+            ("strict", nameof(ExcelPhysicochemicalAnd3DStrictTests), [ExcelPhysicochemicalAnd3DStrictTests.RunAll]),
+            ("strict", nameof(ExcelSmartsAndSubstructureStrictTests), [ExcelSmartsAndSubstructureStrictTests.RunAll]),
+            ("strict", nameof(ExcelIdentifiersAndCatalogStrictTests), [ExcelIdentifiersAndCatalogStrictTests.RunAll]),
+            ("strict", nameof(ExcelFormulaRewriterAndUtilitiesStrictTests), [ExcelFormulaRewriterAndUtilitiesStrictTests.RunAll]),
+            ("strict", nameof(MoleculeInfoAndActionsStrictTests), [MoleculeInfoAndActionsStrictTests.RunAll])
         ];
 
-        (string Category, string Name, Action Run)[] e2eGroups =
+        (string Category, string Name, Action[] Suites)[] e2eGroups =
         [
-            ("e2e", "WebView2EditorE2ETests", WebView2EditorE2ETests.RunAll),
-            ("e2e-office", "OfficeLiveE2ERunner", OfficeLiveE2ERunner.RunLiveOfficeSuite)
+            ("e2e", nameof(WebView2EditorE2ETests), WebView2EditorE2ETests.Suites),
+            ("e2e-office", nameof(OfficeLiveE2ERunner), [OfficeLiveE2ERunner.RunLiveOfficeSuite])
         ];
 
-        bool MatchesFilter(string groupName) =>
+        bool MatchesFilter(string name) =>
             string.IsNullOrWhiteSpace(filter) ||
-            groupName.IndexOf(filter!, StringComparison.OrdinalIgnoreCase) >= 0;
+            name.IndexOf(filter!, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        var groups = unitGroups.Concat(e2eGroups);
+        var selected = (listOnly ? groups : groups.Where(g => g.Category switch
+        {
+            "e2e" => runWebViewE2E,
+            "e2e-office" => runOfficeLiveE2E,
+            _ => runUnit
+        }))
+            .Select(group => (group.Category, group.Name, Suites: group.Suites
+                .Where(suite => MatchesFilter(group.Name) || MatchesFilter(suite.Method.Name)).ToArray()))
+            .Where(group => group.Suites.Length > 0)
+            .ToArray();
+
+        if (selected.Length == 0)
+        {
+            Console.Error.WriteLine($"No test suites match filter '{filter}' in the selected mode.");
+            return 1;
+        }
 
         if (listOnly)
         {
-            foreach (var g in unitGroups.Concat(e2eGroups))
-                Console.WriteLine($"[{g.Category}] {g.Name}");
+            foreach (var group in selected)
+            {
+                Console.WriteLine($"[{group.Category}] {group.Name}");
+                if (!string.IsNullOrWhiteSpace(filter))
+                    foreach (var suite in group.Suites)
+                        Console.WriteLine($"  {suite.Method.Name}");
+            }
             return 0;
         }
 
-        var failures = new List<(string Name, Exception Error)>();
-        void ExecuteGroup(string name, Action run)
-        {
-            try
-            {
-                run();
-            }
-            catch (Exception ex) when (continueOnError)
-            {
-                failures.Add((name, ex));
-                Console.Error.WriteLine($"  [FAIL] {name}: {ex.Message}");
-            }
-        }
-
+        var failures = new List<string>();
         try
         {
             ResetCounters();
@@ -136,46 +144,44 @@ internal static class Program
             Console.WriteLine($"func_SMILES2IMG Test Runner ({(Environment.Is64BitProcess ? "x64" : "x86")})" +
                 (string.IsNullOrWhiteSpace(filter) ? "" : $" [filter: {filter}]"));
 
-            if (runUnit)
+            foreach (var category in selected.GroupBy(group => group.Category.StartsWith("e2e", StringComparison.Ordinal)
+                         ? "e2e"
+                         : group.Category))
             {
-                var coreUnit = unitGroups.Where(g => g.Category == "unit" && MatchesFilter(g.Name)).ToList();
-                if (coreUnit.Count > 0)
+                PrintCategoryHeader(category.Key switch
                 {
-                    PrintCategoryHeader("CATEGORY 1: UNIT TESTS (Rendering, Cheminformatics, Real Substances, UI & Ribbon XML)");
-                    foreach (var g in coreUnit) ExecuteGroup(g.Name, g.Run);
-                }
+                    "unit" => "CATEGORY 1: UNIT TESTS (Rendering, Cheminformatics, Real Substances, UI & Ribbon XML)",
+                    "strict" => "CATEGORY 1B: STRICT FUNCTIONAL-UNIT TESTS (>=300 Authoritative Cases / Unit)",
+                    _ => "CATEGORY 2: END-TO-END (E2E) TESTS (WebView2 Editors & Live Office COM/XLL)"
+                });
 
-                var strictUnit = unitGroups.Where(g => g.Category == "strict" && MatchesFilter(g.Name)).ToList();
-                if (strictUnit.Count > 0)
+                foreach (var group in category)
+                foreach (var suite in group.Suites)
                 {
-                    PrintCategoryHeader("CATEGORY 1B: STRICT FUNCTIONAL-UNIT TESTS (>=300 Authoritative Cases / Unit)");
-                    foreach (var g in strictUnit) ExecuteGroup(g.Name, g.Run);
+                    try
+                    {
+                        suite();
+                    }
+                    catch (Exception error)
+                    {
+                        var name = $"{group.Name}.{suite.Method.Name}";
+                        Console.Error.WriteLine($"  [FAIL] {name}{Environment.NewLine}{error}");
+                        if (!continueOnError)
+                            return 1;
+                        failures.Add(name);
+                    }
                 }
-            }
-
-            if (runWebViewE2E || runOfficeLiveE2E)
-            {
-                var selectedE2E = new List<(string Category, string Name, Action Run)>();
-                if (runWebViewE2E && MatchesFilter(e2eGroups[0].Name)) selectedE2E.Add(e2eGroups[0]);
-                if (runOfficeLiveE2E && MatchesFilter(e2eGroups[1].Name)) selectedE2E.Add(e2eGroups[1]);
-
-                if (selectedE2E.Count > 0)
-                {
-                    PrintCategoryHeader("CATEGORY 2: END-TO-END (E2E) TESTS (WebView2 Editors & Live Office COM/XLL)");
-                    foreach (var g in selectedE2E) ExecuteGroup(g.Name, g.Run);
-                }
-            }
-
-            if (failures.Count > 0)
-            {
-                Console.Error.WriteLine();
-                Console.Error.WriteLine($"[{failures.Count} TEST GROUP(S) FAILED | {PassedSuites} suite(s) passed]");
-                foreach (var (name, err) in failures)
-                    Console.Error.WriteLine($" - {name}: {err.Message}");
-                return 1;
             }
 
             Console.WriteLine();
+            if (failures.Count > 0)
+            {
+                Console.Error.WriteLine($"[{failures.Count} TEST METHOD(S) FAILED | {PassedSuites} suite(s) passed]");
+                foreach (var failure in failures)
+                    Console.Error.WriteLine($" - {failure}");
+                return 1;
+            }
+
             if (TotalVerifiedCases > 0)
                 Console.WriteLine($"[ALL {PassedSuites} TEST SUITES PASSED SUCCESSFULLY ({TotalVerifiedCases} strict unit cases verified)]");
             else
@@ -186,134 +192,6 @@ internal static class Program
         {
             Console.Error.WriteLine(error);
             return 1;
-        }
-    }
-
-    internal static readonly HashSet<string> KnownInvalidImageMsos = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "FormatBullet", "Key", "FontName", "ShapesGallery", "HighContrast",
-        "TableCustom", "DocumentSummary", "SourceCodeInsert", "DrawingCanvasInsert", "ShapeFillColorPicker",
-        "Tag", "InvertColors", "Dark", "NightMode"
-    };
-
-    internal static readonly HashSet<string> VerifiedValidOfficeImageMsos = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "PensGallery",
-        "TextBoxInsert",
-        "SmartArtInsert",
-        "SmartArtEditIn2D",
-        "Insert3DModelFromFile",
-        "Paste",
-        "Copy",
-        "SignatureLineInsert",
-        "CopyPicture",
-        "FileProperties",
-        "FontSize",
-        "Subscript",
-        "Calculator",
-        "FilePermission",
-        "GetExternalDataFromWeb",
-        "FileDocumentInspect",
-        "TableInsert",
-        "Bullets",
-        "TableOfContentsGallery",
-        "PictureRecolorGallery",
-        "ColorMenu",
-        "BlackAndWhiteGrayscale",
-        "BlackAndWhiteLightGrayscale",
-        "BlackAndWhiteBlack",
-        "DatabaseQueryNew",
-        "ImportTextFile",
-        "FileSaveAs",
-        "WatchWindow",
-        "Info",
-        "DesignMode",
-        "EquationInsertNew",
-        "FunctionWizard",
-        "GroupTaskProperties",
-        "PropertySheet"
-    };
-
-    internal static void ValidateRibbonXml(string xml, Type addInType, string appName)
-    {
-        Check(!string.IsNullOrWhiteSpace(xml), $"{appName} Ribbon XML is non-empty");
-        var doc = XDocument.Parse(xml);
-        Check(doc.Root != null, $"{appName} XML has root element");
-
-        var onLoad = (string?)doc.Root!.Attribute("onLoad");
-        if (!string.IsNullOrEmpty(onLoad))
-        {
-            var loadMethod = addInType.GetMethod(onLoad!, BindingFlags.Public | BindingFlags.Instance);
-            Check(loadMethod != null && loadMethod!.GetParameters().Length == 1,
-                $"{appName} onLoad callback '{onLoad}' must exist on {addInType.Name} with 1 parameter");
-        }
-
-        foreach (var el in doc.Descendants())
-        {
-            var action = (string?)el.Attribute("onAction");
-            if (!string.IsNullOrEmpty(action))
-            {
-                var method = addInType.GetMethod(action!, BindingFlags.Public | BindingFlags.Instance);
-                Check(method != null, $"{appName} onAction callback '{action}' must exist on {addInType.Name}");
-                if (el.Name.LocalName == "toggleButton")
-                {
-                    var pars = method!.GetParameters();
-                    Check(pars.Length == 2 && pars[1].ParameterType == typeof(bool),
-                        $"{appName} toggleButton onAction '{action}' must take (IRibbonControl, bool)");
-                }
-                else
-                {
-                    Check(method!.GetParameters().Length == 1,
-                        $"{appName} {el.Name.LocalName} onAction '{action}' must take 1 parameter");
-                }
-            }
-
-            foreach (var (attrName, expectedRet) in new[]
-            {
-                ("getLabel", typeof(string)),
-                ("getScreentip", typeof(string)),
-                ("getSupertip", typeof(string)),
-                ("getImageMso", typeof(string)),
-                ("getImage", typeof(object)),
-                ("getPressed", typeof(bool)),
-                ("getEnabled", typeof(bool))
-            })
-            {
-                var cb = (string?)el.Attribute(attrName);
-                if (string.IsNullOrEmpty(cb)) continue;
-                var m = addInType.GetMethod(cb!, BindingFlags.Public | BindingFlags.Instance);
-                Check(m != null && m!.GetParameters().Length == 1 && m.ReturnType == expectedRet,
-                    $"{appName} {attrName} callback '{cb}' must exist on {addInType.Name} returning {expectedRet.Name}");
-            }
-
-            Check(!(el.Attribute("imageMso") != null && el.Attribute("getImage") != null),
-                $"{appName} control '{(string?)el.Attribute("id")}' must not specify both imageMso and getImage");
-
-            if (el.Name.LocalName == "box")
-            {
-                foreach (var childBtn in el.Elements().Where(c => c.Name.LocalName == "button"))
-                {
-                    Check(childBtn.Attribute("size") == null,
-                        $"{appName} <box> child button '{(string?)childBtn.Attribute("id")}' must not set 'size' attribute (CT_ButtonRegular schema rule)");
-                }
-            }
-        }
-
-        var allIds = doc.Descendants()
-            .Select(e => (string?)e.Attribute("id"))
-            .Where(id => !string.IsNullOrEmpty(id))
-            .ToList();
-        var duplicates = allIds.GroupBy(x => x).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-        Check(duplicates.Count == 0, $"{appName} duplicate control IDs: {string.Join(", ", duplicates)}");
-
-        var imageMsos = doc.Descendants()
-            .Select(e => (string?)e.Attribute("imageMso"))
-            .Where(img => !string.IsNullOrEmpty(img))
-            .ToList();
-        foreach (var img in imageMsos)
-        {
-            Check(!KnownInvalidImageMsos.Contains(img!), $"{appName} uses forbidden/invalid imageMso '{img}'");
-            Check(VerifiedValidOfficeImageMsos.Contains(img!), $"{appName} uses unverified imageMso '{img}'. Please verify it is a valid Office button icon and add to VerifiedValidOfficeImageMsos in tests/Program.cs and AGENTS.md.");
         }
     }
 }

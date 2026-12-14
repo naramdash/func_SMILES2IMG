@@ -6,7 +6,8 @@
 #>
 param(
     [ValidateSet('All', 'Excel', 'Word', 'PowerPoint')]
-    [string]$App = 'All'
+    [string]$App = 'All',
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\..\website\public\examples\previews')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,7 @@ Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient,
 
 $repoRoot    = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $examplesDir = Join-Path $repoRoot 'examples'
-$outDir      = Join-Path $repoRoot 'website\public\examples\previews'
+$outDir      = [IO.Path]::GetFullPath($OutputDirectory)
 $tmpDir      = Join-Path ([System.IO.Path]::GetTempPath()) ("s2i_pb_prev_" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $outDir, $tmpDir -Force | Out-Null
 
@@ -27,12 +28,8 @@ $ffmpeg = (Get-Command ffmpeg -ErrorAction Stop).Source
 $langScript = Join-Path $repoRoot 'scripts\media\Install-OfficeEnglishPack.ps1'
 if (Test-Path $langScript) { & $langScript -RegistryOnly | Out-Null }
 
-# Load LiveCaptureEngine for crisp HiDPI Excel & Word live capture
-$engineCs = Get-Content (Join-Path $repoRoot 'scripts\media\LiveCaptureEngine.cs') -Raw
-Add-Type -TypeDefinition $engineCs -ReferencedAssemblies @(
-    'System.Drawing', 'System.Windows.Forms', 'UIAutomationClient', 'UIAutomationTypes', 'WindowsBase'
-) -ErrorAction Stop
-[LiveCaptureEngine]::InitDpi()
+Import-Module (Join-Path $repoRoot 'scripts\common\OfficeAutomation.psm1') -DisableNameChecking
+Import-LiveCaptureEngine -RepoRoot $repoRoot
 
 function Convert-ToWebP([string]$srcPng, [string]$dstWebp) {
     & $ffmpeg -hide_banner -loglevel error -y -i $srcPng -vf 'scale=1380:920:flags=lanczos' -c:v libwebp -quality 86 $dstWebp
@@ -186,7 +183,10 @@ try {
     # =========================================================================
     if ($App -eq 'All' -or $App -eq 'PowerPoint') {
         Write-Host "`n[3/3] Capturing PowerPoint Playbook Live Editor Previews (8 Slides, 3:2)..." -ForegroundColor Cyan
-        $pptxPath = (Resolve-Path (Join-Path $examplesDir 'func_SMILES2IMG_PowerPoint_Playbook.pptx')).Path
+        $pptxName = 'func_SMILES2IMG_PowerPoint_Playbook.pptx'
+        $pptxPath = Join-Path $tmpDir $pptxName
+        # Open a fresh path so PowerPoint does not show a saved resume-position popover.
+        Copy-Item -LiteralPath (Join-Path $examplesDir $pptxName) -Destination $pptxPath
         Get-Process POWERPNT -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '' } | Stop-Process -Force -ErrorAction SilentlyContinue
         $ppt = New-Object -ComObject PowerPoint.Application
         $pres = $null
@@ -233,7 +233,7 @@ try {
         }
     }
 
-    Write-Host "`n[PASS] Generated Playbook preview WebP images in website/public/examples/previews/" -ForegroundColor Green
+    Write-Host "`n[PASS] Generated Playbook preview WebP images in $outDir" -ForegroundColor Green
 } finally {
     Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
 }

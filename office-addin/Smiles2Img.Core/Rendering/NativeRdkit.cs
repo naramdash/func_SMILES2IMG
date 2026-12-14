@@ -1,5 +1,4 @@
 using System;
-using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -20,10 +19,7 @@ public static class NativeRdkit
 
     private const int StatusOk = 0;
     private const int StatusBufferTooSmall = -3;
-
-    private const uint LoadWithAlteredSearchPath = 0x00000008;
-    private const uint SearchDllDirectory = 0x00000100;
-    private const uint SearchDefaultDirectories = 0x00001000;
+    private const int MaxPooledScratchBytes = 65536;
 
     private const string DllName = "smiles2img_rdkit.dll";
 
@@ -31,6 +27,14 @@ public static class NativeRdkit
     private static volatile bool _initialized;
     private static volatile string? _rdkitVersion;
     private static volatile string? _inchiVersion;
+    private static volatile bool _legacyInchiBridge;
+
+    // Reusable per-thread scratch buffers avoid heap churn on hot Excel UDF loops while capping retention at 64 KB.
+    [ThreadStatic] private static byte[]? _inputScratch;
+    [ThreadStatic] private static byte[]? _queryScratch;
+    [ThreadStatic] private static byte[]? _formulaScratch;
+    [ThreadStatic] private static byte[]? _outputScratch;
+    [ThreadStatic] private static byte[]? _inchiKeyScratch;
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct S2iRdkitAnalysis
@@ -88,7 +92,7 @@ public static class NativeRdkit
 
             NativeIndigo.EnsureInitialized(fallbackDirectory);
 
-            if (GetModuleHandle(DllName) != IntPtr.Zero)
+            if (NativeLibraryLoader.IsModuleLoaded(DllName))
             {
                 _initialized = true;
                 return;
@@ -100,7 +104,7 @@ public static class NativeRdkit
                 var dllPath = Path.Combine(nativeDir!, DllName);
                 if (File.Exists(dllPath))
                 {
-                    LoadNativeDllOrThrow(dllPath);
+                    NativeLibraryLoader.LoadLibraryOrThrow(dllPath, "Cannot load RDKit native library: ");
                     _initialized = true;
                     return;
                 }
@@ -119,7 +123,7 @@ public static class NativeRdkit
 
             if (File.Exists(fallbackPath))
             {
-                LoadNativeDllOrThrow(fallbackPath);
+                NativeLibraryLoader.LoadLibraryOrThrow(fallbackPath, "Cannot load RDKit native library: ");
                 _initialized = true;
                 return;
             }
@@ -128,22 +132,11 @@ public static class NativeRdkit
         }
     }
 
-    private static void LoadNativeDllOrThrow(string dllPath)
-    {
-        if (LoadLibraryEx(dllPath, IntPtr.Zero, LoadWithAlteredSearchPath) == IntPtr.Zero &&
-            LoadLibraryEx(dllPath, IntPtr.Zero, SearchDllDirectory | SearchDefaultDirectories) == IntPtr.Zero &&
-            LoadLibrary(dllPath) == IntPtr.Zero)
-        {
-            var error = Marshal.GetLastWin32Error();
-            throw new Win32Exception(error, "Cannot load RDKit native library: " + dllPath);
-        }
-    }
-
     internal static bool Validate(string? input, int format)
     {
         if (string.IsNullOrWhiteSpace(input)) return false;
         EnsureInitialized();
-        var bytes = ToUtf8Z(input!);
+        var bytes = ToUtf8Z(input!, ref _inputScratch);
         return s2i_rdkit_validate(bytes, format) == StatusOk;
     }
 
@@ -160,9 +153,9 @@ public static class NativeRdkit
         if (string.IsNullOrWhiteSpace(input)) return false;
 
         EnsureInitialized();
-        var inputBytes = ToUtf8Z(input!);
-        var formulaBuf = new byte[256];
-        var smilesBuf = new byte[Math.Max(1024, input!.Length * 2 + 64)];
+        var inputBytes = ToUtf8Z(input!, ref _inputScratch);
+        var formulaBuf = RentScratch(ref _formulaScratch, 256);
+        var smilesBuf = RentScratch(ref _outputScratch, Math.Max(1024, input!.Length * 2 + 64));
 
         var rc = s2i_rdkit_analyze(
             inputBytes,
@@ -178,9 +171,9 @@ public static class NativeRdkit
         if (rc == StatusBufferTooSmall)
         {
             if (reqFormulaLen > formulaBuf.Length)
-                formulaBuf = new byte[reqFormulaLen];
+                formulaBuf = RentScratch(ref _formulaScratch, reqFormulaLen);
             if (reqSmilesLen > smilesBuf.Length)
-                smilesBuf = new byte[reqSmilesLen];
+                smilesBuf = RentScratch(ref _outputScratch, reqSmilesLen);
 
             rc = s2i_rdkit_analyze(
                 inputBytes,
@@ -206,7 +199,7 @@ public static class NativeRdkit
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
         EnsureInitialized();
-        var inputBytes = ToUtf8Z(input!);
+        var inputBytes = ToUtf8Z(input!, ref _inputScratch);
         return InvokeStringCall(
             (buf, len, out req) => s2i_rdkit_to_smiles(inputBytes, format, buf, len, out req),
             initialSize: Math.Max(512, input!.Length * 2 + 64));
@@ -216,17 +209,52 @@ public static class NativeRdkit
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
         EnsureInitialized();
-        var inputBytes = ToUtf8Z(input!);
+        var inputBytes = ToUtf8Z(input!, ref _inputScratch);
         return InvokeStringCall(
             (buf, len, out req) => s2i_rdkit_to_inchi(inputBytes, format, buf, len, out req),
             initialSize: Math.Max(1024, input!.Length * 2 + 128));
+    }
+
+    internal static (string? Inchi, string? Key) TryToInchiAndKey(string? input, int format)
+    {
+        if (string.IsNullOrWhiteSpace(input)) return (null, null);
+        EnsureInitialized();
+
+        if (!_legacyInchiBridge)
+        {
+            try
+            {
+                var source = ToUtf8Z(input!, ref _inputScratch);
+                var inchi = RentScratch(ref _outputScratch, Math.Max(1024, input!.Length * 2 + 128));
+                var key = RentScratch(ref _inchiKeyScratch, 28);
+                var status = s2i_rdkit_to_inchi_and_key(source, format, inchi, inchi.Length,
+                    out var inchiRequired, key, key.Length, out var keyRequired);
+                if (status == StatusBufferTooSmall && (inchiRequired > inchi.Length || keyRequired > key.Length))
+                {
+                    inchi = RentScratch(ref _outputScratch, inchiRequired);
+                    key = RentScratch(ref _inchiKeyScratch, keyRequired);
+                    status = s2i_rdkit_to_inchi_and_key(source, format, inchi, inchi.Length,
+                        out _, key, key.Length, out _);
+                }
+                if (status == StatusOk)
+                    return (FromUtf8Z(inchi), FromUtf8Z(key));
+            }
+            catch (EntryPointNotFoundException)
+            {
+                // An already loaded native DLL can predate the combined entry point.
+                _legacyInchiBridge = true;
+            }
+        }
+
+        var legacyInchi = TryToInchi(input, format);
+        return (legacyInchi, TryInchiToInchiKey(legacyInchi));
     }
 
     internal static string? TryInchiToInchiKey(string? inchi)
     {
         if (string.IsNullOrWhiteSpace(inchi)) return null;
         EnsureInitialized();
-        var inputBytes = ToUtf8Z(inchi!);
+        var inputBytes = ToUtf8Z(inchi!, ref _inputScratch);
         return InvokeStringCall(
             (buf, len, out req) => s2i_rdkit_inchi_to_inchikey(inputBytes, buf, len, out req),
             initialSize: 64);
@@ -236,7 +264,7 @@ public static class NativeRdkit
     {
         if (string.IsNullOrWhiteSpace(input)) return null;
         EnsureInitialized();
-        var inputBytes = ToUtf8Z(input!);
+        var inputBytes = ToUtf8Z(input!, ref _inputScratch);
         return InvokeStringCall(
             (buf, len, out req) => s2i_rdkit_to_inchikey(inputBytes, format, buf, len, out req),
             initialSize: 64);
@@ -252,8 +280,8 @@ public static class NativeRdkit
             return null;
 
         EnsureInitialized();
-        var targetBytes = ToUtf8Z(target!);
-        var queryBytes = ToUtf8Z(smartsQuery!);
+        var targetBytes = ToUtf8Z(target!, ref _inputScratch);
+        var queryBytes = ToUtf8Z(smartsQuery!, ref _queryScratch);
         var rc = s2i_rdkit_substruct_match(
             targetBytes,
             targetFormat,
@@ -268,20 +296,33 @@ public static class NativeRdkit
 
     private static string? InvokeStringCall(NativeStringInvoker invoker, int initialSize)
     {
-        var buf = new byte[initialSize];
+        var buf = RentScratch(ref _outputScratch, initialSize);
         var rc = invoker(buf, buf.Length, out var required);
         if (rc == StatusBufferTooSmall && required > buf.Length)
         {
-            buf = new byte[required];
+            buf = RentScratch(ref _outputScratch, required);
             rc = invoker(buf, buf.Length, out _);
         }
         return rc == StatusOk ? FromUtf8Z(buf) : null;
     }
 
-    private static byte[] ToUtf8Z(string text)
+    private static byte[] RentScratch(ref byte[]? slot, int minSize)
+    {
+        var buf = slot;
+        if (buf != null && buf.Length >= minSize)
+            return buf;
+
+        int allocSize = Math.Max(minSize, 256);
+        buf = new byte[allocSize];
+        if (allocSize <= MaxPooledScratchBytes)
+            slot = buf;
+        return buf;
+    }
+
+    private static byte[] ToUtf8Z(string text, ref byte[]? scratchSlot)
     {
         var byteCount = Encoding.UTF8.GetByteCount(text);
-        var buf = new byte[byteCount + 1];
+        var buf = RentScratch(ref scratchSlot, byteCount + 1);
         Encoding.UTF8.GetBytes(text, 0, text.Length, buf, 0);
         buf[byteCount] = 0;
         return buf;
@@ -331,6 +372,10 @@ public static class NativeRdkit
         int outBufLen,
         out int outRequiredLen);
 
+    [DllImport(DllName, EntryPoint = "s2i_rdkit_to_inchi_and_key", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int s2i_rdkit_to_inchi_and_key(byte[] input, int inputFormat,
+        byte[] inchi, int inchiLength, out int inchiRequired, byte[] key, int keyLength, out int keyRequired);
+
     [DllImport(DllName, EntryPoint = "s2i_rdkit_inchi_to_inchikey", CallingConvention = CallingConvention.Cdecl)]
     private static extern int s2i_rdkit_inchi_to_inchikey(
         byte[] inchi,
@@ -353,13 +398,4 @@ public static class NativeRdkit
         byte[] smartsQuery,
         int useChirality,
         out int outMatched);
-
-    [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr GetModuleHandle(string lpModuleName);
-
-    [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr LoadLibraryEx(string fileName, IntPtr file, uint flags);
-
-    [DllImport("kernel32.dll", EntryPoint = "LoadLibraryW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr LoadLibrary(string fileName);
 }

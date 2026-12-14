@@ -156,11 +156,6 @@ internal static class NativeImageWorkbook
         return sb.ToString();
     }
 
-    // An Excel-created single-cell rich-image package. Importing an existing rich
-    // value avoids the asynchronous UI conversion performed by PlacePictureInCell.
-    internal static void CopyTo(MSExcel.Range destination, byte[] png)
-        => CopyBatchTo(destination, [png]);
-
     /// <summary>
     /// Copies N rich-value PNGs into destination range (starting at destination's top-left cell)
     /// using a single temporary workbook open/copy/close COM round-trip.

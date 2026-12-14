@@ -39,11 +39,19 @@ const copy = computed(() => {
   }
 })
 
+const currentHash = ref(typeof window !== 'undefined' ? window.location.hash : '')
+
+function onHashChange() {
+  if (typeof window !== 'undefined') {
+    currentHash.value = window.location.hash
+  }
+}
+
 const targetHref = computed(() => {
   const rel = (page.value.relativePath || '')
     .replace(/(^|\/)index\.md$/, '$1')
     .replace(/\.md$/, '')
-  const hash = typeof window !== 'undefined' ? window.location.hash : ''
+  const hash = currentHash.value
 
   if (targetLocale.value === 'ko') {
     const clean = rel.replace(/^ko\//, '')
@@ -67,6 +75,25 @@ function isDismissed(): boolean {
   }
 }
 
+function detachListeners() {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('resize', updatePosition)
+    window.removeEventListener('scroll', updatePosition)
+    window.removeEventListener('keydown', onKeydown)
+    window.removeEventListener('hashchange', onHashChange)
+  }
+  if (translationsEl) {
+    translationsEl.removeEventListener('mouseenter', onTranslationsInteract)
+    translationsEl.removeEventListener('click', onTranslationsInteract)
+    translationsEl = null
+  }
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
+  }
+  navEl = null
+}
+
 function dismiss() {
   visible.value = false
   setActiveClass(false)
@@ -74,6 +101,7 @@ function dismiss() {
     clearTimeout(showTimer)
     showTimer = null
   }
+  detachListeners()
   try {
     sessionStorage.setItem(STORAGE_KEY, '1')
   } catch {
@@ -160,9 +188,11 @@ onMounted(() => {
       requestAnimationFrame(updatePosition)
     })
 
+    onHashChange()
     window.addEventListener('resize', updatePosition, { passive: true })
     window.addEventListener('scroll', updatePosition, { passive: true })
     window.addEventListener('keydown', onKeydown)
+    window.addEventListener('hashchange', onHashChange)
 
     translationsEl = document.querySelector<HTMLElement>('.VPNavBarTranslations')
     if (translationsEl) {
@@ -180,19 +210,11 @@ onMounted(() => {
 
 onUnmounted(() => {
   setActiveClass(false)
-  if (showTimer) clearTimeout(showTimer)
-  if (typeof window !== 'undefined') {
-    window.removeEventListener('resize', updatePosition)
-    window.removeEventListener('scroll', updatePosition)
-    window.removeEventListener('keydown', onKeydown)
+  if (showTimer) {
+    clearTimeout(showTimer)
+    showTimer = null
   }
-  if (translationsEl) {
-    translationsEl.removeEventListener('mouseenter', onTranslationsInteract)
-    translationsEl.removeEventListener('click', onTranslationsInteract)
-  }
-  if (resizeObserver) {
-    resizeObserver.disconnect()
-  }
+  detachListeners()
 })
 </script>
 

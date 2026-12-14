@@ -38,35 +38,45 @@ function Wait-ForResult([scriptblock]$condition, [string]$failMsg, [int]$timeout
     throw "Condition timed out ($timeoutSec s): $failMsg"
 }
 
+function Read-ArchiveXml($archive, [string]$name) {
+    $entry = $archive.GetEntry($name)
+    if ($null -eq $entry) { return $null }
+    $reader = [IO.StreamReader]::new($entry.Open())
+    try { return [xml]$reader.ReadToEnd() } finally { $reader.Dispose() }
+}
+
+function Get-WorksheetXml($archive, [string]$sheetName) {
+    $workbookXml = Read-ArchiveXml $archive 'xl/workbook.xml'
+    $relationships = Read-ArchiveXml $archive 'xl/_rels/workbook.xml.rels'
+    $sheet = $workbookXml.SelectNodes("//*[local-name()='sheets']/*[local-name()='sheet']") |
+        Where-Object { $_.GetAttribute('name') -eq $sheetName } | Select-Object -First 1
+    if ($null -eq $sheet) { throw "Worksheet '$sheetName' is missing from workbook.xml." }
+    $id = $sheet.GetAttribute('id', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships')
+    $link = $relationships.SelectNodes("/*/*[local-name()='Relationship']") |
+        Where-Object { $_.GetAttribute('Id') -eq $id -and $_.GetAttribute('Type').EndsWith('/worksheet') }
+    if (!$id -or $null -eq $link -or $link.GetAttribute('TargetMode') -eq 'External') {
+        throw "Worksheet '$sheetName' has no internal worksheet relationship."
+    }
+    $uri = [Uri]::new([Uri]'https://fixture.invalid/xl/workbook.xml', $link.GetAttribute('Target'))
+    if ($uri.Host -ne 'fixture.invalid') { throw "Invalid worksheet target for '$sheetName'." }
+    $xml = Read-ArchiveXml $archive ([Uri]::UnescapeDataString($uri.AbsolutePath).TrimStart('/'))
+    if ($null -eq $xml) { throw "The OpenXML part for worksheet '$sheetName' is missing." }
+    return $xml
+}
+
 function Get-CellRichImage([string]$address, [string]$sheetName = 'Sheet1') {
     $snapshot = Join-Path ([IO.Path]::GetTempPath()) ('smiles2img-deep-' + [Guid]::NewGuid().ToString('N') + '.xlsx')
     try {
         Invoke-Excel { $workbook.SaveCopyAs($snapshot) }
         $archive = [IO.Compression.ZipFile]::OpenRead($snapshot)
         try {
-            # Find worksheet xml
-            $sheetEntry = $archive.GetEntry("xl/worksheets/$sheetName.xml")
-            if ($null -eq $sheetEntry) {
-                # fallback: sheet1.xml
-                $sheetEntry = $archive.GetEntry('xl/worksheets/sheet1.xml')
-            }
-            if ($null -eq $sheetEntry) { return $null }
-
-            $reader = [IO.StreamReader]::new($sheetEntry.Open())
-            try { [xml]$xml = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            $xml = Get-WorksheetXml $archive $sheetName
             $node = $xml.SelectSingleNode("//*[local-name()='c' and @r='$address']")
             if ($null -eq $node) { return $null }
             $vm = $node.GetAttribute('vm')
             if ($vm -eq '') { return $null }
 
-            function Read-Xml([string]$name) {
-                $e = $archive.GetEntry($name)
-                if ($null -eq $e) { return $null }
-                $r = [IO.StreamReader]::new($e.Open())
-                try { return [xml]$r.ReadToEnd() } finally { $r.Dispose() }
-            }
-
-            $metadata = Read-Xml 'xl/metadata.xml'
+            $metadata = Read-ArchiveXml $archive 'xl/metadata.xml'
             if ($null -eq $metadata) { return $null }
             $valueRecords = $metadata.SelectNodes("//*[local-name()='valueMetadata']/*[local-name()='bk']")
             if ($null -eq $valueRecords -or $valueRecords.Count -lt [int]$vm) { return $null }
@@ -74,11 +84,11 @@ function Get-CellRichImage([string]$address, [string]$sheetName = 'Sheet1') {
             $futureRecords = $metadata.SelectNodes("//*[local-name()='futureMetadata' and @name='XLRICHVALUE']/*[local-name()='bk']")
             if ($null -eq $futureRecords -or $futureRecords.Count -le $futureIndex) { return $null }
             $richIndex = [int]$futureRecords[$futureIndex].SelectSingleNode(".//*[local-name()='rvb']").GetAttribute('i')
-            $values = Read-Xml 'xl/richData/rdrichvalue.xml'
+            $values = Read-ArchiveXml $archive 'xl/richData/rdrichvalue.xml'
             $relationshipIndex = [int]$values.SelectNodes("/*/*[local-name()='rv']")[$richIndex].FirstChild.InnerText
-            $relationships = Read-Xml 'xl/richData/richValueRel.xml'
+            $relationships = Read-ArchiveXml $archive 'xl/richData/richValueRel.xml'
             $id = $relationships.DocumentElement.ChildNodes[$relationshipIndex].GetAttribute('id', 'http://schemas.openxmlformats.org/officeDocument/2006/relationships')
-            $imageRelationships = Read-Xml 'xl/richData/_rels/richValueRel.xml.rels'
+            $imageRelationships = Read-ArchiveXml $archive 'xl/richData/_rels/richValueRel.xml.rels'
             $imagePath = $imageRelationships.SelectSingleNode("//*[@Id='$id']").GetAttribute('Target')
             $entryPath = ([Uri]::new([Uri]'https://fixture.invalid/xl/richData/', $imagePath)).AbsolutePath.TrimStart('/')
             $pngEntry = $archive.GetEntry($entryPath)
@@ -175,13 +185,8 @@ try {
             Invoke-Excel { $workbook.SaveCopyAs($snapshot) }
             $archive = [IO.Compression.ZipFile]::OpenRead($snapshot)
             try {
-                $sheetEntry = $archive.GetEntry('xl/worksheets/sheet1.xml')
-                if ($null -ne $sheetEntry) {
-                    $reader = [IO.StreamReader]::new($sheetEntry.Open())
-                    try { [xml]$xml = $reader.ReadToEnd() } finally { $reader.Dispose() }
-                    $nodes = $xml.SelectNodes("//*[local-name()='c' and @vm and starts-with(@r, 'B')]")
-                    if ($null -ne $nodes) { $count = $nodes.Count }
-                }
+                $xml = Get-WorksheetXml $archive 'Molecules'
+                $count = $xml.SelectNodes("//*[local-name()='c' and @vm and starts-with(@r, 'B')]").Count
             } finally { $archive.Dispose() }
         } finally { if (Test-Path $snapshot) { Remove-Item $snapshot -Force } }
 
@@ -269,19 +274,26 @@ try {
     # -------------------------------------------------------------
     Write-Host "`n[Scenario 6] Floating Picture Refit Command via Ribbon..." -ForegroundColor Yellow
     Invoke-Excel {
+        [void]$sheet1.Activate()
         $sheet1.Range("E2").Formula = '=SMILES2IMG.FLOAT(A2)'
         $excel.Calculate()
     }
     Wait-ForResult { (Invoke-Excel { $sheet1.Shapes.Count }) -ge 1 } "Floating picture in E2"
     
-    # Change row height and invoke Refit
-    Invoke-Excel {
-        $sheet1.Range("E2").RowHeight = 150
-        $sheet1.Range("E2").ColumnWidth = 50
-        $excel.Run("RefitFloatingImages")
+    $floating = Invoke-Excel { $sheet1.Shapes.Item(1) }
+    try {
+        $widthBefore = Invoke-Excel {
+            $sheet1.Range("E2").RowHeight = 150
+            $sheet1.Range("E2").ColumnWidth = 50
+            $floating.Width = 12
+            [double]$floating.Width
+        }
+        Invoke-Excel { [void]$excel.Run("RefitFloatingImages") }
+        Wait-ForResult { [double]$floating.Width -gt ($widthBefore + 1) } 'E2 picture width to grow after refit'
+        Write-Host "  -> PASS: Refit expanded the E2 floating picture to its cell bounds!" -ForegroundColor Green
+    } finally {
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($floating)
     }
-    Start-Sleep -Milliseconds 500
-    Write-Host "  -> PASS: Refit floating images command executed smoothly without error!" -ForegroundColor Green
 
     Write-Host "`n=======================================================" -ForegroundColor Cyan
     Write-Host " ALL DEEP STRESS & EDGE-CASE TESTS PASSED PERFECTLY! " -ForegroundColor Green
@@ -299,6 +311,10 @@ finally {
     [GC]::WaitForPendingFinalizers()
     if ($ownedExcelId -ne 0) {
         $ownedExcel = Get-Process -Id $ownedExcelId -ErrorAction SilentlyContinue
+        if ($null -ne $ownedExcel -and $ownedExcel.MainWindowTitle -eq 'func_SMILES2IMG - Diagnostic Display') {
+            [void]$ownedExcel.CloseMainWindow()
+            $ownedExcel.Refresh()
+        }
         if ($null -ne $ownedExcel -and -not $ownedExcel.WaitForExit(2000) -and $ownedExcel.MainWindowTitle -eq '') {
             Stop-Process -Id $ownedExcelId -Force -ErrorAction SilentlyContinue
         }

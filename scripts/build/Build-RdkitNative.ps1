@@ -6,9 +6,8 @@ param(
     [string]$RdkitSourceDir = "",
     [string]$LlvmBinDir = "",
     [string]$BoostRoot = "",
-    [string]$EigenRoot = "",
     [string]$BuildRoot = "",
-    [string]$VsBuildToolsRoot = "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools",
+    [string]$VsBuildToolsRoot = "",
     [switch]$Clean,
     [switch]$BridgeOnly
 )
@@ -40,7 +39,20 @@ function Resolve-RequiredPath([string]$Value, [string]$Name) {
 $rdkitSrc = Resolve-RequiredPath $RdkitSourceDir "RdkitSourceDir"
 $llvmBin  = Resolve-RequiredPath $LlvmBinDir "LlvmBinDir"
 $boostDir = Resolve-RequiredPath $BoostRoot "BoostRoot"
-$vsRoot   = Resolve-RequiredPath $VsBuildToolsRoot "VsBuildToolsRoot"
+
+if ([string]::IsNullOrWhiteSpace($VsBuildToolsRoot)) {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path $vswhere) {
+        $detected = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+        if (-not [string]::IsNullOrWhiteSpace($detected)) {
+            $VsBuildToolsRoot = $detected.Trim()
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($VsBuildToolsRoot)) {
+        $VsBuildToolsRoot = "C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools"
+    }
+}
+$vsRoot = Resolve-RequiredPath $VsBuildToolsRoot "VsBuildToolsRoot"
 
 $vcvarsall = Join-Path $vsRoot "VC\Auxiliary\Build\vcvarsall.bat"
 $cmakeExe  = Join-Path $vsRoot "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
@@ -55,7 +67,7 @@ foreach ($tool in @($vcvarsall, $cmakeExe, $ninjaExe, $clangCl, $lldLink, $llvmL
     }
 }
 
-$boostCmakeDir = Join-Path $boostDir "cmake\Boost-1.87.0"
+$boostCmakeDir = Join-Path $BuildRoot "cmake\Boost-1.87.0"
 New-Item -ItemType Directory -Force -Path $boostCmakeDir | Out-Null
 $incForward = $boostDir.Replace('\', '/')
 @"
@@ -181,7 +193,6 @@ $stepA
 "$cmakeForward" -G Ninja -S "$bridgeForward" -B "$bridgeBldFwd" ^
   -DCMAKE_BUILD_TYPE=Release ^
   -DCMAKE_MAKE_PROGRAM="$ninjaForward" ^
-  -DCMAKE_C_COMPILER="$clangForward" ^
   -DCMAKE_CXX_COMPILER="$clangForward" ^
   -DCMAKE_LINKER="$lldForward" ^
   -DCMAKE_AR="$llvmLibForward" ^

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
-using System.Web.Script.Serialization;
+using Smiles2Img.Common;
 
 namespace Smiles2Img.Network;
 
@@ -31,7 +31,6 @@ internal static class NetworkPreferencesStore
 {
     private const string SettingsFileName = "settings.json";
     private const string SettingsMutexName = @"Local\func_SMILES2IMG_SettingsMutex";
-    private static readonly JavaScriptSerializer Serializer = new();
 
     public static string GetDefaultPath()
     {
@@ -62,14 +61,14 @@ internal static class NetworkPreferencesStore
         try
         {
             var json = File.ReadAllText(path, Encoding.UTF8);
-            var dict = Serializer.Deserialize<Dictionary<string, object>>(json);
+            var dict = JsonHelper.Deserialize<Dictionary<string, object>>(json);
             if (dict != null)
             {
-                if (TryGetBool(dict, "allowPubChemLookup", out var pubchemVal))
+                if (JsonHelper.TryGetBoolIgnoreCase(dict, "allowPubChemLookup", out var pubchemVal))
                     allowPubChem = pubchemVal;
-                if (TryGetBool(dict, "allowMolstarRemoteFetch", out var molstarVal))
+                if (JsonHelper.TryGetBoolIgnoreCase(dict, "allowMolstarRemoteFetch", out var molstarVal))
                     allowMolstar = molstarVal;
-                if (TryGetBool(dict, "allowUpdateCheck", out var updateVal))
+                if (JsonHelper.TryGetBoolIgnoreCase(dict, "allowUpdateCheck", out var updateVal))
                     allowUpdates = updateVal;
             }
         }
@@ -80,55 +79,14 @@ internal static class NetworkPreferencesStore
 
     public static DateTime? SaveAtomic(string path, NetworkGranularPreferences prefs)
     {
-        try
+        var payload = new Dictionary<string, object>
         {
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrWhiteSpace(dir))
-                Directory.CreateDirectory(dir!);
-
-            var payload = new Dictionary<string, object>
-            {
-                ["allowPubChemLookup"] = prefs.AllowPubChemLookup,
-                ["allowMolstarRemoteFetch"] = prefs.AllowMolstarRemoteFetch,
-                ["allowUpdateCheck"] = prefs.AllowUpdateCheck
-            };
-            var json = Serializer.Serialize(payload);
-
-            using var mutex = new Mutex(false, SettingsMutexName);
-            bool acquired = false;
-            try
-            {
-                try { acquired = mutex.WaitOne(1500); }
-                catch (AbandonedMutexException) { acquired = true; }
-
-                var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                try
-                {
-                    File.WriteAllText(tempPath, json, Encoding.UTF8);
-                    if (File.Exists(path))
-                        File.Replace(tempPath, path, null);
-                    else
-                        File.Move(tempPath, path);
-
-                    return File.GetLastWriteTimeUtc(path);
-                }
-                finally
-                {
-                    try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
-                }
-            }
-            finally
-            {
-                if (acquired)
-                {
-                    try { mutex.ReleaseMutex(); } catch { }
-                }
-            }
-        }
-        catch
-        {
-            return null;
-        }
+            ["allowPubChemLookup"] = prefs.AllowPubChemLookup,
+            ["allowMolstarRemoteFetch"] = prefs.AllowMolstarRemoteFetch,
+            ["allowUpdateCheck"] = prefs.AllowUpdateCheck
+        };
+        var json = JsonHelper.Serialize(payload);
+        return AtomicFileStore.WriteTextAtomic(path, json, SettingsMutexName);
     }
 
     public static FileSystemWatcher? TryCreateWatcher(string path, Action onChangedDebounced, out Timer? debounceTimer)
@@ -150,7 +108,7 @@ internal static class NetworkPreferencesStore
             {
                 NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.CreationTime | NotifyFilters.FileName | NotifyFilters.Size,
                 IncludeSubdirectories = false,
-                EnableRaisingEvents = true
+                EnableRaisingEvents = false
             };
             FileSystemEventHandler onFsEvent = (_, _) =>
             {
@@ -164,6 +122,7 @@ internal static class NetworkPreferencesStore
             fsw.Created += onFsEvent;
             fsw.Deleted += onFsEvent;
             fsw.Renamed += onRenamed;
+            fsw.EnableRaisingEvents = true;
             debounceTimer = createdTimer;
             return fsw;
         }
@@ -173,19 +132,5 @@ internal static class NetworkPreferencesStore
             debounceTimer = null;
             return null;
         }
-    }
-
-    private static bool TryGetBool(Dictionary<string, object> dict, string key, out bool value)
-    {
-        foreach (var kvp in dict)
-        {
-            if (string.Equals(kvp.Key, key, StringComparison.OrdinalIgnoreCase) && kvp.Value is bool b)
-            {
-                value = b;
-                return true;
-            }
-        }
-        value = false;
-        return false;
     }
 }

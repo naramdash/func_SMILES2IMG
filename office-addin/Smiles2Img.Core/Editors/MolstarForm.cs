@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
+using Smiles2Img.Common;
 using Smiles2Img.Network;
+using Smiles2Img.Rendering;
 using Smiles2Img.UI;
 
 namespace Smiles2Img.Editors;
@@ -23,9 +25,9 @@ public sealed class MolstarForm : PooledWebView2DialogForm
     public byte[]? ResultGlbBytes { get; private set; }
     public string? ResultSnapshotJson { get; private set; }
     public bool ResultEmbedInDoc { get; private set; } = true;
-    public string ResultBackground { get; set; } = "transparent";
+    public string ResultBackground { get; private set; } = "transparent";
     public bool AutoApplyAfterLoadForTest { get; set; }
-    internal string? ProbeExternalUrlForTest { get; set; }
+    internal string? AfterInitializeScriptForTest { get; set; }
     private bool _policySubscribed;
 
     protected override string VirtualHostName => "molstar.local";
@@ -34,11 +36,14 @@ public sealed class MolstarForm : PooledWebView2DialogForm
 
     public static MolstarForm Rent(string contextTitle, string initialStructure, string? initialSnapshotJson = null)
     {
-        if (_pooledInstance != null && !_pooledInstance.IsDisposed)
+        if (CanReusePooledInstance(_pooledInstance))
         {
-            _pooledInstance.Reconfigure(contextTitle, initialStructure, initialSnapshotJson);
+            _pooledInstance!.Reconfigure(contextTitle, initialStructure, initialSnapshotJson);
             return _pooledInstance;
         }
+
+        if (_pooledInstance != null && !_pooledInstance.IsDisposed)
+            return new MolstarForm(contextTitle, initialStructure, initialSnapshotJson);
 
         _pooledInstance = new MolstarForm(contextTitle, initialStructure, initialSnapshotJson)
         {
@@ -84,7 +89,10 @@ public sealed class MolstarForm : PooledWebView2DialogForm
             if (InvokeRequired) BeginInvoke((Action)Push);
             else Push();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Warn("MolstarForm", "Policy push error: " + ex.Message);
+        }
     }
 
     private static string GetMolstarOfflineBannerMessage()
@@ -120,18 +128,15 @@ public sealed class MolstarForm : PooledWebView2DialogForm
             if (InvokeRequired) BeginInvoke((Action)Notify);
             else Notify();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Warn("MolstarForm", "Blocked-request notify error: " + ex.Message);
+        }
     }
 
-    protected override void Dispose(bool disposing)
+    protected override void OnForceDisposing()
     {
-        if (disposing && !IsPooled && _policySubscribed)
-        {
-            _policySubscribed = false;
-            NetworkPolicyManager.PolicyChanged -= OnNetworkPolicyChanged;
-        }
-        base.Dispose(disposing);
-        if (IsDisposed && _policySubscribed)
+        if (_policySubscribed)
         {
             _policySubscribed = false;
             NetworkPolicyManager.PolicyChanged -= OnNetworkPolicyChanged;
@@ -175,7 +180,7 @@ public sealed class MolstarForm : PooledWebView2DialogForm
                 }} catch (e) {{}}
                 if (window.initMolstar) {{
                     await window.initMolstar('{escapedContext}', '{escapedInitial}', '{escapedSnapshot}', {(canRemote ? "true" : "false")}, '{escapedBanner}');
-                    {(!string.IsNullOrWhiteSpace(ProbeExternalUrlForTest) ? $"try {{ await fetch('{WebView2HostHelper.EscapeJs(ProbeExternalUrlForTest)}'); }} catch (e) {{}}" : "")}
+                    {AfterInitializeScriptForTest}
                     {(AutoApplyAfterLoadForTest ? @"try { if (viewer && viewer.plugin && (!viewer.plugin.managers.structure.hierarchy.current.structures || viewer.plugin.managers.structure.hierarchy.current.structures.length === 0)) { await viewer.loadStructureFromData('HEADER    WATER\nHETATM    1  O   HOH A   1       0.000   0.000   0.000  1.00  0.00           O\nEND\n', 'pdb', false); } } catch (e) {} setTimeout(async function() { if (typeof handleApply === 'function') await handleApply(); }, 600);" : "")}
                 }}
             }})();
@@ -200,33 +205,36 @@ public sealed class MolstarForm : PooledWebView2DialogForm
             {
                 try
                 {
-                    var serializer = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-                    var dict = serializer.Deserialize<Dictionary<string, object>>(msg);
-                    if (dict != null)
+                    if (JsonHelper.DeserializeObject(msg) is Dictionary<string, object> dict)
                     {
-                        if (dict.TryGetValue("mode", out var m) && m is string modeStr)
+                        var modeStr = JsonHelper.GetString(dict, "mode");
+                        if (modeStr != null)
                             ResultMode = modeStr.Trim().ToLowerInvariant();
 
-                        if (dict.TryGetValue("pdbId", out var p) && p is string pdbStr)
+                        var pdbStr = JsonHelper.GetString(dict, "pdbId");
+                        if (pdbStr != null)
                             ResultPdbId = pdbStr.Trim();
 
-                        if (dict.TryGetValue("imageBase64", out var img) && img is string imgBase64 && !string.IsNullOrWhiteSpace(imgBase64))
+                        var imgBase64 = JsonHelper.GetString(dict, "imageBase64");
+                        if (!string.IsNullOrWhiteSpace(imgBase64))
                         {
-                            try { ResultImageBytes = Convert.FromBase64String(imgBase64); } catch { }
+                            try { ResultImageBytes = Convert.FromBase64String(imgBase64!); } catch { }
                         }
 
-                        if (dict.TryGetValue("glbBase64", out var glb) && glb is string glbBase64 && !string.IsNullOrWhiteSpace(glbBase64))
+                        var glbBase64 = JsonHelper.GetString(dict, "glbBase64");
+                        if (!string.IsNullOrWhiteSpace(glbBase64))
                         {
-                            try { ResultGlbBytes = Convert.FromBase64String(glbBase64); } catch { }
+                            try { ResultGlbBytes = Convert.FromBase64String(glbBase64!); } catch { }
                         }
 
-                        if (dict.TryGetValue("snapshotJson", out var snap) && snap is string snapStr)
+                        var snapStr = JsonHelper.GetString(dict, "snapshotJson");
+                        if (snapStr != null)
                             ResultSnapshotJson = snapStr;
 
-                        if (dict.TryGetValue("embedInDoc", out var emb) && emb is bool embBool)
-                            ResultEmbedInDoc = embBool;
+                        ResultEmbedInDoc = JsonHelper.GetBool(dict, "embedInDoc", ResultEmbedInDoc);
 
-                        if (dict.TryGetValue("bgMode", out var bg) && bg is string bgStr)
+                        var bgStr = JsonHelper.GetString(dict, "bgMode");
+                        if (bgStr != null)
                             ResultBackground = bgStr;
                     }
                     if (AutoApplyAfterLoadForTest)
@@ -244,8 +252,9 @@ public sealed class MolstarForm : PooledWebView2DialogForm
                     DialogResult = DialogResult.OK;
                     Close();
                 }
-                catch
+                catch (Exception ex)
                 {
+                    DiagnosticLog.Warn("MolstarForm", "Failed to process Mol* apply payload: " + ex.Message);
                     DialogResult = DialogResult.Cancel;
                     Close();
                 }
@@ -256,6 +265,9 @@ public sealed class MolstarForm : PooledWebView2DialogForm
                 Close();
             }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Warn("MolstarForm", "WebMessage error: " + ex.Message);
+        }
     }
 }

@@ -1,12 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using Smiles2Img.Rendering;
 using Smiles2Img.Network;
 using Smiles2Img.Office;
+using Smiles2Img.Rendering;
 
 namespace Smiles2Img.UI;
 
@@ -29,22 +30,30 @@ public sealed class MoleculeInfoDialog : Form
     ];
 
     private readonly MoleculeInfo _info;
+    private readonly float _dpiScale;
     private readonly Label _lblStatus;
+    private readonly ComboBox _cboFormat;
+    private readonly DataGridView _dgv;
+    private readonly DataGridViewTextBoxColumn _colVal;
+    private readonly DataGridViewButtonColumn _colAction;
+    private readonly Font _codeFont;
     private readonly Timer _rowResetTimer;
     private readonly ContextMenuStrip _rowMenu;
     private readonly ContextMenuStrip? _previewMenu;
     private readonly ToolTip _toolTip = new();
-    private readonly System.Collections.Generic.List<Font> _ownedFonts = new();
+    private readonly List<Font> _ownedFonts = new();
     private Image? _previewImage;
     private int _copiedRowIndex = -1;
+    private int _nameRowIndex;
 
     public MoleculeInfoDialog(MoleculeInfo info, string? title = null)
     {
         if (info == null) throw new ArgumentNullException(nameof(info));
-        _info = CompoundInfoResolver.AttachLocalCompoundName(info);
+        // Clone so optional online PubChem/RCSB enrichment never mutates a shared MoleculePropertyCalculator LRU entry.
+        _info = CompoundInfoResolver.AttachLocalCompoundName(info).Clone();
 
         bool isCompactEntity = _info.IsReaction || _info.IsMacromolecule || _info.HasQueryOrDummyAtoms;
-        float dpiScale = DialogHelper.ConfigureStandardForm(
+        _dpiScale = DialogHelper.ConfigureStandardForm(
             this,
             title ?? "Molecule Info & Chemical Properties",
             UiIcons.MoleculeInfoIcon,
@@ -53,65 +62,12 @@ public sealed class MoleculeInfoDialog : Form
             minWidth: 680,
             minHeight: isCompactEntity ? 340 : 480);
 
-        int pad = (int)(14 * dpiScale);
-        int btnH = Math.Max(28, (int)(28 * dpiScale));
+        int pad = (int)(14 * _dpiScale);
+        int btnH = Math.Max(28, (int)(28 * _dpiScale));
 
-        string heading = !string.IsNullOrWhiteSpace(_info.SubstanceName)
-            ? _info.SubstanceName
-            : (!string.IsNullOrWhiteSpace(_info.Formula) ? _info.Formula : (_info.HasQueryOrDummyAtoms ? "Query / R-group Structure" : "Chemical Structure"));
-        string subheading;
-        if (_info.IsReaction)
-        {
-            subheading = "Reaction Structure (Indigo Engine)";
-        }
-        else if (_info.IsMacromolecule)
-        {
-            subheading = $"{_info.IupacName}  ·  Macromolecular Complex";
-        }
-        else if (_info.HasQueryOrDummyAtoms)
-        {
-            subheading = "Query / R-group Structure (quantitative descriptors N/A)";
-        }
-        else
-        {
-            var subParts = new System.Collections.Generic.List<string>(5);
-            if (!string.IsNullOrWhiteSpace(_info.Formula)) subParts.Add(_info.Formula);
-            if (_info.MolecularWeight > 0) subParts.Add($"MW {_info.MolecularWeight.ToString("F2", CultureInfo.InvariantCulture)} g/mol");
-            if (_info.HasLogP) subParts.Add($"LogP {_info.LogP.ToString("F2", CultureInfo.InvariantCulture)}");
-            if (_info.HasTpsa) subParts.Add($"TPSA {_info.Tpsa.ToString("F1", CultureInfo.InvariantCulture)} Å²");
-            if (!string.IsNullOrEmpty(_info.Smiles) && _info.Smiles.IndexOf('.') >= 0)
-            {
-                int fragmentCount = _info.Smiles.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries).Length;
-                if (fragmentCount > 1)
-                    subParts.Add($"Multi-component ({fragmentCount} fragments incl. salt/counterion)");
-            }
-            subheading = subParts.Count > 0 ? string.Join("  ·  ", subParts) : "Chemical Structure";
-        }
-
-        PictureBox? picPreview = null;
-        _previewImage = TryRenderPreview(_info);
-        if (_previewImage != null)
-        {
-            picPreview = new PictureBox
-            {
-                Image = _previewImage,
-                Size = new Size((int)(112 * dpiScale), (int)(72 * dpiScale)),
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BorderStyle = BorderStyle.FixedSingle,
-                BackColor = Color.White,
-                Cursor = Cursors.Hand,
-                Margin = new Padding((int)(12 * dpiScale), 0, 0, 0)
-            };
-
-            _toolTip.SetToolTip(picPreview, "Click or right-click to copy 2D preview as Vector SVG or PNG Image");
-            _previewMenu = new ContextMenuStrip();
-            _previewMenu.Items.Add("Copy 2D Preview as Vector SVG", null, (_, _) => CopyPreviewAsSvg());
-            _previewMenu.Items.Add("Copy 2D Preview as PNG Image", null, (_, _) => CopyPreviewAsPng());
-            picPreview.ContextMenuStrip = _previewMenu;
-            picPreview.Click += (_, _) => _previewMenu.Show(picPreview, new Point(0, picPreview.Height));
-        }
-
-        var headerContainer = DialogHelper.CreateHeaderStrip(dpiScale, heading, subheading, rightVisual: picPreview);
+        var (heading, subheading) = BuildHeaderText(_info);
+        var picPreview = BuildPreviewPictureBox(out _previewMenu);
+        var headerContainer = DialogHelper.CreateHeaderStrip(_dpiScale, heading, subheading, rightVisual: picPreview);
 
         bool canOfferPubChemLookup = !_info.IsReaction &&
                                      !_info.IsMacromolecule &&
@@ -123,6 +79,102 @@ public sealed class MoleculeInfoDialog : Form
                                  _info.Smiles.StartsWith("PDB:", StringComparison.OrdinalIgnoreCase) &&
                                  _info.CompoundName.StartsWith("PDB ", StringComparison.OrdinalIgnoreCase);
 
+        _lblStatus = BuildStatusLabel(canOfferPubChemLookup, canOfferPdbLookup);
+        var bottomContainer = BuildBottomBar(btnH, canOfferPubChemLookup, canOfferPdbLookup, out _cboFormat, out var btnLookupOnline, out var btnClose);
+
+        var contentHost = new Panel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(pad, (int)(10 * _dpiScale), pad, (int)(8 * _dpiScale))
+        };
+
+        _dgv = BuildPropertiesGrid(out _colVal, out _colAction, out _codeFont);
+        PopulatePropertyRows(canOfferPubChemLookup);
+
+        _rowResetTimer = new Timer { Interval = 1200 };
+        _rowResetTimer.Tick += (_, _) =>
+        {
+            _rowResetTimer.Stop();
+            if (!_dgv.IsDisposed && _copiedRowIndex >= 0 && _copiedRowIndex < _dgv.Rows.Count &&
+                _dgv.Rows[_copiedRowIndex].Cells[_colAction.Index] is DataGridViewButtonCell)
+            {
+                _dgv.Rows[_copiedRowIndex].Cells[_colAction.Index].Value = "Copy";
+            }
+            _copiedRowIndex = -1;
+        };
+
+        if (btnLookupOnline != null)
+            btnLookupOnline.Click += async (_, _) => await LookupOnlineAsync(btnLookupOnline, canOfferPdbLookup);
+
+        _rowMenu = BuildRowContextMenu();
+        WireGridInteractions();
+
+        contentHost.Controls.Add(_dgv);
+        Shown += (_, _) => _dgv.ClearSelection();
+
+        Controls.Add(contentHost);
+        Controls.Add(bottomContainer);
+        Controls.Add(headerContainer);
+        CancelButton = btnClose;
+    }
+
+    private static (string Heading, string Subheading) BuildHeaderText(MoleculeInfo info)
+    {
+        string heading = !string.IsNullOrWhiteSpace(info.SubstanceName)
+            ? info.SubstanceName
+            : (!string.IsNullOrWhiteSpace(info.Formula) ? info.Formula : (info.HasQueryOrDummyAtoms ? "Query / R-group Structure" : "Chemical Structure"));
+
+        if (info.IsReaction)
+            return (heading, "Reaction Structure (Indigo Engine)");
+        if (info.IsMacromolecule)
+            return (heading, $"{info.IupacName}  ·  Macromolecular Complex");
+        if (info.HasQueryOrDummyAtoms)
+            return (heading, "Query / R-group Structure (quantitative descriptors N/A)");
+
+        var subParts = new List<string>(5);
+        if (!string.IsNullOrWhiteSpace(info.Formula)) subParts.Add(info.Formula);
+        if (info.MolecularWeight > 0) subParts.Add($"MW {info.MolecularWeight.ToString("F2", CultureInfo.InvariantCulture)} g/mol");
+        if (info.HasLogP) subParts.Add($"LogP {info.LogP.ToString("F2", CultureInfo.InvariantCulture)}");
+        if (info.HasTpsa) subParts.Add($"TPSA {info.Tpsa.ToString("F1", CultureInfo.InvariantCulture)} Å²");
+        if (!string.IsNullOrEmpty(info.Smiles) && info.Smiles.IndexOf('.') >= 0)
+        {
+            int fragmentCount = info.Smiles.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries).Length;
+            if (fragmentCount > 1)
+                subParts.Add($"Multi-component ({fragmentCount} fragments incl. salt/counterion)");
+        }
+        return (heading, subParts.Count > 0 ? string.Join("  ·  ", subParts) : "Chemical Structure");
+    }
+
+    private PictureBox? BuildPreviewPictureBox(out ContextMenuStrip? previewMenu)
+    {
+        previewMenu = null;
+        _previewImage = TryRenderPreview(_info);
+        if (_previewImage == null)
+            return null;
+
+        var picPreview = new PictureBox
+        {
+            Image = _previewImage,
+            Size = new Size((int)(112 * _dpiScale), (int)(72 * _dpiScale)),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BorderStyle = BorderStyle.FixedSingle,
+            BackColor = Color.White,
+            Cursor = Cursors.Hand,
+            Margin = new Padding((int)(12 * _dpiScale), 0, 0, 0)
+        };
+
+        _toolTip.SetToolTip(picPreview, "Click or right-click to copy 2D preview as Vector SVG or PNG Image");
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Copy 2D Preview as Vector SVG", null, (_, _) => CopyPreviewAsSvg());
+        menu.Items.Add("Copy 2D Preview as PNG Image", null, (_, _) => CopyPreviewAsPng());
+        picPreview.ContextMenuStrip = menu;
+        picPreview.Click += (_, _) => menu.Show(picPreview, new Point(0, picPreview.Height));
+        previewMenu = menu;
+        return picPreview;
+    }
+
+    private Label BuildStatusLabel(bool canOfferPubChemLookup, bool canOfferPdbLookup)
+    {
         string defaultStatusText = "Double-click any row, click Copy, or press Ctrl+C / Enter to copy a value.";
         if ((canOfferPubChemLookup || canOfferPdbLookup) && !NetworkPolicyManager.CanUsePubChem)
         {
@@ -131,7 +183,7 @@ public sealed class MoleculeInfoDialog : Form
                 : "Online Lookup is OFF — enable it on the SMILES ribbon to look up unlisted names.";
         }
 
-        _lblStatus = new Label
+        return new Label
         {
             Text = defaultStatusText,
             UseMnemonic = false,
@@ -139,9 +191,18 @@ public sealed class MoleculeInfoDialog : Form
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
             AutoEllipsis = true,
-            Margin = new Padding(0, 0, (int)(10 * dpiScale), 0)
+            Margin = new Padding(0, 0, (int)(10 * _dpiScale), 0)
         };
+    }
 
+    private Control BuildBottomBar(
+        int btnH,
+        bool canOfferPubChemLookup,
+        bool canOfferPdbLookup,
+        out ComboBox cboFormat,
+        out Button? btnLookupOnline,
+        out Button btnClose)
+    {
         var actionFlow = new FlowLayoutPanel
         {
             AutoSize = true,
@@ -151,15 +212,15 @@ public sealed class MoleculeInfoDialog : Form
             Margin = Padding.Empty
         };
 
-        Button? btnLookupOnline = null;
+        btnLookupOnline = null;
         if (canOfferPubChemLookup || canOfferPdbLookup)
         {
             string lookupLabel = canOfferPdbLookup ? "Lookup PDB Title" : "Lookup Name on PubChem";
             btnLookupOnline = DialogHelper.CreateStandardButton(
                 lookupLabel,
-                (int)((canOfferPdbLookup ? 132 : 168) * dpiScale),
+                (int)((canOfferPdbLookup ? 132 : 168) * _dpiScale),
                 btnH,
-                new Padding(0, 0, (int)(8 * dpiScale), 0));
+                new Padding(0, 0, (int)(8 * _dpiScale), 0));
             btnLookupOnline.Name = "btnLookupPubChem";
             bool onlineAllowed = NetworkPolicyManager.CanUsePubChem;
             btnLookupOnline.Enabled = onlineAllowed;
@@ -173,23 +234,26 @@ public sealed class MoleculeInfoDialog : Form
             actionFlow.Controls.Add(btnLookupOnline);
         }
 
-        var cboFormat = new ComboBox
+        cboFormat = new ComboBox
         {
             DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = (int)(188 * dpiScale),
-            Margin = new Padding(0, 1, (int)(6 * dpiScale), 0)
+            Width = (int)(188 * _dpiScale),
+            Margin = new Padding(0, 1, (int)(6 * _dpiScale), 0)
         };
         foreach (var (_, label, _) in SummaryFormats)
             cboFormat.Items.Add(label);
         cboFormat.SelectedIndex = Math.Max(0, Array.FindIndex(SummaryFormats, f => f.Format == _lastUsedFormat));
+        var capturedCombo = cboFormat;
         cboFormat.SelectedIndexChanged += (_, _) =>
         {
-            if (cboFormat.SelectedIndex >= 0 && cboFormat.SelectedIndex < SummaryFormats.Length)
-                _lastUsedFormat = SummaryFormats[cboFormat.SelectedIndex].Format;
+            if (capturedCombo.SelectedIndex >= 0 && capturedCombo.SelectedIndex < SummaryFormats.Length)
+                _lastUsedFormat = SummaryFormats[capturedCombo.SelectedIndex].Format;
         };
 
-        var btnCopyAll = DialogHelper.CreateStandardButton("Copy All", (int)(92 * dpiScale), btnH, new Padding(0, 0, (int)(8 * dpiScale), 0));
-        var btnClose = DialogHelper.CreateStandardButton("Close", (int)(84 * dpiScale), btnH);
+        var btnCopyAll = DialogHelper.CreateStandardButton("Copy All", (int)(92 * _dpiScale), btnH, new Padding(0, 0, (int)(8 * _dpiScale), 0));
+        btnCopyAll.Click += (_, _) => ExecuteSummaryCopy(_lastUsedFormat);
+
+        btnClose = DialogHelper.CreateStandardButton("Close", (int)(84 * _dpiScale), btnH);
         btnClose.DialogResult = DialogResult.OK;
         btnClose.Click += (_, _) => Close();
 
@@ -197,15 +261,14 @@ public sealed class MoleculeInfoDialog : Form
         actionFlow.Controls.Add(btnCopyAll);
         actionFlow.Controls.Add(btnClose);
 
-        var bottomContainer = DialogHelper.CreateBottomActionBar(dpiScale, _lblStatus, actionFlow);
+        return DialogHelper.CreateBottomActionBar(_dpiScale, _lblStatus, actionFlow);
+    }
 
-        // 3. Standard DataGridView (no owner-draw CellPainting, clean wrapped rows)
-        var contentHost = new Panel
-        {
-            Dock = DockStyle.Fill,
-            Padding = new Padding(pad, (int)(10 * dpiScale), pad, (int)(8 * dpiScale))
-        };
-
+    private DataGridView BuildPropertiesGrid(
+        out DataGridViewTextBoxColumn colVal,
+        out DataGridViewButtonColumn colAction,
+        out Font codeFont)
+    {
         var dgv = new DataGridView
         {
             Dock = DockStyle.Fill,
@@ -229,7 +292,7 @@ public sealed class MoleculeInfoDialog : Form
         {
             Name = "Icon",
             HeaderText = "",
-            Width = Math.Max(34, (int)(34 * dpiScale)),
+            Width = Math.Max(34, (int)(34 * _dpiScale)),
             ImageLayout = DataGridViewImageCellLayout.Normal,
             ReadOnly = true,
             Resizable = DataGridViewTriState.False,
@@ -241,19 +304,19 @@ public sealed class MoleculeInfoDialog : Form
         {
             Name = "Property",
             HeaderText = "Property",
-            Width = Math.Max(165, (int)(175 * dpiScale)),
+            Width = Math.Max(165, (int)(175 * _dpiScale)),
             ReadOnly = true,
             SortMode = DataGridViewColumnSortMode.NotSortable
         };
         var propBoldFont = new Font(Font, FontStyle.Bold);
-        var codeFont = new Font("Consolas", 8.5f, FontStyle.Regular);
+        codeFont = new Font("Consolas", 8.5f, FontStyle.Regular);
         _ownedFonts.Add(propBoldFont);
         _ownedFonts.Add(codeFont);
 
         colProp.DefaultCellStyle.Padding = new Padding(6, 5, 6, 5);
         colProp.DefaultCellStyle.Font = propBoldFont;
 
-        var colVal = new DataGridViewTextBoxColumn
+        colVal = new DataGridViewTextBoxColumn
         {
             Name = "Value",
             HeaderText = "Value",
@@ -264,11 +327,11 @@ public sealed class MoleculeInfoDialog : Form
         colVal.DefaultCellStyle.Padding = new Padding(6, 5, 8, 5);
         colVal.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
 
-        var colAction = new DataGridViewButtonColumn
+        colAction = new DataGridViewButtonColumn
         {
             Name = "Action",
             HeaderText = "",
-            Width = Math.Max(76, (int)(78 * dpiScale)),
+            Width = Math.Max(76, (int)(78 * _dpiScale)),
             UseColumnTextForButtonValue = false,
             FlatStyle = FlatStyle.Standard,
             Resizable = DataGridViewTriState.False,
@@ -277,25 +340,29 @@ public sealed class MoleculeInfoDialog : Form
         colAction.DefaultCellStyle.Padding = new Padding(4, 3, 4, 3);
 
         dgv.Columns.AddRange(colIcon, colProp, colVal, colAction);
+        return dgv;
+    }
 
-        void AddPropertyRow(string propertyName, string displayValue, string copyPayload, bool isCode = false)
-        {
-            var icon = UiIcons.GetPropertyIcon(propertyName, dpiScale);
-            bool hasPayload = !string.IsNullOrWhiteSpace(copyPayload);
-            int rowIdx = dgv.Rows.Add(icon, propertyName, string.IsNullOrWhiteSpace(displayValue) ? "—" : displayValue, hasPayload ? "Copy" : "");
-            var row = dgv.Rows[rowIdx];
-            row.Tag = (PropertyName: propertyName, Payload: copyPayload);
+    private void AddPropertyRow(string propertyName, string displayValue, string copyPayload, bool isCode = false)
+    {
+        var icon = UiIcons.GetPropertyIcon(propertyName, _dpiScale);
+        bool hasPayload = !string.IsNullOrWhiteSpace(copyPayload);
+        int rowIdx = _dgv.Rows.Add(icon, propertyName, string.IsNullOrWhiteSpace(displayValue) ? "—" : displayValue, hasPayload ? "Copy" : "");
+        var row = _dgv.Rows[rowIdx];
+        row.Tag = (PropertyName: propertyName, Payload: copyPayload);
 
-            if (!hasPayload)
-                row.Cells[colAction.Index] = new DataGridViewTextBoxCell { Value = "" };
+        if (!hasPayload)
+            row.Cells[_colAction.Index] = new DataGridViewTextBoxCell { Value = "" };
 
-            if (isCode)
-                row.Cells[colVal.Index].Style.Font = codeFont;
+        if (isCode)
+            row.Cells[_colVal.Index].Style.Font = _codeFont;
 
-            if (!string.IsNullOrWhiteSpace(displayValue) && displayValue != "—")
-                row.Cells[colVal.Index].ToolTipText = $"{propertyName}: {displayValue}\nDouble-click or press Ctrl+C to copy";
-        }
+        if (!string.IsNullOrWhiteSpace(displayValue) && displayValue != "—")
+            row.Cells[_colVal.Index].ToolTipText = $"{propertyName}: {displayValue}\nDouble-click or press Ctrl+C to copy";
+    }
 
+    private void PopulatePropertyRows(bool canOfferPubChemLookup)
+    {
         string nameVal;
         if (!string.IsNullOrWhiteSpace(_info.CompoundName))
             nameVal = _info.CompoundName;
@@ -311,108 +378,10 @@ public sealed class MoleculeInfoDialog : Form
             nameVal = "(Not in local catalog — click Lookup Name on PubChem)";
 
         AddPropertyRow("Substance Name", nameVal, _info.CompoundName);
-        int nameRowIndex = 0;
+        _nameRowIndex = 0;
 
         if (!string.IsNullOrWhiteSpace(_info.IupacName) && !string.Equals(_info.IupacName, _info.CompoundName, StringComparison.OrdinalIgnoreCase))
             AddPropertyRow("IUPAC Name", _info.IupacName, _info.IupacName);
-
-        if (btnLookupOnline != null)
-        {
-            btnLookupOnline.Click += async (_, _) =>
-            {
-                if (!NetworkPolicyManager.CanUsePubChem)
-                {
-                    _lblStatus.ForeColor = Color.FromArgb(180, 83, 9);
-                    _lblStatus.Text = NetworkPolicyManager.GetPubChemBlockedMessage("Online lookup");
-                    return;
-                }
-
-                btnLookupOnline.Enabled = false;
-                _lblStatus.ForeColor = SystemColors.GrayText;
-                _lblStatus.Text = canOfferPdbLookup
-                    ? "Querying RCSB PDB REST API..."
-                    : "Querying NCBI PubChem REST API...";
-
-                try
-                {
-                    if (canOfferPdbLookup)
-                    {
-                        var pdbId = _info.Smiles.Substring(4).Trim();
-                        var (pdbTitle, weightKDa) = await Task.Run(() => RcsbPdbClient.ResolvePdb(pdbId));
-                        if (IsDisposed) return;
-
-                        if (!string.IsNullOrWhiteSpace(pdbTitle))
-                        {
-                            _info.CompoundName = pdbTitle;
-                            if (weightKDa.HasValue && weightKDa.Value > 0)
-                                _info.MolecularWeight = weightKDa.Value * 1000.0;
-
-                            var row = dgv.Rows[nameRowIndex];
-                            row.Cells[colVal.Index].Value = pdbTitle;
-                            row.Cells[colAction.Index] = new DataGridViewButtonCell { Value = "Copy" };
-                            row.Tag = (PropertyName: "Substance Name", Payload: pdbTitle);
-                            btnLookupOnline.Visible = false;
-                            _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
-                            _lblStatus.Text = $"Resolved PDB {pdbId} metadata from RCSB.";
-                        }
-                        else
-                        {
-                            btnLookupOnline.Enabled = true;
-                            _lblStatus.ForeColor = Color.FromArgb(180, 83, 9);
-                            _lblStatus.Text = $"Could not resolve metadata for PDB '{pdbId}' from RCSB.";
-                        }
-                    }
-                    else
-                    {
-                        var (compoundName, iupacName) = await Task.Run(() => PubChemResolver.ResolveCompound(_info.Smiles));
-                        if (IsDisposed) return;
-
-                        var resolvedName = !string.IsNullOrWhiteSpace(compoundName) ? compoundName : iupacName;
-                        if (!string.IsNullOrWhiteSpace(resolvedName))
-                        {
-                            _info.CompoundName = resolvedName;
-                            _info.IupacName = iupacName;
-
-                            var row = dgv.Rows[nameRowIndex];
-                            row.Cells[colVal.Index].Value = resolvedName;
-                            row.Cells[colAction.Index] = new DataGridViewButtonCell { Value = "Copy" };
-                            row.Tag = (PropertyName: "Substance Name", Payload: resolvedName);
-                            row.Cells[colVal.Index].ToolTipText = $"Substance Name: {resolvedName}\nDouble-click or press Ctrl+C to copy";
-
-                            if (!string.IsNullOrWhiteSpace(iupacName) &&
-                                !string.Equals(iupacName, resolvedName, StringComparison.OrdinalIgnoreCase))
-                            {
-                                var icon = UiIcons.GetPropertyIcon("IUPAC Name", dpiScale);
-                                dgv.Rows.Insert(nameRowIndex + 1, icon, "IUPAC Name", iupacName, "Copy");
-                                var iupacRow = dgv.Rows[nameRowIndex + 1];
-                                iupacRow.Tag = (PropertyName: "IUPAC Name", Payload: iupacName);
-                                iupacRow.Cells[colVal.Index].ToolTipText = $"IUPAC Name: {iupacName}\nDouble-click or press Ctrl+C to copy";
-                            }
-
-                            btnLookupOnline.Visible = false;
-                            _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
-                            _lblStatus.Text = "Resolved substance name from PubChem (cached locally for 30 days).";
-                        }
-                        else
-                        {
-                            dgv.Rows[nameRowIndex].Cells[colVal.Index].Value = "(Unregistered or hypothetical compound)";
-                            btnLookupOnline.Enabled = true;
-                            _lblStatus.ForeColor = Color.FromArgb(180, 83, 9);
-                            _lblStatus.Text = "No matching compound name found on PubChem.";
-                        }
-                    }
-                }
-                catch
-                {
-                    if (!IsDisposed)
-                    {
-                        btnLookupOnline.Enabled = NetworkPolicyManager.CanUsePubChem;
-                        _lblStatus.ForeColor = Color.FromArgb(185, 28, 28);
-                        _lblStatus.Text = "Online lookup failed — check network connection and try again.";
-                    }
-                }
-            };
-        }
 
         if (!_info.IsReaction && !_info.HasQueryOrDummyAtoms)
         {
@@ -422,7 +391,9 @@ public sealed class MoleculeInfoDialog : Form
                 AddPropertyRow("Molecular Weight", $"{mwText} g/mol", mwText);
             }
             else if (!_info.IsMacromolecule)
+            {
                 AddPropertyRow("Molecular Weight", "—", "");
+            }
 
             if (!string.IsNullOrWhiteSpace(_info.Formula) || !_info.IsMacromolecule)
                 AddPropertyRow("Chemical Formula", _info.Formula, _info.Formula);
@@ -439,7 +410,7 @@ public sealed class MoleculeInfoDialog : Form
                 {
                     string logPDisplay = _info.HasLogP ? $"LogP: {_info.LogP.ToString("F2", CultureInfo.InvariantCulture)}" : "LogP: —";
                     string tpsaDisplay = _info.HasTpsa ? $"TPSA: {_info.Tpsa.ToString("F1", CultureInfo.InvariantCulture)} Å²" : "TPSA: —";
-                    var copyParts = new System.Collections.Generic.List<string>(2);
+                    var copyParts = new List<string>(2);
                     if (_info.HasLogP) copyParts.Add($"LogP: {_info.LogP.ToString("F2", CultureInfo.InvariantCulture)}");
                     if (_info.HasTpsa) copyParts.Add($"TPSA: {_info.Tpsa.ToString("F1", CultureInfo.InvariantCulture)}");
                     AddPropertyRow("LogP / TPSA", $"{logPDisplay}   |   {tpsaDisplay}", string.Join(", ", copyParts));
@@ -453,9 +424,7 @@ public sealed class MoleculeInfoDialog : Form
                     $"Rings: {_info.RingCount} (Aromatic: {_info.AromaticRingCount})   |   Heavy Atoms: {_info.HeavyAtomCount}",
                     $"Rings={_info.RingCount}, AromaticRings={_info.AromaticRingCount}, HeavyAtoms={_info.HeavyAtomCount}");
                 string fsp3Text = _info.Fsp3.ToString("F2", CultureInfo.InvariantCulture);
-                AddPropertyRow("3D Complexity (Fsp3)",
-                    $"Fsp3: {fsp3Text}",
-                    fsp3Text);
+                AddPropertyRow("3D Complexity (Fsp3)", $"Fsp3: {fsp3Text}", fsp3Text);
             }
         }
 
@@ -464,153 +433,246 @@ public sealed class MoleculeInfoDialog : Form
             AddPropertyRow("InChI", _info.InChI, _info.InChI, isCode: true);
         if (!string.IsNullOrWhiteSpace(_info.InChIKey))
             AddPropertyRow("InChIKey", _info.InChIKey, _info.InChIKey, isCode: true);
+    }
 
-        _rowResetTimer = new Timer { Interval = 1200 };
-        _rowResetTimer.Tick += (_, _) =>
+    private ContextMenuStrip BuildRowContextMenu()
+    {
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("Copy Value", null, (_, _) =>
         {
-            _rowResetTimer.Stop();
-            if (!dgv.IsDisposed && _copiedRowIndex >= 0 && _copiedRowIndex < dgv.Rows.Count)
-            {
-                if (dgv.Rows[_copiedRowIndex].Cells[colAction.Index] is DataGridViewButtonCell)
-                    dgv.Rows[_copiedRowIndex].Cells[colAction.Index].Value = "Copy";
-            }
-            _copiedRowIndex = -1;
-        };
-
-        void ShowClipboardFailedStatus()
-        {
-            _lblStatus.ForeColor = Color.FromArgb(185, 28, 28);
-            _lblStatus.Text = "Clipboard is busy — please try copying again.";
-        }
-
-        void ExecuteSummaryCopy(MoleculeSummaryFormat format)
-        {
-            _lastUsedFormat = format;
-            int idx = Array.FindIndex(SummaryFormats, f => f.Format == format);
-            if (idx >= 0 && cboFormat.SelectedIndex != idx)
-                cboFormat.SelectedIndex = idx;
-
-            string text = _info.FormatClipboardSummary(format);
-            string? html = _info.FormatHtmlForSummary(format);
-            bool ok = false;
-            try { ok = SafeClipboard.SetTextAndHtml(text, html); } catch { }
-            if (!ok)
-            {
-                ShowClipboardFailedStatus();
-                return;
-            }
-
-            string displayName = idx >= 0 ? SummaryFormats[idx].DisplayName : "Summary";
-            _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
-            _lblStatus.Text = $"Copied {displayName} to clipboard.";
-            MoleculeNotification.NotifyCopied($"Molecule Info ({displayName})", _info.SubstanceName ?? _info.Formula ?? "All properties");
-        }
-
-        void CopyRow(int rowIndex)
-        {
-            if (rowIndex < 0 || rowIndex >= dgv.Rows.Count) return;
-            if (dgv.Rows[rowIndex].Tag is not (string propName, string payload) || string.IsNullOrEmpty(payload))
-                return;
-
-            bool ok = false;
-            try { ok = SafeClipboard.SetText(payload); } catch { }
-            if (!ok)
-            {
-                ShowClipboardFailedStatus();
-                return;
-            }
-
-            if (_copiedRowIndex >= 0 && _copiedRowIndex < dgv.Rows.Count &&
-                dgv.Rows[_copiedRowIndex].Cells[colAction.Index] is DataGridViewButtonCell)
-            {
-                dgv.Rows[_copiedRowIndex].Cells[colAction.Index].Value = "Copy";
-            }
-
-            if (dgv.Rows[rowIndex].Cells[colAction.Index] is DataGridViewButtonCell)
-            {
-                dgv.Rows[rowIndex].Cells[colAction.Index].Value = "Copied";
-                _copiedRowIndex = rowIndex;
-                _rowResetTimer.Stop();
-                _rowResetTimer.Start();
-            }
-
-            _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
-            _lblStatus.Text = $"Copied {propName} to clipboard.";
-            MoleculeNotification.NotifyCopied($"Molecule Info ({propName})", payload);
-        }
-
-        btnCopyAll.Click += (_, _) => ExecuteSummaryCopy(_lastUsedFormat);
-
-        dgv.CellContentClick += (_, e) =>
-        {
-            if (e.RowIndex >= 0 && e.ColumnIndex == colAction.Index)
-                CopyRow(e.RowIndex);
-        };
-        dgv.CellDoubleClick += (_, e) =>
-        {
-            if (e.RowIndex >= 0)
-                CopyRow(e.RowIndex);
-        };
-        dgv.KeyDown += (_, e) =>
-        {
-            if (((e.Control && e.KeyCode == Keys.C) || e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) &&
-                dgv.CurrentRow != null)
-            {
-                CopyRow(dgv.CurrentRow.Index);
-                e.Handled = true;
-                e.SuppressKeyPress = true;
-            }
-        };
-
-        _rowMenu = new ContextMenuStrip();
-        _rowMenu.Items.Add("Copy Value", null, (_, _) =>
-        {
-            if (dgv.CurrentRow != null) CopyRow(dgv.CurrentRow.Index);
+            if (_dgv.CurrentRow != null) CopyRow(_dgv.CurrentRow.Index);
         });
-        _rowMenu.Items.Add("Copy Property & Value", null, (_, _) =>
+        menu.Items.Add("Copy Property & Value", null, (_, _) =>
         {
-            if (dgv.CurrentRow?.Tag is (string propName, string payload) && !string.IsNullOrEmpty(payload))
+            if (_dgv.CurrentRow?.Tag is (string propName, string payload) && !string.IsNullOrEmpty(payload))
             {
                 string combined = $"{propName}: {payload}";
                 bool ok = false;
                 try { ok = SafeClipboard.SetText(combined); } catch { }
                 if (!ok)
                 {
-                    ShowClipboardFailedStatus();
+                    SetStatus("Clipboard is busy — please try copying again.", UiTheme.ErrorText);
                     return;
                 }
-                _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
-                _lblStatus.Text = $"Copied {propName} with label to clipboard.";
+                SetStatus($"Copied {propName} with label to clipboard.", UiTheme.SuccessText);
                 MoleculeNotification.NotifyCopied("Molecule Property", combined);
             }
         });
-        _rowMenu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripSeparator());
         foreach (var (fmt, label, _) in SummaryFormats)
         {
             var captured = fmt;
-            _rowMenu.Items.Add($"Copy All ({label})", null, (_, _) => ExecuteSummaryCopy(captured));
+            menu.Items.Add($"Copy All ({label})", null, (_, _) => ExecuteSummaryCopy(captured));
         }
+        return menu;
+    }
 
-        dgv.CellMouseDown += (_, e) =>
+    private void WireGridInteractions()
+    {
+        _dgv.CellContentClick += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && e.ColumnIndex == _colAction.Index)
+                CopyRow(e.RowIndex);
+        };
+        _dgv.CellDoubleClick += (_, e) =>
+        {
+            if (e.RowIndex >= 0)
+                CopyRow(e.RowIndex);
+        };
+        _dgv.KeyDown += (_, e) =>
+        {
+            if (((e.Control && e.KeyCode == Keys.C) || e.KeyCode == Keys.Enter || e.KeyCode == Keys.Space) &&
+                _dgv.CurrentRow != null)
+            {
+                CopyRow(_dgv.CurrentRow.Index);
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+        };
+        _dgv.CellMouseDown += (_, e) =>
         {
             if (e.Button == MouseButtons.Right && e.RowIndex >= 0)
             {
-                dgv.ClearSelection();
-                dgv.Rows[e.RowIndex].Selected = true;
-                dgv.CurrentCell = dgv.Rows[e.RowIndex].Cells[Math.Max(0, e.ColumnIndex)];
+                _dgv.ClearSelection();
+                _dgv.Rows[e.RowIndex].Selected = true;
+                _dgv.CurrentCell = _dgv.Rows[e.RowIndex].Cells[Math.Max(0, e.ColumnIndex)];
                 _rowMenu.Show(Cursor.Position);
             }
         };
+    }
 
-        contentHost.Controls.Add(dgv);
+    private void SetStatus(string text, Color color)
+    {
+        _lblStatus.ForeColor = color;
+        _lblStatus.Text = text;
+    }
 
-        Shown += (_, _) => dgv.ClearSelection();
+    private async Task LookupOnlineAsync(Button btnLookupOnline, bool canOfferPdbLookup)
+    {
+        if (!NetworkPolicyManager.CanUsePubChem)
+        {
+            SetStatus(NetworkPolicyManager.GetPubChemBlockedMessage("Online lookup"), UiTheme.WarningText);
+            return;
+        }
 
-        Controls.Add(contentHost);
-        Controls.Add(bottomContainer);
-        Controls.Add(headerContainer);
+        btnLookupOnline.Enabled = false;
+        SetStatus(
+            canOfferPdbLookup ? "Querying RCSB PDB REST API..." : "Querying NCBI PubChem REST API...",
+            SystemColors.GrayText);
 
-        CancelButton = btnClose;
+        try
+        {
+            if (canOfferPdbLookup)
+            {
+                var pdbId = _info.Smiles.Substring(4).Trim();
+                var (pdbTitle, weightKDa) = await Task.Run(() => RcsbPdbClient.ResolvePdb(pdbId));
+                if (IsDisposed) return;
+
+                if (!string.IsNullOrWhiteSpace(pdbTitle))
+                {
+                    _info.CompoundName = pdbTitle;
+                    if (weightKDa.HasValue && weightKDa.Value > 0)
+                        _info.MolecularWeight = weightKDa.Value * 1000.0;
+
+                    UpdateRowWithCopy(_nameRowIndex, "Substance Name", pdbTitle, pdbTitle);
+                    SyncPdbMolecularWeightRow();
+                    btnLookupOnline.Visible = false;
+                    SetStatus($"Resolved PDB {pdbId} metadata from RCSB.", UiTheme.SuccessText);
+                }
+                else
+                {
+                    btnLookupOnline.Enabled = true;
+                    SetStatus($"Could not resolve metadata for PDB '{pdbId}' from RCSB.", UiTheme.WarningText);
+                }
+            }
+            else
+            {
+                var (compoundName, iupacName) = await Task.Run(() => PubChemResolver.ResolveCompound(_info.Smiles));
+                if (IsDisposed) return;
+
+                var resolvedName = !string.IsNullOrWhiteSpace(compoundName) ? compoundName : iupacName;
+                if (!string.IsNullOrWhiteSpace(resolvedName))
+                {
+                    _info.CompoundName = resolvedName;
+                    _info.IupacName = iupacName;
+
+                    UpdateRowWithCopy(_nameRowIndex, "Substance Name", resolvedName, resolvedName);
+                    if (!string.IsNullOrWhiteSpace(iupacName) &&
+                        !string.Equals(iupacName, resolvedName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        InsertDynamicRow(_nameRowIndex + 1, "IUPAC Name", iupacName, iupacName);
+                    }
+
+                    btnLookupOnline.Visible = false;
+                    SetStatus("Resolved substance name from PubChem (cached locally for 30 days).", UiTheme.SuccessText);
+                }
+                else
+                {
+                    _dgv.Rows[_nameRowIndex].Cells[_colVal.Index].Value = "(Unregistered or hypothetical compound)";
+                    btnLookupOnline.Enabled = true;
+                    SetStatus("No matching compound name found on PubChem.", UiTheme.WarningText);
+                }
+            }
+        }
+        catch
+        {
+            if (!IsDisposed)
+            {
+                btnLookupOnline.Enabled = NetworkPolicyManager.CanUsePubChem;
+                SetStatus("Online lookup failed — check network connection and try again.", UiTheme.ErrorText);
+            }
+        }
+    }
+
+    private void UpdateRowWithCopy(int rowIndex, string propName, string displayValue, string payload)
+    {
+        var row = _dgv.Rows[rowIndex];
+        row.Cells[_colVal.Index].Value = displayValue;
+        row.Cells[_colAction.Index] = new DataGridViewButtonCell { Value = "Copy" };
+        row.Tag = (PropertyName: propName, Payload: payload);
+        row.Cells[_colVal.Index].ToolTipText = $"{propName}: {displayValue}\nDouble-click or press Ctrl+C to copy";
+    }
+
+    private void InsertDynamicRow(int insertIdx, string propName, string displayValue, string payload)
+    {
+        if (_copiedRowIndex >= insertIdx) _copiedRowIndex++;
+        var icon = UiIcons.GetPropertyIcon(propName, _dpiScale);
+        _dgv.Rows.Insert(insertIdx, icon, propName, displayValue, "Copy");
+        var row = _dgv.Rows[insertIdx];
+        row.Tag = (PropertyName: propName, Payload: payload);
+        row.Cells[_colVal.Index].ToolTipText = $"{propName}: {displayValue}\nDouble-click or press Ctrl+C to copy";
+    }
+
+    private void SyncPdbMolecularWeightRow()
+    {
+        if (_info.MolecularWeight <= 0) return;
+
+        string mwText = _info.MolecularWeight.ToString("F2", CultureInfo.InvariantCulture);
+        string mwDisplay = $"{mwText} g/mol";
+        for (int r = 0; r < _dgv.Rows.Count; r++)
+        {
+            if (_dgv.Rows[r].Tag is ValueTuple<string, string> t && t.Item1 == "Molecular Weight")
+            {
+                UpdateRowWithCopy(r, "Molecular Weight", mwDisplay, mwText);
+                return;
+            }
+        }
+
+        InsertDynamicRow(_nameRowIndex + 1, "Molecular Weight", mwDisplay, mwText);
+    }
+
+    private void ExecuteSummaryCopy(MoleculeSummaryFormat format)
+    {
+        _lastUsedFormat = format;
+        int idx = Array.FindIndex(SummaryFormats, f => f.Format == format);
+        if (idx >= 0 && _cboFormat.SelectedIndex != idx)
+            _cboFormat.SelectedIndex = idx;
+
+        string text = _info.FormatClipboardSummary(format);
+        string? html = _info.FormatHtmlForSummary(format);
+        bool ok = false;
+        try { ok = SafeClipboard.SetTextAndHtml(text, html); } catch { }
+        if (!ok)
+        {
+            SetStatus("Clipboard is busy — please try copying again.", UiTheme.ErrorText);
+            return;
+        }
+
+        string displayName = idx >= 0 ? SummaryFormats[idx].DisplayName : "Summary";
+        SetStatus($"Copied {displayName} to clipboard.", UiTheme.SuccessText);
+        MoleculeNotification.NotifyCopied($"Molecule Info ({displayName})", _info.SubstanceName ?? _info.Formula ?? "All properties");
+    }
+
+    private void CopyRow(int rowIndex)
+    {
+        if (rowIndex < 0 || rowIndex >= _dgv.Rows.Count) return;
+        if (_dgv.Rows[rowIndex].Tag is not (string propName, string payload) || string.IsNullOrEmpty(payload))
+            return;
+
+        bool ok = false;
+        try { ok = SafeClipboard.SetText(payload); } catch { }
+        if (!ok)
+        {
+            SetStatus("Clipboard is busy — please try copying again.", UiTheme.ErrorText);
+            return;
+        }
+
+        if (_copiedRowIndex >= 0 && _copiedRowIndex < _dgv.Rows.Count &&
+            _dgv.Rows[_copiedRowIndex].Cells[_colAction.Index] is DataGridViewButtonCell)
+        {
+            _dgv.Rows[_copiedRowIndex].Cells[_colAction.Index].Value = "Copy";
+        }
+
+        if (_dgv.Rows[rowIndex].Cells[_colAction.Index] is DataGridViewButtonCell)
+        {
+            _dgv.Rows[rowIndex].Cells[_colAction.Index].Value = "Copied";
+            _copiedRowIndex = rowIndex;
+            _rowResetTimer.Stop();
+            _rowResetTimer.Start();
+        }
+
+        SetStatus($"Copied {propName} to clipboard.", UiTheme.SuccessText);
+        MoleculeNotification.NotifyCopied($"Molecule Info ({propName})", payload);
     }
 
     private void CopyPreviewAsSvg()
@@ -620,16 +682,14 @@ public sealed class MoleculeInfoDialog : Form
             var svg = MoleculeRenderer.RenderSvg(_info.Smiles, RenderOptions.Default);
             if (!string.IsNullOrEmpty(svg) && SvgClipboardHelper.CopySvgToClipboard(svg))
             {
-                _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
-                _lblStatus.Text = "Copied 2D structure preview as Vector SVG.";
+                SetStatus("Copied 2D structure preview as Vector SVG.", UiTheme.SuccessText);
                 MoleculeNotification.NotifyCopied("Vector SVG", _info.SubstanceName ?? _info.Formula ?? "Structure preview");
                 return;
             }
         }
         catch { }
 
-        _lblStatus.ForeColor = Color.FromArgb(185, 28, 28);
-        _lblStatus.Text = "Could not copy Vector SVG to clipboard.";
+        SetStatus("Could not copy Vector SVG to clipboard.", UiTheme.ErrorText);
     }
 
     private void CopyPreviewAsPng()
@@ -641,16 +701,14 @@ public sealed class MoleculeInfoDialog : Form
             using var img = Image.FromStream(ms);
             if (SafeClipboard.SetImage(img))
             {
-                _lblStatus.ForeColor = Color.FromArgb(22, 101, 52);
-                _lblStatus.Text = "Copied 2D structure preview as PNG Image.";
+                SetStatus("Copied 2D structure preview as PNG Image.", UiTheme.SuccessText);
                 MoleculeNotification.NotifyCopied("PNG Image", _info.SubstanceName ?? _info.Formula ?? "Structure preview");
                 return;
             }
         }
         catch { }
 
-        _lblStatus.ForeColor = Color.FromArgb(185, 28, 28);
-        _lblStatus.Text = "Could not copy PNG image to clipboard.";
+        SetStatus("Could not copy PNG image to clipboard.", UiTheme.ErrorText);
     }
 
     private static Image? TryRenderPreview(MoleculeInfo info)

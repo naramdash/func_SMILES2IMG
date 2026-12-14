@@ -6,6 +6,7 @@
     <PlatformTarget Condition="'$(Platform)' != 'x86'">x64</PlatformTarget>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.Net.Http" />

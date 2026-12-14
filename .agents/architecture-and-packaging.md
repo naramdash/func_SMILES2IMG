@@ -6,12 +6,13 @@
 
 ## 1. 아키텍처 공통화 원칙
 
-- **WebView2 폼**: `KetcherForm`과 `MolstarForm`의 DPI 창 크기 조정, WebView2 초기화/락 폴백, 뷰포트 PNG 캡처, JS 이스케이프는 [EmbeddedAssetExtractor.cs](../office-addin/Smiles2Img.Core/Editors/EmbeddedAssetExtractor.cs)의 `WebView2HostHelper`를 사용합니다.
-- **크로스 호스트 액션 / 정책 동기화 / 종료**: Excel, Word, PowerPoint의 클립보드·SVG·CDXML·물성 복사·Mol\* 메타데이터 영속화는 `MoleculeActionHelper` 및 `MolstarSessionManager.BuildAndPersistMetadata`를, 문서별 정책 동기화와 공통 종료 정리는 [HostRuntimeHelpers.cs](../office-addin/Smiles2Img.Core/Office/HostRuntimeHelpers.cs)의 `DocumentPolicySyncHelper` 및 `OfficeRuntimeShutdown.CleanupCommon()`을 공통 호출합니다.
+- **WebView2 폼**: `KetcherForm`과 `MolstarForm`의 DPI 창 크기 조정, WebView2 초기화/락 폴백, 뷰포트 PNG 캡처, JS 이스케이프는 [WebView2HostHelper.cs](../office-addin/Smiles2Img.Core/Editors/WebView2HostHelper.cs)를, 임베드 자산 추출은 [EmbeddedAssetExtractor.cs](../office-addin/Smiles2Img.Core/Editors/EmbeddedAssetExtractor.cs)를 사용합니다.
+- **크로스 호스트 COM 베이스 · 액션 · 정책 동기화 · 종료**: Word / PowerPoint COM Add-in 생명주기·리본 공통 콜백은 [OfficeComAddInBase.cs](../office-addin/Smiles2Img.Core/Office/Com/OfficeComAddInBase.cs)를 상속합니다. Excel, Word, PowerPoint의 클립보드·SVG·CDXML·물성 복사·Mol\* 메타데이터 영속화는 `MoleculeActionHelper`, `KetcherResultHelper`, `MolstarSessionManager.BuildAndPersistMetadata`를, 문서별 정책 동기화와 공통 종료 정리는 [HostRuntimeHelpers.cs](../office-addin/Smiles2Img.Core/Office/HostRuntimeHelpers.cs)의 `DocumentPolicySyncHelper` 및 `OfficeRuntimeShutdown.CleanupCommon()`을 공통 호출합니다.
 - **호스트 구조 관리자 & UI 모듈 분리**:
-  - Word / PowerPoint: 2D 로직(`.cs`)과 3D Mol\* 로직(`.Molstar.cs`)을 `partial class`로 분리 유지합니다.
-  - Excel: `ExcelStructureManager`는 책임별 `partial` 파일(`.cs`, `.CopyAndInfo.cs`, `.Paste.cs`, `.StylePresets.cs`, `.ShapesAndCells.cs`)로, 비동기 이미지 갱신은 `ExcelCallerResolver` + 셀 단위 coalescing(`CellImageUpdates`, `FloatingPictureUpdates`)으로 유지합니다.
-  - `StyleEditorDialog`: `Smiles2Img.Core/UI/StyleEditor/` 하위 4개 파일(`StyleEditorModels.cs`, `StyleEditorControls.cs`, `StyleEditorDialog.Layout.cs`, `StyleEditorDialog.Interaction.cs`)로 분리 유지합니다.
+  - Word / PowerPoint: 2D 코어(`.cs`), 복사/물성(`.CopyAndInfo.cs`), Style Presets(`.StylePresets.cs`), 3D Mol\*(`.Molstar.cs`) 4개 `partial class` 파일로 분리 유지합니다.
+  - Excel: `ExcelStructureManager`는 책임별 `partial` 파일(`.cs`, `.CopyAndInfo.cs`, `.Paste.cs`, `.StylePresets.cs`, `.Shapes.cs`, `.CellEditor.cs`, `.CellResolution.cs`)로, 수식 파싱/리라이트는 `ExcelFormulaModels.cs` / `ExcelFormulaParser.cs` / `ExcelFormulaRewriter.cs` / `ExcelInCellEditPlanner.cs`로, 비동기 이미지 갱신은 `ExcelCallerResolver` + `CoalescedExcelMacroQueue<T>`(`CellImageUpdates`, `FloatingPictureUpdates`)로 유지합니다.
+  - `StyleEditorDialog`: `Smiles2Img.Core/UI/StyleEditor/` 하위 5개 파일(`StyleEditorModels.cs`, `StyleEditorControls.cs`, `StyleEditorDialog.Layout.cs`, `StyleEditorDialog.Interaction.cs`, `StyleEditorDialog.HighlightSelection.cs`)로 분리 유지합니다.
+  - `AboutDialog`: `Smiles2Img.Core/UI/About/` 하위 4개 파일(`AboutDialog.cs`, `AboutDialog.Tabs.cs`, `ReleaseUpdateService.cs`, `ThirdPartyComponentCatalog.cs`)로 분리 유지합니다.
 
 ### 1.1 Excel UDF 1함수-1파일 구조 유지 규칙 (Mandatory)
 
@@ -19,7 +20,10 @@
 
 ```text
 office-addin/Smiles2Img.Excel/Formulas/
+├── ExcelFormulaModels.cs
+├── ExcelFormulaParser.cs
 ├── ExcelFormulaRewriter.cs
+├── ExcelInCellEditPlanner.cs
 └── Functions/
     ├── _Common/
     │   ├── UdfDescriptions.cs     # Arg*Desc 상수, ShowDiagnostics, RefitFloatingImages
@@ -42,7 +46,7 @@ office-addin/Smiles2Img.Excel/Formulas/
 
 - 원클릭 실행(`irm ... | iex`)은 Windows PowerShell 5.1 환경에서 UTF-8 BOM(`EF BB BF`)이나 UTF-8 비-ASCII 문자가 섞이면 파싱 오류를 일으킵니다.
 - `.editorconfig` 및 `.vscode/settings.json`으로 UTF-8 무-BOM·CRLF를 강제하고, `install.ps1` / `uninstall.ps1`의 한글 출력 및 설명 문자열은 순수 7-bit ASCII(`$([char]0xXXXX)`)로만 작성하십시오.
-- [Package-Release.ps1](../scripts/build/Package-Release.ps1)은 패키징 전 BOM 헤더 3바이트를 자동 제거하며, [release.yml](../.github/workflows/release.yml)의 `Verify Installer Scripts (Encoding & Syntax)` 단계가 BOM 유무·비-ASCII 문자·PowerShell AST 구문을 CI에서 검증합니다.
+- [Package-Release.ps1](../scripts/build/Package-Release.ps1)은 [Verify-ReleaseConsistency.ps1](../scripts/build/Verify-ReleaseConsistency.ps1)을 실행해 BOM, ASCII 범위, PowerShell AST 구문 및 버전 일치를 로컬과 [릴리스 CI](../.github/workflows/release.yml)에서 검사합니다.
 - **외부 URL 계약 유지**: `install.ps1`, `uninstall.ps1`, `examples/`는 외부 배포 URL이 직접 참조하므로 루트 위치를 유지하십시오.
 
 ---

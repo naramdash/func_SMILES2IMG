@@ -37,57 +37,71 @@ public static class OfficeE2EWindow {
 
     private const uint WM_CLOSE = 0x0010;
 
+    private static readonly object ModalSync = new object();
+    private static CancellationTokenSource modalSearch;
     public static string LastDetectedTitle = "";
-    public static int LastDetectedWidth = 0;
-    public static int LastDetectedHeight = 0;
-    public static bool DialogDetected = false;
+    public static int LastDetectedWidth;
+    public static int LastDetectedHeight;
+    public static volatile bool DialogDetected;
 
-    public static void StartModalDialogCloser(string expectedTitleSubstring, uint targetPid = 0, int timeoutMs = 8000) {
-        LastDetectedTitle = "";
-        LastDetectedWidth = 0;
-        LastDetectedHeight = 0;
-        DialogDetected = false;
+    [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+
+    public static void CancelModalSearch() {
+        lock (ModalSync) {
+            if (modalSearch != null) modalSearch.Cancel();
+        }
+    }
+
+    public static void StartModalDialogCloser(string expectedTitleSubstring, uint targetPid, int timeoutMs = 15000) {
+        var search = new CancellationTokenSource(timeoutMs);
+        var token = search.Token;
+        lock (ModalSync) {
+            if (modalSearch != null) modalSearch.Cancel();
+            modalSearch = search;
+            LastDetectedTitle = "";
+            LastDetectedWidth = 0;
+            LastDetectedHeight = 0;
+            DialogDetected = false;
+        }
 
         ThreadPool.QueueUserWorkItem(_ => {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < timeoutMs && !DialogDetected) {
-                EnumWindows((hWnd, lParam) => {
-                    if (!IsWindowVisible(hWnd)) return true;
-                    uint winPid = 0;
-                    GetWindowThreadProcessId(hWnd, out winPid);
-                    if (targetPid != 0 && winPid != targetPid) return true;
-                    if (targetPid == 0) {
-                        try {
-                            string procName = System.Diagnostics.Process.GetProcessById((int)winPid).ProcessName;
-                            if (!procName.Equals("WINWORD", StringComparison.OrdinalIgnoreCase) &&
-                                !procName.Equals("POWERPNT", StringComparison.OrdinalIgnoreCase) &&
-                                !procName.Equals("EXCEL", StringComparison.OrdinalIgnoreCase))
-                                return true;
-                        } catch { return true; }
-                    }
-                    var sb = new StringBuilder(256);
-                    if (GetWindowText(hWnd, sb, sb.Capacity) > 0) {
-                        string title = sb.ToString();
-                        if (title.IndexOf(expectedTitleSubstring, StringComparison.OrdinalIgnoreCase) >= 0) {
-                            RECT r;
-                            if (GetWindowRect(hWnd, out r)) {
-                                int w = r.Right - r.Left;
-                                int h = r.Bottom - r.Top;
-                                if (w >= 400 && h >= 300) {
-                                    LastDetectedTitle = title;
-                                    LastDetectedWidth = w;
-                                    LastDetectedHeight = h;
-                                    DialogDetected = true;
-                                    Thread.Sleep(250); // Allow full WM_PAINT inside Office
-                                    PostMessage(hWnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
-                                    return false;
-                                }
-                            }
+            try {
+                while (!token.IsCancellationRequested) {
+                    bool found = false;
+                    EnumWindows((window, context) => {
+                        if (token.IsCancellationRequested) return false;
+                        if (!IsWindowVisible(window)) return true;
+                        uint pid;
+                        GetWindowThreadProcessId(window, out pid);
+                        if (pid != targetPid) return true;
+
+                        var text = new StringBuilder(256);
+                        if (GetWindowText(window, text, text.Capacity) == 0) return true;
+                        var title = text.ToString();
+                        if (title.IndexOf(expectedTitleSubstring, StringComparison.OrdinalIgnoreCase) < 0) return true;
+
+                        RECT rect;
+                        if (!GetWindowRect(window, out rect)) return true;
+                        int width = rect.Right - rect.Left, height = rect.Bottom - rect.Top;
+                        if (width < 400 || height < 300) return true;
+                        if (token.WaitHandle.WaitOne(250)) return false; // Allow Office to paint the dialog.
+                        lock (ModalSync) {
+                            if (token.IsCancellationRequested) return false;
+                            LastDetectedTitle = title;
+                            LastDetectedWidth = width;
+                            LastDetectedHeight = height;
+                            DialogDetected = PostMessage(window, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                            found = DialogDetected;
                         }
-                    }
-                    return true;
-                }, IntPtr.Zero);
-                if (!DialogDetected) Thread.Sleep(80);
+                        return !found;
+                    }, IntPtr.Zero);
+                    if (found || token.WaitHandle.WaitOne(80)) break;
+                }
+            } finally {
+                lock (ModalSync) {
+                    if (ReferenceEquals(modalSearch, search)) modalSearch = null;
+                    search.Dispose();
+                }
             }
         });
     }
@@ -108,12 +122,32 @@ function Invoke-ComRetry([scriptblock]$Operation, [int]$TimeoutSec = 20) {
     }
 }
 
+function Invoke-OfficeModalCheck([string]$Title, [uint32]$PidToWatch, [scriptblock]$Open) {
+    [OfficeE2EWindow]::StartModalDialogCloser($Title, $PidToWatch)
+    try { & $Open } finally { [OfficeE2EWindow]::CancelModalSearch() }
+    if (-not [OfficeE2EWindow]::DialogDetected) { throw "Office did not display the '$Title' dialog." }
+}
+
+function Invoke-CopyAndWait([scriptblock]$Copy, [scriptblock]$Matches, [string]$Description) {
+    $before = [OfficeE2EWindow]::GetClipboardSequenceNumber()
+    & $Copy
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        if ([OfficeE2EWindow]::GetClipboardSequenceNumber() -ne $before) {
+            $value = [Smiles2Img.Office.SafeClipboard]::GetText()
+            if ($value -and (& $Matches $value)) { return $value }
+        }
+        Start-Sleep -Milliseconds 75
+    } while ($clock.ElapsedMilliseconds -lt 5000)
+    throw "Clipboard did not receive the expected $Description."
+}
+
 $addinRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $repoRoot = Split-Path -Parent $addinRoot
 $distX64 = Join-Path $addinRoot "dist\x64"
 $coreDll = Join-Path $distX64 "Word\Smiles2Img.Core.dll"
 $xllPath = Join-Path $distX64 "Smiles2Img-AddIn64-packed.xll"
-if (-not (Test-Path $xllPath)) {
+if (-not (Test-Path -LiteralPath $xllPath)) {
     $xllPath = Join-Path $env:APPDATA "Microsoft\AddIns\Smiles2Img\Smiles2Img-AddIn64.xll"
 }
 
@@ -222,40 +256,32 @@ try {
 
     # Test 1D: WYSIWYG OnCopySvg on selected InlineShape #1
     $doc.InlineShapes.Item(1).Range.Select()
-    [void]$wordObj.ExecuteRibbonAction("OnCopySvg")
-    $svgClip = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $svgClip -or -not $svgClip.Contains("<svg")) { throw "Word OnCopySvg failed to copy SVG XML!" }
+    $svgClip = Invoke-CopyAndWait { [void]$wordObj.ExecuteRibbonAction("OnCopySvg") } {
+        param($value) $value.Contains('<svg')
+    } 'Word vector SVG'
     Write-Host "  [PASS] Word In-Process WYSIWYG OnCopySvg copied valid Vector SVG ($($svgClip.Length) chars)" -ForegroundColor Green
 
     # Test 1E: Live Modal UI Popup inside Word (MoleculeInfoDialog, StyleEditorDialog & AboutDialog)
     [uint32]$wordPid = 0
     try { [void][OfficeE2EWindow]::GetWindowThreadProcessId([IntPtr]$word.ActiveWindow.Hwnd, [ref]$wordPid) } catch {}
     $doc.InlineShapes.Item(1).Range.Select()
-    [OfficeE2EWindow]::StartModalDialogCloser("Style Editor", $wordPid)
-    [void]$wordObj.ExecuteRibbonAction("OnOpenStyleEditor")
-    if (-not [OfficeE2EWindow]::DialogDetected) { throw "Word OnOpenStyleEditor modal UI dialog did not appear on screen!" }
+    Invoke-OfficeModalCheck "Style Editor" ($wordPid) { [void]$wordObj.ExecuteRibbonAction("OnOpenStyleEditor") }
     Write-Host "  [PASS] Word Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
     $doc.InlineShapes.Item(1).Range.Select()
-    [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info", $wordPid)
-    [void]$wordObj.ExecuteRibbonAction("OnCopyMoleculeInfo")
-    if (-not [OfficeE2EWindow]::DialogDetected) { throw "Word OnCopyMoleculeInfo modal UI dialog did not appear on screen!" }
+    Invoke-OfficeModalCheck "Molecule Info" ($wordPid) { [void]$wordObj.ExecuteRibbonAction("OnCopyMoleculeInfo") }
     Write-Host "  [PASS] Word Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
-    [OfficeE2EWindow]::StartModalDialogCloser("About func_SMILES2IMG", $wordPid)
-    [void]$wordObj.ExecuteRibbonAction("OnAbout")
-    if (-not [OfficeE2EWindow]::DialogDetected) { throw "Word OnAbout modal UI dialog did not appear on screen!" }
+    Invoke-OfficeModalCheck "About func_SMILES2IMG" ($wordPid) { [void]$wordObj.ExecuteRibbonAction("OnAbout") }
     Write-Host "  [PASS] Word Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
     # Test 1F: CCO text selection -> In-Process OnCopyAllSummary (12-column TSV with header)
     $doc.Range($doc.Content.End - 1, $doc.Content.End - 1).Select()
     $word.Selection.TypeText("CCO")
     $doc.Range($doc.Content.End - 4, $doc.Content.End - 1).Select()
-    [void]$wordObj.ExecuteRibbonAction("OnCopyAllSummary")
-    $wordClip = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $wordClip -or -not $wordClip.Contains("C2H6O") -or -not $wordClip.Contains("Heavy Atoms") -or -not $wordClip.Contains("Fsp3") -or $wordClip.Contains("Chiral")) {
-        throw "Word OnCopyAllSummary failed or unexpected 12-column TSV header! Got: $wordClip"
-    }
+    $null = Invoke-CopyAndWait { [void]$wordObj.ExecuteRibbonAction("OnCopyAllSummary") } {
+        param($value) $value.Contains('C2H6O') -and $value.Contains('Heavy Atoms') -and $value.Contains('Fsp3') -and -not $value.Contains('Chiral')
+    } 'Word 12-column summary TSV'
     Write-Host "  [PASS] Word In-Process OnCopyAllSummary copied 12-column TSV header + row" -ForegroundColor Green
 
     # Test 1G: Cross-Host Parity Checks in Word (Replaced LockAspectRatio + "Aspirin" text fallback across Copy SMILES/InChI/SVG/Formula/KET)
@@ -266,29 +292,29 @@ try {
     $word.Selection.TypeText("Aspirin")
     $doc.Range($startPos, $startPos + 7).Select()
 
-    [void]$wordObj.ExecuteRibbonAction("OnCopySmiles")
-    $wAspSmiles = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if ($wAspSmiles -ne $aspirinSmiles) { throw "Word Copy SMILES on 'Aspirin' expected '$aspirinSmiles', got '$wAspSmiles'" }
+    $null = Invoke-CopyAndWait { [void]$wordObj.ExecuteRibbonAction("OnCopySmiles") } {
+        param($value) $value -eq $aspirinSmiles
+    } 'Word aspirin Smiles'
 
-    [void]$wordObj.ExecuteRibbonAction("OnCopyInchi")
-    $wAspInchi = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $wAspInchi -or -not $wAspInchi.StartsWith("InChI=1S/C9H8O4")) { throw "Word Copy InChI on 'Aspirin' failed! Got: $wAspInchi" }
+    $null = Invoke-CopyAndWait { [void]$wordObj.ExecuteRibbonAction("OnCopyInchi") } {
+        param($value) $value.StartsWith('InChI=1S/C9H8O4')
+    } 'Word aspirin Inchi'
 
-    [void]$wordObj.ExecuteRibbonAction("OnCopySvg")
-    $wAspSvg = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $wAspSvg -or -not $wAspSvg.Contains("<svg")) { throw "Word Copy SVG on 'Aspirin' failed!" }
+    $null = Invoke-CopyAndWait { [void]$wordObj.ExecuteRibbonAction("OnCopySvg") } {
+        param($value) $value.Contains('<svg')
+    } 'Word aspirin Svg'
 
-    [void]$wordObj.ExecuteRibbonAction("OnCopyFormula")
-    $wAspForm = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if ($wAspForm -ne "C9H8O4") { throw "Word Copy Formula on 'Aspirin' expected 'C9H8O4', got '$wAspForm'" }
+    $null = Invoke-CopyAndWait { [void]$wordObj.ExecuteRibbonAction("OnCopyFormula") } {
+        param($value) $value -eq 'C9H8O4'
+    } 'Word aspirin Form'
 
-    [void]$wordObj.ExecuteRibbonAction("OnCopyCdxml")
-    $wAspCdxml = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $wAspCdxml -or -not $wAspCdxml.Contains("<CDXML")) { throw "Word Copy CDXML on 'Aspirin' failed!" }
+    $wAspCdxml = Invoke-CopyAndWait { [void]$wordObj.ExecuteRibbonAction("OnCopyCdxml") } {
+        param($value) $value.Contains('<CDXML')
+    } 'Word aspirin Cdxml'
 
-    [void]$wordObj.ExecuteRibbonAction("OnCopyKet")
-    $wAspKet = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $wAspKet -or -not $wAspKet.Contains('"root"')) { throw "Word Copy KET on 'Aspirin' failed!" }
+    $null = Invoke-CopyAndWait { [void]$wordObj.ExecuteRibbonAction("OnCopyKet") } {
+        param($value) $value.Contains('"root"')
+    } 'Word aspirin Ket'
 
     $word.Selection.Collapse(0)
     $beforeCdxmlShapes = $doc.InlineShapes.Count
@@ -401,30 +427,24 @@ try {
 
     # Test 2D: In-Process OnCopySvg & OnCopyAllSummary on replaced Aspirin shape (Item 2 after ReplaceShape)
     $slide.Shapes.Item(2).Select()
-    [void]$pptObj.ExecuteRibbonAction("OnCopySvg")
-    $pptSvg = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $pptSvg -or -not $pptSvg.Contains("<svg")) { throw "PowerPoint OnCopySvg failed to copy SVG!" }
+    $pptSvg = Invoke-CopyAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopySvg") } {
+        param($value) $value.Contains('<svg')
+    } 'PowerPoint vector SVG'
     Write-Host "  [PASS] PowerPoint In-Process OnCopySvg copied valid Vector SVG ($($pptSvg.Length) chars)" -ForegroundColor Green
 
-    [void]$pptObj.ExecuteRibbonAction("OnCopyAllSummary")
-    $pptClip = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $pptClip -or -not $pptClip.Contains("C9H8O4") -or -not $pptClip.Contains("Heavy Atoms") -or -not $pptClip.Contains("Fsp3") -or $pptClip.Contains("Chiral")) {
-        throw "PowerPoint OnCopyAllSummary failed or unexpected 12-column TSV header! Got: $pptClip"
-    }
+    $null = Invoke-CopyAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopyAllSummary") } {
+        param($value) $value.Contains('C9H8O4') -and $value.Contains('Heavy Atoms') -and $value.Contains('Fsp3') -and -not $value.Contains('Chiral')
+    } 'PowerPoint 12-column summary TSV'
     Write-Host "  [PASS] PowerPoint In-Process OnCopyAllSummary copied 12-column TSV header + row" -ForegroundColor Green
 
     # Test 2E: Live Modal UI Popup inside PowerPoint (OnCopyMoleculeInfo -> MoleculeInfoDialog & OnAbout -> AboutDialog)
     [uint32]$pptPid = 0
     try { [void][OfficeE2EWindow]::GetWindowThreadProcessId([IntPtr]$ppt.HWND, [ref]$pptPid) } catch {}
     $slide.Shapes.Item(2).Select()
-    [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info", $pptPid)
-    [void]$pptObj.ExecuteRibbonAction("OnCopyMoleculeInfo")
-    if (-not [OfficeE2EWindow]::DialogDetected) { throw "PowerPoint OnCopyMoleculeInfo modal UI dialog did not appear on screen!" }
+    Invoke-OfficeModalCheck "Molecule Info" ($pptPid) { [void]$pptObj.ExecuteRibbonAction("OnCopyMoleculeInfo") }
     Write-Host "  [PASS] PowerPoint Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
-    [OfficeE2EWindow]::StartModalDialogCloser("About func_SMILES2IMG", $pptPid)
-    [void]$pptObj.ExecuteRibbonAction("OnAbout")
-    if (-not [OfficeE2EWindow]::DialogDetected) { throw "PowerPoint OnAbout modal UI dialog did not appear on screen!" }
+    Invoke-OfficeModalCheck "About func_SMILES2IMG" ($pptPid) { [void]$pptObj.ExecuteRibbonAction("OnAbout") }
     Write-Host "  [PASS] PowerPoint Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
     # Test 2F: Cross-Host Parity Checks in PowerPoint (LockAspectRatio + TextBox 'Aspirin' fallback & 'CCO' PasteStructure)
@@ -434,29 +454,29 @@ try {
     $tb.TextFrame.TextRange.Text = "Aspirin"
     $tb.Select()
 
-    [void]$pptObj.ExecuteRibbonAction("OnCopySmiles")
-    $pAspSmiles = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if ($pAspSmiles -ne $aspirinSmiles) { throw "PowerPoint Copy SMILES on TextBox 'Aspirin' expected '$aspirinSmiles', got '$pAspSmiles'" }
+    $null = Invoke-CopyAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopySmiles") } {
+        param($value) $value -eq $aspirinSmiles
+    } 'PowerPoint aspirin Smiles'
 
-    [void]$pptObj.ExecuteRibbonAction("OnCopyInchi")
-    $pAspInchi = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $pAspInchi -or -not $pAspInchi.StartsWith("InChI=1S/C9H8O4")) { throw "PowerPoint Copy InChI on TextBox 'Aspirin' failed! Got: $pAspInchi" }
+    $null = Invoke-CopyAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopyInchi") } {
+        param($value) $value.StartsWith('InChI=1S/C9H8O4')
+    } 'PowerPoint aspirin Inchi'
 
-    [void]$pptObj.ExecuteRibbonAction("OnCopySvg")
-    $pAspSvg = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $pAspSvg -or -not $pAspSvg.Contains("<svg")) { throw "PowerPoint Copy SVG on TextBox 'Aspirin' failed!" }
+    $null = Invoke-CopyAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopySvg") } {
+        param($value) $value.Contains('<svg')
+    } 'PowerPoint aspirin Svg'
 
-    [void]$pptObj.ExecuteRibbonAction("OnCopyFormula")
-    $pAspForm = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if ($pAspForm -ne "C9H8O4") { throw "PowerPoint Copy Formula on TextBox 'Aspirin' expected 'C9H8O4', got '$pAspForm'" }
+    $null = Invoke-CopyAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopyFormula") } {
+        param($value) $value -eq 'C9H8O4'
+    } 'PowerPoint aspirin Form'
 
-    [void]$pptObj.ExecuteRibbonAction("OnCopyCdxml")
-    $pAspCdxml = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $pAspCdxml -or -not $pAspCdxml.Contains("<CDXML")) { throw "PowerPoint Copy CDXML on TextBox 'Aspirin' failed!" }
+    $pAspCdxml = Invoke-CopyAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopyCdxml") } {
+        param($value) $value.Contains('<CDXML')
+    } 'PowerPoint aspirin Cdxml'
 
-    [void]$pptObj.ExecuteRibbonAction("OnCopyKet")
-    $pAspKet = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $pAspKet -or -not $pAspKet.Contains('"root"')) { throw "PowerPoint Copy KET on TextBox 'Aspirin' failed!" }
+    $null = Invoke-CopyAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopyKet") } {
+        param($value) $value.Contains('"root"')
+    } 'PowerPoint aspirin Ket'
 
     $tb.TextFrame.TextRange.Text = "CCO"
     $tb.Select()
@@ -649,28 +669,18 @@ try {
     Write-Host "  [PASS] Excel Lossless StylePresetAcsCommand (B1 -> '$fB1', unselected B2 -> '$fB2')" -ForegroundColor Green
 
     # Test 3D: CopySelectedAllSummaryCommand, CopySelectedMoleculeSvgCommand & Live Modal MoleculeInfoDialog Popup
-    try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
     Invoke-ComRetry { [void]$ws.Range("A2").Select() }
-    Start-Sleep -Milliseconds 200
-    Invoke-ComRetry { [void]$excel.Run("CopySelectedAllSummaryCommand") }
-    Start-Sleep -Milliseconds 500
-    $clipText = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $clipText -or -not $clipText.Contains("C2H6O") -or -not $clipText.Contains("Heavy Atoms")) {
-        throw "Excel CopySelectedAllSummaryCommand failed! Got: $clipText"
-    }
+    $null = Invoke-CopyAndWait { Invoke-ComRetry { [void]$excel.Run("CopySelectedAllSummaryCommand") } } {
+        param($value) $value.Contains("C2H6O") -and $value.Contains("Heavy Atoms")
+    } 'Excel summary TSV'
     Write-Host "  [PASS] Excel CopySelectedAllSummaryCommand copied 12-column TSV summary" -ForegroundColor Green
 
-    Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeSvgCommand") }
-    Start-Sleep -Milliseconds 400
-    $excelSvg = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $excelSvg -or -not $excelSvg.Contains("<svg")) {
-        throw "Excel CopySelectedMoleculeSvgCommand failed! Got: $excelSvg"
-    }
+    $excelSvg = Invoke-CopyAndWait { Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeSvgCommand") } } {
+        param($value) $value.Contains("<svg")
+    } 'Excel vector SVG'
     Write-Host "  [PASS] Excel CopySelectedMoleculeSvgCommand copied valid Vector SVG ($($excelSvg.Length) chars)" -ForegroundColor Green
 
-    [OfficeE2EWindow]::StartModalDialogCloser("Molecule Info", [uint32]$ownedExcelId)
-    Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeInfoCommand") }
-    if (-not [OfficeE2EWindow]::DialogDetected) { throw "Excel CopySelectedMoleculeInfoCommand modal UI dialog did not appear on screen!" }
+    Invoke-OfficeModalCheck "Molecule Info" ([uint32]$ownedExcelId) { Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeInfoCommand") } }
     Write-Host "  [PASS] Excel Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green
 
     # Test 3E: Live =SMILES2IMG.FLOAT(CAS2SMILES("58-08-2")) floating picture creation
@@ -727,17 +737,13 @@ try {
     Invoke-ComRetry { [void]$ws.Activate() }
     Invoke-ComRetry { $ws.Range("A5").Value2 = "Aspirin" }
     Invoke-ComRetry { [void]$ws.Range("A5").Select() }
-    try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
-    Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeCdxmlCommand") }
-    Start-Sleep -Milliseconds 400
-    $excelCdxml = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $excelCdxml -or -not $excelCdxml.Contains("<CDXML")) { throw "Excel CopySelectedMoleculeCdxmlCommand on plain text 'Aspirin' failed! Got: $excelCdxml" }
+    $excelCdxml = Invoke-CopyAndWait { Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeCdxmlCommand") } } {
+        param($value) $value.Contains('<CDXML')
+    } 'Excel CDXML from selected text'
 
-    try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
-    Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeKetCommand") }
-    Start-Sleep -Milliseconds 400
-    $excelKet = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $excelKet -or -not $excelKet.Contains('"root"')) { throw "Excel CopySelectedMoleculeKetCommand on plain text 'Aspirin' failed! Got: $excelKet" }
+    $null = Invoke-CopyAndWait { Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeKetCommand") } } {
+        param($value) $value.Contains('"root"')
+    } 'Excel KET from selected text'
 
     Invoke-ComRetry { $ws.Range("A6").Value2 = "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3" }
     Invoke-ComRetry { [void]$ws.Range("A6").Select() }
@@ -774,22 +780,25 @@ try {
         Invoke-ComRetry { $freeShape.LockAspectRatio = -1 } # msoTrue
         # Allow Excel 365's post-AddPicture async drawing commit (~100-500ms) to settle before selecting the shape.
         Start-Sleep -Milliseconds 600
-        Invoke-ComRetry { [void]$freeShape.Select() }
     } finally {
         if (Test-Path $tmpKetPng) { Remove-Item -LiteralPath $tmpKetPng -Force -ErrorAction SilentlyContinue }
     }
-    try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
-    Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeKetCommand") }
-    Start-Sleep -Milliseconds 300
-    $copiedFreeKet = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if (-not $copiedFreeKet -or -not $copiedFreeKet.Contains('"mol0"')) { throw "CopySelectedMoleculeKetCommand on Excel Freeform 2D Picture failed! Got: $copiedFreeKet" }
-    try { [System.Windows.Forms.Clipboard]::Clear() } catch {}
-    Invoke-ComRetry { [void]$freeShape.Select() }
-    Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeSmilesCommand") }
-    Start-Sleep -Milliseconds 300
-    $copiedFreeSmiles = [Smiles2Img.Office.SafeClipboard]::GetText()
-    if ($copiedFreeSmiles -ne "CO") { throw "CopySelectedMoleculeSmilesCommand on Excel Freeform 2D Picture expected 'CO', got: '$copiedFreeSmiles'" }
-    Invoke-ComRetry { [void]$freeShape.Select() }
+    $freeShapeName = [string](Invoke-ComRetry { $freeShape.Name })
+    Invoke-ComRetry { [void]$anchorCell.Select() }
+    Invoke-ComRetry { [void]$freeShape.Select($true) }
+    $selectionName = [string](Invoke-ComRetry { $excel.Selection.Name })
+    if ($selectionName -ne $freeShapeName) {
+        throw "Expected Excel to select freeform shape '$freeShapeName', got '$selectionName'."
+    }
+    Start-Sleep -Milliseconds 200
+    $null = Invoke-CopyAndWait { Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeSmilesCommand") } } {
+        param($value) $value -eq 'CO'
+    } 'freeform picture SMILES (CO)'
+    # The two assertions expect distinct formats, so the second copy can overwrite
+    # the first without an out-of-process OLE clipboard clear interrupting Excel.
+    $null = Invoke-CopyAndWait { Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeKetCommand") } } {
+        param($value) $value.StartsWith('{') -and [Smiles2Img.Rendering.StructureConverter]::TryConvertToSmiles($value) -eq 'CO'
+    } 'freeform picture KET (CO)'
     Invoke-ComRetry { [void]$excel.Run("StylePresetAcsCommand") }
     Start-Sleep -Milliseconds 500
     $restyleFound = $false

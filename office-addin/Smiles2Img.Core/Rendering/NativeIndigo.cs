@@ -10,10 +10,6 @@ namespace Smiles2Img.Rendering;
 
 public static class NativeIndigo
 {
-    private const uint LoadWithAlteredSearchPath = 0x00000008;
-    private const uint SearchDllDirectory = 0x00000100;
-    private const uint SearchDefaultDirectories = 0x00001000;
-
     private static volatile string? _nativeDirectory;
     public static string? NativeDirectory => _nativeDirectory;
 
@@ -56,11 +52,8 @@ public static class NativeIndigo
                 var path = Path.Combine(targetDir, name);
                 if (!File.Exists(path)) continue;
 
-                if (LoadLibraryEx(path, IntPtr.Zero, LoadWithAlteredSearchPath) == IntPtr.Zero &&
-                    LoadLibraryEx(path, IntPtr.Zero, SearchDllDirectory | SearchDefaultDirectories) == IntPtr.Zero &&
-                    LoadLibrary(path) == IntPtr.Zero)
+                if (!NativeLibraryLoader.TryLoadLibrary(path, out var error))
                 {
-                    var error = Marshal.GetLastWin32Error();
                     if (name.StartsWith("indigo", StringComparison.OrdinalIgnoreCase) ||
                         name.Equals("smiles2img_rdkit.dll", StringComparison.OrdinalIgnoreCase))
                         throw new Win32Exception(error, "Cannot load native cheminformatics library: " + path);
@@ -82,13 +75,13 @@ public static class NativeIndigo
         if (!IsHostSharedCrtDll(dllName))
             return false;
 
-        var lookup = moduleLookup ?? GetModuleHandle;
+        var lookup = moduleLookup ?? NativeLibraryLoader.GetLoadedModuleHandle;
         return lookup(dllName) != IntPtr.Zero;
     }
 
     internal static bool ShouldSetWebView2LoaderFolder(Func<string, IntPtr>? moduleLookup = null)
     {
-        var lookup = moduleLookup ?? GetModuleHandle;
+        var lookup = moduleLookup ?? NativeLibraryLoader.GetLoadedModuleHandle;
         return lookup("WebView2Loader.dll") == IntPtr.Zero;
     }
 
@@ -153,23 +146,22 @@ public static class NativeIndigo
         catch { }
     }
 
+    private static bool HasIndigoBundle(string? dir)
+        => !string.IsNullOrEmpty(dir) &&
+           File.Exists(Path.Combine(dir!, "indigo.dll")) &&
+           File.Exists(Path.Combine(dir!, "indigo-renderer.dll")) &&
+           File.Exists(Path.Combine(dir!, "indigo-inchi.dll"));
+
     private static string GetOrExtractNativeDirectory(string fallbackDirectory)
     {
-        if (!string.IsNullOrEmpty(fallbackDirectory) &&
-            File.Exists(Path.Combine(fallbackDirectory, "indigo.dll")) &&
-            File.Exists(Path.Combine(fallbackDirectory, "indigo-renderer.dll")))
-        {
+        if (HasIndigoBundle(fallbackDirectory))
             return fallbackDirectory;
-        }
 
         if (!string.IsNullOrEmpty(fallbackDirectory))
         {
             var suiteDir = Path.Combine(fallbackDirectory, "Smiles2Img");
-            if (File.Exists(Path.Combine(suiteDir, "indigo.dll")) &&
-                File.Exists(Path.Combine(suiteDir, "indigo-renderer.dll")))
-            {
+            if (HasIndigoBundle(suiteDir))
                 return suiteDir;
-            }
         }
 
         return GetOrExtractCachedBundleDirectory();
@@ -218,11 +210,28 @@ public static class NativeIndigo
 
                     try
                     {
-                        File.Move(tempPath, destPath);
+                        if (File.Exists(destPath))
+                        {
+                            try
+                            {
+                                File.Replace(tempPath, destPath, null);
+                            }
+                            catch (IOException)
+                            {
+                                File.Delete(destPath);
+                                File.Move(tempPath, destPath);
+                            }
+                        }
+                        else
+                        {
+                            File.Move(tempPath, destPath);
+                        }
                     }
                     catch (IOException)
                     {
-                        // Another Office host extracted the identical versioned file concurrently.
+                        // Tolerate only when another Office host concurrently wrote an intact identical file.
+                        if (!File.Exists(destPath) || new FileInfo(destPath).Length != stream.Length)
+                            DiagnosticLog.Warn("NativeIndigo", "Could not overwrite incomplete native library: " + destPath);
                     }
                 }
                 catch (IOException) { }
@@ -255,22 +264,4 @@ public static class NativeIndigo
         for (int i = 0; i < 4; i++) hex.Append(hash[i].ToString("x2"));
         return $"{ver}-{hex}";
     }
-
-    [DllImport("indigo.dll", EntryPoint = "indigoGetLastError", CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr IndigoGetLastError();
-
-    internal static string GetLastIndigoError()
-    {
-        var ptr = IndigoGetLastError();
-        return ptr == IntPtr.Zero ? "" : (Marshal.PtrToStringAnsi(ptr) ?? "");
-    }
-
-    [DllImport("kernel32.dll", EntryPoint = "GetModuleHandleW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr GetModuleHandle(string lpModuleName);
-
-    [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr LoadLibraryEx(string fileName, IntPtr file, uint flags);
-
-    [DllImport("kernel32.dll", EntryPoint = "LoadLibraryW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr LoadLibrary(string fileName);
 }

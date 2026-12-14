@@ -1,107 +1,102 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Web.Script.Serialization;
+using Smiles2Img.Common;
 
 namespace Smiles2Img.Network;
 
 /// <summary>
 /// Queries the PubChem PUG REST API to resolve compound names, IUPAC names, Name/CAS-to-SMILES,
 /// SMILES/Name-to-CAS, and CAS-to-Name, layered over <see cref="OfflineCompoundCatalog"/> with
-/// 4 req/s rate limiting, single-flight HTTP deduplication, and debounced atomic persistent 30-day disk caching.
+/// 4 req/s rate limiting, single-flight HTTP deduplication, LRU eviction, and cross-process atomic 30-day disk caching.
 /// </summary>
 public static class PubChemResolver
 {
     private const int NegativeCacheLimit = 2048;
     private const int DiskCacheEntryLimit = 10000;
     private const int DiskFlushDebounceMs = 1500;
-    private const string SmilesCacheFileName = "pubchem_cache_v2.json";
-    private const string NameCacheFileName = "pubchem_name2smiles_cache_v2.json";
-    private const string SmilesToCasCacheFileName = "pubchem_smiles2cas_cache_v1.json";
-    private const string CasToNameCacheFileName = "pubchem_cas2name_cache_v1.json";
-    private const string NameToCasCacheFileName = "pubchem_name2cas_cache_v1.json";
     private const string DiskMutexName = @"Local\func_SMILES2IMG_PubChemCacheMutex";
 
     private static readonly Regex PrefixedCasPattern = new(@"^CAS[-:\s]+([1-9]\d{1,6}-\d{2}-\d)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private static readonly long NegativeCacheTtlTicks = TimeSpan.FromSeconds(60).Ticks;
-    private static readonly long TransientNegativeCacheTtlTicks = TimeSpan.FromSeconds(5).Ticks;
-    private static readonly long DiskCacheTtlTicks = TimeSpan.FromDays(30).Ticks;
-
-    // PubChem PUG REST enforces a 5 req/s quota; cap outbound requests at 4 req/s per process.
-    private const int PubChemMaxRequestsPerWindow = 4;
-    private static readonly SemaphoreSlim PubChemRateGate = new(1, 1);
-    private static readonly Queue<long> PubChemRequestTimestampsMs = new(PubChemMaxRequestsPerWindow + 1);
-    private static readonly System.Diagnostics.Stopwatch MonotonicClock = System.Diagnostics.Stopwatch.StartNew();
-
-    // Test hooks for deterministic offline/rate-limit/backoff verification (internal only).
-    internal static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? HttpSendOverride { get; set; }
-    internal static int RateLimitWindowMs { get; set; } = 1000;
-    internal static int RetryBaseDelayMs { get; set; } = 350;
-
-    private static readonly ConcurrentDictionary<string, (string CompoundName, string IupacName, long SavedUtcTicks)> SmilesCache = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<string, long> FailedSmilesLookupUtcTicks = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<string, (string Smiles, long SavedUtcTicks)> NameToSmilesCache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, long> FailedNameLookupUtcTicks = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, (string Cas, long SavedUtcTicks)> SmilesToCasCache = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<string, long> FailedSmilesToCasUtcTicks = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<string, (string Name, long SavedUtcTicks)> CasToNameCache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, long> FailedCasToNameUtcTicks = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, (string Cas, long SavedUtcTicks)> NameToCasCache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, long> FailedNameToCasUtcTicks = new(StringComparer.OrdinalIgnoreCase);
-
-    // Single-flight deduplication prevents duplicate concurrent HTTP requests for identical keys.
-    private static readonly ConcurrentDictionary<string, Lazy<Task<(string CompoundName, string IupacName)>>> InFlightSmiles = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<string, Lazy<Task<string?>>> InFlightNames = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, Lazy<Task<string?>>> InFlightSmilesToCas = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<string, Lazy<Task<string?>>> InFlightCasToName = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, Lazy<Task<string?>>> InFlightNameToCas = new(StringComparer.OrdinalIgnoreCase);
-
-    [ThreadStatic]
-    private static JavaScriptSerializer? _threadSerializer;
-    private static JavaScriptSerializer Serializer => _threadSerializer ??= new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
-
-    private static readonly HttpClient SharedHttpClient;
     private static readonly object FileLock = new();
     private static readonly Timer FlushTimer;
-    private static volatile bool _cacheLoaded;
-    private static bool _nameCacheLoaded;
-    private static bool _smilesToCasCacheLoaded;
-    private static bool _casToNameCacheLoaded;
-    private static bool _nameToCasCacheLoaded;
-    private static volatile bool _smilesCacheDirty;
-    private static volatile bool _nameCacheDirty;
-    private static volatile bool _smilesToCasCacheDirty;
-    private static volatile bool _casToNameCacheDirty;
-    private static volatile bool _nameToCasCacheDirty;
+
+    private static readonly CachedSingleFlightStore<(string CompoundName, string IupacName)> SmilesStore;
+    private static readonly CachedSingleFlightStore<string> NameToSmilesStore;
+    private static readonly CachedSingleFlightStore<string> SmilesToCasStore;
+    private static readonly CachedSingleFlightStore<string> CasToNameStore;
+    private static readonly CachedSingleFlightStore<string> NameToCasStore;
+
+    // Test hooks forwarded to HttpRetryTransport for deterministic offline/rate-limit/backoff verification.
+    internal static Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? HttpSendOverride
+    {
+        get => HttpRetryTransport.HttpSendOverride;
+        set => HttpRetryTransport.HttpSendOverride = value;
+    }
+
+    internal static int RateLimitWindowMs
+    {
+        get => HttpRetryTransport.RateLimitWindowMs;
+        set => HttpRetryTransport.RateLimitWindowMs = value;
+    }
+
+    internal static int RetryBaseDelayMs
+    {
+        get => HttpRetryTransport.RetryBaseDelayMs;
+        set => HttpRetryTransport.RetryBaseDelayMs = value;
+    }
 
     static PubChemResolver()
     {
-        try
-        {
-            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-            if (ServicePointManager.DefaultConnectionLimit < 16)
-                ServicePointManager.DefaultConnectionLimit = 16;
-        }
-        catch { }
+        SmilesStore = new CachedSingleFlightStore<(string CompoundName, string IupacName)>(
+            DiskCacheEntryLimit, NegativeCacheLimit, StringComparer.Ordinal, FileLock,
+            diskFileName: "pubchem_cache_v2.json",
+            diskMutexName: DiskMutexName,
+            serializeEntry: (val, ticks) => [val.CompoundName, val.IupacName, ticks.ToString(CultureInfo.InvariantCulture)],
+            deserializeEntry: raw =>
+            {
+                if (raw.Length >= 3 &&
+                    long.TryParse(raw[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var ticks))
+                {
+                    return (true, (raw[0] ?? "", raw[1] ?? ""), ticks);
+                }
+                return (false, ("", ""), 0);
+            },
+            scheduleDiskFlush: ScheduleDiskFlush);
 
-        SharedHttpClient = new HttpClient
-        {
-            Timeout = TimeSpan.FromSeconds(10)
-        };
-        try { SharedHttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("func_SMILES2IMG/2.0"); } catch { }
+        NameToSmilesStore = CreateStringStore("pubchem_name2smiles_cache_v2.json", StringComparer.OrdinalIgnoreCase);
+        SmilesToCasStore = CreateStringStore("pubchem_smiles2cas_cache_v1.json", StringComparer.Ordinal);
+        CasToNameStore = CreateStringStore("pubchem_cas2name_cache_v1.json", StringComparer.OrdinalIgnoreCase);
+        NameToCasStore = CreateStringStore("pubchem_name2cas_cache_v1.json", StringComparer.OrdinalIgnoreCase);
 
         FlushTimer = new Timer(_ => FlushDirtyCaches(), null, Timeout.Infinite, Timeout.Infinite);
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => FlushDirtyCaches();
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            // Run on a bounded worker so ProcessExit cannot hang if another process holds the disk mutex.
+            try
+            {
+                var task = Task.Run(FlushDirtyCaches);
+                task.Wait(600);
+            }
+            catch { }
+        };
     }
+
+    private static CachedSingleFlightStore<string> CreateStringStore(string fileName, StringComparer comparer)
+        => new(
+            DiskCacheEntryLimit, NegativeCacheLimit, comparer, FileLock,
+            diskFileName: fileName,
+            diskMutexName: DiskMutexName,
+            serializeEntry: CachedSingleFlightStore<string>.SerializeSingleStringEntry,
+            deserializeEntry: CachedSingleFlightStore<string>.ParseSingleStringEntry,
+            scheduleDiskFlush: ScheduleDiskFlush);
 
     internal static IEnumerable<string> BuiltInNameOrCasKeys => OfflineCompoundCatalog.NameOrCasKeys;
     internal static IEnumerable<string> BuiltInSmilesKeys => OfflineCompoundCatalog.SmilesKeys;
@@ -110,184 +105,53 @@ public static class PubChemResolver
     public static bool IsValidCasNumber(string? input) => OfflineCompoundCatalog.IsValidCasNumber(input);
     internal static bool IsNumericTriplet(string? input) => OfflineCompoundCatalog.IsNumericTriplet(input);
 
-    internal static bool IsNegativelyCached(ConcurrentDictionary<string, long> cache, string key)
-    {
-        if (cache.TryGetValue(key, out var expiresAtUtcTicks))
-        {
-            if (DateTime.UtcNow.Ticks < expiresAtUtcTicks)
-                return true;
-            cache.TryRemove(key, out _);
-        }
-        return false;
-    }
-
-    internal static void RecordNegativeCache(ConcurrentDictionary<string, long> cache, string key, bool isTransient = false)
-    {
-        if (cache.Count >= NegativeCacheLimit)
-            cache.Clear();
-        long ttl = isTransient ? TransientNegativeCacheTtlTicks : NegativeCacheTtlTicks;
-        cache[key] = DateTime.UtcNow.Ticks + ttl;
-    }
+    internal static void ResetRateLimiterForTest() => HttpRetryTransport.ResetPubChemRateLimiterForTest();
 
     /// <summary>
     /// Clears all short-term negative lookup caches (called immediately when Online Lookup transitions OFF -> ON).
     /// </summary>
     public static void ClearNegativeCaches()
     {
-        FailedSmilesLookupUtcTicks.Clear();
-        FailedNameLookupUtcTicks.Clear();
-        FailedSmilesToCasUtcTicks.Clear();
-        FailedCasToNameUtcTicks.Clear();
-        FailedNameToCasUtcTicks.Clear();
+        SmilesStore.ClearNegative();
+        NameToSmilesStore.ClearNegative();
+        SmilesToCasStore.ClearNegative();
+        CasToNameStore.ClearNegative();
+        NameToCasStore.ClearNegative();
         RcsbPdbClient.ClearNegativeCache();
     }
 
     /// <summary>
-    /// Clears all in-memory and persistent local PubChem/PDB disk caches (does not affect the built-in 115-compound catalog).
+    /// Clears all in-memory and persistent local PubChem/PDB disk caches (does not affect the built-in catalog).
     /// </summary>
     public static void ClearLocalDiskCache()
     {
-        SmilesCache.Clear();
-        NameToSmilesCache.Clear();
-        SmilesToCasCache.Clear();
-        CasToNameCache.Clear();
-        NameToCasCache.Clear();
-        RcsbPdbClient.ClearCache();
-        ClearNegativeCaches();
-        _smilesCacheDirty = false;
-        _nameCacheDirty = false;
-        _smilesToCasCacheDirty = false;
-        _casToNameCacheDirty = false;
-        _nameToCasCacheDirty = false;
+        try { FlushTimer.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
 
-        try
+        lock (FileLock)
         {
-            lock (FileLock)
+            SmilesStore.ClearMemoryOnly();
+            NameToSmilesStore.ClearMemoryOnly();
+            SmilesToCasStore.ClearMemoryOnly();
+            CasToNameStore.ClearMemoryOnly();
+            NameToCasStore.ClearMemoryOnly();
+            RcsbPdbClient.ClearCache();
+
+            var paths = new List<string>(5);
+            foreach (var name in new[]
             {
-                using var mutex = new Mutex(false, DiskMutexName);
-                bool acquired = false;
-                try
-                {
-                    try { acquired = mutex.WaitOne(1500); }
-                    catch (AbandonedMutexException) { acquired = true; }
-
-                    foreach (var fileName in new[] { SmilesCacheFileName, NameCacheFileName, SmilesToCasCacheFileName, CasToNameCacheFileName, NameToCasCacheFileName })
-                    {
-                        var path = GetCacheFilePath(fileName, ensureDir: false);
-                        try { if (File.Exists(path)) File.Delete(path); } catch { }
-                    }
-                }
-                finally
-                {
-                    if (acquired)
-                    {
-                        try { mutex.ReleaseMutex(); } catch { }
-                    }
-                }
-            }
-        }
-        catch { }
-    }
-
-    internal static void ResetRateLimiterForTest()
-    {
-        PubChemRateGate.Wait();
-        try { PubChemRequestTimestampsMs.Clear(); }
-        finally { PubChemRateGate.Release(); }
-    }
-
-    private static async Task WaitForPubChemRateSlotAsync(CancellationToken ct)
-    {
-        await PubChemRateGate.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            int windowMs = Math.Max(0, RateLimitWindowMs);
-            if (windowMs <= 0) return;
-
-            while (true)
+                SmilesStore.DiskFileName,
+                NameToSmilesStore.DiskFileName,
+                SmilesToCasStore.DiskFileName,
+                CasToNameStore.DiskFileName,
+                NameToCasStore.DiskFileName
+            })
             {
-                long nowMs = MonotonicClock.ElapsedMilliseconds;
-                while (PubChemRequestTimestampsMs.Count > 0 && nowMs - PubChemRequestTimestampsMs.Peek() >= windowMs)
-                    PubChemRequestTimestampsMs.Dequeue();
-
-                if (PubChemRequestTimestampsMs.Count < PubChemMaxRequestsPerWindow)
-                {
-                    PubChemRequestTimestampsMs.Enqueue(nowMs);
-                    return;
-                }
-
-                long oldestMs = PubChemRequestTimestampsMs.Peek();
-                int delayMs = (int)Math.Max(15, windowMs - (nowMs - oldestMs) + 5);
-                await Task.Delay(delayMs, ct).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(name))
+                    paths.Add(GetCacheFilePath(name!, ensureDir: false));
             }
-        }
-        finally
-        {
-            PubChemRateGate.Release();
+            AtomicFileStore.DeleteFilesWithMutex(paths, DiskMutexName);
         }
     }
-
-    private static Task<HttpResponseMessage> SendPubChemWithRateLimitAndRetryAsync(
-        Func<HttpRequestMessage> requestFactory,
-        CancellationToken ct)
-        => SendHttpWithRetryAsync(requestFactory, ct, WaitForPubChemRateSlotAsync);
-
-    internal static async Task<HttpResponseMessage> SendHttpWithRetryAsync(
-        Func<HttpRequestMessage> requestFactory,
-        CancellationToken ct,
-        Func<CancellationToken, Task>? beforeSendAsync = null)
-    {
-        const int maxRetries = 2;
-        for (int attempt = 0; ; attempt++)
-        {
-            if (beforeSendAsync != null)
-                await beforeSendAsync(ct).ConfigureAwait(false);
-
-            using var req = requestFactory();
-            var send = HttpSendOverride;
-            var resp = send != null
-                ? await send(req, ct).ConfigureAwait(false)
-                : await SharedHttpClient.SendAsync(req, ct).ConfigureAwait(false);
-
-            int status = (int)resp.StatusCode;
-            bool isRetryable = status == 503 || status == 429;
-            if (!isRetryable || attempt >= maxRetries)
-                return resp;
-
-            int delayMs = ComputeRetryDelayMs(resp, attempt);
-            resp.Dispose();
-            if (delayMs > 0)
-                await Task.Delay(delayMs, ct).ConfigureAwait(false);
-        }
-    }
-
-    private static int ComputeRetryDelayMs(HttpResponseMessage resp, int attempt)
-    {
-        try
-        {
-            var retryAfter = resp.Headers?.RetryAfter;
-            if (retryAfter?.Delta != null)
-            {
-                int secMs = (int)retryAfter.Delta.Value.TotalMilliseconds;
-                if (secMs > 0)
-                    return Math.Min(2500, Math.Max(50, secMs));
-            }
-        }
-        catch { }
-
-        int baseMs = Math.Max(0, RetryBaseDelayMs);
-        if (baseMs == 0) return 0;
-        return Math.Min(2500, baseMs * (1 << attempt));
-    }
-
-    internal static bool IsTransientStatus(HttpStatusCode statusCode)
-    {
-        int code = (int)statusCode;
-        return code == 429 || code == 503 || code == 502 || code == 504 || code == 500;
-    }
-
-    internal static bool IsCacheExpired(long savedUtcTicks)
-        => DateTime.UtcNow.Ticks - savedUtcTicks > DiskCacheTtlTicks;
 
     private static string GetCacheFilePath(string fileName, bool ensureDir = false)
     {
@@ -307,209 +171,24 @@ public static class PubChemResolver
     internal static void FlushDirtyCaches()
     {
         try { FlushTimer.Change(Timeout.Infinite, Timeout.Infinite); } catch { }
-
-        if (_smilesCacheDirty)
-        {
-            _smilesCacheDirty = false;
-            SaveDiskCacheAtomic(SmilesCacheFileName, () =>
-            {
-                var dict = new Dictionary<string, string[]>(Math.Min(SmilesCache.Count, DiskCacheEntryLimit));
-                foreach (var kvp in SmilesCache)
-                {
-                    if (dict.Count >= DiskCacheEntryLimit) break;
-                    if (!IsCacheExpired(kvp.Value.SavedUtcTicks))
-                    {
-                        dict[kvp.Key] =
-                        [
-                            kvp.Value.CompoundName,
-                            kvp.Value.IupacName,
-                            kvp.Value.SavedUtcTicks.ToString(CultureInfo.InvariantCulture)
-                        ];
-                    }
-                }
-                return dict;
-            });
-        }
-
-        if (_nameCacheDirty)
-        {
-            _nameCacheDirty = false;
-            FlushSingleStringCache(NameCacheFileName, NameToSmilesCache);
-        }
-
-        if (_smilesToCasCacheDirty)
-        {
-            _smilesToCasCacheDirty = false;
-            FlushSingleStringCache(SmilesToCasCacheFileName, SmilesToCasCache);
-        }
-
-        if (_casToNameCacheDirty)
-        {
-            _casToNameCacheDirty = false;
-            FlushSingleStringCache(CasToNameCacheFileName, CasToNameCache);
-        }
-
-        if (_nameToCasCacheDirty)
-        {
-            _nameToCasCacheDirty = false;
-            FlushSingleStringCache(NameToCasCacheFileName, NameToCasCache);
-        }
+        SmilesStore.FlushIfDirty(GetCacheFilePath);
+        NameToSmilesStore.FlushIfDirty(GetCacheFilePath);
+        SmilesToCasStore.FlushIfDirty(GetCacheFilePath);
+        CasToNameStore.FlushIfDirty(GetCacheFilePath);
+        NameToCasStore.FlushIfDirty(GetCacheFilePath);
     }
 
-    private static void FlushSingleStringCache(string fileName, ConcurrentDictionary<string, (string Value, long SavedUtcTicks)> cache)
+    private static Dictionary<string, object>? TryExtractFirstPropertyRow(string json)
     {
-        SaveDiskCacheAtomic(fileName, () =>
+        var data = JsonHelper.Deserialize<Dictionary<string, object>>(json);
+        if (JsonHelper.TryGetDict(data, "PropertyTable", out var propTable) &&
+            JsonHelper.TryGetList(propTable, "Properties", out var props) &&
+            props != null && props.Count > 0 &&
+            props[0] is Dictionary<string, object> firstProp)
         {
-            var dict = new Dictionary<string, string[]>(Math.Min(cache.Count, DiskCacheEntryLimit));
-            foreach (var kvp in cache)
-            {
-                if (dict.Count >= DiskCacheEntryLimit) break;
-                if (!IsCacheExpired(kvp.Value.SavedUtcTicks))
-                {
-                    dict[kvp.Key] =
-                    [
-                        kvp.Value.Value,
-                        kvp.Value.SavedUtcTicks.ToString(CultureInfo.InvariantCulture)
-                    ];
-                }
-            }
-            return dict;
-        });
-    }
-
-    private static Dictionary<string, string[]>? ReadDiskCache(string fileName)
-    {
-        try
-        {
-            var path = GetCacheFilePath(fileName, ensureDir: false);
-            if (!File.Exists(path)) return null;
-            var json = File.ReadAllText(path, Encoding.UTF8);
-            return Serializer.Deserialize<Dictionary<string, string[]>>(json);
+            return firstProp;
         }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static void SaveDiskCacheAtomic(string fileName, Func<Dictionary<string, string[]>> buildPayload)
-    {
-        try
-        {
-            lock (FileLock)
-            {
-                var path = GetCacheFilePath(fileName, ensureDir: true);
-                var json = Serializer.Serialize(buildPayload());
-
-                using var mutex = new Mutex(false, DiskMutexName);
-                bool acquired = false;
-                try
-                {
-                    try { acquired = mutex.WaitOne(1500); }
-                    catch (AbandonedMutexException) { acquired = true; }
-
-                    var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-                    try
-                    {
-                        File.WriteAllText(tempPath, json, Encoding.UTF8);
-                        if (File.Exists(path))
-                            File.Replace(tempPath, path, null);
-                        else
-                            File.Move(tempPath, path);
-                    }
-                    finally
-                    {
-                        try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
-                    }
-                }
-                finally
-                {
-                    if (acquired)
-                    {
-                        try { mutex.ReleaseMutex(); } catch { }
-                    }
-                }
-            }
-        }
-        catch { }
-    }
-
-    private static void EnsureCacheLoaded()
-    {
-        if (_cacheLoaded) return;
-        lock (FileLock)
-        {
-            if (_cacheLoaded) return;
-            try
-            {
-                var dict = ReadDiskCache(SmilesCacheFileName);
-                if (dict != null)
-                {
-                    foreach (var kvp in dict)
-                    {
-                        if (kvp.Value != null &&
-                            kvp.Value.Length >= 3 &&
-                            long.TryParse(kvp.Value[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var savedTicks) &&
-                            !IsCacheExpired(savedTicks))
-                        {
-                            SmilesCache[kvp.Key] = (kvp.Value[0] ?? "", kvp.Value[1] ?? "", savedTicks);
-                        }
-                    }
-                }
-            }
-            catch { }
-            finally
-            {
-                _cacheLoaded = true;
-            }
-        }
-    }
-
-    private static void EnsureNameCacheLoaded()
-        => EnsureSingleStringCacheLoaded(NameCacheFileName, NameToSmilesCache, ref _nameCacheLoaded);
-
-    private static void EnsureSmilesToCasCacheLoaded()
-        => EnsureSingleStringCacheLoaded(SmilesToCasCacheFileName, SmilesToCasCache, ref _smilesToCasCacheLoaded);
-
-    private static void EnsureCasToNameCacheLoaded()
-        => EnsureSingleStringCacheLoaded(CasToNameCacheFileName, CasToNameCache, ref _casToNameCacheLoaded);
-
-    private static void EnsureNameToCasCacheLoaded()
-        => EnsureSingleStringCacheLoaded(NameToCasCacheFileName, NameToCasCache, ref _nameToCasCacheLoaded);
-
-    private static void EnsureSingleStringCacheLoaded(
-        string fileName,
-        ConcurrentDictionary<string, (string Value, long SavedUtcTicks)> target,
-        ref bool loadedFlag)
-    {
-        if (Volatile.Read(ref loadedFlag)) return;
-        lock (FileLock)
-        {
-            if (Volatile.Read(ref loadedFlag)) return;
-            try
-            {
-                var dict = ReadDiskCache(fileName);
-                if (dict != null)
-                {
-                    foreach (var kvp in dict)
-                    {
-                        if (kvp.Value != null &&
-                            kvp.Value.Length >= 2 &&
-                            !string.IsNullOrWhiteSpace(kvp.Value[0]) &&
-                            long.TryParse(kvp.Value[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var savedTicks) &&
-                            !IsCacheExpired(savedTicks))
-                        {
-                            target[kvp.Key] = (kvp.Value[0], savedTicks);
-                        }
-                    }
-                }
-            }
-            catch { }
-            finally
-            {
-                Volatile.Write(ref loadedFlag, true);
-            }
-        }
+        return null;
     }
 
     /// <summary>
@@ -523,15 +202,7 @@ public static class PubChemResolver
         if (OfflineCompoundCatalog.TryResolveSmiles(s, out var builtIn))
             return builtIn;
 
-        EnsureCacheLoaded();
-        if (SmilesCache.TryGetValue(s, out var cached))
-        {
-            if (!IsCacheExpired(cached.SavedUtcTicks))
-                return (cached.CompoundName, cached.IupacName);
-            SmilesCache.TryRemove(s, out _);
-        }
-
-        return ("", "");
+        return SmilesStore.TryGetCached(s, out var cached) ? cached : ("", "");
     }
 
     /// <summary>
@@ -548,25 +219,13 @@ public static class PubChemResolver
         if (!string.IsNullOrEmpty(offline.CompoundName) || !string.IsNullOrEmpty(offline.IupacName))
             return offline;
 
-        // Offline policy: never transmit SMILES externally and do not pollute negative cache.
         if (!NetworkPolicyManager.CanUsePubChemForDocument(documentKey))
             return ("", "");
 
-        if (IsNegativelyCached(FailedSmilesLookupUtcTicks, s))
+        if (SmilesStore.IsNegativelyCached(s))
             return ("", "");
 
-        var lazy = InFlightSmiles.GetOrAdd(s, key => new Lazy<Task<(string, string)>>(
-            () => FetchCompoundFromPubChemAsync(key, timeoutMs),
-            LazyThreadSafetyMode.ExecutionAndPublication));
-
-        try
-        {
-            return lazy.Value.GetAwaiter().GetResult();
-        }
-        finally
-        {
-            InFlightSmiles.TryRemove(s, out _);
-        }
+        return SmilesStore.GetOrFetchSingleFlight(s, key => FetchCompoundFromPubChemAsync(key, timeoutMs));
     }
 
     private static async Task<(string CompoundName, string IupacName)> FetchCompoundFromPubChemAsync(string smiles, int timeoutMs)
@@ -574,8 +233,8 @@ public static class PubChemResolver
         bool transientFailure = false;
         try
         {
-            using var cts = new CancellationTokenSource(Math.Max(timeoutMs, 4000));
-            using var resp = await SendPubChemWithRateLimitAndRetryAsync(
+            using var cts = new CancellationTokenSource(Math.Max(500, timeoutMs));
+            using var resp = await HttpRetryTransport.SendPubChemWithRateLimitAndRetryAsync(
                 () => new HttpRequestMessage(HttpMethod.Post, "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/Title,IUPACName/JSON")
                 {
                     Content = new StringContent("smiles=" + Uri.EscapeDataString(smiles), Encoding.UTF8, "application/x-www-form-urlencoded")
@@ -584,26 +243,19 @@ public static class PubChemResolver
 
             if (!resp.IsSuccessStatusCode)
             {
-                RecordNegativeCache(FailedSmilesLookupUtcTicks, smiles, isTransient: IsTransientStatus(resp.StatusCode));
+                SmilesStore.RecordNegative(smiles, isTransient: HttpRetryTransport.IsTransientStatus(resp.StatusCode));
                 return ("", "");
             }
 
             var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            var data = Serializer.Deserialize<Dictionary<string, object>>(json);
-            if (data != null && data.TryGetValue("PropertyTable", out var propTableObj) && propTableObj is Dictionary<string, object> propTable &&
-                propTable.TryGetValue("Properties", out var propsObj) && propsObj is System.Collections.ArrayList props && props.Count > 0 &&
-                props[0] is Dictionary<string, object> firstProp)
+            var firstProp = TryExtractFirstPropertyRow(json);
+            if (firstProp != null)
             {
-                var title = firstProp.TryGetValue("Title", out var t) && t != null ? t.ToString()!.Trim() : "";
-                var iupac = firstProp.TryGetValue("IUPACName", out var u) && u != null ? u.ToString()!.Trim() : "";
-
+                var title = JsonHelper.GetTrimmedString(firstProp, "Title") ?? "";
+                var iupac = JsonHelper.GetTrimmedString(firstProp, "IUPACName") ?? "";
                 if (!string.IsNullOrEmpty(title) || !string.IsNullOrEmpty(iupac))
                 {
-                    if (SmilesCache.Count >= DiskCacheEntryLimit) SmilesCache.Clear();
-                    SmilesCache[smiles] = (title, iupac, DateTime.UtcNow.Ticks);
-                    FailedSmilesLookupUtcTicks.TryRemove(smiles, out _);
-                    _smilesCacheDirty = true;
-                    ScheduleDiskFlush();
+                    SmilesStore.Put(smiles, (title, iupac));
                     return (title, iupac);
                 }
             }
@@ -613,7 +265,7 @@ public static class PubChemResolver
             transientFailure = true;
         }
 
-        RecordNegativeCache(FailedSmilesLookupUtcTicks, smiles, isTransient: transientFailure);
+        SmilesStore.RecordNegative(smiles, isTransient: transientFailure);
         return ("", "");
     }
 
@@ -631,15 +283,7 @@ public static class PubChemResolver
         if (OfflineCompoundCatalog.TryResolveNameOrCas(q, out var builtInSmiles))
             return builtInSmiles;
 
-        EnsureNameCacheLoaded();
-        if (NameToSmilesCache.TryGetValue(q, out var cached))
-        {
-            if (!IsCacheExpired(cached.SavedUtcTicks))
-                return cached.Smiles;
-            NameToSmilesCache.TryRemove(q, out _);
-        }
-
-        return null;
+        return NameToSmilesStore.TryGetCached(q, out var cached) ? cached : null;
     }
 
     /// <summary>
@@ -651,70 +295,52 @@ public static class PubChemResolver
     {
         if (string.IsNullOrWhiteSpace(nameOrCas)) return null;
         var q = nameOrCas!.Trim();
+        if (OfflineCompoundCatalog.IsNumericTriplet(q) && !OfflineCompoundCatalog.IsValidCasNumber(q))
+            return null;
 
         var offline = ResolveNameToSmilesOffline(q);
         if (!string.IsNullOrEmpty(offline))
             return offline;
 
-        if (OfflineCompoundCatalog.IsNumericTriplet(q) && !OfflineCompoundCatalog.IsValidCasNumber(q))
-            return null;
-
-        // Offline policy: never issue external request and never record negative cache.
         if (!NetworkPolicyManager.CanUsePubChemForDocument(documentKey))
             return null;
 
-        if (IsNegativelyCached(FailedNameLookupUtcTicks, q))
+        if (NameToSmilesStore.IsNegativelyCached(q))
             return null;
 
-        var lazy = InFlightNames.GetOrAdd(q, key => new Lazy<Task<string?>>(
-            () => FetchNameToSmilesFromPubChemAsync(key, timeoutMs),
-            LazyThreadSafetyMode.ExecutionAndPublication));
-
-        try
-        {
-            return lazy.Value.GetAwaiter().GetResult();
-        }
-        finally
-        {
-            InFlightNames.TryRemove(q, out _);
-        }
+        var fetched = NameToSmilesStore.GetOrFetchSingleFlight(q, key => FetchNameToSmilesFromPubChemAsync(key, timeoutMs));
+        return string.IsNullOrEmpty(fetched) ? null : fetched;
     }
 
-    private static async Task<string?> FetchNameToSmilesFromPubChemAsync(string query, int timeoutMs)
+    private static async Task<string> FetchNameToSmilesFromPubChemAsync(string query, int timeoutMs)
     {
         bool transientFailure = false;
         try
         {
-            using var cts = new CancellationTokenSource(Math.Max(timeoutMs, 5000));
+            using var cts = new CancellationTokenSource(Math.Max(500, timeoutMs));
             var url = $"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{Uri.EscapeDataString(query)}/property/IsomericSMILES,CanonicalSMILES,ConnectivitySMILES/JSON";
-            using var resp = await SendPubChemWithRateLimitAndRetryAsync(
+            using var resp = await HttpRetryTransport.SendPubChemWithRateLimitAndRetryAsync(
                 () => new HttpRequestMessage(HttpMethod.Get, url),
                 cts.Token).ConfigureAwait(false);
 
             if (!resp.IsSuccessStatusCode)
             {
-                RecordNegativeCache(FailedNameLookupUtcTicks, query, isTransient: IsTransientStatus(resp.StatusCode));
-                return null;
+                NameToSmilesStore.RecordNegative(query, isTransient: HttpRetryTransport.IsTransientStatus(resp.StatusCode));
+                return "";
             }
 
             var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            var data = Serializer.Deserialize<Dictionary<string, object>>(json);
-            if (data != null && data.TryGetValue("PropertyTable", out var propTableObj) && propTableObj is Dictionary<string, object> propTable &&
-                propTable.TryGetValue("Properties", out var propsObj) && propsObj is System.Collections.ArrayList props && props.Count > 0 &&
-                props[0] is Dictionary<string, object> firstProp)
+            var firstProp = TryExtractFirstPropertyRow(json);
+            if (firstProp != null)
             {
                 string[] keys = ["IsomericSMILES", "CanonicalSMILES", "ConnectivitySMILES", "SMILES"];
                 foreach (var k in keys)
                 {
-                    if (firstProp.TryGetValue(k, out var val) && val != null && !string.IsNullOrWhiteSpace(val.ToString()))
+                    var smiles = JsonHelper.GetTrimmedString(firstProp, k);
+                    if (!string.IsNullOrWhiteSpace(smiles))
                     {
-                        var smiles = val.ToString()!.Trim();
-                        if (NameToSmilesCache.Count >= DiskCacheEntryLimit) NameToSmilesCache.Clear();
-                        NameToSmilesCache[query] = (smiles, DateTime.UtcNow.Ticks);
-                        FailedNameLookupUtcTicks.TryRemove(query, out _);
-                        _nameCacheDirty = true;
-                        ScheduleDiskFlush();
-                        return smiles;
+                        NameToSmilesStore.Put(query, smiles!);
+                        return smiles!;
                     }
                 }
             }
@@ -724,8 +350,8 @@ public static class PubChemResolver
             transientFailure = true;
         }
 
-        RecordNegativeCache(FailedNameLookupUtcTicks, query, isTransient: transientFailure);
-        return null;
+        NameToSmilesStore.RecordNegative(query, isTransient: transientFailure);
+        return "";
     }
 
     /// <summary>
@@ -738,16 +364,13 @@ public static class PubChemResolver
         if (string.IsNullOrWhiteSpace(json)) return null;
         try
         {
-            var data = Serializer.Deserialize<Dictionary<string, object>>(json!);
-            if (data == null ||
-                !data.TryGetValue("InformationList", out var listObj) ||
-                listObj is not Dictionary<string, object> infoList ||
-                !infoList.TryGetValue("Information", out var infoArrObj) ||
-                infoArrObj is not System.Collections.ArrayList infoArr ||
-                infoArr.Count == 0 ||
+            var data = JsonHelper.Deserialize<Dictionary<string, object>>(json!);
+            if (!JsonHelper.TryGetDict(data, "InformationList", out var infoList) ||
+                !JsonHelper.TryGetList(infoList, "Information", out var infoArr) ||
+                infoArr == null || infoArr.Count == 0 ||
                 infoArr[0] is not Dictionary<string, object> firstInfo ||
-                !firstInfo.TryGetValue("Synonym", out var synObj) ||
-                synObj is not System.Collections.ArrayList synonyms)
+                !JsonHelper.TryGetList(firstInfo, "Synonym", out var synonyms) ||
+                synonyms == null)
             {
                 return null;
             }
@@ -790,15 +413,7 @@ public static class PubChemResolver
         if (OfflineCompoundCatalog.TryResolveCasToSmiles(q, out var builtIn))
             return builtIn;
 
-        EnsureNameCacheLoaded();
-        if (NameToSmilesCache.TryGetValue(q, out var cached))
-        {
-            if (!IsCacheExpired(cached.SavedUtcTicks))
-                return cached.Smiles;
-            NameToSmilesCache.TryRemove(q, out _);
-        }
-
-        return null;
+        return NameToSmilesStore.TryGetCached(q, out var cached) ? cached : null;
     }
 
     /// <summary>
@@ -823,15 +438,7 @@ public static class PubChemResolver
         if (OfflineCompoundCatalog.TryResolveSmilesToCas(s, out var builtIn))
             return builtIn;
 
-        EnsureSmilesToCasCacheLoaded();
-        if (SmilesToCasCache.TryGetValue(s, out var cached))
-        {
-            if (!IsCacheExpired(cached.SavedUtcTicks))
-                return cached.Cas;
-            SmilesToCasCache.TryRemove(s, out _);
-        }
-
-        return null;
+        return SmilesToCasStore.TryGetCached(s, out var cached) ? cached : null;
     }
 
     /// <summary>
@@ -849,30 +456,20 @@ public static class PubChemResolver
         if (!NetworkPolicyManager.CanUsePubChemForDocument(documentKey))
             return null;
 
-        if (IsNegativelyCached(FailedSmilesToCasUtcTicks, s))
+        if (SmilesToCasStore.IsNegativelyCached(s))
             return null;
 
-        var lazy = InFlightSmilesToCas.GetOrAdd(s, key => new Lazy<Task<string?>>(
-            () => FetchSmilesToCasFromPubChemAsync(key, timeoutMs),
-            LazyThreadSafetyMode.ExecutionAndPublication));
-
-        try
-        {
-            return lazy.Value.GetAwaiter().GetResult();
-        }
-        finally
-        {
-            InFlightSmilesToCas.TryRemove(s, out _);
-        }
+        var fetched = SmilesToCasStore.GetOrFetchSingleFlight(s, key => FetchSmilesToCasFromPubChemAsync(key, timeoutMs));
+        return string.IsNullOrEmpty(fetched) ? null : fetched;
     }
 
-    private static async Task<string?> FetchSmilesToCasFromPubChemAsync(string smiles, int timeoutMs)
+    private static async Task<string> FetchSmilesToCasFromPubChemAsync(string smiles, int timeoutMs)
     {
         bool transientFailure = false;
         try
         {
-            using var cts = new CancellationTokenSource(Math.Max(timeoutMs, 5000));
-            using var resp = await SendPubChemWithRateLimitAndRetryAsync(
+            using var cts = new CancellationTokenSource(Math.Max(500, timeoutMs));
+            using var resp = await HttpRetryTransport.SendPubChemWithRateLimitAndRetryAsync(
                 () => new HttpRequestMessage(HttpMethod.Post, "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/synonyms/JSON")
                 {
                     Content = new StringContent("smiles=" + Uri.EscapeDataString(smiles), Encoding.UTF8, "application/x-www-form-urlencoded")
@@ -881,20 +478,16 @@ public static class PubChemResolver
 
             if (!resp.IsSuccessStatusCode)
             {
-                RecordNegativeCache(FailedSmilesToCasUtcTicks, smiles, isTransient: IsTransientStatus(resp.StatusCode));
-                return null;
+                SmilesToCasStore.RecordNegative(smiles, isTransient: HttpRetryTransport.IsTransientStatus(resp.StatusCode));
+                return "";
             }
 
             var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
             var cas = ExtractFirstValidCasFromSynonymsJson(json);
             if (!string.IsNullOrEmpty(cas))
             {
-                if (SmilesToCasCache.Count >= DiskCacheEntryLimit) SmilesToCasCache.Clear();
-                SmilesToCasCache[smiles] = (cas!, DateTime.UtcNow.Ticks);
-                FailedSmilesToCasUtcTicks.TryRemove(smiles, out _);
-                _smilesToCasCacheDirty = true;
-                ScheduleDiskFlush();
-                return cas;
+                SmilesToCasStore.Put(smiles, cas!);
+                return cas!;
             }
         }
         catch
@@ -902,8 +495,8 @@ public static class PubChemResolver
             transientFailure = true;
         }
 
-        RecordNegativeCache(FailedSmilesToCasUtcTicks, smiles, isTransient: transientFailure);
-        return null;
+        SmilesToCasStore.RecordNegative(smiles, isTransient: transientFailure);
+        return "";
     }
 
     /// <summary>
@@ -922,15 +515,7 @@ public static class PubChemResolver
                 return resolved;
         }
 
-        EnsureCasToNameCacheLoaded();
-        if (CasToNameCache.TryGetValue(q, out var cached))
-        {
-            if (!IsCacheExpired(cached.SavedUtcTicks))
-                return cached.Name;
-            CasToNameCache.TryRemove(q, out _);
-        }
-
-        return null;
+        return CasToNameStore.TryGetCached(q, out var cached) ? cached : null;
     }
 
     /// <summary>
@@ -949,56 +534,40 @@ public static class PubChemResolver
         if (!NetworkPolicyManager.CanUsePubChemForDocument(documentKey))
             return null;
 
-        if (IsNegativelyCached(FailedCasToNameUtcTicks, q))
+        if (CasToNameStore.IsNegativelyCached(q))
             return null;
 
-        var lazy = InFlightCasToName.GetOrAdd(q, key => new Lazy<Task<string?>>(
-            () => FetchCasToNameFromPubChemAsync(key, timeoutMs),
-            LazyThreadSafetyMode.ExecutionAndPublication));
-
-        try
-        {
-            return lazy.Value.GetAwaiter().GetResult();
-        }
-        finally
-        {
-            InFlightCasToName.TryRemove(q, out _);
-        }
+        var fetched = CasToNameStore.GetOrFetchSingleFlight(q, key => FetchCasToNameFromPubChemAsync(key, timeoutMs));
+        return string.IsNullOrEmpty(fetched) ? null : fetched;
     }
 
-    private static async Task<string?> FetchCasToNameFromPubChemAsync(string cas, int timeoutMs)
+    private static async Task<string> FetchCasToNameFromPubChemAsync(string cas, int timeoutMs)
     {
         bool transientFailure = false;
         try
         {
-            using var cts = new CancellationTokenSource(Math.Max(timeoutMs, 5000));
+            using var cts = new CancellationTokenSource(Math.Max(500, timeoutMs));
             var url = $"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{Uri.EscapeDataString(cas)}/property/Title,IUPACName/JSON";
-            using var resp = await SendPubChemWithRateLimitAndRetryAsync(
+            using var resp = await HttpRetryTransport.SendPubChemWithRateLimitAndRetryAsync(
                 () => new HttpRequestMessage(HttpMethod.Get, url),
                 cts.Token).ConfigureAwait(false);
 
             if (!resp.IsSuccessStatusCode)
             {
-                RecordNegativeCache(FailedCasToNameUtcTicks, cas, isTransient: IsTransientStatus(resp.StatusCode));
-                return null;
+                CasToNameStore.RecordNegative(cas, isTransient: HttpRetryTransport.IsTransientStatus(resp.StatusCode));
+                return "";
             }
 
             var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
-            var data = Serializer.Deserialize<Dictionary<string, object>>(json);
-            if (data != null && data.TryGetValue("PropertyTable", out var propTableObj) && propTableObj is Dictionary<string, object> propTable &&
-                propTable.TryGetValue("Properties", out var propsObj) && propsObj is System.Collections.ArrayList props && props.Count > 0 &&
-                props[0] is Dictionary<string, object> firstProp)
+            var firstProp = TryExtractFirstPropertyRow(json);
+            if (firstProp != null)
             {
-                var title = firstProp.TryGetValue("Title", out var t) && t != null ? t.ToString()!.Trim() : "";
-                var iupac = firstProp.TryGetValue("IUPACName", out var u) && u != null ? u.ToString()!.Trim() : "";
+                var title = JsonHelper.GetTrimmedString(firstProp, "Title") ?? "";
+                var iupac = JsonHelper.GetTrimmedString(firstProp, "IUPACName") ?? "";
                 var name = !string.IsNullOrWhiteSpace(title) ? title : iupac;
                 if (!string.IsNullOrWhiteSpace(name))
                 {
-                    if (CasToNameCache.Count >= DiskCacheEntryLimit) CasToNameCache.Clear();
-                    CasToNameCache[cas] = (name, DateTime.UtcNow.Ticks);
-                    FailedCasToNameUtcTicks.TryRemove(cas, out _);
-                    _casToNameCacheDirty = true;
-                    ScheduleDiskFlush();
+                    CasToNameStore.Put(cas, name);
                     return name;
                 }
             }
@@ -1008,8 +577,8 @@ public static class PubChemResolver
             transientFailure = true;
         }
 
-        RecordNegativeCache(FailedCasToNameUtcTicks, cas, isTransient: transientFailure);
-        return null;
+        CasToNameStore.RecordNegative(cas, isTransient: transientFailure);
+        return "";
     }
 
     /// <summary>
@@ -1026,15 +595,7 @@ public static class PubChemResolver
         if (OfflineCompoundCatalog.TryResolveNameToCas(q, out var builtIn))
             return builtIn;
 
-        EnsureNameToCasCacheLoaded();
-        if (NameToCasCache.TryGetValue(q, out var cached))
-        {
-            if (!IsCacheExpired(cached.SavedUtcTicks))
-                return cached.Cas;
-            NameToCasCache.TryRemove(q, out _);
-        }
-
-        return null;
+        return NameToCasStore.TryGetCached(q, out var cached) ? cached : null;
     }
 
     /// <summary>
@@ -1045,61 +606,46 @@ public static class PubChemResolver
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
         var q = name!.Trim();
+        if (OfflineCompoundCatalog.IsNumericTriplet(q))
+            return OfflineCompoundCatalog.IsValidCasNumber(q) ? q : null;
 
         var offline = ResolveNameToCasOffline(q);
         if (!string.IsNullOrEmpty(offline))
             return offline;
 
-        if (OfflineCompoundCatalog.IsNumericTriplet(q) && !OfflineCompoundCatalog.IsValidCasNumber(q))
-            return null;
-
         if (!NetworkPolicyManager.CanUsePubChemForDocument(documentKey))
             return null;
 
-        if (IsNegativelyCached(FailedNameToCasUtcTicks, q))
+        if (NameToCasStore.IsNegativelyCached(q))
             return null;
 
-        var lazy = InFlightNameToCas.GetOrAdd(q, key => new Lazy<Task<string?>>(
-            () => FetchNameToCasFromPubChemAsync(key, timeoutMs),
-            LazyThreadSafetyMode.ExecutionAndPublication));
-
-        try
-        {
-            return lazy.Value.GetAwaiter().GetResult();
-        }
-        finally
-        {
-            InFlightNameToCas.TryRemove(q, out _);
-        }
+        var fetched = NameToCasStore.GetOrFetchSingleFlight(q, key => FetchNameToCasFromPubChemAsync(key, timeoutMs));
+        return string.IsNullOrEmpty(fetched) ? null : fetched;
     }
 
-    private static async Task<string?> FetchNameToCasFromPubChemAsync(string name, int timeoutMs)
+    private static async Task<string> FetchNameToCasFromPubChemAsync(string name, int timeoutMs)
     {
         bool transientFailure = false;
         try
         {
-            using var cts = new CancellationTokenSource(Math.Max(timeoutMs, 5000));
+            using var cts = new CancellationTokenSource(Math.Max(500, timeoutMs));
             var url = $"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{Uri.EscapeDataString(name)}/synonyms/JSON";
-            using var resp = await SendPubChemWithRateLimitAndRetryAsync(
+            using var resp = await HttpRetryTransport.SendPubChemWithRateLimitAndRetryAsync(
                 () => new HttpRequestMessage(HttpMethod.Get, url),
                 cts.Token).ConfigureAwait(false);
 
             if (!resp.IsSuccessStatusCode)
             {
-                RecordNegativeCache(FailedNameToCasUtcTicks, name, isTransient: IsTransientStatus(resp.StatusCode));
-                return null;
+                NameToCasStore.RecordNegative(name, isTransient: HttpRetryTransport.IsTransientStatus(resp.StatusCode));
+                return "";
             }
 
             var json = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
             var cas = ExtractFirstValidCasFromSynonymsJson(json);
             if (!string.IsNullOrEmpty(cas))
             {
-                if (NameToCasCache.Count >= DiskCacheEntryLimit) NameToCasCache.Clear();
-                NameToCasCache[name] = (cas!, DateTime.UtcNow.Ticks);
-                FailedNameToCasUtcTicks.TryRemove(name, out _);
-                _nameToCasCacheDirty = true;
-                ScheduleDiskFlush();
-                return cas;
+                NameToCasStore.Put(name, cas!);
+                return cas!;
             }
         }
         catch
@@ -1107,7 +653,7 @@ public static class PubChemResolver
             transientFailure = true;
         }
 
-        RecordNegativeCache(FailedNameToCasUtcTicks, name, isTransient: transientFailure);
-        return null;
+        NameToCasStore.RecordNegative(name, isTransient: transientFailure);
+        return "";
     }
 }

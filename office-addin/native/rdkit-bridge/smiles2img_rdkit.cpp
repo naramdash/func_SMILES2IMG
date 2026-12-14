@@ -16,6 +16,7 @@
 #include <GraphMol/Atom.h>
 #include <GraphMol/Descriptors/MolDescriptors.h>
 #include <GraphMol/FileParsers/FileParsers.h>
+#include <GraphMol/SanitException.h>
 #include <GraphMol/SmilesParse/SmilesParse.h>
 #include <GraphMol/SmilesParse/SmilesWrite.h>
 #include <GraphMol/Substruct/SubstructMatch.h>
@@ -141,9 +142,11 @@ std::unique_ptr<RDKit::RWMol> parse_molecule(const char* input, int32_t format) 
         params.sanitize = true;
         params.removeHs = true;
         params.strictParsing = false;
-        auto mol = RDKit::v2::FileParsers::MolFromMolBlock(block, params);
-        if (mol && mol->getNumAtoms() > 0) {
-            return mol;
+        try {
+            auto mol = RDKit::v2::FileParsers::MolFromMolBlock(block, params);
+            if (mol && mol->getNumAtoms() > 0) return mol;
+        } catch (const RDKit::MolSanitizeException&) {
+            // Query-rich blocks can still be usable without sanitization.
         }
 
         // Preserve query/dummy/R-group structures exported from KET -> Molfile so callers see
@@ -204,10 +207,6 @@ public:
             parsed.reset();
         }
 
-        if (!parsed) {
-            return nullptr;
-        }
-
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = map_.find(smarts);
         if (it != map_.end()) {
@@ -232,8 +231,10 @@ private:
 };
 
 SmartsCache& smarts_cache() {
-    static SmartsCache cache;
-    return cache;
+    // The process reclaims this bounded cache without running RDKit object destructors
+    // from the Windows DLL detach path.
+    static auto* cache = new SmartsCache();
+    return *cache;
 }
 
 }  // namespace
@@ -412,6 +413,40 @@ S2I_API int32_t S2I_CALL s2i_rdkit_to_inchi(
             return S2I_ERR_INCHI_FAILED;
         }
         return copy_string(inchi, out_buf, out_buf_len, out_required_len);
+    } catch (...) {
+        return S2I_ERR_INTERNAL;
+    }
+}
+
+S2I_API int32_t S2I_CALL s2i_rdkit_to_inchi_and_key(
+    const char* input,
+    int32_t input_format,
+    char* inchi_buf,
+    int32_t inchi_buf_len,
+    int32_t* out_inchi_len,
+    char* key_buf,
+    int32_t key_buf_len,
+    int32_t* out_key_len) {
+    ensure_initialized();
+    if (!input || !*input) return S2I_ERR_INVALID_ARG;
+    try {
+        auto mol = parse_molecule(input, input_format);
+        if (!mol) return S2I_ERR_PARSE_FAILED;
+        if (has_any_query_or_dummy_atom(*mol)) return S2I_ERR_INCHI_FAILED;
+
+        std::string inchi, key;
+        {
+            std::lock_guard<std::mutex> lock(g_inchi_mutex);
+            RDKit::ExtraInchiReturnValues rv;
+            inchi = RDKit::MolToInchi(*mol, rv);
+            if (inchi.rfind("InChI=", 0) != 0) return S2I_ERR_INCHI_FAILED;
+            key = RDKit::InchiToInchiKey(inchi);
+        }
+
+        if (key.size() != 27) return S2I_ERR_INCHI_FAILED;
+        const int32_t inchi_status = copy_string(inchi, inchi_buf, inchi_buf_len, out_inchi_len);
+        const int32_t key_status = copy_string(key, key_buf, key_buf_len, out_key_len);
+        return inchi_status == S2I_OK ? key_status : inchi_status;
     } catch (...) {
         return S2I_ERR_INTERNAL;
     }

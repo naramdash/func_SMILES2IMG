@@ -35,7 +35,7 @@
 # 애드인 빌드·패키징 (x86 & x64 -> office-addin/dist/)
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build/Package-Release.ps1
 
-# 테스트 실행 (51개 단위·엄격·WebView2/WinForms 스위트 / --full은 실 Office COM/XLL 포함 52개)
+# 테스트 실행 (54개 단위·엄격·WebView2/WinForms 스위트 / --full은 실 Office COM/XLL 포함 55개)
 dotnet run --project office-addin/Smiles2Img.Tests -c Release
 dotnet run --project office-addin/Smiles2Img.Tests -c Release -- --full
 

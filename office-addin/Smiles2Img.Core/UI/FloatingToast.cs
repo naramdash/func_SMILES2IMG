@@ -70,7 +70,7 @@ public sealed class FloatingToast : Form
         StartPosition = FormStartPosition.Manual;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Font = SystemFonts.MessageBoxFont ?? Control.DefaultFont;
+        Font = UiTheme.BaseUiFont;
         BackColor = SystemColors.ControlDark;
         Padding = new Padding(1);
 
@@ -189,7 +189,7 @@ public sealed class FloatingToast : Form
                 return existing;
         }
 
-        ManualResetEventSlim readyEvent;
+        var readyTcs = new System.Threading.Tasks.TaskCompletionSource<bool>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
         int targetGeneration;
         lock (HostSync)
         {
@@ -197,7 +197,6 @@ public sealed class FloatingToast : Form
             if (existing != null && !existing.IsDisposed && existing.IsHandleCreated)
                 return existing;
 
-            readyEvent = new ManualResetEventSlim(false);
             targetGeneration = ++_hostGeneration;
 
             var thread = new Thread(() =>
@@ -217,7 +216,7 @@ public sealed class FloatingToast : Form
                             _residentToast = localToast;
                     }
 
-                    readyEvent.Set();
+                    readyTcs.TrySetResult(true);
                     if (aborted)
                         return;
 
@@ -225,7 +224,7 @@ public sealed class FloatingToast : Form
                 }
                 catch
                 {
-                    readyEvent.Set();
+                    readyTcs.TrySetResult(false);
                 }
                 finally
                 {
@@ -252,7 +251,7 @@ public sealed class FloatingToast : Form
             thread.Start();
         }
 
-        readyEvent.Wait(1500);
+        readyTcs.Task.Wait(1500);
         lock (HostSync)
             return _hostGeneration == targetGeneration ? _residentToast : null;
     }

@@ -88,14 +88,12 @@ public sealed partial class StyleEditorDialog : Form
     private Button _btnApply = null!;
 
     // Single dedicated background preview worker + 80ms debounce
-    private readonly object _renderLock = new();
-    private readonly AutoResetEvent _renderSignal = new(false);
-    private readonly Thread _renderThread;
+    private readonly DebouncedPreviewWorker<(string Style, string Highlight)> _previewWorker;
     private readonly System.Windows.Forms.Timer _debounceTimer;
     private volatile bool _disposing;
-    private long _renderRequestSeq;
     private long _completedRenderSeq;
-    private (long Seq, string Style, string Highlight)? _pendingJob;
+    private bool _controlsReady;
+    private bool _initialRenderTriggered;
 
     public StyleEditorResult? Result { get; private set; }
     public string CurrentStyleText => _txtStyle.Text.Trim();
@@ -172,14 +170,27 @@ public sealed partial class StyleEditorDialog : Form
             EnqueuePreviewRender();
         };
 
-        _renderThread = new Thread(PreviewWorkerLoop)
-        {
-            IsBackground = true,
-            Name = "StyleEditorPreviewWorker"
-        };
-        _renderThread.Start();
+        _previewWorker = new DebouncedPreviewWorker<(string Style, string Highlight)>(
+            "StyleEditorPreviewWorker",
+            (seq, req) => RenderPreviewJob(seq, req.Style, req.Highlight));
 
         InitializeStateFromRequest();
+        _controlsReady = true;
+        Shown += (_, _) => EnsureInitialPreviewRendered();
+        if (IsHandleCreated)
+            EnsureInitialPreviewRendered();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        EnsureInitialPreviewRendered();
+    }
+
+    private void EnsureInitialPreviewRendered()
+    {
+        if (!_controlsReady || _initialRenderTriggered || _disposing) return;
+        _initialRenderTriggered = true;
         EnqueuePreviewRender();
     }
 
@@ -246,26 +257,14 @@ public sealed partial class StyleEditorDialog : Form
         };
         for (int c = 0; c < 3; c++) presetGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3f));
 
-        var presetLayout = new (StylePresetId Id, string Label, string Tip, int Row, int Col)[]
-        {
-            (StylePresetId.Default,  "Standard",      "Default IUPAC CPK color on transparent background (weight 1.5)", 0, 0),
-            (StylePresetId.Acs,      "ACS 1996",      "ACS Document 1996 pure B&W (thin 1.0, 18% spacing) for journal submissions", 0, 1),
-            (StylePresetId.AcsColor, "ACS Color",     "ACS Document 1996 thin geometry (1.0) with CPK heteroatom colors for theses, TOCs & color journals", 0, 2),
-            (StylePresetId.Patent,   "Patent",        "USPTO/EPO/KIPO bold B&W (1.8 thickness, 20% spacing, terminal CH3)", 1, 0),
-            (StylePresetId.Textbook, "Textbook",      "Classroom & general chemistry CPK color with all carbons/CH3/CH2 shown (carbon=all)", 1, 1),
-            (StylePresetId.Expanded, "Exam / Full H", "High-school exam & general chemistry expanded B&W (1.4 thickness, all C & explicit -H bonds)", 1, 2),
-            (StylePresetId.Slide,    "Slide Bold",    "Bold CPK color (2.0) for bright slides & posters", 2, 0),
-            (StylePresetId.Dark,     "Dark Pastel",   "High-contrast pastel CPK + white carbon bonds for dark slides", 2, 1),
-            (StylePresetId.DarkMono, "Dark White",    "Pure white monochrome + bold bonds for projectors & chalkboards", 2, 2)
-        };
-        foreach (var def in presetLayout)
+        foreach (var def in StylePresetRegistry.QuickPresets)
         {
             var btn = new RadioButton
             {
                 Appearance = Appearance.Button,
                 AutoCheck = false,
                 UseVisualStyleBackColor = true,
-                Text = def.Label,
+                Text = def.ShortLabel,
                 TextAlign = ContentAlignment.MiddleCenter,
                 Font = Font,
                 Dock = DockStyle.Fill,
@@ -274,9 +273,9 @@ public sealed partial class StyleEditorDialog : Form
                 Tag = def.Id
             };
             btn.Click += (_, _) => ApplyPresetFromUi(def.Id);
-            _toolTip.SetToolTip(btn, def.Tip);
+            _toolTip.SetToolTip(btn, def.EditorTooltip);
             _presetButtons[def.Id] = btn;
-            presetGrid.Controls.Add(btn, def.Col, def.Row);
+            presetGrid.Controls.Add(btn, def.EditorCol, def.EditorRow);
         }
         grpPresets.Controls.Add(presetGrid);
         basicPanel.Controls.Add(grpPresets, 0, 0);

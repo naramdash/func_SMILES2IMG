@@ -22,18 +22,18 @@ using Smiles2Img.Excel.Ribbon;
 
 namespace Smiles2Img.Tests.Unit;
 
-internal static class UiAndRibbonUnitTests
+internal static partial class UiAndRibbonUnitTests
 {
-    public static void RunAll()
-    {
-        RunOfflineAssetExtractionTests();
-        RunRibbonAndContextMenuXmlTests();
-        RunStylePresetsFormulaRewriterTests();
-        RunMouseDoubleClickHookFilterTests();
-        RunWinFormsDialogsIconsAndClipboardTests();
-        RunSemVerComparisonTests();
-        RunShutdownLifecycleAndNativeLoaderTests();
-    }
+    public static readonly Action[] Suites =
+    [
+        RunOfflineAssetExtractionTests,
+        RunRibbonAndContextMenuXmlTests,
+        RunStylePresetsFormulaRewriterTests,
+        RunMouseDoubleClickHookFilterTests,
+        RunWinFormsDialogsIconsAndClipboardTests,
+        RunSemVerComparisonTests,
+        RunShutdownLifecycleAndNativeLoaderTests,
+    ];
 
     private static void RunOfflineAssetExtractionTests()
     {
@@ -75,7 +75,7 @@ internal static class UiAndRibbonUnitTests
         Check(!string.IsNullOrWhiteSpace(excelRibbon.Description) && excelRibbon.Description.Contains("Excel"),
             $"Excel ribbon Description populated: {excelRibbon.Description}");
         var excelXml = excelRibbon.GetCustomUI("");
-        Program.ValidateRibbonXml(excelXml, typeof(SmilesRibbon), "Excel");
+        ValidateRibbonXml(excelXml, typeof(SmilesRibbon), "Excel");
         var excelDoc = XDocument.Parse(excelXml);
         Check(excelDoc.Descendants().Any(e => (string?)e.Attribute("id") == "menuContextExcelCell" &&
                                               (string?)e.Attribute("insertAfterMso") == "PasteGalleryMini"),
@@ -164,7 +164,7 @@ internal static class UiAndRibbonUnitTests
 
         var wordAddIn = new WordAddIn();
         var wordXml = wordAddIn.GetCustomUI("");
-        Program.ValidateRibbonXml(wordXml, typeof(WordAddIn), "Word");
+        ValidateRibbonXml(wordXml, typeof(WordAddIn), "Word");
         var wordDoc = XDocument.Parse(wordXml);
         Check(wordDoc.Descendants().Any(e => (string?)e.Attribute("id") == "menuContextWordText" &&
                                              (string?)e.Attribute("insertAfterMso") == "PasteGalleryMini"),
@@ -175,7 +175,7 @@ internal static class UiAndRibbonUnitTests
 
         var pptAddIn = new PowerPointAddIn();
         var pptXml = pptAddIn.GetCustomUI("");
-        Program.ValidateRibbonXml(pptXml, typeof(PowerPointAddIn), "PowerPoint");
+        ValidateRibbonXml(pptXml, typeof(PowerPointAddIn), "PowerPoint");
         var pptDoc = XDocument.Parse(pptXml);
         Check(pptDoc.Descendants().Any(e => (string?)e.Attribute("id") == "menuContextPptFrame" &&
                                             (string?)e.Attribute("insertAfterMso") == "PasteGalleryMini"),
@@ -890,6 +890,21 @@ internal static class UiAndRibbonUnitTests
         var pptAddIn = new PowerPointAddIn();
         pptAddIn.OnBeginShutdown(ref emptyCustom);
         pptAddIn.OnDisconnection(Smiles2Img.Office.Com.ext_DisconnectMode.ext_dm_HostShutdown, ref emptyCustom);
+
+        MoleculeRenderer.IndigoSession renderingSession;
+        using (var lease = MoleculeRenderer.BorrowSession())
+        {
+            renderingSession = lease.Session;
+            var shutdown = new Thread(MoleculeRenderer.DisposeTrackedSessions);
+            shutdown.Start();
+            Check(shutdown.Join(5000), "Indigo shutdown can retire a session without waiting for the rendering thread");
+            Check(!renderingSession.IsDisposed, "An in-flight Indigo session survives shutdown until its lease ends");
+            using var molecule = renderingSession.Indigo.loadMolecule("CCO");
+            Check(molecule.countAtoms() == 3, "The retired Indigo session can finish in-flight rendering");
+        }
+        Check(renderingSession.IsDisposed, "Releasing the final Indigo lease disposes the retired session");
+        using (var nextSession = MoleculeRenderer.BorrowSession())
+            Check(!ReferenceEquals(renderingSession, nextSession.Session), "Rendering after shutdown creates a fresh Indigo session");
 
         PassSuite("Unit: Shutdown Lifecycle (Excel/Word/PPT, FloatingToast, Watcher) & Native Loader Deduplication");
     }

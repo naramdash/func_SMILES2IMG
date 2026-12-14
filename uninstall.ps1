@@ -90,13 +90,15 @@ foreach ($ver in $officeVersions) {
     $regPath = "HKCU:\Software\Microsoft\Office\$ver\Excel\Options"
     if (Test-Path $regPath) {
         $props = Get-ItemProperty $regPath -ErrorAction SilentlyContinue
-        $openProps = $props.PSObject.Properties | Where-Object { $_.Name -match '^OPEN(\d+)?$' }
-        foreach ($p in $openProps) {
-            if ($p.Value -match 'Smiles2Img') {
-                Remove-ItemProperty -Path $regPath -Name $p.Name -ErrorAction SilentlyContinue
-                Write-Host "[+] Removed Excel registry key: $($p.Name) ($ver)" -ForegroundColor Green
-                $excelUnregistered = $true
-                $wasInstalled = $true
+        if ($props) {
+            $openProps = $props.PSObject.Properties | Where-Object { $_.Name -match '^OPEN(\d+)?$' }
+            foreach ($p in $openProps) {
+                if ($p.Value -match 'Smiles2Img') {
+                    Remove-ItemProperty -Path $regPath -Name $p.Name -ErrorAction SilentlyContinue
+                    Write-Host "[+] Removed Excel registry key: $($p.Name) ($ver)" -ForegroundColor Green
+                    $excelUnregistered = $true
+                    $wasInstalled = $true
+                }
             }
         }
     }

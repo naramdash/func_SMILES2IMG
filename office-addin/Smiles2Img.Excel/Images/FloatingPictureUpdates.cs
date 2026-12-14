@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ExcelDna.Integration;
-using ExcelDna.Logging;
-using Smiles2Img.Excel;
 using MSExcel = Microsoft.Office.Interop.Excel;
 
 namespace Smiles2Img.Excel.Images;
@@ -12,7 +10,7 @@ namespace Smiles2Img.Excel.Images;
 // (the latest wins) and applied in one macro, indexing each sheet's pictures once.
 internal static class FloatingPictureUpdates
 {
-    private sealed class Pending(ExcelReference caller, string? key, string? smiles, byte[]? png)
+    private readonly struct Pending(ExcelReference caller, string? key, string? smiles, byte[]? png)
     {
         public ExcelReference Caller { get; } = caller;
         public string? Key { get; } = key;
@@ -20,48 +18,19 @@ internal static class FloatingPictureUpdates
         public byte[]? Png { get; } = png;
     }
 
-    private static readonly object Gate = new();
-    private static Dictionary<string, Pending> pending = new();
-    private static bool scheduled;
+    private static readonly CoalescedExcelMacroQueue<Pending> MacroQueue =
+        new("SMILES2IMG.FLOAT batch flush error", FlushBatch);
 
-    internal static void Place(ExcelReference caller, string key, string smiles, byte[] png) => Enqueue(new Pending(caller, key, smiles, png));
+    internal static void Place(ExcelReference caller, string key, string smiles, byte[] png)
+        => MacroQueue.Enqueue(caller, new Pending(caller, key, smiles, png));
 
-    internal static void Remove(ExcelReference caller) => Enqueue(new Pending(caller, null, null, null));
+    internal static void Remove(ExcelReference caller)
+        => MacroQueue.Enqueue(caller, new Pending(caller, null, null, null));
 
-    internal static void ClearPending()
+    internal static void ClearPending() => MacroQueue.Clear();
+
+    private static void FlushBatch(MSExcel.Application application, Dictionary<string, Pending> batch)
     {
-        lock (Gate)
-        {
-            pending.Clear();
-            scheduled = false;
-        }
-    }
-
-    private static void Enqueue(Pending item)
-    {
-        if (!AddIn.IsOpen) return;
-        lock (Gate)
-        {
-            var cellKey = ExcelCallerResolver.GetCellKey(item.Caller);
-            pending[cellKey] = item;
-            if (scheduled) return;
-            scheduled = true;
-        }
-        ExcelAsyncUtil.QueueAsMacro(Flush);
-    }
-
-    private static void Flush()
-    {
-        Dictionary<string, Pending> batch;
-        lock (Gate)
-        {
-            batch = pending;
-            pending = new Dictionary<string, Pending>();
-            scheduled = false;
-        }
-        if (!AddIn.IsOpen || batch.Count == 0) return;
-
-        var application = (MSExcel.Application)ExcelDnaUtil.Application;
         var screenUpdating = application.ScreenUpdating;
         try
         {
@@ -98,7 +67,7 @@ internal static class FloatingPictureUpdates
         }
         finally
         {
-            application.ScreenUpdating = screenUpdating;
+            try { application.ScreenUpdating = screenUpdating; } catch { }
         }
     }
 }

@@ -12,13 +12,13 @@ namespace Smiles2Img.Tests.Unit;
 
 internal static class RdkitEngineUnitTests
 {
-    public static void RunAll()
-    {
-        RunVersionAndCapabilitiesTests();
-        RunStereoAwareSmartsAndKetBridgeTests();
-        RunBufferResizeAndStrictSanitizationTests();
-        RunHighConcurrencyThreadSafetyStressTest();
-    }
+    public static readonly Action[] Suites =
+    [
+        RunVersionAndCapabilitiesTests,
+        RunStereoAwareSmartsAndKetBridgeTests,
+        RunBufferResizeAndStrictSanitizationTests,
+        RunHighConcurrencyThreadSafetyStressTest,
+    ];
 
     private static void RunVersionAndCapabilitiesTests()
     {

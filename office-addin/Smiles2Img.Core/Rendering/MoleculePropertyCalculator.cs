@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using Smiles2Img.Common;
 
 namespace Smiles2Img.Rendering;
 
@@ -9,10 +9,8 @@ namespace Smiles2Img.Rendering;
 /// </summary>
 public static class MoleculePropertyCalculator
 {
-    private const int InfoCacheCapacity = 8192;
-    private static readonly object InfoCacheLock = new();
-    private static readonly Dictionary<string, LinkedListNode<(string Key, MoleculeInfo? Value)>> InfoCacheMap = new(StringComparer.Ordinal);
-    private static readonly LinkedList<(string Key, MoleculeInfo? Value)> InfoCacheLru = new();
+    private static readonly LruCache<string, MoleculeInfo?> InfoCache =
+        new(capacity: 8192, comparer: StringComparer.Ordinal, threadSafe: true);
 
     private static string BuildInfoCacheKey(string input)
     {
@@ -32,66 +30,6 @@ public static class MoleculePropertyCalculator
         }
         return hash.ToString("X16");
     }
-
-    private static bool TryGetCachedInfo(string input, out MoleculeInfo? value)
-    {
-        var key = BuildInfoCacheKey(input);
-        lock (InfoCacheLock)
-        {
-            if (InfoCacheMap.TryGetValue(key, out var node))
-            {
-                if (node != InfoCacheLru.First)
-                {
-                    InfoCacheLru.Remove(node);
-                    InfoCacheLru.AddFirst(node);
-                }
-                value = node.Value.Value;
-                return true;
-            }
-        }
-        value = null;
-        return false;
-    }
-
-    private static void PutCachedInfo(string input, MoleculeInfo? value)
-    {
-        var key = BuildInfoCacheKey(input);
-        lock (InfoCacheLock)
-        {
-            if (InfoCacheMap.TryGetValue(key, out var existing))
-            {
-                existing.Value = (key, value);
-                if (existing != InfoCacheLru.First)
-                {
-                    InfoCacheLru.Remove(existing);
-                    InfoCacheLru.AddFirst(existing);
-                }
-                return;
-            }
-
-            if (InfoCacheMap.Count >= InfoCacheCapacity && InfoCacheLru.Last != null)
-            {
-                var oldest = InfoCacheLru.Last;
-                InfoCacheLru.RemoveLast();
-                InfoCacheMap.Remove(oldest.Value.Key);
-            }
-
-            var node = new LinkedListNode<(string, MoleculeInfo?)>((key, value));
-            InfoCacheLru.AddFirst(node);
-            InfoCacheMap[key] = node;
-        }
-    }
-
-    /// <summary>
-    /// Transition metals (Groups 3–12), Lanthanides, and Actinides where empirical organic
-    /// Wildman-Crippen LogP and Ertl TPSA atom contributions are physically unparameterized.
-    /// Organic metalloids (B, Si, Se, etc.) remain enabled.
-    /// </summary>
-    internal static bool IsTransitionOrInnerTransitionMetal(int atomicNumber) =>
-        (atomicNumber >= 21 && atomicNumber <= 30) ||
-        (atomicNumber >= 39 && atomicNumber <= 48) ||
-        (atomicNumber >= 57 && atomicNumber <= 80) ||
-        (atomicNumber >= 89 && atomicNumber <= 112);
 
     /// <summary>
     /// Computes pure offline RDKit physicochemical descriptors and lazy InChI/InChIKey resolvers,
@@ -114,10 +52,11 @@ public static class MoleculePropertyCalculator
 
     private static MoleculeInfo? TryGetMoleculeInfoCore(string input)
     {
-        if (!TryGetCachedInfo(input, out var offlineInfo))
+        var key = BuildInfoCacheKey(input);
+        if (!InfoCache.TryGet(key, out var offlineInfo))
         {
             offlineInfo = ComputeMoleculeInfoCore(input);
-            PutCachedInfo(input, offlineInfo);
+            InfoCache.Set(key, offlineInfo);
         }
 
         return offlineInfo;
@@ -269,13 +208,12 @@ public static class MoleculePropertyCalculator
                         return (capturedRdkitInput, key);
                     }
 
-                    var inchi = NativeRdkit.TryToInchi(capturedRdkitInput, capturedRdkitFormat)
-                        ?? StructureConverter.TryComputeInchiViaIndigoFallback(capturedOriginalInput)
-                        ?? "";
-                    var inchiKey = !string.IsNullOrEmpty(inchi)
-                        ? (NativeRdkit.TryInchiToInchiKey(inchi) ?? "")
-                        : "";
-                    return (inchi, inchiKey);
+                    var (inchi, inchiKey) = NativeRdkit.TryToInchiAndKey(capturedRdkitInput, capturedRdkitFormat);
+                    if (!string.IsNullOrEmpty(inchi))
+                        return (inchi!, inchiKey ?? "");
+
+                    var fallback = StructureConverter.TryComputeInchiViaIndigoFallback(capturedOriginalInput);
+                    return (fallback ?? "", NativeRdkit.TryInchiToInchiKey(fallback) ?? "");
                 });
             }
 
@@ -290,30 +228,6 @@ public static class MoleculePropertyCalculator
                 Smiles = fallbackSmiles ?? "",
                 IsReaction = false
             };
-        }
-
-        // Reaction fallback for non-canonical reaction strings that lack '>>' until parsed by Indigo.
-        if (!MoleculeRenderer.IsKet(input) && !MoleculeRenderer.IsInchi(input) && input.IndexOf('>') >= 0)
-        {
-            try
-            {
-                var session = MoleculeRenderer.GetSession();
-                using var rxn = session.Indigo.loadReaction(input);
-                if (MoleculeRenderer.CountReactionAtoms(rxn) > 0)
-                {
-                    var rxnSmiles = "";
-                    try { rxnSmiles = rxn.smiles() ?? ""; } catch { }
-                    if (!string.IsNullOrEmpty(rxnSmiles))
-                    {
-                        return new MoleculeInfo
-                        {
-                            Smiles = rxnSmiles,
-                            IsReaction = true
-                        };
-                    }
-                }
-            }
-            catch { }
         }
 
         return null;

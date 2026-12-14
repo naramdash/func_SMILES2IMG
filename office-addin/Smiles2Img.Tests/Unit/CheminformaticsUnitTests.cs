@@ -12,15 +12,15 @@ namespace Smiles2Img.Tests.Unit;
 
 internal static class CheminformaticsUnitTests
 {
-    public static void RunAll()
-    {
-        RunCorePropertyAndInchiTests();
-        RunPhysicochemicalAndRuleOf5Tests();
-        RunStructuralComplexityTests();
-        RunSubstructureAndSimilarityTests();
-        RunPubChemAndNameResolutionTests();
-        RunMultiFormatSummariesTests();
-    }
+    public static readonly Action[] Suites =
+    [
+        RunCorePropertyAndInchiTests,
+        RunPhysicochemicalAndRuleOf5Tests,
+        RunStructuralComplexityTests,
+        RunSubstructureAndSimilarityTests,
+        RunPubChemAndNameResolutionTests,
+        RunMultiFormatSummariesTests,
+    ];
 
     private static void RunCorePropertyAndInchiTests()
     {

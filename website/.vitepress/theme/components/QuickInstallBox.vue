@@ -1,16 +1,14 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useData } from 'vitepress'
-import { copyToClipboard } from '../clipboard'
+import { computed } from 'vue'
+import { useCopyFeedback } from '../useCopyFeedback'
+import { useLocale } from '../useLocale'
 
 defineProps<{
   inline?: boolean
 }>()
 
-const { lang } = useData()
-const isKo = computed(() => lang.value.startsWith('ko'))
-const copied = ref(false)
-let copiedTimer: ReturnType<typeof setTimeout> | undefined
+const isKo = useLocale()
+const { copied, copy } = useCopyFeedback<true>()
 
 const psInstallCommand =
   'irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/main/install.ps1 | iex'
@@ -21,14 +19,8 @@ const copyLabel = computed(() =>
     : (isKo.value ? '설치 명령어 복사' : 'Copy install command')
 )
 
-async function copyInstall() {
-  if (await copyToClipboard(psInstallCommand)) {
-    copied.value = true
-    if (copiedTimer) clearTimeout(copiedTimer)
-    copiedTimer = setTimeout(() => {
-      copied.value = false
-    }, 2000)
-  }
+function copyInstall() {
+  return copy(psInstallCommand, true)
 }
 </script>
 

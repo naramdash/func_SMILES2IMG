@@ -58,23 +58,7 @@ public static partial class WordStructureManager
         try
         {
             var sel = app.Selection;
-            MSWord.InlineShape? targetInline = null;
-            MSWord.Shape? targetShape = null;
-            string? altText = null;
-            string? title = null;
-
-            if (sel.InlineShapes.Count > 0)
-            {
-                targetInline = sel.InlineShapes[1];
-                altText = targetInline.AlternativeText;
-                title = targetInline.Title;
-            }
-            else if (sel.ShapeRange.Count > 0)
-            {
-                targetShape = sel.ShapeRange[1];
-                altText = targetShape.AlternativeText;
-                title = targetShape.Title;
-            }
+            TryGetSelectedGraphic(sel, out var targetInline, out var targetShape, out var altText, out var title);
 
             MolstarSessionManager.ShowEditDialog(
                 "Word",
@@ -140,9 +124,10 @@ public static partial class WordStructureManager
     private static void ApplyMolstarReplaceInline(MSWord.Application app, MSWord.InlineShape oldShape, MolstarForm form, MolstarMetadata oldMeta)
     {
         var ownerDoc = GetOwnerDocument(oldShape, null, app);
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(ownerDoc, form, oldMeta.Id);
+        var meta = MolstarSessionManager.BuildReplacementMetadata(form, oldMeta);
         var oldWidth = oldShape.Width;
-        var range = oldShape.Range;
+        var range = oldShape.Range.Duplicate;
+        range.Collapse(MSWord.WdCollapseDirection.wdCollapseEnd);
 
         dynamic? newShape = TryAddMolstarInline3DModel(
             () => range.InlineShapes,
@@ -157,7 +142,8 @@ public static partial class WordStructureManager
                 var shape = range.InlineShapes.AddPicture(
                     FileName: tempPng,
                     LinkToFile: false,
-                    SaveWithDocument: true);
+                    SaveWithDocument: true,
+                    Range: range);
 
                 var (_, h) = ImageBoundsHelper.GetScaledDimensions(imageBytes, oldWidth, oldWidth, minWidth: oldWidth, maxWidth: oldWidth);
                 shape.Width = oldWidth;
@@ -168,16 +154,14 @@ public static partial class WordStructureManager
 
         if (newShape is not null)
         {
-            try { oldShape.Delete(); } catch { }
+            CommitMolstarReplacement(ownerDoc, form, meta, (object)newShape, () => oldShape.Delete());
         }
-
-        FinalizeMolstarShape(newShape, meta);
     }
 
     private static void ApplyMolstarReplaceShape(MSWord.Application app, MSWord.Shape oldShape, MolstarForm form, MolstarMetadata oldMeta)
     {
         var doc = (MSWord.Document)oldShape.Parent;
-        var meta = MolstarSessionManager.BuildAndPersistMetadata(doc, form, oldMeta.Id);
+        var meta = MolstarSessionManager.BuildReplacementMetadata(form, oldMeta);
         float oldLeft = oldShape.Left;
         float oldTop = oldShape.Top;
         float oldWidth = oldShape.Width;
@@ -208,9 +192,17 @@ public static partial class WordStructureManager
 
         if (newShape is not null)
         {
-            FinalizeMolstarShape(newShape, meta);
-            try { oldShape.Delete(); } catch { }
+            CommitMolstarReplacement(doc, form, meta, (object)newShape, () => oldShape.Delete());
         }
+    }
+
+    private static void CommitMolstarReplacement(MSWord.Document? doc, MolstarForm form,
+        MolstarMetadata meta, object shape, Action deleteOld)
+    {
+        dynamic newShape = shape;
+        MolstarSessionManager.CommitReplacement(doc, form, meta,
+            () => ApplyMolstarShapeMetadata(newShape, meta), () => newShape.Delete(), deleteOld);
+        try { newShape.Select(); } catch { }
     }
 
     private static dynamic? TryAddMolstarInline3DModel(Func<MSWord.InlineShapes> getInlineShapes, MSWord.Range anchorRange, MolstarMetadata meta, MolstarForm form) =>
@@ -224,10 +216,15 @@ public static partial class WordStructureManager
     {
         if (newShape != null)
         {
-            newShape.AlternativeText = MolstarSessionManager.FormatAltText(meta);
-            newShape.Title = MolstarSessionManager.FormatTitle(meta.Pdb);
-            LockShapeAspectRatio(newShape);
+            ApplyMolstarShapeMetadata(newShape, meta);
             newShape.Select();
         }
+    }
+
+    private static void ApplyMolstarShapeMetadata(dynamic shape, MolstarMetadata meta)
+    {
+        shape.AlternativeText = MolstarSessionManager.FormatAltText(meta);
+        shape.Title = MolstarSessionManager.FormatTitle(meta.Pdb);
+        LockShapeAspectRatio(shape);
     }
 }

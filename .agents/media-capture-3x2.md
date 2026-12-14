@@ -51,7 +51,7 @@
    - 기능 클립(`clip.mp4`, `clip.webm`, `shot.webp`) 및 설치 가이드(`Capture-InstallWalkthrough.ps1`): **`1920 × 1280` (3:2)** (`scale=1920:1280:flags=lanczos`, `12~15fps`, 3.0초 이상, 정지컷은 `libwebp -quality 86`).
    - 랜딩 Hero(`website/public/hero-demo.webm`, `website/public/hero-demo-poster.webp`, `website/public/hero-demo.webp`, `HeroDemoVideo.vue`): **`1280 × 854` (3:2)** (`aspect-ratio: 3 / 2`, `VP9 crf 34` / `WebP`).
    - Playbook 프리뷰(`website/public/examples/previews/*.webp`, `PlaybookPreview.vue`): **`1380 × 920` (3:2)** (`aspect-ratio: 3 / 2`, `libwebp -quality 86`).
-   - `Capture-LiveDocsMedia.ps1 -Section All` 실행 시 `Capture-InstallWalkthrough.ps1`이 관리하는 `common-install-walkthrough` 항목을 `manifest.json` / `mediaManifest.json`에서 삭제하지 말고 반드시 보존하십시오.
+   - `Capture-LiveDocsMedia.ps1 -Section All` 실행 시 `Capture-InstallWalkthrough.ps1`이 관리하는 `common-install-walkthrough` 항목을 `website/public/media/manifest.json`에 보존하십시오.
 
 ---
 

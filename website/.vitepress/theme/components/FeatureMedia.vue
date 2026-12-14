@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useData, withBase } from 'vitepress'
-import manifestData from '../mediaManifest.json'
+import manifestData from '../../../public/media/manifest.json'
 import { openLightbox } from '../lightbox'
 
 interface MediaEntry {
