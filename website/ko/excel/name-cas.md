@@ -34,7 +34,7 @@ SMILES 문자열을 따로 찾지 않아도 **영문 화합물 이름**, **실�
 | **생체분자 · 아미노산** | `Glucose`, `Vitamin C`, `Citric Acid`, `Glycine`, `Alanine`, `Dopamine`, `Serotonin`, `Epinephrine`, `Cholesterol` | `=SMILES2IMG(NAME2SMILES("Caffeine"))` |
 
 ::: tip 공용 `[style]` · `[highlight]` 옵션과 리본 도구를 그대로 지원합니다
-`=SMILES2IMG(NAME2SMILES(...))` 역시 동일한 `[style]` · `[highlight]` 인수와 무손실 `Style Presets` 재작성, `Copy SMILES`, `Copy SVG`, `Molecule Info`를 그대로 지원합니다:
+`=SMILES2IMG(NAME2SMILES(...))` 역시 동일한 `[style]` · `[highlight]` 인수와 무손실 `Style Presets` 재작성, `Copy SMILES`, `Copy Vector SVG`, `Molecule Info`를 그대로 지원합니다:
 * ACS 1996 흑백 선화: `=SMILES2IMG(NAME2SMILES(A2), "preset=acs")`
 * 다크 슬라이드 파스텔 CPK: `=SMILES2IMG(NAME2SMILES(A2), "preset=dark bg=#1E293B")`
 * 카복실산 작용기 강조: `=SMILES2IMG(NAME2SMILES(A2), , "C(=O)[OH]")`

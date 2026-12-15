@@ -84,19 +84,21 @@ Excel · Word · PowerPoint의 구조 삽입 버튼과 우클릭 컨텍스트 �
 
 ### 📋 프로젝트에서 100% 검증된 `imageMso` 카탈로그 (32종)
 
+`Structure Tools`에는 `split{AppTag}CopySmiles`와 `split{AppTag}CopyPng` 분할 버튼, `btnRibbon{AppTag}MoleculeInfo` 단일 버튼을 배치합니다. 각 분할 버튼의 기본 동작은 `OnCopySmiles`와 `OnCopyImage`이며, `Copy SMILES` 화살표는 식별자·구조 데이터(InChI, InChIKey, CAS, CDXML, KET), `Copy PNG` 화살표는 벡터 SVG를 제공합니다. 우클릭 `Chemical Structure`에는 복사 명령과 `Molecule Info...` 버튼을 직접 배치합니다.
+
 | 분류 | `imageMso` | 적용 위치 및 용도 |
 | :--- | :--- | :--- |
-| **구조 삽입** | `SmartArtEditIn2D` | `btn*CopyKet` (`Copy SVG ∨` 드롭다운 `Copy KET (Ketcher)`) 및 우클릭 `Copy Canvas Data (KET)` — 2D 캔버스 편집/데이터 아이콘 (Excel·Word·PowerPoint 2016~365 검증) |
+| **구조 삽입** | `SmartArtEditIn2D` | `btn*CopyKet` (`Copy SMILES ∨` 드롭다운 `Copy KET (Ketcher)`) 및 우클릭 `Copy Canvas Data (KET)` |
 | | `PensGallery` | *(검증 보유 ID — 기존 호환용)* |
-| | `EquationInsertNew` | 우클릭 `Copy Molecule Info` 내 `Copy Chemical Formula` |
+| | `EquationInsertNew` | 검증된 수식 아이콘 |
 | | `SmartArtInsert` | *(검증 보유 ID — 기존 호환용)* |
 | | `TextBoxInsert` | *(검증 보유 ID — 텍스트 입력용)* |
 | | `Insert3DModelFromFile` | `btnInsertMolstar` (Mol* 3D 거대분자 뷰어) |
 | | `Paste` | `btnPasteStructure` (클립보드/셀 구조 즉시 붙여넣기 — SMILES/InChI/CDXML/Name) |
-| **복사 도구** | `Copy` | `btnCopySmiles` (`Copy SMILES ∨` 스플릿 버튼 기본 동작), `btn*CopyCdxml` (`Copy SVG ∨` 드롭다운 `Copy CDXML`) |
+| **복사 도구** | `Copy` | `btnCopySmiles` (분할 버튼 기본 동작), `btn*CopyCdxml` (`Copy SMILES ∨` 드롭다운과 우클릭) |
 | | `SignatureLineInsert` | `btn*CopyInchi` (`Copy SMILES ∨` 드롭다운 `Copy InChI` — 공식 표준 식별자) |
-| | `CopyPicture` | `btnCopySvg` (`Copy SVG ∨` 스플릿 버튼 기본 동작 — 벡터 그래픽 SVG 복사) |
-| **분자 정보** | `FileProperties` | `menuRibbonExcelMoleculeInfo` (분자 물성 드롭다운 & 상세창) |
+| | `CopyPicture` | `Copy PNG` 기본 동작 `btn*CopyImage` (`OnCopyImage`) 및 드롭다운 `btn*CopySvg` (`OnCopySvg`). 우클릭에서도 두 명령을 제공 |
+| **분자 정보** | `FileProperties` | `btnRibbon{AppTag}MoleculeInfo` 및 `btnContext*MoleculeInfo*` (`OnCopyMoleculeInfo`) |
 | | `FontSize` | `btnRibbonExcelCopyName` (화합물 명칭 텍스트 복사) |
 | | `Subscript` | `btnRibbonExcelCopyFormula` (화학식 아래첨자 복사) |
 | | `Calculator` | `btnRibbonExcelCopyMW` (분자량 계산값 복사) |
@@ -116,7 +118,7 @@ Excel · Word · PowerPoint의 구조 삽입 버튼과 우클릭 컨텍스트 �
 | **컨텍스트 메뉴** | `DesignMode` | 우클릭 분자 편집 메뉴 |
 | | `EquationInsertNew` | 우클릭 수식 삽입 메뉴 |
 | | `FunctionWizard` | 우클릭 함수 지원 메뉴 |
-| | `GroupTaskProperties` | 우클릭 속성 정보 메뉴 |
+| | `GroupTaskProperties` | `btn*CopyCas` (`OnCopyCas`), 리본 드롭다운과 우클릭 |
 | | `PropertySheet` | 우클릭 그리드 시트 메뉴 |
 
 ---
@@ -128,6 +130,7 @@ Excel · Word · PowerPoint의 구조 삽입 버튼과 우클릭 컨텍스트 �
 - **DPI 인식**: 시스템 배율(100%, 125%, 150%, 200%)에 맞춰 선 두께와 패딩을 자동 계산합니다.
 - **아이콘 매핑**:
   - Substance Name / IUPAC Name: 파란색 문서 & 이름표
+  - CAS Number: 청록색 번호 카드
   - Molecular Weight: 보라색 저울 / 추
   - Chemical Formula: 오렌지색 원자 핵과 전자 궤도
   - Monoisotopic Mass: 초록색 질량 스펙트럼 피크

@@ -9,10 +9,13 @@ Install **`func_SMILES2IMG`** across Microsoft Excel, Word, and PowerPoint—**n
 
 <QuickInstallBox inline />
 
-::: tip Preview Release (`v2.0.0-preview.4` — Native Clang RDKit 2026.09.3 Engine & Per-File Offline-by-Default)
-Want to try the latest preview featuring the native Clang-compiled **RDKit `2026.09.3`** descriptor/SMARTS/InChI engine (22 strict Excel UDFs), **`Copy SMILES ∨`** (`SMILES` / `InChI` / `InChIKey`) & **`Copy SVG ∨`** (`SVG` / `CDXML` / `KET`) split-buttons, per-file Offline-by-Default (`CustomXMLParts`) privacy controls with `func_SMILES2IMG` open-file toast notices, and offline ZIP installer support? Run:
+<span id="preview-install"></span>
+
+::: tip Preview Release (`v2.0.0-preview.5`)
+The **Copy SMILES** arrow groups structure data, including ChemDraw CDXML and Ketcher KET. **Copy PNG** copies transparent images and its arrow offers vector SVG. **Molecule Info** opens directly.
+Want to try the latest preview featuring the native Clang-compiled **RDKit `2026.09.3`** descriptor/SMARTS/InChI engine (22 strict Excel UDFs), the **Copy SMILES** and **Copy PNG** split buttons, per-file Offline-by-Default (`CustomXMLParts`) privacy controls with `func_SMILES2IMG` open-file toast notices, and offline ZIP installer support? Run:
 ```powershell
-$v='v2.0.0-preview.4'; irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/dev/install.ps1 | iex
+$v='v2.0.0-preview.5'; irm https://raw.githubusercontent.com/naramdash/func_SMILES2IMG/v2.0.0-preview.5/install.ps1 | iex
 ```
 :::
 

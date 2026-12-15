@@ -44,7 +44,7 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
         $ptMolstar = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('3D Structure (Mol*)'))
         $ptPaste   = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Paste Structure'))
         $ptMolInfo = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Molecule Info'))
-        $ptCopySvgP = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Copy SVG'))
+        $ptCopySvgP = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Copy PNG'))
         $ptBatch   = [LiveCaptureEngine]::FindControlRelativeCenter($pHwnd, @('Style Presets'))
 
         function New-DarkSlide($presObj, $titleText, $subText) {
@@ -299,7 +299,7 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
         $tbSvgTitle.TextFrame.TextRange.Font.Bold = -1
         $tbSvgTitle.TextFrame.TextRange.Font.Color.RGB = 0x2A170F
         $tbSvgSub = $sSvg.Shapes.AddTextbox(1, 36, 58, 888, 22)
-        $tbSvgSub.TextFrame.TextRange.Text = 'Copy SVG -> Paste onto Slide -> Convert to Shape -> Recolor Key Product & Arrow Paths'
+        $tbSvgSub.TextFrame.TextRange.Text = 'Copy Vector SVG -> Paste onto Slide -> Convert to Shape -> Recolor Key Product & Arrow Paths'
         $tbSvgSub.TextFrame.TextRange.Font.Name = 'Segoe UI'
         $tbSvgSub.TextFrame.TextRange.Font.Size = 11.5
         $tbSvgSub.TextFrame.TextRange.Font.Color.RGB = 0x695547
@@ -344,12 +344,16 @@ if ($Section -eq 'All' -or $Section -eq 'PowerPoint' -or $Section -eq 'UseCases'
         Start-Sleep -Milliseconds 400
 
         $c = Start-FeatureClip -Id 'powerpoint-slide-svg-animation' -HostApp 'powerpoint' -MainHwnd $pHwnd -OfficePid $pPid `
-            -TitleEn 'Use Case: Copy SVG -> Convert to Editable PowerPoint Shapes' `
-            -TitleKo '실전 시나리오: Copy SVG -> 파워포인트 네이티브 도형 변환 및 단계 강조' `
+            -TitleEn 'Use Case: Copy Vector SVG -> Convert to Editable PowerPoint Shapes' `
+            -TitleKo '실전 시나리오: Copy Vector SVG -> 파워포인트 네이티브 도형 변환 및 단계 강조' `
             -CaptionEn 'Copy lossless SVG from a reaction scheme, paste onto a slide, convert to native vector shapes, and recolor key regions.' `
-            -CaptionKo '반응식에서 [Copy SVG]로 벡터를 복사해 슬라이드에 붙여넣은 뒤 네이티브 도형으로 변환해 핵심 결합·생성물을 강조합니다.'
+            -CaptionKo '반응식에서 [Copy Vector SVG]로 벡터를 복사해 슬라이드에 붙여넣은 뒤 네이티브 도형으로 변환해 핵심 결합·생성물을 강조합니다.'
         $c.Snap(6, $ptCopySvgP.X, $ptCopySvgP.Y)
-        $c.ClickAt($ptCopySvgP.X, $ptCopySvgP.Y, 'Select the KET scheme and click [Copy SVG] on the [SMILES] ribbon.', '반응식을 선택하고 [SMILES] 리본의 [Copy SVG]를 클릭합니다.')
+        $c.ClickAt($ptCopySvgP.X, $ptCopySvgP.Y, 'Select the KET scheme and choose Copy Vector SVG from the Copy PNG arrow.', '반응식을 선택하고 Copy PNG 화살표에서 Copy Vector SVG를 고릅니다.')
+        if ([LiveCaptureEngine]::SetRibbonSplitButtonExpanded($pHwnd, 'Copy PNG', $true)) {
+            $c.Snap(5, $ptCopySvgP.X, $ptCopySvgP.Y)
+            [void][LiveCaptureEngine]::SetRibbonSplitButtonExpanded($pHwnd, 'Copy PNG', $false)
+        }
         [void]$pptObj.ExecuteRibbonAction('OnCopySvg')
         Start-Sleep -Milliseconds 400
 

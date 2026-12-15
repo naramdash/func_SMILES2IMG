@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
-    Captures real, live 3-level right-click Context Menu screenshots ("Chemical Structure -> Copy Molecule Info -> ...")
+    Captures the live Chemical Structure context menus with the direct copy and Molecule Info buttons
     from Microsoft Excel, Word, and PowerPoint using shared LiveCaptureEngine (Per-Monitor DPI-Aware PrintWindow,
     3:2 1230x820 logical sizing, title-bar sanitization) + UIA ExpandCollapsePattern.
     Uses SendInput when running on an interactive desktop (WinSta0\Default) and WM_CONTEXTMENU/RBUTTON messages otherwise.
 #>
 param(
     [ValidateSet('All', 'Excel', 'Word', 'PowerPoint')]
-    [string]$TargetApp = 'All'
+    [string]$TargetApp = 'All',
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot '..\..\website\public\images')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,15 +29,14 @@ if (-not ('LiveCaptureEngine' -as [type])) {
 [LiveCaptureEngine]::InitDpi()
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-$publicDir = Join-Path $repoRoot 'website\public'
-$imagesDir = Join-Path $publicDir 'images'
+$imagesDir = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $imagesDir -Force | Out-Null
 $distXll = Join-Path $repoRoot 'office-addin\dist\x64\Smiles2Img-AddIn64-packed.xll'
 if (-not (Test-Path $distXll)) {
     $distXll = Join-Path $env:APPDATA 'Microsoft\AddIns\Smiles2Img\Smiles2Img-AddIn64.xll'
 }
 
-function Expand-CascadingChemicalMenu([int]$procId) {
+function Expand-ChemicalMenu([int]$procId) {
     $AE = [System.Windows.Automation.AutomationElement]
     $TS = [System.Windows.Automation.TreeScope]
     $deadline = [DateTime]::UtcNow.AddSeconds(4)
@@ -52,23 +52,21 @@ function Expand-CascadingChemicalMenu([int]$procId) {
     if (-not $chemItem) { return $false }
 
     try { $chemItem.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand() } catch { return $false }
-    Start-Sleep -Milliseconds 450
-
-    $infoItem = $null
-    $deadline2 = [DateTime]::UtcNow.AddSeconds(3)
-    while ([DateTime]::UtcNow -lt $deadline2 -and -not $infoItem) {
-        $wins2 = $AE::RootElement.FindAll($TS::Children, (New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $procId)))
-        foreach ($w2 in $wins2) {
-            $infoItem = $w2.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'Copy Molecule Info')))
-            if ($infoItem) { break }
+    $deadline = [DateTime]::UtcNow.AddSeconds(3)
+    do {
+        $wins = $AE::RootElement.FindAll($TS::Children, (New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $procId)))
+        $names = foreach ($window in $wins) {
+            foreach ($item in $window.FindAll($TS::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+                if (-not $item.Current.IsOffscreen) { $item.Current.Name }
+            }
         }
-        if (-not $infoItem) { Start-Sleep -Milliseconds 150 }
-    }
-    if ($infoItem) {
-        try { $infoItem.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand() } catch {}
-        Start-Sleep -Milliseconds 450
-    }
-    return $true
+        if ($names -contains 'Copy CAS Number' -and $names -contains 'Copy Image (PNG)' -and
+            ($names -match '^Molecule Info(?:\.{3}|\u2026)$')) {
+            return $true
+        }
+        Start-Sleep -Milliseconds 150
+    } while ([DateTime]::UtcNow -lt $deadline)
+    return $false
 }
 
 function Select-RibbonTab([IntPtr]$mainHwnd, [string]$tabName) {
@@ -79,7 +77,7 @@ function Select-RibbonTab([IntPtr]$mainHwnd, [string]$tabName) {
 
 # 1. WORD CONTEXT MENU
 if ($TargetApp -eq 'All' -or $TargetApp -eq 'Word') {
-    Write-Host "[*] Capturing live 3-level Word Context Menu..." -ForegroundColor Cyan
+    Write-Host "[*] Capturing live Word Context Menu..." -ForegroundColor Cyan
     $word = New-Object -ComObject Word.Application
     $word.Visible = $true
     try {
@@ -101,11 +99,11 @@ if ($TargetApp -eq 'All' -or $TargetApp -eq 'Word') {
         $lp = [IntPtr](($cy -shl 16) -bor ($cx -band 0xFFFF))
         [void][LiveCaptureEngine]::PostMessage($wwg, 0x007B, $wwg, $lp)
 
-        if (Expand-CascadingChemicalMenu ([int]$wPid)) {
+        if (Expand-ChemicalMenu ([int]$wPid)) {
             $n = [LiveCaptureEngine]::CaptureWithPopups($hwnd, $wPid, @(
                 (Join-Path $imagesDir 'word-context-menu-guide.png')
             ))
-            Write-Host "  [PASS] Captured live Word 3-level context menu ($n popups)" -ForegroundColor Green
+            Write-Host "  [PASS] Captured live Word context menu ($n popups)" -ForegroundColor Green
         } else {
             Write-Warning "  [SKIP] Word context menu did not appear in this desktop session."
         }
@@ -119,7 +117,7 @@ if ($TargetApp -eq 'All' -or $TargetApp -eq 'Word') {
 
 # 2. EXCEL CONTEXT MENU
 if ($TargetApp -eq 'All' -or $TargetApp -eq 'Excel') {
-    Write-Host "[*] Capturing live 3-level Excel Context Menu..." -ForegroundColor Cyan
+    Write-Host "[*] Capturing live Excel Context Menu..." -ForegroundColor Cyan
     $excel = New-Object -ComObject Excel.Application
     $excel.Visible = $true
     $excel.DisplayAlerts = $false
@@ -166,19 +164,19 @@ if ($TargetApp -eq 'All' -or $TargetApp -eq 'Excel') {
         [void][LiveCaptureEngine]::PostMessage($x7, 0x0205, [IntPtr]0, $lpClient) # WM_RBUTTONUP
         Start-Sleep -Milliseconds 500
 
-        $expanded = Expand-CascadingChemicalMenu ([int]$xPid)
+        $expanded = Expand-ChemicalMenu ([int]$xPid)
         if (-not $expanded) {
             try { [void][LiveCaptureEngine]::SetForegroundWindow($hwnd) } catch {}
             [LiveCaptureEngine]::RightClickScreen(($r.L + $clientX), ($r.T + $clientY))
             Start-Sleep -Milliseconds 450
-            $expanded = Expand-CascadingChemicalMenu ([int]$xPid)
+            $expanded = Expand-ChemicalMenu ([int]$xPid)
         }
 
         if ($expanded) {
             $n = [LiveCaptureEngine]::CaptureWithPopups($hwnd, $xPid, @(
                 (Join-Path $imagesDir 'excel-context-menu-guide.png')
             ))
-            Write-Host "  [PASS] Captured live Excel 3-level context menu ($n popups)" -ForegroundColor Green
+            Write-Host "  [PASS] Captured live Excel context menu ($n popups)" -ForegroundColor Green
         } else {
             Write-Warning "  [WARN] Could not expand Excel context menu."
         }
@@ -192,7 +190,7 @@ if ($TargetApp -eq 'All' -or $TargetApp -eq 'Excel') {
 
 # 3. POWERPOINT CONTEXT MENU
 if ($TargetApp -eq 'All' -or $TargetApp -eq 'PowerPoint') {
-    Write-Host "[*] Capturing live 3-level PowerPoint Context Menu..." -ForegroundColor Cyan
+    Write-Host "[*] Capturing live PowerPoint Context Menu..." -ForegroundColor Cyan
     $ppt = New-Object -ComObject PowerPoint.Application
     try {
         $pres = $ppt.Presentations.Add(-1)
@@ -246,19 +244,19 @@ if ($TargetApp -eq 'All' -or $TargetApp -eq 'PowerPoint') {
         [void][LiveCaptureEngine]::PostMessage($mdi, 0x0205, [IntPtr]0, $lpClient)
         Start-Sleep -Milliseconds 500
 
-        $expanded = Expand-CascadingChemicalMenu ([int]$pPid)
+        $expanded = Expand-ChemicalMenu ([int]$pPid)
         if (-not $expanded) {
             try { [void][LiveCaptureEngine]::SetForegroundWindow($hwnd) } catch {}
             [LiveCaptureEngine]::RightClickScreen(($r.L + $clientX), ($r.T + $clientY))
             Start-Sleep -Milliseconds 450
-            $expanded = Expand-CascadingChemicalMenu ([int]$pPid)
+            $expanded = Expand-ChemicalMenu ([int]$pPid)
         }
 
         if ($expanded) {
             $n = [LiveCaptureEngine]::CaptureWithPopups($hwnd, $pPid, @(
                 (Join-Path $imagesDir 'powerpoint-context-menu-guide.png')
             ))
-            Write-Host "  [PASS] Captured live PowerPoint 3-level context menu ($n popups)" -ForegroundColor Green
+            Write-Host "  [PASS] Captured live PowerPoint context menu ($n popups)" -ForegroundColor Green
         } else {
             Write-Warning "  [WARN] Could not expand PowerPoint context menu."
         }

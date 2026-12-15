@@ -50,6 +50,8 @@ public sealed partial class MoleculeInfo
             parts.Add($"Name: {CompoundName}");
         if (!string.IsNullOrWhiteSpace(IupacName) && !string.Equals(IupacName, CompoundName, StringComparison.OrdinalIgnoreCase))
             parts.Add($"IUPAC: {IupacName}");
+        if (!string.IsNullOrWhiteSpace(CasNumber))
+            parts.Add($"CAS Number: {CasNumber}");
         if (!string.IsNullOrWhiteSpace(Formula))
             parts.Add($"Formula: {Formula}");
         if (MolecularWeight > 0)
@@ -81,6 +83,8 @@ public sealed partial class MoleculeInfo
             lines.Add($"Substance Name: {CompoundName}");
         if (!string.IsNullOrWhiteSpace(IupacName) && !string.Equals(IupacName, CompoundName, StringComparison.OrdinalIgnoreCase))
             lines.Add($"IUPAC Name: {IupacName}");
+        if (!string.IsNullOrWhiteSpace(CasNumber))
+            lines.Add($"CAS Number: {CasNumber}");
         if (!string.IsNullOrWhiteSpace(Formula))
             lines.Add($"Formula: {Formula}");
         if (MolecularWeight > 0)
@@ -158,6 +162,8 @@ public sealed partial class MoleculeInfo
             sb.AppendLine($"| **Substance Name** | {EscapeMarkdownCell(SubstanceName)} |");
         if (HasDistinctIupacName)
             sb.AppendLine($"| **IUPAC Name** | {EscapeMarkdownCell(IupacName)} |");
+        if (!string.IsNullOrWhiteSpace(CasNumber))
+            sb.AppendLine($"| **CAS Number** | {EscapeMarkdownCell(CasNumber)} |");
         if (!string.IsNullOrWhiteSpace(Formula))
             sb.AppendLine($"| **Formula** | {EscapeMarkdownCell(Formula)} |");
         if (MolecularWeight > 0)
@@ -193,6 +199,8 @@ public sealed partial class MoleculeInfo
         sb.AppendLine($"  \"name\": \"{EscapeJson(SubstanceName)}\",");
         if (HasDistinctIupacName)
             sb.AppendLine($"  \"iupacName\": \"{EscapeJson(IupacName)}\",");
+        if (!string.IsNullOrWhiteSpace(CasNumber))
+            sb.AppendLine($"  \"casNumber\": \"{EscapeJson(CasNumber)}\",");
         if (!string.IsNullOrWhiteSpace(Formula))
             sb.AppendLine($"  \"formula\": \"{EscapeJson(Formula)}\",");
         if (MolecularWeight > 0)
@@ -256,6 +264,7 @@ public sealed partial class MoleculeInfo
         {
             if (!string.IsNullOrWhiteSpace(SubstanceName)) rows.Add(("Substance Name", SubstanceName));
             if (HasDistinctIupacName) rows.Add(("IUPAC Name", IupacName));
+            if (!string.IsNullOrWhiteSpace(CasNumber)) rows.Add(("CAS Number", CasNumber));
             if (!string.IsNullOrWhiteSpace(Formula)) rows.Add(("Formula", Formula));
             if (MolecularWeight > 0) rows.Add(("Molecular Weight", $"{FmtInv(MolecularWeight, "F2")} g/mol"));
             if (ExactMass > 0) rows.Add(("Exact Mass", FmtInv(ExactMass, "F4")));
@@ -364,6 +373,8 @@ public sealed partial class MoleculeInfo
             sb.AppendLine($"• Substance Name: {CompoundName}");
         if (!string.IsNullOrWhiteSpace(IupacName) && !string.Equals(IupacName, CompoundName, StringComparison.OrdinalIgnoreCase))
             sb.AppendLine($"• IUPAC Name: {IupacName}");
+        if (!string.IsNullOrWhiteSpace(CasNumber))
+            sb.AppendLine($"• CAS Number: {CasNumber}");
         if (!string.IsNullOrWhiteSpace(Formula))
             sb.AppendLine($"• Formula: {Formula}");
         if (MolecularWeight > 0)

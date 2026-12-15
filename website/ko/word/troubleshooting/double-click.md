@@ -15,7 +15,7 @@ Microsoft Word에서 구조식을 더블클릭했을 때 **Ketcher 2D**나 **Mol
 
 * **추가 기능 없는 Mac · PC 열람:** 삽입된 2D PNG와 3D `.glb` 모델은 Word 표준 개체이므로, 열람자는 추가 기능 설치 없이 Windows·**macOS**·웹 Word에서 동일하게 볼 수 있습니다.
 * **왕복 재편집 유지:** 화학 메타데이터가 표준 **Alt Text** 와 `CustomXMLParts` 에 저장되므로, Mac을 쓰는 공동저자가 본문을 수정해 돌려보내더라도 Windows에서 다시 열면 더블클릭 편집이 그대로 동작합니다 ([문서 공유 가이드](/ko/guide/troubleshooting/document-sharing)).
-* **대형 인쇄 · Illustrator · ChemDraw 연동:** 그림 선택 후 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단으로 벡터 SVG 패스를 복사하거나 **`∨`** 드롭다운에서 `Copy CDXML` / `Copy KET`를 선택할 수 있습니다.
+* **대형 인쇄 · Illustrator · ChemDraw 연동:** 그림 선택 후 **`[SMILES]` ➔ `[Copy PNG ∨]` ➔ `[Copy Vector SVG]`**로 벡터 SVG 패스를 복사하거나 **`[Copy SMILES ∨]`** 에서 `Copy CDXML` / `Copy KET`를 선택할 수 있습니다.
 
 ## 3. 더블클릭 외 대체 열기 방법
 

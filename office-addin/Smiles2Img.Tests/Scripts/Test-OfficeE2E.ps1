@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
     True End-to-End (E2E) Automated UI & Functional Verification for func_SMILES2IMG (Word, PowerPoint, Excel)
-    - Syncs freshly built dist\x64 binaries to %APPDATA%\Microsoft\AddIns\Smiles2Img
+    - Runs the freshly built dist\x64 binaries with temporary COM registration paths
     - Launches visible Office windows and verifies HWND visibility
     - Drives Word & PowerPoint via their in-process COMAddIn.Object.ExecuteRibbonAction(...)
     - Verifies live modal UI dialogs (MoleculeInfoDialog & AboutDialog) pop up and render inside Word, PowerPoint, and Excel
@@ -10,6 +10,7 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 Add-Type -TypeDefinition @'
 using System;
@@ -142,6 +143,53 @@ function Invoke-CopyAndWait([scriptblock]$Copy, [scriptblock]$Matches, [string]$
     throw "Clipboard did not receive the expected $Description."
 }
 
+function Assert-TransparentPng([System.IO.Stream]$Stream, [string]$Description) {
+    $bitmap = New-Object System.Drawing.Bitmap($Stream)
+    try {
+        if ($bitmap.RawFormat.Guid -ne [System.Drawing.Imaging.ImageFormat]::Png.Guid -or $bitmap.GetPixel(0, 0).A -ne 0) {
+            throw "$Description did not contain a transparent PNG."
+        }
+    } finally { $bitmap.Dispose() }
+}
+
+function Invoke-CopyPngAndWait([scriptblock]$Copy, [string]$Description) {
+    $before = [OfficeE2EWindow]::GetClipboardSequenceNumber()
+    & $Copy
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        if ([OfficeE2EWindow]::GetClipboardSequenceNumber() -ne $before) {
+            $data = [System.Windows.Forms.Clipboard]::GetDataObject()
+            $png = if ($data) { $data.GetData('PNG', $false) }
+            if ($png -is [System.IO.MemoryStream]) {
+                try { Assert-TransparentPng $png $Description } finally { $png.Dispose() }
+                return
+            }
+        }
+        Start-Sleep -Milliseconds 75
+    } while ($clock.ElapsedMilliseconds -lt 5000)
+    throw "Clipboard did not receive PNG for $Description."
+}
+
+function Assert-PastedOfficePng([string]$PackagePath, [string]$MediaPrefix) {
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($PackagePath)
+    try {
+        $pictures = @($zip.Entries | Where-Object { $_.FullName -like "$MediaPrefix/*" -and $_.Length -gt 0 })
+        if ($pictures.Count -eq 0) { throw "No pasted picture in $PackagePath" }
+        foreach ($picture in $pictures) {
+            $stream = $picture.Open()
+            $bytes = New-Object System.IO.MemoryStream
+            try {
+                $stream.CopyTo($bytes)
+                $bytes.Position = 0
+                Assert-TransparentPng $bytes $picture.FullName
+            } finally {
+                $stream.Dispose()
+                $bytes.Dispose()
+            }
+        }
+    } finally { $zip.Dispose() }
+}
+
 $addinRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $repoRoot = Split-Path -Parent $addinRoot
 $distX64 = Join-Path $addinRoot "dist\x64"
@@ -151,47 +199,7 @@ if (-not (Test-Path -LiteralPath $xllPath)) {
     $xllPath = Join-Path $env:APPDATA "Microsoft\AddIns\Smiles2Img\Smiles2Img-AddIn64.xll"
 }
 
-# Clean up any headless background EXCEL / WINWORD / POWERPNT left over from aborted automation runs
-Get-Process EXCEL, WINWORD, POWERPNT -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq '' } | Stop-Process -Force -ErrorAction SilentlyContinue
-Start-Sleep -Milliseconds 300
-
-# Sync dist\x64 DLLs into %APPDATA%\Microsoft\AddIns\Smiles2Img and update HKCU CLSID Assembly version non-interactively
-$suiteDir = Join-Path $env:APPDATA "Microsoft\AddIns\Smiles2Img"
-New-Item -ItemType Directory -Path $suiteDir -Force | Out-Null
-foreach ($sub in @("Word", "PowerPoint")) {
-    $srcDir = Join-Path $distX64 $sub
-    if (Test-Path $srcDir) {
-        Get-ChildItem -Path $srcDir -File | ForEach-Object {
-            try { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $suiteDir $_.Name) -Force -ErrorAction Stop } catch {}
-        }
-    }
-}
-$excelOutDir = Join-Path $addinRoot "Smiles2Img.Excel\bin\Release\net48"
-if (Test-Path $excelOutDir) {
-    foreach ($f in @("Smiles2Img.dll", "Smiles2Img-AddIn64.xll", "Smiles2Img-AddIn64.dna", "ExcelDna.IntelliSense.dll", "System.Drawing.Common.dll", "Indigo.Net.dll")) {
-        $srcFile = Join-Path $excelOutDir $f
-        if (Test-Path $srcFile) {
-            try { Copy-Item -LiteralPath $srcFile -Destination (Join-Path $suiteDir $f) -Force -ErrorAction Stop } catch {}
-        }
-    }
-}
-foreach ($entry in @(
-    @{ Clsid = "{41A5C1F0-559A-46E0-B9C0-8B35A0F1D910}"; Dll = Join-Path $distX64 "Word\Smiles2Img.Word.dll" },
-    @{ Clsid = "{A755973C-21FB-494A-A3C5-086AFFB7C2AC}"; Dll = Join-Path $distX64 "PowerPoint\Smiles2Img.PowerPoint.dll" }
-)) {
-    if (Test-Path $entry.Dll) {
-        $asmFull = [System.Reflection.AssemblyName]::GetAssemblyName($entry.Dll).FullName
-        $targetDll = Join-Path $suiteDir (Split-Path -Leaf $entry.Dll)
-        $uri = if (Test-Path $targetDll) { ([uri]$targetDll).AbsoluteUri } else { ([uri]$entry.Dll).AbsoluteUri }
-        foreach ($r in @("HKCU:\Software\Classes", "HKCU:\Software\Classes\Wow6432Node")) {
-            $k = "$r\CLSID\$($entry.Clsid)\InprocServer32"
-            if (Test-Path $k) {
-                Set-ItemProperty -Path $k -Name "Assembly" -Value $asmFull -ErrorAction SilentlyContinue
-                Set-ItemProperty -Path $k -Name "CodeBase" -Value $uri -ErrorAction SilentlyContinue
-            }
-        }
-    }
-}
+Import-Module (Join-Path $repoRoot 'scripts\common\OfficeAutomation.psm1') -DisableNameChecking
 
 [System.Reflection.Assembly]::LoadFrom($coreDll) | Out-Null
 $excelDll = Join-Path $addinRoot "Smiles2Img.Excel\bin\Release\net48\Smiles2Img.dll"
@@ -206,6 +214,7 @@ Write-Host "=============================================================" -Fore
 Write-Host " 1. Microsoft Word Live In-Process COM Add-in & UI E2E" -ForegroundColor Cyan
 Write-Host "=============================================================" -ForegroundColor Cyan
 $word = $null
+$wordRegistration = @(Use-OfficeComBuild -RepoRoot $repoRoot -OfficeApp Word)
 try {
     $word = New-Object -ComObject Word.Application
     $word.Visible = $true
@@ -316,6 +325,27 @@ try {
         param($value) $value.Contains('"root"')
     } 'Word aspirin Ket'
 
+    $null = Invoke-CopyAndWait { if (-not $wordObj.ExecuteRibbonAction("OnCopyCas")) { throw "Word OnCopyCas callback not found." } } {
+        param($value) $value -eq '50-78-2'
+    } 'Word offline aspirin CAS'
+    Invoke-CopyPngAndWait { [void]$wordObj.ExecuteRibbonAction("OnCopyImage") } 'Word aspirin'
+    Write-Host "  [PASS] Word copied offline CAS and transparent PNG formats" -ForegroundColor Green
+    $pngDocx = [string](Join-Path ([IO.Path]::GetTempPath()) ("s2i-word-png-" + [guid]::NewGuid().ToString("N") + ".docx"))
+    $pngDoc = $word.Documents.Add()
+    try {
+        $word.Selection.Paste()
+        $pngDocFormat = [int]16
+        $pngDoc.SaveAs2([ref]$pngDocx, [ref]$pngDocFormat)
+        $pngDoc.Close($false)
+        $pngDoc = $null
+        Assert-PastedOfficePng $pngDocx 'word/media'
+    } finally {
+        if ($pngDoc) { $pngDoc.Close($false) }
+        Remove-Item -LiteralPath $pngDocx -ErrorAction SilentlyContinue
+    }
+    $doc.Activate()
+    Write-Host "  [PASS] Word copied offline CAS and pasted a PNG with its alpha channel" -ForegroundColor Green
+
     $word.Selection.Collapse(0)
     $beforeCdxmlShapes = $doc.InlineShapes.Count
     [void][Smiles2Img.Office.SafeClipboard]::SetText($wAspCdxml)
@@ -369,11 +399,13 @@ try {
         if (Test-Path $tmpDocx) { Remove-Item -LiteralPath $tmpDocx -Force -ErrorAction SilentlyContinue }
     }
 } finally {
-    if ($word) {
-        $wdQuitNoSave = [int]0
-        try { $word.Quit([ref]$wdQuitNoSave) } catch { try { $word.Quit() } catch {} }
-        [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null
-    }
+    try {
+        if ($word) {
+            $wdQuitNoSave = [int]0
+            try { $word.Quit([ref]$wdQuitNoSave) } catch { try { $word.Quit() } catch {} }
+            [System.Runtime.InteropServices.Marshal]::ReleaseComObject($word) | Out-Null
+        }
+    } finally { Restore-OfficeComBuild $wordRegistration }
 }
 
 Write-Host ""
@@ -381,6 +413,7 @@ Write-Host "=============================================================" -Fore
 Write-Host " 2. Microsoft PowerPoint Live In-Process COM Add-in & UI E2E" -ForegroundColor Cyan
 Write-Host "=============================================================" -ForegroundColor Cyan
 $ppt = $null
+$pptRegistration = @(Use-OfficeComBuild -RepoRoot $repoRoot -OfficeApp PowerPoint)
 try {
     $ppt = New-Object -ComObject PowerPoint.Application
 
@@ -478,6 +511,33 @@ try {
         param($value) $value.Contains('"root"')
     } 'PowerPoint aspirin Ket'
 
+    $null = Invoke-CopyAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopyCas") } {
+        param($value) $value -eq '50-78-2'
+    } 'PowerPoint offline aspirin CAS'
+    Invoke-CopyPngAndWait { [void]$pptObj.ExecuteRibbonAction("OnCopyImage") } 'PowerPoint aspirin'
+    Write-Host "  [PASS] PowerPoint copied offline CAS and transparent PNG formats" -ForegroundColor Green
+    $pngPptx = Join-Path ([IO.Path]::GetTempPath()) ("s2i-ppt-png-" + [guid]::NewGuid().ToString("N") + ".pptx")
+    $pngPres = $ppt.Presentations.Add(-1)
+    try {
+        $index = 0
+        foreach ($background in @(0xffd7a8, 0x3b291e)) {
+            $pngSlide = $pngPres.Slides.Add((++$index), 12)
+            $pngSlide.FollowMasterBackground = 0
+            [void]$pngSlide.Background.Fill.Solid()
+            $pngSlide.Background.Fill.ForeColor.RGB = $background
+            if ($pngSlide.Shapes.Paste().Count -ne 1) { throw 'Expected one pasted PNG shape.' }
+        }
+        $pngPres.SaveAs($pngPptx, 24)
+        $pngPres.Close()
+        $pngPres = $null
+        Assert-PastedOfficePng $pngPptx 'ppt/media'
+    } finally {
+        if ($pngPres) { $pngPres.Close() }
+        Remove-Item -LiteralPath $pngPptx -ErrorAction SilentlyContinue
+    }
+    $pres.Windows.Item(1).Activate()
+    Write-Host "  [PASS] PowerPoint copied offline CAS and pasted transparent PNG on light and dark slides" -ForegroundColor Green
+
     $tb.TextFrame.TextRange.Text = "CCO"
     $tb.Select()
     [void][Smiles2Img.Office.SafeClipboard]::SetText("not-a-molecule")
@@ -531,10 +591,12 @@ try {
         if (Test-Path $tmpPptx) { Remove-Item -LiteralPath $tmpPptx -Force -ErrorAction SilentlyContinue }
     }
 } finally {
-    if ($ppt) {
-        try { $ppt.Quit() } catch {}
-        [System.Runtime.InteropServices.Marshal]::ReleaseComObject($ppt) | Out-Null
-    }
+    try {
+        if ($ppt) {
+            try { $ppt.Quit() } catch {}
+            [System.Runtime.InteropServices.Marshal]::ReleaseComObject($ppt) | Out-Null
+        }
+    } finally { Restore-OfficeComBuild $pptRegistration }
 }
 
 Write-Host ""
@@ -549,7 +611,12 @@ try {
     $excel = New-Object -ComObject Excel.Application
     [uint32]$instanceId = 0
     [void][OfficeE2EWindow]::GetWindowThreadProcessId([IntPtr]$excel.Hwnd, [ref]$instanceId)
-    if ($instanceId -ne 0 -and $existingExcelIds -notcontains [int]$instanceId) { $ownedExcelId = [int]$instanceId }
+    if ($instanceId -eq 0 -or $existingExcelIds -contains [int]$instanceId) {
+        [void][Runtime.InteropServices.Marshal]::ReleaseComObject($excel)
+        $excel = $null
+        throw "Could not start a dedicated Excel instance for the live test."
+    }
+    $ownedExcelId = [int]$instanceId
     $excel.Visible = $true
     $excel.DisplayAlerts = $false
 
@@ -679,6 +746,12 @@ try {
         param($value) $value.Contains("<svg")
     } 'Excel vector SVG'
     Write-Host "  [PASS] Excel CopySelectedMoleculeSvgCommand copied valid Vector SVG ($($excelSvg.Length) chars)" -ForegroundColor Green
+
+    $null = Invoke-CopyAndWait { Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeCasCommand") } } {
+        param($value) $value -eq '64-17-5'
+    } 'Excel offline ethanol CAS'
+    Invoke-CopyPngAndWait { Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculePngCommand") } } 'Excel ethanol'
+    Write-Host "  [PASS] Excel copied offline CAS and a PNG with its alpha channel" -ForegroundColor Green
 
     Invoke-OfficeModalCheck "Molecule Info" ([uint32]$ownedExcelId) { Invoke-ComRetry { [void]$excel.Run("CopySelectedMoleculeInfoCommand") } }
     Write-Host "  [PASS] Excel Live Modal UI Popup: '$([OfficeE2EWindow]::LastDetectedTitle)' ($([OfficeE2EWindow]::LastDetectedWidth)x$([OfficeE2EWindow]::LastDetectedHeight) px)" -ForegroundColor Green

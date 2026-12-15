@@ -31,7 +31,7 @@
 | **`6. Reaction SMILES`** | 아스피린·파라세타몰·피셔 에스터화(`>H+>`), 아마이드·스즈키 반응식 SMILES & InChI 브리지 비교 | `=SMILES2IMG` (`>>`, `>시약>`, `theme=bw`, `[highlight]`), `=INCHI2SMILES`, 더블클릭 Ketcher 편집 |
 | **`7. Real-World Workflows`** | 바로 복사해 쓰는 유기 합성 당량 스케일업 계산기(`mg`·수율 `%`) & Hit-to-Lead MPO 선별표 | `=SMILES2MW(C6)*H6` 자동 환산 & `IF(AND(...))` 후보 판정 |
 | **`8. Legacy Excel (.FLOAT)`** | Excel 2016, 2019, 2021 환경을 위한 셀 고정 부동 그림(`.FLOAT`) 호환 수식 10종 | `=SMILES2IMG.FLOAT` (직접 및 `NAME2SMILES` · `INCHI2SMILES` 브리지) |
-| **`9. Ribbon & Reference`** | `[SMILES]` 리본·3단계 우클릭 메뉴표, 22종 전체 함수 및 오류 해결 | 오프라인 통합 사전 (`#N/A`, `#VALUE!`, `#NAME?`) |
+| **`9. Ribbon & Reference`** | `[SMILES]` 리본·우클릭 메뉴표, 22종 전체 함수 및 오류 해결 | 오프라인 통합 사전 (`#N/A`, `#VALUE!`, `#NAME?`) |
 
 ## 관련 가이드
 

@@ -65,4 +65,4 @@ The editor opens in **`Keymap: ChemDraw`** mode by default (toggle anytime in th
 ## 🚀 Continue Exploring
 
 - [**Mol\* 3D Protein & Crystal Viewer**](/editor/molstar) — Load PDB structures (e.g., 1CRN, 6LU7) and capture 3D protein ribbons & binding pockets
-- [**Publishing, SVG, Property Tables**](/editor/publishing) — Convert drawn molecules to ACS B&W or copy lossless SVG, CDXML, or KET via `[Copy SVG ∨]`
+- [**Publishing, SVG, Property Tables**](/editor/publishing) — Convert drawn molecules to ACS B&W or copy SVG via `[Copy PNG ∨]` and CDXML or KET via `[Copy SMILES ∨]`

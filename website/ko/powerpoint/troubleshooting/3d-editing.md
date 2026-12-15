@@ -15,7 +15,7 @@ PowerPoint에서 Mol\* `.glb` 3D 단백질 삽입·회전 오류와 `.pptx` 용�
 `func_SMILES2IMG` 는 **`Shape.Tags`** (`KET`, `SMILES`, `MOLSTAR`) 와 **대체 텍스트(Alt Text)**, 그리고 3D 세션용 `CustomXMLParts` 로 편집 가능한 슬라이드 도형을 식별합니다.
 
 * **일반 캡처 이미지 · 캔버스 밖 클릭:** 외부 스크린샷이나 PDF 복사 이미지에는 화학 태그가 없어 PowerPoint 기본 그림 서식 창이 열립니다. **`[Insert / Edit Structure]`** 나 **`[Paste Structure]`** 로 다시 삽입하세요. *(참고: 더블클릭 편집은 일반 편집 보기의 슬라이드 캔버스 영역에서만 동작합니다.)*
-* **도형으로 변환한 SVG:** **`[Copy SVG ∨]`** 로 붙여넣고 `그룹 해제(도형으로 변환)` 한 벡터 다각형은 더 이상 Ketcher에 연결되어 있지 않습니다. 원본 KET 도형을 숨김 백업 슬라이드에 남겨 두세요.
+* **도형으로 변환한 SVG:** **`[Copy PNG ∨]` ➔ `[Copy Vector SVG]`** 로 붙여넣고 `그룹 해제(도형으로 변환)` 한 벡터 다각형은 더 이상 Ketcher에 연결되어 있지 않습니다. 원본 KET 도형을 숨김 백업 슬라이드에 남겨 두세요.
 * **태그 확인 · 리본 메뉴 실행:** 도형 **우클릭 ➔ 대체 텍스트 보기**에서 `SMILES:`, `KET:`, `MOLSTAR:` 접두어가 남아 있는지 확인하세요. 언제든 도형을 선택한 뒤 상단 **`[SMILES]` ➔ `[Insert / Edit Structure]`** (2D) 또는 **`[3D Structure (Mol*)]`** (3D) 로 열 수 있습니다. `[SMILES]` 탭이 안 보이면 [리본 탭 미표시](/ko/guide/troubleshooting/ribbon-tab)를 점검하세요.
 
 ## 3. 추가 기능 없는 발표장 PC · Mac 에서 발표하기 {#sharing}

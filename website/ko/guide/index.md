@@ -37,7 +37,7 @@
 
 비공개 신약 후보물질 및 지식재산(IP) 보호를 위해 Excel·Word·PowerPoint의 모든 새 파일 및 미설정 파일은 **`[Online Lookup]` 기본값이 `OFF`(오프라인 모드)**로 동작합니다:
 * **백그라운드 외부 전송 0건:** 활성 파일의 `Online Lookup`이 `OFF`인 동안에는 모든 외부 네트워크 요청이 차단되며, Mol\*·Ketcher 내부에도 실시간 Chromium WebView2 `403` 방화벽이 작동합니다.
-* **명시적 Opt-In (`Molecule Info`):** **`Molecule Info`** 창을 열 때는 SMILES를 외부로 자동 전송하지 않고 `< 100 ms` 내에 로컬 물성·내장 사전·30일 로컬 캐시 이름만 즉시 표시합니다. 미등록 물질의 이름 조회는 해당 파일의 `Online Lookup`이 `ON`일 때 창 안의 **`[Lookup Name on PubChem]`** 버튼을 직접 눌렀을 때만 실행됩니다.
+* **Molecule Info의 명시적 온라인 조회:** 창을 열면 로컬 물성과 내장 사전·30일 캐시의 이름 및 CAS가 표시됩니다. 미등록 값은 해당 파일의 `Online Lookup`이 켜져 있을 때 **Lookup Name & CAS on PubChem**을 눌러 조회합니다. 리본의 **Copy CAS Number**도 로컬 값부터 확인한 뒤 같은 파일 정책을 적용합니다.
 * **파일 단위 저장(`CustomXMLParts`) 및 파일 열기 알림:** 상단 리본 **`[SMILES]` ➔ `[Online Lookup]`** 토글은 **현재 파일 단위**로 동작하며, `.xlsx` · `.docx` · `.pptx` 3종 모두 표준 OOXML **`CustomXMLParts`** 내부에 저장되어 다른 PC로 파일을 전달해도 설정이 유지됩니다(다른 열린 문서나 새 문서는 계속 `OFF` 유지). `Online Lookup: ON`이 저장된 파일을 열 때는 비침해 **`func_SMILES2IMG`** 플로팅 토스트로 즉시 알려 주어 기밀 구조식을 실수로 입력하는 일을 방지합니다. **`About func_SMILES2IMG` ➔ `Network & Privacy`** 탭에서는 사용자별 세부 서비스 3종과 **`[Clear Local PubChem Cache]`**를 관리할 수 있습니다:
   1. **PubChem 이름 / CAS & RCSB 메타데이터 조회:** 미등록 화합물명·CAS(`=NAME2SMILES`, `=SMILES2NAME`, `=CAS2SMILES`, `=SMILES2CAS`, `=CAS2NAME`, `=NAME2CAS`, 중첩 `=SMILES2IMG(...)` 포함)를 초당 4회 스로틀링·`503`/`429` 재시도 백오프로 안전하게 조회하고 로컬 디스크에 30일간 캐시합니다. Excel에서 `Online Lookup`을 `OFF ➔ ON`으로 켜면 **해당 통합 문서의 `#N/A` 이름·CAS 조회 수식이 자동으로 재계산**되며, 동시에 열려 있는 다른 `OFF` 통합 문서는 엄격히 격리됩니다.
   2. **Mol\* 원격 3D 다운로드:** 4자리 PDB 코드(`1CRN`, `4HHB`, `6LU7` 등)로 RCSB PDB / PDBe / AlphaFold 구조를 가져옵니다 *(로컬 `.pdb`/`.cif`/`.sdf` 파일은 오프라인에서 항상 열 수 있음)*.

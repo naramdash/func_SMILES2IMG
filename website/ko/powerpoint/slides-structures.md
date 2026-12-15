@@ -34,9 +34,9 @@
 * **기본 오프라인 물질명/CAS 확인 & 30일 로컬 캐시:** SMILES·InChI·CDXML·KET·내장 115종·로컬 캐시 물질은 오프라인으로 즉시 변환되며, 일반 영문 물질명이나 모호한 짧은 문자열은 **`Paste Structure`** 실행 시 확인 창이 표시됩니다. 프레젠테이션별 **`[Online Lookup]` 기본값은 `OFF`**이므로 미등록 물질명은 원클릭 전환 안내 후 `Online Lookup`을 켜고 PubChem에서 조회(결과는 `%LOCALAPPDATA%\Smiles2Img`에 **30일간** 캐시)하며, 잘못된 체크 디지트 CAS는 네트워크 요청 없이 즉시 거부됩니다.
 * **애니메이션 적용 순서 팁:** 재편집 시 기존 도형 개체를 교체(`Delete` + `AddPicture`)하므로, **나타내기/페이드 애니메이션은 화학 구조 수정을 마친 마지막 단계에 추가**하는 것이 좋습니다.
 * **ChemDraw · Word 논문 · Excel 시트와 발표 슬라이드 양방향 연동:**
-  * **ChemDraw ↔ PowerPoint:** ChemDraw 데스크톱에서 분자나 반응식을 <kbd>Ctrl</kbd> + <kbd>C</kbd> 한 뒤 PowerPoint에서 **`[Paste Structure]`** 를 클릭하면 2D 좌표와 반응 화살표가 그대로 `KET` 그림으로 삽입되어 **`Styles`** 다크 슬라이드 프리셋과 더블클릭 편집을 바로 사용할 수 있습니다. 반대로 슬라이드 구조식을 **`[Copy SVG ∨]` ➔ `[Copy CDXML (ChemDraw)]`** 로 복사하면 ChemDraw에 바로 <kbd>Ctrl</kbd> + <kbd>V</kbd> 됩니다.
-  * **Word ➔ PowerPoint:** 논문 원고의 반응식을 클릭해 **`[Copy SVG ∨]` ➔ `[Copy KET]`**(단일 분자는 **`[Copy SMILES ∨]`**) 복사 ➔ PowerPoint에서 **`[Paste Structure]`** ➔ **`[Styles]`** 다크 프리셋 적용.
-  * **Excel ➔ PowerPoint:** Excel SAR 시트 셀에서 **`[Copy SMILES ∨]`** 또는 **`[Copy SVG ∨]` ➔ `[Copy KET]`** 복사 ➔ PowerPoint에서 **`[Paste Structure]`** 실행.
+  * **ChemDraw ↔ PowerPoint:** ChemDraw 데스크톱에서 분자나 반응식을 <kbd>Ctrl</kbd> + <kbd>C</kbd> 한 뒤 PowerPoint에서 **`[Paste Structure]`** 를 클릭하면 2D 좌표와 반응 화살표가 그대로 `KET` 그림으로 삽입되어 **`Styles`** 다크 슬라이드 프리셋과 더블클릭 편집을 바로 사용할 수 있습니다. 반대로 슬라이드 구조식을 **`[Copy SMILES ∨]` ➔ `[Copy CDXML (ChemDraw)]`** 로 복사하면 ChemDraw에 바로 <kbd>Ctrl</kbd> + <kbd>V</kbd> 됩니다.
+  * **Word ➔ PowerPoint:** 논문 원고의 반응식을 클릭해 **`[Copy SMILES ∨]` ➔ `[Copy KET]`**(단일 분자는 **`[Copy SMILES ∨]`**) 복사 ➔ PowerPoint에서 **`[Paste Structure]`** ➔ **`[Styles]`** 다크 프리셋 적용.
+  * **Excel ➔ PowerPoint:** Excel SAR 시트 셀에서 **`[Copy SMILES]`** 또는 **`[Copy SMILES ∨]` ➔ `[Copy KET]`** 복사 ➔ PowerPoint에서 **`[Paste Structure]`** 실행.
 
 ## 관련 가이드
 

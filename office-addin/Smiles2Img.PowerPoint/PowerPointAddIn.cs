@@ -290,6 +290,8 @@ public class PowerPointAddIn : OfficeComAddInBase
     protected override void HandleCopyCdxml() => PowerPointStructureManager.CopySelectedMoleculeCdxml(_pptApp!);
     protected override void HandleCopyKet() => PowerPointStructureManager.CopySelectedMoleculeKet(_pptApp!);
     protected override void HandleCopySvg() => PowerPointStructureManager.CopySelectedMoleculeSvg(_pptApp!);
+    protected override void HandleCopyCas() => PowerPointStructureManager.CopySelectedMoleculeCas(_pptApp!);
+    protected override void HandleCopyImage() => PowerPointStructureManager.CopySelectedMoleculePng(_pptApp!);
     protected override void HandleOpenStyleEditor() => PowerPointStructureManager.OpenStyleEditor(_pptApp!);
     protected override void HandleApplyStylePreset(StylePreset preset) => PowerPointStructureManager.ApplyStylePreset(_pptApp!, preset);
     protected override void HandleCopyMoleculeInfo() => PowerPointStructureManager.CopySelectedMoleculeInfo(_pptApp!);

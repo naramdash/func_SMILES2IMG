@@ -51,8 +51,8 @@
 ## 4. 더블클릭 제자리 수정 & 다른 앱에서 가져오기
 
 * **크기·줄 배치 유지:** 인라인 그림이든 부동 그림이든 **더블클릭**하면 Ketcher 2D가 열리며, 수정 후 적용 시 기존 너비와 문단 배치를 유지한 채 교체됩니다.
-* **Excel ➔ Word 옮기기:** Excel 시트의 구조식 셀(`=SMILES2IMG(...)`, `=SMILES2IMG(INCHI2SMILES(...))` 포함)에서 **`[Copy SMILES ∨]`** 또는 **`[Copy SVG ∨]` ➔ `[Copy KET]`** 를 누른 뒤, Word에서 **`[Paste Structure]`** 를 클릭하면 곧바로 동일한 구조식이 들어갑니다.
-* **ChemDraw ↔ Word 양방향 연동:** ChemDraw 데스크톱에서 분자나 반응식을 선택해 <kbd>Ctrl</kbd> + <kbd>C</kbd> 한 뒤 Word에서 **`[Paste Structure]`** 를 클릭하면 2D 좌표와 반응 화살표가 보존된 더블클릭 편집 가능 `KET` 그림으로 즉시 삽입됩니다. 반대로 Word의 구조식을 ChemDraw로 보낼 때는 **`[Copy SVG ∨]` ➔ `[Copy CDXML (ChemDraw)]`** 를 누르고 ChemDraw에서 바로 <kbd>Ctrl</kbd> + <kbd>V</kbd> 하세요.
+* **Excel ➔ Word 옮기기:** Excel 시트의 구조식 셀(`=SMILES2IMG(...)`, `=SMILES2IMG(INCHI2SMILES(...))` 포함)에서 **`[Copy SMILES]`** 또는 **`[Copy SMILES ∨]` ➔ `[Copy KET]`** 를 누른 뒤, Word에서 **`[Paste Structure]`** 를 클릭하면 곧바로 동일한 구조식이 들어갑니다.
+* **ChemDraw ↔ Word 양방향 연동:** ChemDraw 데스크톱에서 분자나 반응식을 선택해 <kbd>Ctrl</kbd> + <kbd>C</kbd> 한 뒤 Word에서 **`[Paste Structure]`** 를 클릭하면 2D 좌표와 반응 화살표가 보존된 더블클릭 편집 가능 `KET` 그림으로 즉시 삽입됩니다. 반대로 Word의 구조식을 ChemDraw로 보낼 때는 **`[Copy SMILES ∨]` ➔ `[Copy CDXML (ChemDraw)]`** 를 누르고 ChemDraw에서 바로 <kbd>Ctrl</kbd> + <kbd>V</kbd> 하세요.
 
 ## 관련 가이드
 

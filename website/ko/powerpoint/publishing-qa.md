@@ -6,12 +6,12 @@
 
 ## 발표 · 포스터 체크리스트
 
-### Step 1. 대형 A0 · A1 학회 포스터용 무손실 벡터 `SVG` 복사 (`Copy SVG`)
+### Step 1. 대형 A0 · A1 학회 포스터용 무손실 벡터 `SVG` 복사 (`Copy Vector SVG`)
 
 일반 PNG/JPG 캡처는 노트북 화면에서는 괜찮아 보여도, 가로·세로 1미터 크기의 **A0 / A1 학회 포스터(90 × 120 cm, 300 DPI)** 로 출력하면 결합선과 원소 기호가 흐려지거나 픽셀이 깨집니다.
 
 1. 슬라이드의 분자 구조식·반응 메커니즘을 선택합니다(또는 텍스트 상자 속 SMILES/화합물명 문자열 드래그).
-2. 상단 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭합니다(**`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** · **`Copy KET (Ketcher)`** 도 선택 가능, 우클릭 ➔ **`Chemical Structure`** 동일 지원).
+2. 구조를 선택하고 **[SMILES] → Copy PNG 화살표 → Copy Vector SVG**를 선택하세요. 선택한 구조의 스타일과 하이라이트가 반영됩니다. 투명 PNG는 **Copy PNG** 버튼으로, ChemDraw CDXML·Ketcher KET는 **Copy SMILES** 화살표에서 복사합니다. 우클릭 **Chemical Structure**에서도 지원합니다.
 3. PowerPoint 포스터 슬라이드(Office 365/2019+)나 **Adobe Illustrator / Inkscape**에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣으면 확대 배율과 무관하게 매끈한 벡터 곡선이 유지됩니다.
 
 <FeatureMedia id="powerpoint-slide-svg-animation" />
@@ -20,8 +20,8 @@
 
 PowerPoint 전체 화면 **슬라이드 쇼 진행 중에는 상단 리본과 추가 기능 우클릭 메뉴가 표시되지 않습니다.** 발표 상황에서는 아래 두 단계로 대비하는 것이 좋습니다:
 
-* **발표 전 준비 (발표자 노트 활용):** 핵심 후보 물질 도형을 선택해 **`[SMILES]` ➔ `[Molecule Info]` ➔ `[Copy as Multi-Line List]`** 를 누르고, 화학식·HRMS 정밀질량·LogP·TPSA·`Fsp3` 정보를 **발표자 노트**에 붙여넣어 두세요. 발표자 보기 화면에서 청중 질문 시 바로 읽어 답할 수 있습니다.
-* **리허설 · 랩미팅 실시간 조회:** 심층 Q&A가 들어오면 <kbd>Esc</kbd>로 슬라이드 쇼를 잠시 빠져나와 해당 구조식(또는 SMILES 텍스트)을 클릭하고 **`[Molecule Info]` ➔ `[Detailed Molecule Info Window...]`** 를 띄워 12종 물성 지표를 보여 주세요(행 더블클릭으로 개별 값 복사 가능, 5가지 복사 서식 전체 예시는 [스타일 · 출력 상세 매뉴얼](/ko/editor/publishing) 참고).
+* **발표 전 준비 (발표자 노트 활용):** 핵심 후보 물질 도형을 선택해 **`[SMILES]` ➔ `[Molecule Info]` ➔ `[Multi-Line List]`** 를 누르고, 화학식·HRMS 정밀질량·LogP·TPSA·`Fsp3` 정보를 **발표자 노트**에 붙여넣어 두세요. 발표자 보기 화면에서 청중 질문 시 바로 읽어 답할 수 있습니다.
+* **리허설 · 랩미팅 실시간 조회:** 심층 Q&A가 들어오면 <kbd>Esc</kbd>로 슬라이드 쇼를 잠시 빠져나와 해당 구조식(또는 SMILES 텍스트)을 클릭하고 **`[Molecule Info]`** 를 띄워 12종 물성 지표를 보여 주세요(행 더블클릭으로 개별 값 복사 가능, 6가지 복사 서식 전체 예시는 [스타일 · 출력 상세 매뉴얼](/ko/editor/publishing) 참고).
 
 ### Step 3. 발표장 연단 PC · Mac · PDF 유인물 최종 점검
 

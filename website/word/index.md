@@ -12,7 +12,7 @@ Fix a methyl group or swap a catalyst inside a multi-row table by **double-click
 <FeatureMedia id="word-ch3-compound-table" />
 
 ### 2. ACS Monochrome Style Presets & Vector `SVG` / `CDXML` / `KET`
-Switch colored draft figures across an entire `.docx` (or a highlighted table) to black-and-white line art via **`[Style Presets]`**, or use **`[Copy SVG ∨]`** to copy vector `SVG` for Adobe Illustrator TOC graphics, ChemDraw `CDXML`, or lossless `KET`.
+Switch colored draft figures across an entire `.docx` (or a highlighted table) to black-and-white line art via **`[Style Presets]`**, or use **`[Copy PNG ∨]`** to copy vector `SVG` for Adobe Illustrator TOC graphics. Use **`[Copy SMILES ∨]`** for ChemDraw `CDXML` or lossless `KET`.
 
 <FeatureMedia id="word-ch6-publication-finish" />
 
@@ -49,5 +49,5 @@ Copy Chemical Formula, Molecular Weight, Monoisotopic Exact Mass (`Da`), LogP, a
 | Sketch molecules, convert typed SMILES/names, and build lossless `KET` reaction schemes | [1. 2D Structures & Reaction Schemes](/word/structures) | `[Insert / Edit Structure]` / `[Paste Structure]` |
 | Lock SAR table widths, fix clipped top edges, and copy Formula / MW / HRMS / SI lists | [2. SAR Tables & Experimental Properties](/word/tables-properties) | Fixed Width + `[Molecule Info]` |
 | Fetch PDB IDs or local `.pdb`/`.cif` files as 2D PNGs or interactive 3D `.glb` models | [3. 3D Protein Figures (Mol*)](/word/3d-figures) | `[3D Structure (Mol*)]` |
-| Run the pre-submission checklist (ACS B&W, TOC SVG / CDXML, SI extraction, Mac sharing) | [4. Journal Finish, SVG, Sharing](/word/publishing) | `[Style Presets]` / `[Copy SVG ∨]` |
+| Run the pre-submission checklist (ACS B&W, TOC SVG / CDXML, SI extraction, Mac sharing) | [4. Journal Finish, SVG, Sharing](/word/publishing) | `[Style Presets]` / `[Copy PNG ∨]` / `[Copy SMILES ∨]` |
 | Inspect every `[SMILES]` ribbon button and the 5 right-click context menus | [Ribbon & Context Menus](/word/reference) | Top `[SMILES]` tab & Right-Click |

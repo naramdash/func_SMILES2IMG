@@ -44,7 +44,7 @@ public class SmilesRibbon : ExcelRibbon
                     appTag: "Excel",
                     copySvgBtnId: "btnCopySvg",
                     copySmilesScreentip: "Copy Canonical SMILES",
-                    copySmilesSupertip: "Extracts and copies canonical SMILES from the selected formula cell or molecule image to the clipboard. Click the arrow for InChI and InChIKey.",
+                    copySmilesSupertip: "Copies canonical SMILES from the selected cell or molecule image.",
                     copyInchiSupertip: "Extracts and copies IUPAC InChI string from the selected formula cell or molecule image to the clipboard.",
                     copyInchiKeySupertip: "Extracts and copies the 27-character Standard InChIKey hash from the selected formula cell or molecule image to the clipboard.",
                     copyCdxmlSupertip: "Converts the selected formula cell or molecule image into native binary ChemDraw CDX + CDXML so you can press Ctrl+V directly in ChemDraw (and still paste CDXML text in editors).",
@@ -65,8 +65,6 @@ public class SmilesRibbon : ExcelRibbon
                     PasteStructureBtnId = "btnContextPasteStructureCell",
                     SepPrefix = "sepContextCell",
                     CopyBtnPrefix = "btnContext",
-                    InfoMenuId = "menuContextExcelCellMoleculeInfo",
-                    InfoPrefix = "Cell",
                     TrailingSeparatorId = "sepContextMolecule"
                 }),
                 RibbonXmlBuilder.BuildExcelRangeContextMenu(new ExcelRangeContextMenuSpec
@@ -79,8 +77,6 @@ public class SmilesRibbon : ExcelRibbon
                     PasteStructureBtnId = "btnContextListPasteStructureCell",
                     SepPrefix = "sepContextList",
                     CopyBtnPrefix = "btnContextList",
-                    InfoMenuId = "menuContextExcelListMoleculeInfo",
-                    InfoPrefix = "List",
                     TrailingSeparatorId = "sepContextListMolecule"
                 }),
                 RibbonXmlBuilder.BuildObjectContextMenu(ContextMenuSpec.CreateStandard("ContextMenuPicture", "Excel", "Picture")),
@@ -158,6 +154,12 @@ public class SmilesRibbon : ExcelRibbon
 
     public void OnCopySvg(IRibbonControl control)
         => RunDirectSafe(() => ExcelStructureManager.CopySelectedMoleculeSvgCommand());
+
+    public void OnCopyCas(IRibbonControl control)
+        => RunDirectSafe(ExcelStructureManager.CopySelectedMoleculeCasCommand);
+
+    public void OnCopyImage(IRibbonControl control)
+        => RunDirectSafe(ExcelStructureManager.CopySelectedMoleculePngCommand);
 
     public void OnOpenStyleEditor(IRibbonControl control)
         => RunMacroSafe(() => ExcelStructureManager.OpenStyleEditorCommand());

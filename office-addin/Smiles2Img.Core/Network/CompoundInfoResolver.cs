@@ -1,11 +1,10 @@
-using System;
 using Smiles2Img.Rendering;
 
 namespace Smiles2Img.Network;
 
 /// <summary>
 /// Composes pure offline RDKit physicochemical descriptors (<see cref="MoleculePropertyCalculator"/>)
-/// with compound/IUPAC name enrichment from the built-in offline catalog, local 30-day disk cache,
+/// with name and CAS enrichment from the built-in offline catalog, local 30-day disk cache,
 /// or opt-in PubChem lookup (<see cref="PubChemResolver"/>).
 /// </summary>
 public static class CompoundInfoResolver
@@ -18,35 +17,44 @@ public static class CompoundInfoResolver
     /// </summary>
     public static MoleculeInfo? TryGetMoleculeInfo(string? structureOrSmiles, bool resolvePubChem = false)
     {
-        var offlineInfo = MoleculePropertyCalculator.TryGetMoleculeInfo(structureOrSmiles);
-        if (offlineInfo == null)
-            return null;
-
-        if (!resolvePubChem || offlineInfo.IsReaction || offlineInfo.HasQueryOrDummyAtoms || string.IsNullOrWhiteSpace(offlineInfo.Smiles))
-            return offlineInfo;
-
-        var resolved = PubChemResolver.ResolveCompound(offlineInfo.Smiles);
-        if (string.IsNullOrEmpty(resolved.CompoundName) && string.IsNullOrEmpty(resolved.IupacName))
-            return offlineInfo;
-
-        return MoleculePropertyCalculator.CloneWithNames(offlineInfo, resolved.CompoundName, resolved.IupacName);
+        var info = MoleculePropertyCalculator.TryGetMoleculeInfo(structureOrSmiles);
+        if (info == null || !resolvePubChem || !info.CanHaveCasNumber)
+            return info;
+        var (name, iupac) = PubChemResolver.ResolveCompound(info.Smiles, documentKey: NetworkPolicyManager.ActiveDocumentKey);
+        return string.IsNullOrWhiteSpace(name) && string.IsNullOrWhiteSpace(iupac)
+            ? info
+            : MoleculePropertyCalculator.CloneWithNames(info, name, iupac);
     }
 
     /// <summary>
-    /// Returns a copy of <paramref name="info"/> enriched with compound/IUPAC names from the built-in
-    /// offline catalog or local 30-day cache only (zero network requests).
+    /// Enriches a descriptor without mutating the calculator cache. Local identifiers are
+    /// available even when the document disallows online lookup.
     /// </summary>
-    public static MoleculeInfo AttachLocalCompoundName(MoleculeInfo info)
+    internal static MoleculeInfo AttachIdentifiers(MoleculeInfo info, bool resolvePubChem = false, string? documentKey = null)
     {
-        if (info == null || info.IsReaction || info.IsMacromolecule || info.HasQueryOrDummyAtoms || string.IsNullOrWhiteSpace(info.Smiles))
-            return info!;
-        if (!string.IsNullOrWhiteSpace(info.CompoundName) || !string.IsNullOrWhiteSpace(info.IupacName))
+        if (!info.CanHaveCasNumber)
             return info;
 
-        var resolved = PubChemResolver.ResolveCompoundOffline(info.Smiles);
-        if (string.IsNullOrEmpty(resolved.CompoundName) && string.IsNullOrEmpty(resolved.IupacName))
+        var (name, iupac) = string.IsNullOrWhiteSpace(info.SubstanceName)
+            ? resolvePubChem
+                ? PubChemResolver.ResolveCompound(info.Smiles, documentKey: documentKey)
+                : PubChemResolver.ResolveCompoundOffline(info.Smiles)
+            : (info.CompoundName, info.IupacName);
+        var cas = string.IsNullOrWhiteSpace(info.CasNumber)
+            ? resolvePubChem
+                ? PubChemResolver.ResolveSmilesToCas(info.Smiles, documentKey: documentKey)
+                : PubChemResolver.ResolveSmilesToCasOffline(info.Smiles)
+            : info.CasNumber;
+
+        if (name == info.CompoundName && iupac == info.IupacName && string.IsNullOrWhiteSpace(cas))
             return info;
 
-        return MoleculePropertyCalculator.CloneWithNames(info, resolved.CompoundName, resolved.IupacName);
+        var result = info.Clone();
+        result.CompoundName = name;
+        result.IupacName = iupac;
+        result.CasNumber = cas ?? "";
+        return result;
     }
+
+    public static MoleculeInfo AttachLocalCompoundName(MoleculeInfo info) => info == null ? info! : AttachIdentifiers(info);
 }

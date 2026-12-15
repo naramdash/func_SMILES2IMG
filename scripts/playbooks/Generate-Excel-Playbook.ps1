@@ -332,7 +332,7 @@ try {
         @('6', '6. Reaction SMILES',       'Advanced',     'Organic reaction schemes (>> & >reagent>)',    '=SMILES2IMG(rxn), theme=bw, [highlight]',         'Double-click Aspirin synthesis in Ketcher', 'Synthetic chemistry'),
         @('7', '7. Real-World Workflows',  'Production',   'Copy-ready Stoichiometry & MPO Triage labs',   'Live mg/mmol scaling + Yield % + MPO IF/AND',     'Change Target mmol (H6) to rescale lab',    'Daily bench & med-chem'),
         @('8', '8. Legacy Excel (.FLOAT)', 'Compat',       'Excel 2016 / 2019 / 2021 floating shapes',     '=SMILES2IMG.FLOAT (+ NAME/CAS/InChI bridges)',    '10 floating cell-anchored shapes',          'Excel 2016-2021 users'),
-        @('9', '9. Ribbon & Reference',    'Reference',    'Complete 22-UDF catalog & Ribbon guide',     'All 22 UDFs, Copy SMILES v, Copy SVG v, Errors',  'Quick lookup for every Ribbon & UDF tool',    'Offline desktop reference')
+        @('9', '9. Ribbon & Reference',    'Reference',    'Complete 22-UDF catalog & Ribbon guide',     'All 22 UDFs, CAS, PNG, SVG, Errors',  'Quick lookup for every Ribbon & UDF tool',    'Offline desktop reference')
     )
     Add-StyledTable $s0 18 $mapHeaders $mapRows @{} 0x475569 @() 28 @(2,4,5,6,7) @()
 
@@ -668,7 +668,7 @@ try {
     $t6Widths  = @(5, 24, 34, 32, 36, 16, 14, 44)
     $t6Rows = @(
         @(1, 'Aspirin Synthesis (>>)',        'O=C(O)c1ccccc1O.CC(=O)OC(=O)C>>CC(=O)Oc1ccccc1C(=O)O',          '=SMILES2IMG(C4)',                  '', 'Reaction SMILES', 'Multi-Comp', 'Salicylic Acid + Acetic Anhydride -> Aspirin. Double-click Col E to edit in Ketcher!'),
-        @(2, 'Paracetamol Acetylation (>>)',  'Nc1ccc(O)cc1.CC(=O)OC(=O)C>>CC(=O)Nc1ccc(O)cc1',                '=SMILES2IMG(C5)',                  '', 'Reaction SMILES', 'Multi-Comp', '4-Aminophenol + Acetic Anhydride -> Paracetamol; export to SVG/CDXML/KET via Copy SVG v'),
+        @(2, 'Paracetamol Acetylation (>>)',  'Nc1ccc(O)cc1.CC(=O)OC(=O)C>>CC(=O)Nc1ccc(O)cc1',                '=SMILES2IMG(C5)',                  '', 'Reaction SMILES', 'Multi-Comp', '4-Aminophenol + Acetic Anhydride -> Paracetamol; CDXML and KET via the Copy SMILES arrow'),
         @(3, 'Fischer Esterification (>H+>)', 'CC(=O)O.OCC>[H+]>CC(=O)OCC.O',                                  '=SMILES2IMG(C6)',                  '', 'Reaction SMILES', 'Multi-Comp', 'Reagent/catalyst species inside >...> rendered directly above the reaction arrow!'),
         @(4, 'Amide Coupling (ACS B&W)',      'CC(=O)O.NCC>>CC(=O)NCC.O',                                      '=SMILES2IMG(C7, "theme=bw")',      '', 'Reaction SMILES', 'Multi-Comp', 'Publication B&W style applies cleanly across reactants, arrow, and products'),
         @(5, 'Suzuki Coupling (Highlight)',   'Brc1ccccc1.OB(O)c1ccc(C)cc1>>Cc1ccc(-c2ccccc2)cc1',             '=SMILES2IMG(C8, , "c1ccccc1")',    '', 'Reaction SMILES', 'Multi-Comp', 'SMARTS substructure highlighting works across reaction components simultaneously'),
@@ -788,26 +788,26 @@ try {
     Add-StyledTable $s8 3 $t8Headers $t8Rows $t8Formulas 0x3D7A3D $t8Widths 76 @(2,3,4,6,8) @(4,6)
 
     # =========================================================================
-    # TAB 9: Complete Offline Reference (Ribbon, 3-Level Menu & All 22 UDFs)
+    # TAB 9: Complete Offline Reference (Ribbon, Context Menu & All 22 UDFs)
     # =========================================================================
     Write-Host '[10/10] Building Tab 9: Complete 22-Function & Ribbon Reference...' -ForegroundColor Yellow
     $s9 = $sheets[9]
     Set-BannerAndCallout $s9 6 `
         "9. Complete Offline Desktop Reference — [SMILES] Ribbon & All 22 Excel Functions" `
-        "Everything you need in one tab: exact v$addinVersion Ribbon buttons, 3-level right-click menu, all 22 strict functions, and #N/A / #VALUE! / #NAME? fixes." `
+        "Everything you need in one tab: v$addinVersion Ribbon buttons, Chemical Structure context menu, all 22 strict functions, and formula errors." `
         0x3B291E
 
-    Add-SectionHeader $s9 4 6 'A. Excel [SMILES] Ribbon Tab & 3-Level Right-Click Menu Reference'
+    Add-SectionHeader $s9 4 6 'A. Excel [SMILES] Ribbon Tab & Chemical Structure Context Menu'
     $r9Headers = @('Ribbon Group', 'Exact Button / Menu Label', 'How to Access', 'Primary Action', 'Output / Export Options', 'Tips & Cross-App Notes')
     $r9Widths  = @(18, 28, 22, 34, 32, 42)
     $r9Rows = @(
         @('Insert Structure', 'Insert / Edit Structure v',    'Ribbon SplitButton / Double-Click', 'Click top for cell =SMILES2IMG or edit selected shape; v for Freeform 2D Picture (KET)', 'Inserts =SMILES2IMG(...) or Freeform 2D Picture (KET)', 'Auto-offers Freeform 2D (KET) fallback for non-SMILES arrows/text/R-groups'),
         @('Insert Structure', '3D Structure (Mol*)',          'Ribbon -> [SMILES]',          'Opens Mol* 3D viewer (local .pdb/.cif offline)',  '3D Model (.glb) or Transparent 2D PNG',    'Toggle [Online Lookup: ON] to fetch 1CRN/4HHB/6LU7'),
         @('Insert Structure', 'Paste Structure',              'Ribbon or Right-Click',       'Converts active cell, 1-col range, or clipboard', 'Writes =SMILES2IMG (direct or NAME/CAS/InChI bridge)', 'Supports SMILES, InChI, CDXML & Name/CAS; batch-fills B2:B20; KET fallback on complex diagrams'),
-        @('Structure Tools',  'Copy SMILES v (InChI · Key)',  'Ribbon SplitButton / Menu',   'Click top for Canonical SMILES; v for InChI/Key', 'Canonical SMILES, IUPAC InChI, 27-char InChIKey', 'Unified chemical identifier copy button across Excel, Word & PowerPoint'),
-        @('Structure Tools',  'Copy SVG v (CDXML · KET)',     'Ribbon SplitButton / Menu',   'Click top for WYSIWYG SVG; v for CDXML or KET',   'Vector SVG (styled), ChemDraw CDXML, KET', 'Copy SVG preserves cell [style]/[highlight]; dropdown for ChemDraw/Ketcher'),
-        @('Structure Tools',  'Molecule Info',                'Ribbon or Right-Click',       'Instant local 12 descriptors + 2D preview dialog','Summary, 12-col TSV, List, Markdown, JSON','Opt-in [Lookup Name on PubChem] when Online ON'),
-        @('Structure Tools',  'Style Presets v (Editor)',     'Ribbon SplitButton / Menu',   'Click top for Live-Preview Style Editor; v 9 presets', 'Standard, ACS (B&W/Color), Patent, Textbook, Exam, Slide, Dark', 'Edits 13 keys + SMARTS highlight visually; Right-click -> Edit Style...'),
+        @('Structure Tools',  'Copy SMILES',                  'Ribbon button / arrow',      'Click for SMILES; arrow for InChI, InChIKey, CAS, CDXML or KET', 'Identifiers and editable structure data', 'Copy Aspirin CAS 50-78-2 offline; uncached CAS needs Online Lookup'),
+        @('Structure Tools',  'Copy PNG',                     'Ribbon button / arrow',       'Click for transparent PNG; arrow for SVG', 'Transparent PNG or vector SVG', 'Preserves [style] and [highlight]'),
+        @('Structure Tools',  'Molecule Info',                'Ribbon or Right-Click',       'Opens local properties, CAS and the 2D preview', 'Summary, 12-col TSV, List, Markdown, JSON', 'Use Lookup Name & CAS on PubChem when Online Lookup is ON'),
+        @('Styles',           'Customize Style / Presets',    'Ribbon or Right-Click',       'Open live Style Editor or apply a preset from the grid', 'Standard, ACS (B&W/Color), Patent, Textbook, Exam, Slide, Dark', 'Edits 13 keys + SMARTS highlight visually; Right-click -> Edit Style...'),
         @('Network',          'Online Lookup (Default OFF)',  'Ribbon -> [SMILES] Toggle',   'Gates PubChem, Mol* remote fetch & Update Check', 'OFF->ON auto-recalculates #N/A name/CAS cells','Saved per file in CustomXMLParts; lockable via SMILES2IMG_OFFLINE=1'),
         @('Diagnostics/About','Diagnostics & About',          'Ribbon -> [SMILES]',          'Logs, Cache Rebuild, Docs, Network & Privacy tab','Parser log, Clear PubChem Cache, Licenses','About -> Network & Privacy for per-service toggles')
     )

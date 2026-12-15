@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -17,11 +18,18 @@ namespace Smiles2Img.Office;
 /// </summary>
 public static partial class SafeClipboard
 {
+    private const uint CF_BITMAP = 2;
     private const uint CF_UNICODETEXT = 13;
     private const uint GMEM_MOVEABLE = 0x0002;
     private const int StaJoinTimeoutMs = 2000;
 
     private static readonly uint CfHtmlFormat = RegisterClipboardFormat("HTML Format");
+    private static readonly uint CfPngFormat = RegisterClipboardFormat("PNG");
+    private static readonly uint CfMimePngFormat = RegisterClipboardFormat("image/png");
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteObject(IntPtr handle);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool OpenClipboard(IntPtr hWndNewOwner);
@@ -283,6 +291,63 @@ public static partial class SafeClipboard
             return RunInSta(() => RetryOleAction(() => Clipboard.SetImage(image), maxRetries, delayMs));
         }
         catch
+        {
+            return false;
+        }
+    }
+
+    public static bool SetPngImage(byte[]? pngBytes, Color? opaqueFallbackBackground = null)
+    {
+        if (pngBytes == null || pngBytes.Length == 0) return false;
+
+        try
+        {
+            using var png = new MemoryStream(pngBytes, writable: false);
+            using var image = Image.FromStream(png);
+            if (image.RawFormat.Guid != ImageFormat.Png.Guid) return false;
+
+            using var fallback = new Bitmap(image.Width, image.Height, PixelFormat.Format24bppRgb);
+            using (var graphics = Graphics.FromImage(fallback))
+            {
+                graphics.Clear(opaqueFallbackBackground ?? Color.White);
+                graphics.DrawImageUnscaled(image, 0, 0);
+            }
+
+            // Publish eagerly so Office can paste from its own callback without waiting on a
+            // WinForms OLE provider. Windows synthesizes DIB for legacy bitmap consumers.
+            var handle = fallback.GetHbitmap();
+            try
+            {
+                if (TryWithOpenClipboard(4, 20, 4, () =>
+                {
+                    if (!EmptyClipboard() ||
+                        !SetGlobalBytesOnOpenClipboard(CfPngFormat, pngBytes) ||
+                        !SetGlobalBytesOnOpenClipboard(CfMimePngFormat, pngBytes) ||
+                        SetClipboardData(CF_BITMAP, handle) == IntPtr.Zero)
+                    {
+                        return false;
+                    }
+                    handle = IntPtr.Zero;
+                    return true;
+                }))
+                {
+                    return true;
+                }
+            }
+            finally
+            {
+                if (handle != IntPtr.Zero) DeleteObject(handle);
+            }
+
+            png.Position = 0;
+            using var mimePng = new MemoryStream(pngBytes, writable: false);
+            var data = new DataObject();
+            data.SetData("PNG", false, png);
+            data.SetData("image/png", false, mimePng);
+            data.SetData(DataFormats.Bitmap, true, fallback);
+            return SetDataObject(data);
+        }
+        catch (ArgumentException)
         {
             return false;
         }

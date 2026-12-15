@@ -32,9 +32,9 @@
 
 <FeatureMedia id="common-molecule-info" />
 
-* **`Copy as Excel Row (TSV Columns)` (`Molecule Info`):** `Name`, `Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`, `Canonical SMILES`, `InChIKey`까지 **12개 지표를 탭으로 구분해 복사**합니다. 수식 12개를 일일이 쓰지 않고 <kbd>Ctrl</kbd> + <kbd>V</kbd> 한 번으로 옆 열에 고정값으로 채울 때 유용합니다 ([5종 복사 서식 규격 →](/ko/editor/publishing)).
-* **`Copy SMILES ∨` (`Copy SMILES`, `Copy InChI`, `Copy InChIKey`):** 상단 클릭 시 `=SMILES2IMG(NAME2SMILES("Aspirin"))`, `=SMILES2IMG(INCHI2SMILES(A2))`, CAS 번호 수식 셀, `.FLOAT` 도형에서도 해석된 표준 SMILES를 즉시 복사하며, **`∨`** 드롭다운에서 **`Copy InChI`** 또는 **`Copy InChIKey`**를 선택할 수 있습니다.
-* **`Copy SVG ∨` (`Copy SVG`, `Copy CDXML`, `Copy KET`):** 상단 클릭 시 현재 셀의 `[style]`·`[highlight]`(셀 참조 `$D$1`·`$B$3` 포함)가 그대로 반영된 **WYSIWYG 벡터 그래픽(`image/svg+xml` 및 `<svg>` XML)**을 복사해 Adobe Illustrator · Inkscape로 깨짐 없이 옮기며, **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`**(바이너리 CDX + CDXML + 텍스트를 동시 등록해 ChemDraw 데스크톱에서 그대로 <kbd>Ctrl</kbd> + <kbd>V</kbd> 가능) 또는 **`Copy KET (Ketcher)`**를 선택할 수 있습니다.
+* **`Excel Row (TSV)` (`Molecule Info`):** `Name`, `Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`, `Canonical SMILES`, `InChIKey`까지 **12개 지표를 탭으로 구분해 복사**합니다. 수식 12개를 일일이 쓰지 않고 <kbd>Ctrl</kbd> + <kbd>V</kbd> 한 번으로 옆 열에 고정값으로 채울 때 유용합니다 ([6종 복사 서식 규격 →](/ko/editor/publishing)).
+* **`Copy SMILES ∨`** 본체는 `=SMILES2IMG(NAME2SMILES("Aspirin"))`, `=SMILES2IMG(INCHI2SMILES(A2))`, CAS 번호 수식 셀, `.FLOAT` 도형에서도 해석된 표준 SMILES를 복사합니다. 화살표에서는 InChI·InChIKey·CAS와 편집 가능한 ChemDraw CDXML·Ketcher KET를 복사할 수 있습니다.
+* **Copy PNG** 버튼은 셀 참조를 포함한 스타일과 하이라이트를 투명 PNG에 적용합니다. 화살표에서는 **Copy Vector SVG**를 선택합니다.
 
 ## 3. 셀 PDB 코드 연동 3D 단백질 (`Mol*`)
 

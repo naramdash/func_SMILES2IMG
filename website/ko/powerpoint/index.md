@@ -29,7 +29,7 @@ SMILES나 화합물명(`Aspirin`, `Paracetamol`)이 적힌 텍스트 상자를 �
 | **템플릿 배경색 변경 시 스타일 통일** | 슬라이드마다 이미지를 다시 캡처·정렬 | **빈 배경 클릭 후 `[Style Presets]`로 덱 전체 일괄 전환** |
 | **단백질 결합 포켓 3D 시연** | 각도별 정적 PyMOL 캡처 또는 MP4 녹화 | **슬라이드 쇼에서 360° 회전하는 `3D Model (GLB)` + 모핑 줌인** |
 | **학회장 연단 PC · macOS 발표** | 전용 개체 호환 문제 또는 폰트 누락 위험 | **표준 PNG + `.glb` 내장 — 애드인 없는 PC/Mac에서도 동일 표시** |
-| **대형 A0 학회 포스터 인쇄** | 비트맵 이미지 확대 시 결합선·글자가 흐려짐 | **`[Copy SVG ∨]`로 깨지지 않는 벡터 패스(및 CDXML · KET) 복사** |
+| **대형 A0 학회 포스터 인쇄** | 비트맵 이미지 확대 시 결합선·글자가 흐려짐 | **`[Copy PNG ∨]` ➔ `[Copy Vector SVG]`로 깨지지 않는 벡터 패스 복사** |
 
 ## 발표장 및 로컬 실행 환경
 
@@ -49,5 +49,5 @@ SMILES나 화합물명(`Aspirin`, `Paracetamol`)이 적힌 텍스트 상자를 �
 | 텍스트 상자 제자리 변환, 2D 스케치, 무손실 반응 메커니즘(`KET`) 제작 | [1. 2D 구조식 · 반응식 슬라이드](/ko/powerpoint/slides-structures) | `[Paste Structure]` / `[Insert / Edit Structure]` |
 | 투명 배경 다크 모드 선화, 4-카드 SAR 그리드, 덱 전체 테마 전환 | [2. 다크 모드 · 후보 카드 · 덱 테마 전환](/ko/powerpoint/dark-mode) | `[Style Presets]` + `[Molecule Info]` |
 | 슬라이드 쇼 중 360° 회전하는 3D 단백질(`.glb`) 및 **모핑(Morph)** 줌인 연출 | [3. 360° 3D 단백질 발표 (`Mol*` & 모핑)](/ko/powerpoint/3d-proteins) | `[3D Structure (Mol*)]` |
-| A0 포스터 벡터 `SVG` · CDXML/KET 교환, Q&A 노트 준비, 학회장 PC/Mac 점검 | [4. A0 포스터(SVG) · Q&A · 발표장 공유](/ko/powerpoint/publishing-qa) | `[Copy SVG ∨]` / `[Molecule Info]` |
+| A0 포스터 벡터 `SVG` · CDXML/KET 교환, Q&A 노트 준비, 학회장 PC/Mac 점검 | [4. A0 포스터(SVG) · Q&A · 발표장 공유](/ko/powerpoint/publishing-qa) | `[Copy PNG ∨]` / `[Copy SMILES ∨]` / `[Molecule Info]` |
 | 상단 `[SMILES]` 리본 전체 기능 및 5종 슬라이드 우클릭 메뉴 살펴보기 | [리본 · 우클릭 메뉴](/ko/powerpoint/reference) | 상단 `[SMILES]` 탭 & 우클릭 |

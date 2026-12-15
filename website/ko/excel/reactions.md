@@ -43,11 +43,11 @@ Excel 셀 수식은 표 정렬·필터와 가벼운 수식 호환성을 위해 *
 
 ## 3. SVG · ChemDraw (CDXML) · Ketcher (KET) 내보내기
 
-렌더링된 반응식 셀을 선택하고 **`[SMILES]` ➔ `[Copy SVG ∨]`** 버튼을 사용하세요:
+렌더링된 반응식 셀을 선택하고 **SMILES** 탭을 여세요.
 
-* **`[Copy SVG]` 상단 클릭**: Adobe Illustrator, Inkscape, PowerPoint용 무손실 벡터 SVG 복사
-* **`∨` ➔ `Copy CDXML (ChemDraw)`**: ChemDraw에서 편집하거나 **`Paste Structure`**로 다시 붙여넣을 수 있는 `<CDXML>` 복사
-* **`∨` ➔ `Copy KET (Ketcher)`**: Word·PowerPoint 또는 웹 Ketcher로 옮길 수 있는 KET JSON 복사
+* **Copy PNG** 버튼으로 투명 이미지를 복사할 수 있습니다. 화살표에서는 Illustrator·Inkscape·PowerPoint용 **Copy Vector SVG**를 선택합니다.
+* **`Copy SMILES ∨` ➔ `Copy CDXML (ChemDraw)`**: ChemDraw에서 편집하거나 **`Paste Structure`**로 다시 붙여넣을 수 있는 `<CDXML>` 복사
+* **`Copy SMILES ∨` ➔ `Copy KET (Ketcher)`**: Word·PowerPoint 또는 웹 Ketcher로 옮길 수 있는 KET JSON 복사
 
 ## 관련 가이드
 

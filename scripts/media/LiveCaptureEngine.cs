@@ -182,6 +182,27 @@ public static class LiveCaptureEngine
         }
     }
 
+    public static bool SetRibbonSplitButtonExpanded(IntPtr mainHwnd, string name, bool expanded)
+    {
+        try
+        {
+            var window = AutomationElement.FromHandle(mainHwnd);
+            var selector = new AndCondition(
+                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.SplitButton),
+                new PropertyCondition(AutomationElement.NameProperty, name));
+            var button = window.FindFirst(TreeScope.Descendants, selector);
+            object pattern;
+            if (button == null || !button.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out pattern))
+                return false;
+
+            var menu = (ExpandCollapsePattern)pattern;
+            if (expanded) menu.Expand();
+            else menu.Collapse();
+            return true;
+        }
+        catch { return false; }
+    }
+
     public static Point FindControlRelativeCenter(IntPtr mainHwnd, params string[] names)
     {
         RECT mr;
@@ -351,6 +372,19 @@ public static class LiveCaptureEngine
         }
     }
 
+    private static bool IsOfficePopupClass(string cls)
+    {
+        return cls.StartsWith("Net UI", StringComparison.OrdinalIgnoreCase) ||
+               cls.IndexOf("MsoCommandBar", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               cls == "#32768";
+    }
+
+    private static int MinimumOfficeMenuHeight(IntPtr mainHwnd)
+    {
+        // A ribbon dropdown can contain a single command.
+        return (int)Math.Ceiling(20 * GetWindowDpiScale(mainHwnd));
+    }
+
     private static bool IsCapturableChildWindow(IntPtr h, IntPtr mainHwnd, uint officePid, uint runnerPid)
     {
         if (h == mainHwnd || !IsWindowVisible(h)) return false;
@@ -390,7 +424,8 @@ public static class LiveCaptureEngine
         RECT r;
         if (!GetWindowRect(h, out r)) return false;
         int w = r.R - r.L, ht = r.B - r.T;
-        return w >= 120 && ht >= 80;
+        int minHeight = p == officePid && IsOfficePopupClass(cls) ? MinimumOfficeMenuHeight(mainHwnd) : 80;
+        return w >= 120 && ht >= minHeight;
     }
 
     public static void CaptureCompositeFrame(
@@ -863,20 +898,17 @@ public static class LiveCaptureEngine
         var popupItems = new List<Tuple<IntPtr, RECT>>();
         int outW = mw;
         int outH = mh;
+        int minHeight = MinimumOfficeMenuHeight(mainHwnd);
         for (int i = wins.Count - 1; i >= 0; i--)
         {
             var sb = new StringBuilder(128);
             GetClassName(wins[i], sb, 128);
-            string cls = sb.ToString();
-            bool isOfficePopup = cls.StartsWith("Net UI", StringComparison.OrdinalIgnoreCase) ||
-                                 cls.IndexOf("MsoCommandBar", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                                 cls == "#32768";
-            if (!isOfficePopup) continue;
+            if (!IsOfficePopupClass(sb.ToString())) continue;
 
             RECT pr;
             GetWindowRect(wins[i], out pr);
             int pw = pr.R - pr.L, ph = pr.B - pr.T;
-            if (pw < 80 || ph < 80) continue;
+            if (pw < 80 || ph < minHeight) continue;
 
             popupItems.Add(Tuple.Create(wins[i], pr));
             outW = Math.Max(outW, (((pr.R - mr.L) + 28) / 2) * 2);
@@ -884,7 +916,14 @@ public static class LiveCaptureEngine
         }
 
         int popupCount = popupItems.Count;
-        using (var bmp = new Bitmap(outW, outH))
+        // A cascading menu can extend beyond the Office window. Keep the popup visible
+        // and pad the composition to 3:2 without scaling either the host or the menu.
+        int units = Math.Max((outW + 5) / 6, (outH + 3) / 4);
+        int frameWidth = units * 6;
+        int frameHeight = units * 4;
+        int originX = (frameWidth - outW) / 2;
+        int originY = (frameHeight - outH) / 2;
+        using (var bmp = new Bitmap(frameWidth, frameHeight))
         using (var g = Graphics.FromImage(bmp))
         {
             g.Clear(Color.FromArgb(38, 38, 38));
@@ -892,7 +931,7 @@ public static class LiveCaptureEngine
             using (var mainBmp = PrintWindowToBitmap(mainHwnd, mw, mh, 2, out mainOk))
             {
                 SanitizeTitleBar(mainBmp, GetWindowDpiScale(mainHwnd));
-                g.DrawImage(mainBmp, 0, 0, mw, mh);
+                g.DrawImage(mainBmp, originX, originY, mw, mh);
             }
 
             foreach (var item in popupItems)
@@ -902,7 +941,7 @@ public static class LiveCaptureEngine
                 int pw = pr.R - pr.L, ph = pr.B - pr.T;
                 bool popOk;
                 using (var pbmp = PrintWindowToBitmap(phwnd, pw, ph, 2, out popOk))
-                    g.DrawImage(pbmp, pr.L - mr.L, pr.T - mr.T, pw, ph);
+                    g.DrawImage(pbmp, originX + pr.L - mr.L, originY + pr.T - mr.T, pw, ph);
             }
 
             foreach (var p in outPaths)

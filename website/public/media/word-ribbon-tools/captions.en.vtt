@@ -3,9 +3,15 @@ WEBVTT
 00:00:00.833 --> 00:00:01.803
 Insert / Edit Structure (Ketcher 2D) and 3D Structure (Mol*).
 
-00:00:01.833 --> 00:00:02.803
+00:00:01.833 --> 00:00:02.303
 Paste Structure converts selected SMILES or clipboard data in place.
 
-00:00:02.833 --> 00:00:04.033
-Copy SVG, Molecule Info, Style Presets, and About func_SMILES2IMG.
+00:00:02.333 --> 00:00:03.833
+Open the Copy SMILES arrow for InChI, InChIKey, CAS, ChemDraw CDXML, and Ketcher KET.
+
+00:00:04.333 --> 00:00:05.833
+Click Copy PNG for a transparent PNG, or open its arrow for vector SVG.
+
+00:00:06.333 --> 00:00:07.533
+Copy SMILES, Copy PNG, Molecule Info, Styles, and About func_SMILES2IMG.
 

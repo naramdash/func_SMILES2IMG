@@ -13,9 +13,9 @@ Microsoft Excel 상단 **`[SMILES]`** 리본 탭의 전체 명령, 4가지 대�
 | | `3D Structure (Mol*)` | Mol\* 3D 뷰어 실행 (기본 오프라인에서 로컬 `.pdb`/`.cif` 열기; `Online Lookup`이 `ON`이면 활성 셀의 4자리 PDB 코드 자동 로드) |
 | | `Paste Structure` | 활성 셀 텍스트를 우선 변환하고(비어 있으면 클립보드 폴백 — SMILES, InChI, CDXML, Molfile, KET 지원), 1열 다중 행 선택 시 오른쪽 빈 열에 수식(`=SMILES2IMG`, `=SMILES2IMG(NAME2SMILES(...))`, `=SMILES2IMG(CAS2SMILES(...))`, `=SMILES2IMG(INCHI2SMILES(...))`)을 일괄 생성하며, SMILES 변환 불가한 복합 KET/CDXML 도식은 **Freeform 2D Picture (KET)** 로 삽입할지 예/아니오로 안내하고 오프라인에서 미등록 시약명 붙여넣기 시 원클릭 `Online Lookup` 전환 안내 제공 |
 | **Styles** | `Customize Style` + 3×3 프리셋 그리드 | 왼쪽 대형 **`Customize Style`** 버튼으로 실시간 프리뷰 **Style Editor** 열기 (13종 `[style]` 키 + `[highlight]`; 우클릭 ➔ **`Edit Style...`** 동일); 오른쪽 3×3 아이콘 그리드에서 9종 무손실 프리셋(`Standard Color`, `ACS Journal (1996 B&W)`, `ACS Journal (1996 Color)`, `Patent (Bold B&W)`, `Textbook (All-C Color)`, `Exam / Expanded (Full H B&W)`, `Presentation (Bold Color)`, `Dark Slide (Pastel Color)`, `Dark Slide (Pure White)`)을 원클릭 적용 |
-| **Structure Tools** | `Copy SMILES ∨` *(분할 버튼)* | 상단 클릭 시 선택한 수식 셀·그림의 표준 SMILES 복사; **`∨`** 드롭다운에서 **`Copy InChI`** 및 **`Copy InChIKey`**(27자리 중복 제거 키) 선택 |
-| | `Copy SVG ∨` *(분할 버튼)* | 상단 클릭 시 셀의 `[style]`·`[highlight]`가 그대로 반영된 WYSIWYG 벡터 SVG + XML 복사; **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 및 **`Copy KET (Ketcher)`** 선택 |
-| | `Molecule Info` | 개별 물성, 12열 TSV·요약·목록·Markdown 복사 또는 즉시 열리는 로컬 상세 물성 창 (`[Lookup Name on PubChem]` 명시적 Opt-In, 2D SVG/PNG 미리보기 복사, 다성분 염 안내 포함) |
+| **Structure Tools** | `Copy SMILES ∨` | 버튼은 SMILES를 복사합니다. 화살표에서는 InChI·InChIKey·CAS·ChemDraw CDXML·Ketcher KET를 복사합니다. |
+| | `Copy PNG ∨` | 버튼은 스타일과 하이라이트를 적용한 투명 PNG를 복사합니다. 화살표에서는 벡터 SVG를 복사합니다. |
+| | `Molecule Info` | 한 번 클릭하면 로컬 물성·CAS·2D 미리보기가 표시됩니다. 행별 값이나 6가지 요약 서식을 복사하고, 필요하면 **Lookup Name & CAS on PubChem**을 실행합니다. |
 | **Network** | `Online Lookup` *(토글, 기본 `OFF`)* | PubChem 조회, Mol\* 원격 PDB/AlphaFold 다운로드, GitHub 업데이트 확인을 **통합 문서(파일) 단위**로 온/오프합니다(`Workbook.CustomXMLParts` 저장, `ON` 파일 열기 시 `func_SMILES2IMG` 토스트 알림). `OFF ➔ ON` 전환 시 네거티브 캐시를 비우고 해당 통합 문서의 `#N/A` 이름 수식을 자동 재계산합니다 *(GPO/`SMILES2IMG_OFFLINE=1` 시 잠금 — [설정 방법](/ko/guide/enterprise-policy))* |
 | **Diagnostics** | `Diagnostics` *(드롭다운 메뉴)* | **`Show Diagnostics Log`** 로 `#VALUE!` 파서·오프라인 차단 진단 로그 창을 열거나, **`Reset & Rebuild Image Cache`** 로 현재 통합 문서의 셀 내장 이미지 캐시를 초기화·재생성 |
 | **About** | `Online Docs` | 웹 브라우저에서 Excel 공식 문서 카테고리 인트로(`/excel/`) 즉시 열기 |
@@ -23,9 +23,9 @@ Microsoft Excel 상단 **`[SMILES]`** 리본 탭의 전체 명령, 4가지 대�
 
 ## 2. 우클릭 컨텍스트 메뉴 (4가지 대상 지원)
 
-**일반 셀(`ContextMenuCell`)**, **엑셀 표(`ListRange`)**, **그림(`ContextMenuPicture`)**, 또는 **도형/3D 개체(`ContextMenuShape`)** 어디서 우클릭하든 3단계 **`Chemical Structure`** 컨텍스트 메뉴로 그리기·복사·물성 조회를 바로 실행할 수 있습니다:
+**일반 셀(`ContextMenuCell`)**, **엑셀 표(`ListRange`)**, **그림(`ContextMenuPicture`)**, 또는 **도형/3D 개체(`ContextMenuShape`)** 어디서 우클릭하든 **`Chemical Structure`** 컨텍스트 메뉴로 그리기·복사·물성 조회를 바로 실행할 수 있습니다:
 
-![Excel 3단계 Chemical Structure 우클릭 메뉴](/images/excel-context-menu-guide.png)
+![Excel Chemical Structure 우클릭 메뉴](/images/excel-context-menu-guide.png)
 
 ## 3. `Diagnostics` 창으로 `#VALUE!` 파서 오류 진단하기
 

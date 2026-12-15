@@ -59,6 +59,7 @@ internal static partial class UiAndRibbonUnitTests
         Check(!string.IsNullOrWhiteSpace(xml), $"{appName} Ribbon XML is non-empty");
         var doc = XDocument.Parse(xml);
         Check(doc.Root != null, $"{appName} XML has root element");
+        ValidateStructureTools(doc, appName);
 
         var onLoad = (string?)doc.Root!.Attribute("onLoad");
         if (!string.IsNullOrEmpty(onLoad))
@@ -134,6 +135,47 @@ internal static partial class UiAndRibbonUnitTests
         {
             Check(!KnownInvalidImageMsos.Contains(img!), $"{appName} uses forbidden/invalid imageMso '{img}'");
             Check(VerifiedValidOfficeImageMsos.Contains(img!), $"{appName} uses unverified imageMso '{img}'. Please verify it is a valid Office button icon and add to VerifiedValidOfficeImageMsos and .agents/ribbon-and-icons.md.");
+        }
+    }
+
+    private static void ValidateStructureTools(XDocument doc, string appName)
+    {
+        var ns = doc.Root!.Name.Namespace;
+        var group = doc.Descendants(ns + "group").Single(group => (string?)group.Attribute("id") == "grpStructureTools");
+        Check(group.Elements().Select(e => e.Name.LocalName).SequenceEqual(new[] { "splitButton", "splitButton", "button" }),
+            $"{appName} Structure Tools has separate SMILES and PNG split buttons followed by Molecule Info");
+        var copyButtons = group.Elements(ns + "splitButton").ToArray();
+        foreach (var (split, label, action, icon, menuActions, menuIcons) in new[]
+        {
+            (copyButtons[0], "Copy SMILES", "OnCopySmiles", "Copy",
+                new[] { "OnCopyInchi", "OnCopyInchiKey", "OnCopyCas", "OnCopyCdxml", "OnCopyKet" },
+                new[] { "SignatureLineInsert", "FilePermission", "GroupTaskProperties", "Copy", "SmartArtEditIn2D" }),
+            (copyButtons[1], "Copy PNG", "OnCopyImage", "CopyPicture",
+                new[] { "OnCopySvg" },
+                new[] { "CopyPicture" })
+        })
+        {
+            var button = split.Element(ns + "button")!;
+            Check((string?)split.Attribute("size") == "large" && (string?)button.Attribute("label") == label &&
+                  (string?)button.Attribute("onAction") == action && (string?)button.Attribute("imageMso") == icon,
+                $"{appName} {label} has the expected primary action and icon");
+            var menuItems = split.Element(ns + "menu")!.Elements();
+            Check(menuItems.Select(e => (string?)e.Attribute("onAction")).SequenceEqual(menuActions) &&
+                  menuItems.Select(e => (string?)e.Attribute("imageMso")).SequenceEqual(menuIcons),
+                $"{appName} {label} has the expected drop-down actions and icons");
+        }
+        Check((string?)group.Element(ns + "button")!.Attribute("onAction") == "OnCopyMoleculeInfo",
+            $"{appName} Molecule Info opens the dialog directly");
+        Check((string?)group.ElementsBeforeSelf().Last().Attribute("id") == "grpStyles",
+            $"{appName} has an independent Styles group before Structure Tools");
+        foreach (var context in doc.Descendants(ns + "contextMenu")
+            .SelectMany(e => e.Elements(ns + "menu"))
+            .Where(e => e.Elements(ns + "button").Any(b => (string?)b.Attribute("onAction") == "OnCopySmiles")))
+        {
+            string?[] actions = context.Elements(ns + "button").Select(e => (string?)e.Attribute("onAction")).ToArray();
+            foreach (var action in new[] { "OnCopyInchiKey", "OnCopyCas", "OnCopyImage", "OnCopySvg", "OnCopyMoleculeInfo" })
+                Check(actions.Count(a => a == action) == 1, $"{appName} context {context.Attribute("id")} has one direct {action} command");
+            Check(!context.Elements(ns + "menu").Any(), $"{appName} property actions are in the dialog");
         }
     }
 }

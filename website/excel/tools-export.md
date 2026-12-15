@@ -32,9 +32,9 @@ Select any formula structure cell (`=SMILES2IMG`, including `=SMILES2IMG(NAME2SM
 
 <FeatureMedia id="common-molecule-info" />
 
-* **`Copy as Excel Row (TSV Columns)` (`Molecule Info`):** Pastes all **12 calculated descriptors** (`Name`, `Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`, `Canonical SMILES`, `InChIKey`) across adjacent columns in a single <kbd>Ctrl</kbd> + <kbd>V</kbd>—ideal when you want static values without writing 12 separate UDF columns ([full 5-format specification →](/editor/publishing)).
-* **`Copy SMILES ∨` (`Copy SMILES`, `Copy InChI`, `Copy InChIKey`):** Primary click copies the resolved canonical SMILES (even from `=SMILES2IMG(NAME2SMILES("Aspirin"))`, `=SMILES2IMG(INCHI2SMILES(A2))`, CAS lookup cells, or legacy `.FLOAT` shapes); click the **`∨`** dropdown for **`Copy InChI`** or **`Copy InChIKey`**.
-* **`Copy SVG ∨` (`Copy SVG`, `Copy CDXML`, `Copy KET`):** Primary click copies **WYSIWYG vector graphics** (`image/svg+xml` and raw `<svg>` XML text) honoring your cell's active `[style]` and `[highlight]` (even dynamic references like `$D$1` or `$B$3`) for Adobe Illustrator or Inkscape; click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** (writes native binary CDX + CDXML + plain `<CDXML>` text simultaneously so you can press <kbd>Ctrl</kbd> + <kbd>V</kbd> directly in ChemDraw Desktop) or **`Copy KET (Ketcher)`**.
+* **`Excel Row (TSV)` (`Molecule Info`):** Pastes all **12 calculated descriptors** (`Name`, `Formula`, `MW`, `Exact Mass`, `LogP`, `TPSA`, `Heavy Atoms`, `Rings`, `Aromatic Rings`, `Fsp3`, `Canonical SMILES`, `InChIKey`) across adjacent columns in a single <kbd>Ctrl</kbd> + <kbd>V</kbd>—ideal when you want static values without writing 12 separate UDF columns ([all six copy formats →](/editor/publishing)).
+* **`Copy SMILES ∨`:** Primary click copies the resolved canonical SMILES (even from `=SMILES2IMG(NAME2SMILES("Aspirin"))`, `=SMILES2IMG(INCHI2SMILES(A2))`, CAS lookup cells, or legacy `.FLOAT` shapes); open its arrow for **Copy InChI**, **Copy InChIKey**, **Copy CAS Number**, **Copy CDXML (ChemDraw)**, or **Copy KET (Ketcher)**.
+* Click **Copy PNG** for a transparent image with the cell’s style and highlights, including referenced options. Open its arrow for **Copy Vector SVG**.
 
 ## 3. Cell-Driven 3D Proteins via `Mol*`
 

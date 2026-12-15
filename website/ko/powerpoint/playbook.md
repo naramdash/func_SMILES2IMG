@@ -15,13 +15,13 @@
 | 슬라이드 | 수록 내용 및 발표자 노트 실습 | 관련 가이드 |
 | :--- | :--- | :--- |
 | **Slide 1 · 커버 & 로드맵** | 더블클릭 편집 가능한 다크 모드 카페인 구조식이 포함된 다크 슬레이트 표지 + 3단계 학습 로드맵 | [2. 다크 모드 · 후보 카드 · 덱 테마 전환](/ko/powerpoint/dark-mode) |
-| **Slide 2 · 리본 & 메뉴 치트시트** | PowerPoint `[SMILES]` 리본 및 3단계 우클릭 메뉴 전체 요약표 | [리본 · 우클릭 메뉴](/ko/powerpoint/reference) |
+| **Slide 2 · 리본 & 메뉴 치트시트** | PowerPoint `[SMILES]` 리본 및 우클릭 메뉴 전체 요약표 | [리본 · 우클릭 메뉴](/ko/powerpoint/reference) |
 | **Slide 3 · 텍스트 상자 변환 실습** | 직접 선택해 **`[Paste Structure]`** 버튼으로 제자리 변환해 볼 수 있는 3개 텍스트 상자(SMILES·화합물명·카이랄)와 완성 결과 비교 | [1. 2D 구조식 · 반응식 슬라이드](/ko/powerpoint/slides-structures) |
 | **Slide 4 · 4카드 후보물질 그리드** | 흰색 배경 테두리 없이 투명 흰색 결합선으로 정렬한 4종 후보물질(Aspirin·Caffeine·Nicotine·Paracetamol) 카드 | [2. 다크 모드 · 후보 카드 · 덱 테마 전환](/ko/powerpoint/dark-mode) |
 | **Slide 5 · 합성 메커니즘 (`KET`)** | 무손실 KET `Shape.Tags`가 보존된 아스피린 아세틸화 반응식 슬라이드 | [1. 2D 구조식 · 반응식 슬라이드](/ko/powerpoint/slides-structures) |
 | **Slide 6 · 3D 단백질 (`Mol*`)** | 크람빈(`PDB: 1CRN`) 3D 타깃 슬라이드 + `3D Model (GLB)` 모핑(Morph)·투명 `2D Picture` 3단계 가이드 | [3. 360° 3D 단백질 발표 (`Mol*` & 모핑)](/ko/powerpoint/3d-proteins) |
 | **Slide 7 · Q&A 물성 & `Style Presets`** | 발표 질의응답용 **`[Molecule Info]`** 불릿 목록 미리보기 + 덱 전체 **`[Style Presets]`** 일괄 전환 실습 | [2. 다크 모드 · 덱 테마 전환](/ko/powerpoint/dark-mode) · [4. A0 포스터 · Q&A · 공유](/ko/powerpoint/publishing-qa) |
-| **Slide 8 · 공유 · 포스터 SVG · 해결** | macOS/발표장 PC 공유 안내, 대형 A0 포스터 **`[Copy SVG ∨]`**(`SVG · CDXML · KET`) 복사 및 오프라인 트러블슈팅 체크리스트 | [3D 모델 · 더블클릭 · 발표장 호환성](/ko/powerpoint/troubleshooting/3d-editing#sharing) |
+| **Slide 8 · 공유 · 포스터 SVG · 해결** | macOS/발표장 PC 공유 안내, 대형 A0 포스터용 **`[Copy PNG ∨]`** 의 `SVG`와 **`[Copy SMILES ∨]`** 의 `CDXML · KET` 복사 및 오프라인 트러블슈팅 체크리스트 | [3D 모델 · 더블클릭 · 발표장 호환성](/ko/powerpoint/troubleshooting/3d-editing#sharing) |
 
 ## 다른 Office 예제 파일 보기
 

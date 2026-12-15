@@ -1,6 +1,6 @@
 # Ribbon, Context Menus, Diagnostics
 
-Complete command reference for the Excel **`[SMILES]`** ribbon tab, the 3-level **`Chemical Structure`** right-click context menus, and the **`Diagnostics`** parser log window.
+Complete command reference for the Excel **`[SMILES]`** ribbon tab, the **`Chemical Structure`** right-click context menus, and the **`Diagnostics`** parser log window.
 
 <FeatureMedia id="excel-ribbon-tools" />
 
@@ -13,9 +13,9 @@ Complete command reference for the Excel **`[SMILES]`** ribbon tab, the 3-level 
 | | `3D Structure (Mol*)` | Opens Mol\* 3D (loads local `.pdb`/`.cif` offline; when `Online Lookup` is `ON`, auto-loads any 4-character PDB ID in the active cell) to insert a `.glb` 3D model or `.png` picture |
 | | `Paste Structure` | Converts active-cell plain text first (falling back to clipboard — supports SMILES, InChI, CDXML, Molfile, or KET), supports multi-row 1-column batch formula insertion into an empty adjacent column (`=SMILES2IMG`, `=SMILES2IMG(NAME2SMILES(...))`, `=SMILES2IMG(CAS2SMILES(...))`, or `=SMILES2IMG(INCHI2SMILES(...))`), offers Yes/No fallback to insert non-SMILES KET/CDXML diagrams as a **Freeform 2D Picture (KET)**, and offers a 1-click prompt to enable `Online Lookup` if an unlisted chemical name is pasted while offline |
 | **Styles** | `Customize Style` + 3×3 Preset Grid | Large **`Customize Style`** button opens the live-preview **Style Editor** (13 `[style]` keys + `[highlight]`; also via Right-Click ➔ **`Edit Style...`**); the adjacent 3×3 icon grid applies all 9 lossless presets in one click (`Standard Color`, `ACS Journal (1996 B&W)`, `ACS Journal (1996 Color)`, `Patent (Bold B&W)`, `Textbook (All-C Color)`, `Exam / Expanded (Full H B&W)`, `Presentation (Bold Color)`, `Dark Slide (Pastel Color)`, `Dark Slide (Pure White)`) |
-| **Structure Tools** | `Copy SMILES ∨` *(Split Button)* | Primary click copies canonical SMILES from the selected formula cell or picture; click the **`∨`** dropdown for **`Copy InChI`** or **`Copy InChIKey`** (27-char deduplication hash) |
-| | `Copy SVG ∨` *(Split Button)* | Primary click copies WYSIWYG vector SVG graphics + XML text honoring your cell's active `[style]`/`[highlight]` for Illustrator, Inkscape, or Office; click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`** |
-| | `Molecule Info` | Copies individual properties, 12-column TSV/Markdown/Multi-Line summaries, or opens the instant local Molecule Info dialog (with explicit opt-in `[Lookup Name on PubChem]`, SVG/PNG preview copy & salt notice) |
+| **Structure Tools** | `Copy SMILES ∨` | Click to copy SMILES. Open the arrow for InChI, InChIKey, CAS Number, ChemDraw CDXML, or Ketcher KET. |
+| | `Copy PNG ∨` | Click to copy a transparent PNG with its style and highlights. Open the arrow for vector SVG. |
+| | `Molecule Info` | Opens local properties, CAS and the 2D preview in one click. Copy individual values or six summary formats, or choose **Lookup Name & CAS on PubChem** for missing identifiers. |
 | **Network** | `Online Lookup` *(Toggle, default `OFF`)* | Controls external PubChem, Mol\* remote PDB/AlphaFold, and GitHub update requests **per workbook** (saved inside `Workbook.CustomXMLParts`; opening an `ON` file shows a `func_SMILES2IMG` toast notice). Switching `OFF ➔ ON` clears negative caches and recalculates `#N/A` name-lookup formulas in that workbook *(locked `OFF` when `SMILES2IMG_OFFLINE=1` or GPO is set — [setup](/guide/enterprise-policy))* |
 | **Diagnostics** | `Diagnostics` *(Menu)* | **`Show Diagnostics Log`** opens the parser & offline-policy diagnostics log window; **`Reset & Rebuild Image Cache`** clears and regenerates the workbook's hidden in-cell image store |
 | **About** | `Online Docs` | Opens the official Excel documentation portal (`/excel/`) in your web browser |

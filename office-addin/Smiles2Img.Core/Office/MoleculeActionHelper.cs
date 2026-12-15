@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Globalization;
 using Smiles2Img.Editors;
 using Smiles2Img.Network;
@@ -241,6 +242,74 @@ public static class MoleculeActionHelper
         }
     }
 
+    internal static (string? Cas, string? Warning) ResolveCasForCopy(MoleculeInfo? info, string? documentKey)
+    {
+        if (info == null)
+            return (null, "Select a molecular structure or chemical text first.");
+        if (!info.CanHaveCasNumber)
+            return (null, "CAS lookup requires a small molecule without query atoms or R-groups.");
+
+        string? cas = string.IsNullOrWhiteSpace(info.CasNumber)
+            ? PubChemResolver.ResolveSmilesToCasOffline(info.Smiles)
+            : info.CasNumber;
+        if (!string.IsNullOrWhiteSpace(cas))
+            return (cas, null);
+        if (!NetworkPolicyManager.CanUsePubChemForDocument(documentKey))
+            return (null, NetworkPolicyManager.GetPubChemBlockedMessage("CAS not in local catalog", documentKey));
+
+        cas = PubChemResolver.ResolveSmilesToCas(info.Smiles, documentKey: documentKey);
+        return !string.IsNullOrWhiteSpace(cas)
+            ? (cas, null)
+            : (null, "No CAS Registry Number found for the selected structure.");
+    }
+
+    public static void CopyCasNumber(Func<bool, MoleculeInfo?> getInfo)
+    {
+        const string title = "CAS Number";
+        try
+        {
+            var documentKey = NetworkPolicyManager.ActiveDocumentKey;
+            var (cas, warning) = ResolveCasForCopy(getInfo(false), documentKey);
+            if (cas == null || !SafeClipboard.SetText(cas))
+            {
+                MoleculeNotification.NotifyWarning(title, warning ?? "Could not write the CAS Number to the clipboard.");
+                return;
+            }
+            MoleculeNotification.NotifyCopied(title, cas);
+        }
+        catch (Exception ex)
+        {
+            MoleculeNotification.NotifyWarning(title, "Error copying CAS Number: " + ex.Message);
+        }
+    }
+
+    internal static bool TryCopyPngImage(string? targetData, string? style = null, string? highlight = null)
+    {
+        var options = RenderOptions.TryParse(style, highlight, out var parsed, out _) ? parsed : RenderOptions.Default;
+        options.Background = "transparent";
+        var fallback = options.Theme is ColorTheme.Dark or ColorTheme.DarkMono
+            ? Color.FromArgb(0x1E, 0x29, 0x3B)
+            : Color.White;
+        return MoleculeRenderer.TryRenderStructure(targetData, options, out var png, out _, out _) &&
+            SafeClipboard.SetPngImage(png, fallback);
+    }
+
+    public static void CopyPngImage(string? targetData, string? style, string? highlight, string emptyWarning)
+    {
+        const string title = "PNG Image";
+        try
+        {
+            if (TryCopyPngImage(targetData, style, highlight))
+                MoleculeNotification.NotifyCopied(title, "Transparent PNG copied to clipboard");
+            else
+                MoleculeNotification.NotifyWarning(title, emptyWarning);
+        }
+        catch (Exception ex)
+        {
+            MoleculeNotification.NotifyWarning(title, "Error copying PNG: " + ex.Message);
+        }
+    }
+
     public static void CopyFormula(Func<bool, MoleculeInfo?> getInfo, string emptyWarning, string copiedTitle = "Chemical Formula")
     {
         try
@@ -337,9 +406,8 @@ public static class MoleculeActionHelper
     {
         try
         {
-            // Never auto-transmit SMILES to PubChem when opening Molecule Info;
-            // resolve only local RDKit descriptors + built-in catalog + local disk cache (<100ms).
-            // Users can explicitly opt in via the [Lookup Name on PubChem] button inside the dialog.
+            // Opening the dialog uses local descriptors and identifiers.
+            // The dialog requests missing PubChem identifiers only on explicit lookup.
             var info = getInfo(false);
             if (info == null)
             {
@@ -347,7 +415,6 @@ public static class MoleculeActionHelper
                 return;
             }
 
-            info = CompoundInfoResolver.AttachLocalCompoundName(info);
             MoleculeInfoDialog.ShowModal(info, "Molecule Info & Chemical Properties", DialogHelper.ToOwner(ownerHwnd));
         }
         catch (Exception ex)

@@ -260,6 +260,8 @@ public class WordAddIn : OfficeComAddInBase
     protected override void HandleCopyCdxml() => WordStructureManager.CopySelectedMoleculeCdxml(_wordApp!);
     protected override void HandleCopyKet() => WordStructureManager.CopySelectedMoleculeKet(_wordApp!);
     protected override void HandleCopySvg() => WordStructureManager.CopySelectedMoleculeSvg(_wordApp!);
+    protected override void HandleCopyCas() => WordStructureManager.CopySelectedMoleculeCas(_wordApp!);
+    protected override void HandleCopyImage() => WordStructureManager.CopySelectedMoleculePng(_wordApp!);
     protected override void HandleOpenStyleEditor() => WordStructureManager.OpenStyleEditor(_wordApp!);
     protected override void HandleApplyStylePreset(StylePreset preset) => WordStructureManager.ApplyStylePreset(_wordApp!, preset);
     protected override void HandleCopyMoleculeInfo() => WordStructureManager.CopySelectedMoleculeInfo(_wordApp!);

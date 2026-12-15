@@ -548,8 +548,7 @@ public static class InstallWalkthroughRenderer
         bool showRightClickHint,
         bool showPressEnterBadge,
         int revealedOutputLines,
-        bool showDoneBanner,
-        string versionLabel)
+        bool showDoneBanner)
     {
         var winRect = new RectangleF(280f, 240f, 1360f, 750f);
         using (var sh = new SolidBrush(Color.FromArgb(130, 0, 0, 0)))
@@ -613,7 +612,7 @@ public static class InstallWalkthroughRenderer
             {
                 new TermLine("=== func_SMILES2IMG Installer (Excel, Word, PowerPoint) ===", Color.FromArgb(255, 34, 211, 238)),
                 new TermLine("[+] Detected Office Architecture: x64 (Office 16.0)", Color.FromArgb(255, 74, 222, 128)),
-                new TermLine("[+] Downloading func_SMILES2IMG package (v" + versionLabel + ")...", Color.FromArgb(255, 34, 211, 238)),
+                new TermLine("[+] Downloading func_SMILES2IMG package...", Color.FromArgb(255, 34, 211, 238)),
                 new TermLine(@"[+] Excel Add-in registered (OPEN): ...\Smiles2Img-AddIn64.xll", Color.FromArgb(255, 74, 222, 128)),
                 new TermLine("[+] Word COM Add-in registered: func_SMILES2IMG", Color.FromArgb(255, 74, 222, 128)),
                 new TermLine("[+] PowerPoint COM Add-in registered: func_SMILES2IMG", Color.FromArgb(255, 74, 222, 128)),
@@ -622,7 +621,6 @@ public static class InstallWalkthroughRenderer
                 new TermLine(" [SUMMARY] func_SMILES2IMG Install Summary", Color.FromArgb(255, 34, 211, 238)),
                 new TermLine("----------------------------------------------------------------------", Color.FromArgb(255, 34, 211, 238)),
                 new TermLine("  * Mode:               Clean Install / Upgrade", Color.White),
-                new TermLine("  * Current Version:    v" + versionLabel, Color.FromArgb(255, 74, 222, 128)),
                 new TermLine("  * Office Arch:        x64 (Office 16.0)", Color.White),
                 new TermLine("  * Registered Apps:    Excel, Word, PowerPoint", Color.White),
                 new TermLine(@"  * Install Folder:     C:\Users\User\AppData\Roaming\Microsoft\AddIns\Smiles2Img", Color.FromArgb(255, 148, 163, 184)),
@@ -833,7 +831,7 @@ public static class InstallWalkthroughRenderer
 
                         DrawBrowserWindow(g, browserBmp, copyBtnLocalRect, copyHover, copyDone, showCopiedToast);
                         if (showStartMenu) DrawStartContextMenu(g, hoverTerminal);
-                        if (showTerminal) DrawPowerShellWindow(g, typedCmd, blinkCursor, showRightClickHint, showPressEnter, revealedLines, showDoneBanner, versionLabel);
+                        if (showTerminal) DrawPowerShellWindow(g, typedCmd, blinkCursor, showRightClickHint, showPressEnter, revealedLines, showDoneBanner);
 
                         DrawTopStepBar(g, activeStep, stepTitle, stepHint, isRightHint);
                         DrawTaskbar(g, startHover, showTerminal, versionLabel);

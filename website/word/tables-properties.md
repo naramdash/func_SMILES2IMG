@@ -18,19 +18,19 @@ If you already drafted a Word table with a `SMILES` or `Compound` column (`Aspir
 
 ## 2. Experimental & Table Data via `Molecule Info`
 
-Select any inserted structure picture—**or simply highlight a SMILES string or compound name in your manuscript prose**—and click **`[SMILES]` ➔ `[Molecule Info]`** (or right-click ➔ **`Chemical Structure` ➔ `Copy Molecule Info`**). All 12 property columns are computed locally on your PC via native RDKit `2026.09.3` without uploading your SMILES (unlisted names can be queried explicitly via **`[Lookup Name on PubChem]`** inside the dialog when `Online Lookup` is `ON`):
+Select any inserted structure picture—**or simply highlight a SMILES string or compound name in your manuscript prose**—and click **`[SMILES]` ➔ `[Molecule Info]`** (or right-click ➔ **`Chemical Structure` ➔ `Molecule Info...`**). All 12 property columns are computed locally on your PC via native RDKit `2026.09.3` without uploading your SMILES (unlisted names can be queried explicitly via **`[Lookup Name & CAS on PubChem]`** inside the dialog when `Online Lookup` is `ON`):
 
 <FeatureMedia id="common-molecule-info" />
 
 | Manuscript Section You Are Writing | Best `Molecule Info` Option | What Gets Pasted (<kbd>Ctrl</kbd> + <kbd>V</kbd>) |
 | :--- | :--- | :--- |
-| **Starting a New 12-Column Property Table** | **`Copy All Summary (Text)`** | A formatted 2-row Word table (12 headers + values) copied via rich HTML + TSV |
-| **Appending Rows to an Existing Word Table** | **`Copy as Excel Row (TSV Columns)`** | 12 tab-separated values without headers—select empty cells across a row and paste |
-| **Experimental Section & HRMS (`m/z`)** | **`Copy Chemical Formula`**, **`Copy Molecular Weight (MW)`**, or **`Detailed Molecule Info Window...`** | Exact Hill formula (`C9H8O4`), MW (`180.16`), and 4-decimal Monoisotopic Exact Mass (`180.0423 Da`) for `[M+H]+` checks |
-| **Supporting Information (SI) Compound Block** | **`Copy as Multi-Line List`** | Clean line-by-line list including Name, IUPAC Name, descriptors, SMILES, InChI, and InChIKey |
+| **Starting a New 12-Column Property Table** | **`Excel Table (With Header)`** | A formatted 2-row Word table (12 headers + values) copied via rich HTML + TSV |
+| **Appending Rows to an Existing Word Table** | **`Excel Row (TSV)`** | 12 tab-separated values without headers—select empty cells across a row and paste |
+| **Experimental Section & HRMS (`m/z`)** | **`Chemical Formula` row**, **`Molecular Weight` row**, or **`Molecule Info`** | Exact Hill formula (`C9H8O4`), MW (`180.16`), and 4-decimal Monoisotopic Exact Mass (`180.0423 Da`) for `[M+H]+` checks |
+| **Supporting Information (SI) Compound Block** | **`Multi-Line List`** | Clean line-by-line list including Name, IUPAC Name, descriptors, SMILES, InChI, and InChIKey |
 
 ::: tip Power Tip: Extract Properties or Vector SVG / CDXML Directly From Plain Text
-You do not even need to insert a structure picture first. Highlight any SMILES string or known compound name (e.g., `Ibuprofen`) in Word text, then run **`[Molecule Info]`** or **`[Copy SVG ∨]`** (`SVG`, `CDXML`, or `KET`)—`func_SMILES2IMG` resolves the structure and copies the exact properties or vector data straight to your clipboard.
+You do not even need to insert a structure picture first. Highlight any SMILES string or known compound name (e.g., `Ibuprofen`) in Word text, then use **`[Molecule Info]`** for properties, **`[Copy PNG ∨]`** for `SVG`, or **`[Copy SMILES ∨]`** for `CDXML` and `KET`.
 :::
 
 ## 3. Importing SAR Data Straight From Excel

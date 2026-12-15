@@ -10,6 +10,9 @@ hero:
       text: 시작하기
       link: /ko/guide/
     - theme: alt
+      text: 프리뷰 설치
+      link: /ko/guide/install#preview-install
+    - theme: alt
       text: GitHub
       link: https://github.com/naramdash/func_SMILES2IMG
 

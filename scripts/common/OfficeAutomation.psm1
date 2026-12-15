@@ -84,6 +84,59 @@ function Stop-HeadlessOfficeProcesses {
         Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
+function Restore-OfficeComBuild {
+    param([object[]]$Registration)
+
+    foreach ($entry in $Registration) {
+        if ((Get-ItemPropertyValue -LiteralPath $entry.Path -Name CodeBase) -eq $entry.TestUri) {
+            Set-ItemProperty -LiteralPath $entry.Path -Name Assembly -Value $entry.Assembly
+            Set-ItemProperty -LiteralPath $entry.Path -Name CodeBase -Value $entry.CodeBase
+        }
+    }
+}
+
+function Use-OfficeComBuild {
+    param(
+        [Parameter(Mandatory)][string]$RepoRoot,
+        [Parameter(Mandatory)][ValidateSet('Word', 'PowerPoint')][string]$OfficeApp
+    )
+    $processName = if ($OfficeApp -eq 'Word') { 'WINWORD' } else { 'POWERPNT' }
+    if (Get-Process -Name $processName -ErrorAction SilentlyContinue) {
+        throw "Close $OfficeApp before testing a different COM add-in build."
+    }
+
+    $clsid = if ($OfficeApp -eq 'Word') { '{41A5C1F0-559A-46E0-B9C0-8B35A0F1D910}' } else { '{A755973C-21FB-494A-A3C5-086AFFB7C2AC}' }
+    $dll = (Resolve-Path -LiteralPath (Join-Path $RepoRoot "office-addin\dist\x64\$OfficeApp\Smiles2Img.$OfficeApp.dll")).Path
+    $testUri = ([uri]$dll).AbsoluteUri
+    $assembly = [Reflection.AssemblyName]::GetAssemblyName($dll).FullName
+    $registration = @()
+    try {
+        foreach ($root in 'HKCU:\Software\Classes','HKCU:\Software\Classes\Wow6432Node') {
+            $serverPath = "$root\CLSID\$clsid\InprocServer32"
+            if (-not (Test-Path -LiteralPath $serverPath)) { continue }
+            $keys = @(Get-Item -LiteralPath $serverPath) + @(Get-ChildItem -LiteralPath $serverPath)
+            foreach ($key in $keys) {
+                $previousUri = $key.GetValue('CodeBase')
+                $previousAssembly = $key.GetValue('Assembly')
+                if (-not $previousUri -or -not $previousAssembly) { continue }
+                $registration += [pscustomobject]@{
+                    Path = $key.PSPath
+                    CodeBase = $previousUri
+                    Assembly = $previousAssembly
+                    TestUri = $testUri
+                }
+                Set-ItemProperty -LiteralPath $key.PSPath -Name CodeBase -Value $testUri
+                Set-ItemProperty -LiteralPath $key.PSPath -Name Assembly -Value $assembly
+            }
+        }
+        if ($registration.Count -eq 0) { throw "The $OfficeApp COM add-in has no per-user CodeBase registration." }
+        return $registration
+    } catch {
+        Restore-OfficeComBuild $registration
+        throw
+    }
+}
+
 function Invoke-FfmpegChecked {
     param(
         [Parameter(Mandatory)][string]$FfmpegPath,
@@ -267,6 +320,8 @@ Export-ModuleMember -Function @(
     'Import-LiveCaptureEngine',
     'Invoke-ComRetry',
     'Stop-HeadlessOfficeProcesses',
+    'Use-OfficeComBuild',
+    'Restore-OfficeComBuild',
     'Invoke-FfmpegChecked',
     'Invoke-FfmpegEncodeClip',
     'Update-MediaManifest',

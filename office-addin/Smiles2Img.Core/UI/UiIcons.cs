@@ -325,6 +325,17 @@ public static class UiIcons
                 g.DrawLine(whitePen, 6.5f * s, 12.5f * s, 11f * s, 12.5f * s);
                 break;
             }
+            case "CAS Number":
+            {
+                using var card = new SolidBrush(Color.FromArgb(14, 116, 144));
+                g.FillRectangle(card, 2 * s, 4 * s, 16 * s, 12 * s);
+                using var line = new Pen(Color.White, 1.25f * s);
+                g.DrawLine(line, 5 * s, 8 * s, 15 * s, 8 * s);
+                g.DrawLine(line, 5 * s, 12 * s, 15 * s, 12 * s);
+                g.DrawLine(line, 9 * s, 6.5f * s, 7 * s, 13.5f * s);
+                g.DrawLine(line, 13 * s, 6.5f * s, 11 * s, 13.5f * s);
+                break;
+            }
             case "Chemical Formula":
             {
                 // Emerald Atomic Orbital

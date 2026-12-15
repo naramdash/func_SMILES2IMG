@@ -29,7 +29,7 @@ Select a TextBox containing a SMILES string or chemical name (`Aspirin`, `Parace
 | **Changing slide template theme** | Re-export and realign PNGs slide by slide | **Clear selection and run `[Style Presets]` across the deck** |
 | **Showing a 3D protein binding pocket** | Multiple static PyMOL angles or pre-recorded MP4s | **Native `3D Model (GLB)` rotatable in Slide Show + Morph zoom-in** |
 | **Presenting on a podium PC or macOS** | Proprietary OLE objects or missing fonts | **Standard PNG + `.glb` embedded—works without installing the add-in** |
-| **Printing large A0 conference posters** | Bitmaps pixelate when scaled up | **`[Copy SVG ∨]` copies scalable vector paths (plus CDXML / KET)** |
+| **Printing large A0 conference posters** | Bitmaps pixelate when scaled up | **`[Copy PNG ∨]` ➔ `[Copy Vector SVG]` copies scalable vector paths** |
 
 ## Podium & Lab Compatibility
 
@@ -49,5 +49,5 @@ Select a TextBox containing a SMILES string or chemical name (`Aspirin`, `Parace
 | Convert TextBoxes in-place, draw 2D molecules, and build `KET` reaction slides | [1. 2D Structures & Reaction Slides](/powerpoint/slides-structures) | `[Paste Structure]` / `[Insert / Edit Structure]` |
 | Style transparent white-ink cards, build 4-card SAR grids, and switch deck themes | [2. Dark Mode, Cards, Deck Restyle](/powerpoint/dark-mode) | `[Style Presets]` + `[Molecule Info]` |
 | Embed 360°-rotatable 3D protein models (`.glb`) and animate binding pockets with **Morph** | [3. 360° 3D Protein Slides (Mol* & Morph)](/powerpoint/3d-proteins) | `[3D Structure (Mol*)]` |
-| Copy vector `SVG` for A0 posters, CDXML/KET exchange, prep Q&A property notes, and check podium compatibility | [4. A0 Posters (SVG), Q&A, Podium Sharing](/powerpoint/publishing-qa) | `[Copy SVG ∨]` / `[Molecule Info]` |
+| Copy vector `SVG` for A0 posters, CDXML/KET exchange, prep Q&A property notes, and check podium compatibility | [4. A0 Posters (SVG), Q&A, Podium Sharing](/powerpoint/publishing-qa) | `[Copy PNG ∨]` / `[Copy SMILES ∨]` / `[Molecule Info]` |
 | Inspect every `[SMILES]` ribbon button and the 5 slide right-click context menus | [Ribbon & Context Menus](/powerpoint/reference) | Top `[SMILES]` tab & Right-Click |

@@ -12,7 +12,7 @@ Microsoft Word 안에서 2D 화학 구조식, 다단계 합성 반응식, 3D 단
 <FeatureMedia id="word-ch3-compound-table" />
 
 ### 2. 문서 전체 ACS 흑백 일괄 통일 & 벡터 `SVG` · `CDXML` · `KET` 복사
-컬러 초안으로 작성한 본문·표 구조식을 투고 전 **`[Style Presets]`** 로 흑백 선화로 일괄 변환할 수 있습니다. **`[Copy SVG ∨]`** 분할 버튼으로 Illustrator TOC Graphic용 벡터 `SVG`, ChemDraw `CDXML`, 또는 무손실 `KET` 복사까지 지원합니다.
+컬러 초안으로 작성한 본문·표 구조식을 투고 전 **`[Style Presets]`** 로 흑백 선화로 일괄 변환할 수 있습니다. **`[Copy PNG ∨]`** 에서 Illustrator TOC Graphic용 벡터 `SVG`, **`[Copy SMILES ∨]`** 에서 ChemDraw `CDXML` 또는 무손실 `KET`를 복사할 수 있습니다.
 
 <FeatureMedia id="word-ch6-publication-finish" />
 
@@ -49,5 +49,5 @@ Microsoft Word 안에서 2D 화학 구조식, 다단계 합성 반응식, 3D 단
 | 본문 구조식 그리기, SMILES·화합물명 변환, 무손실 `KET` 반응식 | [1. 2D 구조식 · 반응식 작성](/ko/word/structures) | `[Insert / Edit Structure]` / `[Paste Structure]` |
 | 열 너비 고정·줄 간격 잘림 방지 SAR 표 제작 & HRMS/SI 물성 복사 | [2. 화합물 표(SAR) & 실험 물성(SI)](/ko/word/tables-properties) | 열 너비 고정 + `[Molecule Info]` |
 | 4자리 PDB 코드·로컬 `.pdb`로 논문용 3D 단백질 Figure(`Mol*`) 삽입 | [3. 3D 단백질 Figure (Mol*)](/ko/word/3d-figures) | `[3D Structure (Mol*)]` |
-| 투고 전 체크리스트(ACS 흑백 통일, TOC 벡터 SVG · CDXML, SI 추출, Mac 공유) | [4. 투고 마감 · 벡터 SVG · 공동저자 공유](/ko/word/publishing) | `[Style Presets]` / `[Copy SVG ∨]` |
+| 투고 전 체크리스트(ACS 흑백 통일, TOC 벡터 SVG · CDXML, SI 추출, Mac 공유) | [4. 투고 마감 · 벡터 SVG · 공동저자 공유](/ko/word/publishing) | `[Style Presets]` / `[Copy PNG ∨]` / `[Copy SMILES ∨]` |
 | 상단 `[SMILES]` 리본 전체 기능 및 5종 우클릭 메뉴 살펴보기 | [리본 · 우클릭 메뉴](/ko/word/reference) | 상단 `[SMILES]` 탭 & 우클릭 |

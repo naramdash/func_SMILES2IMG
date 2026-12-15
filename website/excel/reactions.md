@@ -43,11 +43,11 @@ Need **multi-step reaction cascades, catalyst/temperature text annotations, R-gr
 
 ## 3. Exporting Reactions to SVG, ChemDraw (CDXML) & Ketcher (KET)
 
-Select any rendered reaction cell and use **`[SMILES]` ➔ `[Copy SVG ∨]`**:
+Select a rendered reaction cell and open the **SMILES** tab.
 
-* **Click `[Copy SVG]`** (top button): Copies lossless vector SVG for Adobe Illustrator, Inkscape, or PowerPoint.
-* **Click `∨` ➔ `Copy CDXML (ChemDraw)`**: Exports the reaction to ChemDraw XML (`<CDXML>`) for ChemDraw editing or pasting back via **`Paste Structure`**.
-* **Click `∨` ➔ `Copy KET (Ketcher)`**: Copies Ketcher JSON so you can paste the reaction directly into Word, PowerPoint, or Ketcher web.
+* **Copy PNG** copies a transparent image. Its arrow offers **Copy Vector SVG** for Illustrator, Inkscape, or PowerPoint.
+* **`Copy SMILES ∨` ➔ `Copy CDXML (ChemDraw)`**: Exports the reaction to ChemDraw XML (`<CDXML>`) for ChemDraw editing or pasting back via **`Paste Structure`**.
+* **`Copy SMILES ∨` ➔ `Copy KET (Ketcher)`**: Copies Ketcher JSON so you can paste the reaction directly into Word, PowerPoint, or Ketcher web.
 
 ## Related Guides
 

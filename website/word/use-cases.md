@@ -4,7 +4,7 @@ Explore 5 real-world ways **`func_SMILES2IMG`** streamlines Microsoft Word workf
 
 | Use Case | What You Can Do | Key Tool |
 | :--- | :--- | :--- |
-| [**1. Journal Manuscript & ACS B&W**](#journal-manuscript) | Convert a color draft to monochrome line art and export vector TOC graphics | `[Style Presets]`, `[Copy SVG ∨]` |
+| [**1. Journal Manuscript & ACS B&W**](#journal-manuscript) | Convert a color draft to monochrome line art and export vector TOC graphics | `[Style Presets]`, `[Copy PNG ∨]` |
 | [**2. Patent & SAR Compound Tables**](#patent-sar) | Keep table widths locked during structure conversion and calculated property fill | `[Paste Structure]`, `[Molecule Info]` |
 | [**3. Synthesis Reports & SI Blocks**](#lab-report-si) | Embed lossless editable `KET` schemes and paste characterization lists | `[Insert / Edit Structure]`, `Multi-Line List` |
 | [**4. 3D Protein & Pocket Reports**](#structural-reports) | Insert PDB/local `.pdb` figures (`PNG` or 3D `.glb`) and re-edit camera angles anytime | `[3D Structure (Mol*)]` |
@@ -20,7 +20,7 @@ Draft with colored structures while revising with macOS co-authors, then switch 
 
 1. **Draft in Default Color:** Insert inline molecules and `KET` reaction schemes using standard IUPAC element colors while iterating with co-authors.
 2. **Monochrome Finish:** Place your cursor in prose (nothing selected) and click **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** (or **`Patent (Bold B&W)`**). Every 2D figure switches to black line art without disturbing table widths (`Mol*` 3D objects stay colored).
-3. **Illustrator Vector TOC Graphic:** Select your key reaction scheme, click **`[SMILES]` ➔ `[Copy SVG ∨]`** (or **`Copy CDXML`** from the `∨` menu for ChemDraw), and press <kbd>Ctrl</kbd> + <kbd>V</kbd> in Adobe Illustrator or Inkscape for editable vector paths.
+3. **Illustrator Vector TOC Graphic:** Select your key reaction scheme, choose **`[Copy PNG ∨]` ➔ `[Copy Vector SVG]`**, and paste into Adobe Illustrator or Inkscape. For editable data in ChemDraw, choose **`[Copy SMILES ∨]` ➔ `[Copy CDXML (ChemDraw)]`**.
 4. **Share Without Broken Links:** Send `.docx` directly to macOS co-authors or editorial portals—embedded high-DPI PNGs render identically everywhere while preserving `Alt Text` tags for future Windows edits.
 
 * **Next:** [**4. Journal Finish, SVG, Sharing**](/word/publishing) · Playbook **Page 6**
@@ -35,7 +35,7 @@ Keep multi-page patent claims and SAR summary tables crisp and aligned even as s
 
 1. **Lock Table Geometry:** Right-click the table ➔ **AutoFit ➔ Fixed Column Width**, and ensure cell paragraph line spacing is **Single** or **Multiple** (never *Exactly*, which slices tall rings).
 2. **Convert Typed Lists In-Place:** Paste chemical names (`Aspirin`), CAS numbers (`50-78-2`), or SMILES strings into column cells, highlight each cell, and click **`[SMILES]` ➔ `[Paste Structure]`**.
-3. **Fill Calculated Descriptors:** Run **`[Molecule Info]`** ➔ **`Copy as Excel Row (TSV Columns)`** to populate adjacent cells, or copy **`Copy Chemical Formula`** and Exact Mass (`Da`) individually.
+3. **Fill Calculated Descriptors:** Run **`[Molecule Info]`** ➔ **`Excel Row (TSV)`** to populate adjacent cells, or copy **`Chemical Formula` row** and Exact Mass (`Da`) individually.
 4. **Re-Edit Claims In Place:** **Double-click** any table structure to modify rings or linkers—`func_SMILES2IMG` replaces the image inside the exact locked column width.
 
 * **Next:** [**2. SAR Tables & Experimental Properties**](/word/tables-properties) · Playbook **Page 3**
@@ -49,7 +49,7 @@ Keep every synthetic scheme inside your lab reports and Supporting Information (
 <FeatureMedia id="word-ch4-reaction-scheme" />
 
 1. **Embed Lossless `KET` Schemes:** Click **`[SMILES]` ➔ `[Insert / Edit Structure]`**, draw reactants, arrows (`➔`), `+` signs, and `T`-tool conditions (`H₂SO₄, 85 °C, 92%`), then press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>. Full coordinates stay embedded (`KET:...`) for double-click updates weeks later.
-2. **Paste SI Characterization Lists:** Select a compound picture—or highlight a SMILES string in prose—and click **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** to paste Formula, MW, Exact Mass (`Da`), LogP, TPSA, SMILES, InChI, and InChIKey cleanly.
+2. **Paste SI Characterization Lists:** Select a compound picture—or highlight a SMILES string in prose—and click **`[Molecule Info]` ➔ `[Multi-Line List]`** to paste Formula, MW, Exact Mass (`Da`), LogP, TPSA, SMILES, InChI, and InChIKey cleanly.
 3. **Copy Portal Strings:** Use **`[Copy SMILES ∨]`** (`Copy SMILES`, `Copy InChI`, `Copy InChIKey`) on the ribbon whenever journal portals ask for compound spreadsheet strings.
 
 * **Next:** [**1. 2D Structures & Reaction Schemes**](/word/structures) · Playbook **Pages 2 & 4**
@@ -67,7 +67,7 @@ Embed publication-quality binding-pocket views from RCSB PDB IDs or local propri
 3. **Refine Camera Angles Later:** **Double-click** any placed Mol\* figure to reload the saved camera coordinates, colors, and representation from `CustomXMLParts`.
 
 ::: tip Cross-App Suite Handoff
-Screen candidates in [**Excel Use Cases**](/excel/use-cases) ➔ finalize tables and `KET` schemes in Word ➔ copy with **`[Copy SVG ∨]` ➔ `[Copy KET]`** or **`[Copy SMILES ∨]`** onto dark slides in [**PowerPoint Use Cases**](/powerpoint/use-cases).
+Screen candidates in [**Excel Use Cases**](/excel/use-cases) ➔ finalize tables and `KET` schemes in Word ➔ copy with **`[Copy SMILES ∨]` ➔ `[Copy KET]`** or **`[Copy SMILES ∨]`** onto dark slides in [**PowerPoint Use Cases**](/powerpoint/use-cases).
 :::
 
 * **Next:** [**3. 3D Protein Figures (`Mol*`)**](/word/3d-figures) · Playbook **Page 5**

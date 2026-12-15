@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -378,6 +379,12 @@ internal static class NetworkPolicyUnitTests
                 Check(Equals(Functions.SmilesName("CN1CCC[C@H]1c2cccnc2"), "Nicotine"), "SMILES2NAME resolves Nicotine offline via Indigo canonical SMILES");
                 Check(Equals(Functions.CasSmiles("50-78-2"), "CC(=O)Oc1ccccc1C(=O)O"), "CAS2SMILES resolves 50-78-2 offline");
                 Check(Equals(Functions.SmilesCas("CC(=O)Oc1ccccc1C(=O)O"), "50-78-2"), "SMILES2CAS resolves Aspirin offline");
+                MoleculeActionHelper.CopyCasNumber(online =>
+                {
+                    Check(!online, "CAS copy reads the selected structure without transmitting it");
+                    return MoleculePropertyCalculator.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O");
+                });
+                Check(SafeClipboard.GetText() == "50-78-2", "CAS copy writes the local Aspirin result");
                 Check(Equals(Functions.CasName("50-78-2"), "Aspirin"), "CAS2NAME resolves 50-78-2 offline");
                 Check(Equals(Functions.NameCas("Aspirin"), "50-78-2"), "NAME2CAS resolves Aspirin offline");
                 foreach (var builtInSmiles in PubChemResolver.BuiltInSmilesKeys)
@@ -393,6 +400,17 @@ internal static class NetworkPolicyUnitTests
                 const string unlistedSmiles = "CC(C)(C)c1cc(Br)c(F)c(Cl)c1";
                 const string unlistedCas = "139755-83-2";
                 const string unlistedPdb = "9ZZ1";
+                var selectedMolecule = MoleculePropertyCalculator.TryGetMoleculeInfo(unlistedSmiles)!;
+                var blockedCas = MoleculeActionHelper.ResolveCasForCopy(selectedMolecule, null);
+                Check(blockedCas.Cas == null && blockedCas.Warning!.Contains("CAS not in local catalog"), "CAS copy explains offline catalog misses");
+                foreach (var excluded in new[]
+                {
+                    new MoleculeInfo { Smiles = "CCO>>CC=O", IsReaction = true },
+                    new MoleculeInfo { Smiles = "PDB:1CRN", IsMacromolecule = true },
+                    new MoleculeInfo { Smiles = "*C", HasQueryOrDummyAtoms = true }
+                })
+                    Check(MoleculeActionHelper.ResolveCasForCopy(excluded, null).Warning!.Contains("small molecule"),
+                        "CAS copy validates selection types before lookup");
 
                 Check(PubChemResolver.ResolveNameToSmiles(unlistedName) == null, "Offline unlisted name returns null");
                 Check(PubChemResolver.ResolveCompound(unlistedSmiles).CompoundName == "", "Offline unlisted SMILES returns empty");
@@ -420,6 +438,8 @@ internal static class NetworkPolicyUnitTests
                     "Immediate PDB resolution after Offline -> Online");
                 Check(Equals(Functions.CasSmiles(unlistedCas), "CC(C)(C)C(=O)O"),
                     "Immediate CAS2SMILES resolution after Offline -> Online");
+                Check(MoleculeActionHelper.ResolveCasForCopy(selectedMolecule, null).Cas == unlistedCas,
+                    "CAS copy uses the first checksum-valid PubChem synonym");
                 Check(Equals(Functions.SmilesCas(unlistedSmiles), "139755-83-2"),
                     "Immediate SMILES2CAS resolution after Offline -> Online (skips bad checksum 999-99-8)");
                 Check(Equals(Functions.CasName(unlistedCas), "Sildenafil"),
@@ -427,6 +447,10 @@ internal static class NetworkPolicyUnitTests
                 Check(Equals(Functions.NameCas(unlistedName), "139755-83-2"),
                     "Immediate NAME2CAS resolution after Offline -> Online");
                 Check(httpCalls == 7, $"Expected exactly 7 HTTP calls after Online ON, got {httpCalls}");
+                NetworkPolicyManager.SetOnlineLookupEnabled(false);
+                Check(MoleculeActionHelper.ResolveCasForCopy(selectedMolecule, null).Cas == unlistedCas && httpCalls == 7,
+                    "CAS copy reuses the PubChem result with Online Lookup turned off");
+                NetworkPolicyManager.SetOnlineLookupEnabled(true);
 
                 // 4. HTTP 503 exponential backoff retry (2x 503 then 200 -> succeeds!)
                 int attempts503 = 0;
@@ -598,7 +622,19 @@ internal static class NetworkPolicyUnitTests
                     Check(nameCellVal.Contains("Offline"), $"Offline Name cell explains offline state: {nameCellVal}");
                     Check(grid.Rows[0].Tag is (string _, string payload) && string.IsNullOrEmpty(payload),
                         "Offline Name row has empty copy payload (never copies placeholder text)");
+                    var casRow = grid.Rows.Cast<DataGridViewRow>().Single(row => Equals(row.Cells[1].Value, "CAS Number"));
+                    Check(casRow.Tag is (string _, string casPayload) && casPayload == "", "Offline CAS miss has no copy payload");
                 }
+                var aspirin = MoleculePropertyCalculator.TryGetMoleculeInfo("CC(=O)Oc1ccccc1C(=O)O")!;
+                using (var dlgAspirin = new MoleculeInfoDialog(aspirin))
+                {
+                    var grid = FindControl<DataGridView>(dlgAspirin)!;
+                    var casRow = grid.Rows.Cast<DataGridViewRow>().Single(row => Equals(row.Cells[1].Value, "CAS Number"));
+                    Check(casRow.Tag is (string _, string aspirinCas) && aspirinCas == "50-78-2", "Molecule Info exposes the local CAS copy action");
+                }
+                var enriched = CompoundInfoResolver.AttachIdentifiers(aspirin);
+                Check(aspirin.CasNumber == "" && enriched.FormatJson().Contains("\"casNumber\": \"50-78-2\""),
+                    "Enrichment preserves cached descriptors and serializes CAS in the dialog summary");
 
                 // Online ON: opening dialog STILL makes 0 automatic HTTP calls, and enables Opt-In button
                 NetworkPolicyManager.SetOnlineLookupEnabled(true);
@@ -610,6 +646,11 @@ internal static class NetworkPolicyUnitTests
                     Check(btn != null && btn!.Enabled, "Online MoleculeInfoDialog enables Opt-In Lookup Name on PubChem button");
                     Check(httpCalls == 0, $"Opening MoleculeInfoDialog when Online ON made ZERO automatic HTTP calls (actual: {httpCalls})");
                 }
+                PubChemResolver.HttpSendOverride = (_, _) =>
+                    Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                var missingCas = MoleculeActionHelper.ResolveCasForCopy(unlistedInfo, null);
+                Check(missingCas.Cas == null && missingCas.Warning == "No CAS Registry Number found for the selected structure.",
+                    "CAS copy explains a confirmed lookup with no CAS result");
 
                 // 2. AboutDialog Network & Privacy tab + Offline Check for Updates
                 NetworkPolicyManager.SetOnlineLookupEnabled(false);

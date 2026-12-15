@@ -45,6 +45,8 @@ public abstract class OfficeComAddInBase : IDTExtensibility2, IRibbonExtensibili
     protected abstract void HandleCopyCdxml();
     protected abstract void HandleCopyKet();
     protected abstract void HandleCopySvg();
+    protected abstract void HandleCopyCas();
+    protected abstract void HandleCopyImage();
     protected abstract void HandleOpenStyleEditor();
     protected abstract void HandleApplyStylePreset(StylePreset preset);
     protected abstract void HandleCopyMoleculeInfo();
@@ -169,6 +171,8 @@ public abstract class OfficeComAddInBase : IDTExtensibility2, IRibbonExtensibili
     public void OnCopyCdxml(IRibbonControl control) => RunSafe(HandleCopyCdxml);
     public void OnCopyKet(IRibbonControl control) => RunSafe(HandleCopyKet);
     public void OnCopySvg(IRibbonControl control) => RunSafe(HandleCopySvg);
+    public void OnCopyCas(IRibbonControl control) => RunSafe(HandleCopyCas);
+    public void OnCopyImage(IRibbonControl control) => RunSafe(HandleCopyImage);
 
     public void OnOpenStyleEditor(IRibbonControl control) => RunSafe(HandleOpenStyleEditor);
     public object? GetStylePresetImage(IRibbonControl control) => RibbonPictureHelper.GetStylePresetPicture(control?.Tag, control?.Id);

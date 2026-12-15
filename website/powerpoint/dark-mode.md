@@ -20,7 +20,7 @@ Build polished Hit-to-Lead and SAR comparison slides where structures, potency t
 1. Set a dark slide background (`#0F172A` slate or `#1E293B` navy) and draw 4 equal rounded-rectangle cards side by side.
 2. Add each candidate via **`[Paste Structure]`** (select a typed SMILES/name TextBox) or **`[Insert / Edit Structure]`**, then align the structures horizontally.
 3. Click **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[Dark Slide (Pastel Color)]`** (or **`[Dark Slide (Pure White)]`**) so all 4 cards share identical crisp line weight and transparent backgrounds (`Tags["STYLE"]` stays persisted across double-click Ketcher edits).
-4. Click each structure and choose **`[SMILES]` ➔ `[Molecule Info]` ➔ `[Copy as Multi-Line List]`** (or **`Copy Molecular Weight`** / **`Detailed Window`**) to paste verified Formula, MW, LogP, TPSA, and `Fsp3` metrics into the text area below.
+4. Click each structure and choose **`[SMILES]` ➔ `[Molecule Info]` ➔ `[Multi-Line List]`** (or copy the **Molecular Weight** row) to paste verified Formula, MW, LogP, TPSA, and `Fsp3` metrics into the text area below.
 5. **Tweak Substituents Without Re-Aligning:** **Double-click** any card's molecule anytime to modify R-groups in Ketcher—when applied, the structure stays centered inside its original card footprint.
 
 ## 3. Switch an Entire Presentation's Theme (`Style Presets`)

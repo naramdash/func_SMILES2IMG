@@ -309,12 +309,12 @@ try {
         @('Insert Structure', 'Insert / Edit Structure',   'Ribbon / Dbl-Click',     'Opens EPAM Ketcher 2D to draw molecules or reactions, or re-edit selected figure in place.'),
         @('Insert Structure', '3D Structure (Mol*)',       'Ribbon -> [SMILES]',     'Opens Mol* 3D viewer (local .pdb/.cif offline; toggle [Online Lookup] ON for 1CRN/4HHB/6LU7).'),
         @('Insert Structure', 'Paste Structure',           'Ribbon / Right-Click',   'Converts selected text (SMILES, InChI, CDXML, KET, or name) or clipboard into an inline figure.'),
-        @('Structure Tools',  'Copy SMILES v (InChI · Key)','Ribbon SplitButton / Menu', 'Click top for Canonical SMILES; click v for IUPAC InChI or 27-char InChIKey.'),
-        @('Structure Tools',  'Copy SVG v (CDXML · KET)',  'Ribbon SplitButton / Menu', 'Click top for WYSIWYG Vector SVG (with style/highlight); click v for CDXML or KET.'),
-        @('Structure Tools',  'Molecule Info',             'Ribbon / Right-Click',   'Instant local 12 descriptors + 2D preview; opt-in [Lookup Name on PubChem]; TSV/MD/JSON copy.'),
-        @('Structure Tools',  'Style Presets v (Editor)',  'Ribbon / Right-Click',   'Click top for Live-Preview Style Editor (13 keys); click v for 9 presets (ACS B&W/Color, Patent, Textbook, Exam, Slide, Dark).'),
+        @('Structure Tools',  'Copy SMILES',               'Ribbon button / arrow', 'Click for SMILES. Open the arrow for InChI, InChIKey, CAS (Aspirin 50-78-2 offline), CDXML or KET.'),
+        @('Structure Tools',  'Copy PNG',    'Ribbon button / arrow',      'Click for a styled transparent PNG; arrow for vector SVG.'),
+        @('Structure Tools',  'Molecule Info',             'Ribbon / Right-Click',   'Opens local properties, CAS and a 2D preview. Optional PubChem lookup and TSV/MD/JSON copy.'),
+        @('Styles',           'Customize Style / Presets', 'Ribbon / Right-Click',   'Open live Style Editor or apply a preset from the 3x3 grid.'),
         @('Network',          'Online Lookup (Default OFF)','Ribbon -> Toggle',      'Gates PubChem, Mol* remote PDB fetch & Update Check per document via CustomXMLParts (Env/GPO lockable).'),
-        @('Right-Click Menu', 'Chemical Structure > ...',  'Right-Click Selection',  '3-level cascading menu exposing Insert/Edit, Mol* 3D, Paste Structure, Copy SVG, and Molecule Info.'),
+        @('Right-Click Menu', 'Chemical Structure > ...',  'Right-Click Selection',  'Direct copy commands for CAS, PNG, SVG and other formats, plus Molecule Info.'),
         @('About',            'Online Docs · About',       'Ribbon -> [SMILES]',     'Online Docs opens /word/ guides; About includes Network & Privacy settings + Clear PubChem Cache.')
     )
     Add-StyledWordTable $doc $ribbonHeaders $ribbonRows $ribbonWidths 0x6E760F 8.2 2.0 | Out-Null
@@ -370,11 +370,11 @@ try {
     }
 
     Add-CalloutBox $doc 'Hands-On Exercise 2 — Computed Property Extraction via [Molecule Info]' @(
-        '1. Click ANY structure inside Table 2 above (e.g., Ibuprofen), then click [SMILES] -> [Molecule Info] (or Right-Click -> Chemical Structure -> Copy Molecule Info).',
+        '1. Click a structure in Table 2 (e.g., Ibuprofen), then click [SMILES] -> [Molecule Info] or right-click -> Chemical Structure -> Molecule Info...',
         '2. Try these 3 time-saving copy formats:',
-        '   • Copy All Summary (Text)          — pastes a clean 2-row Header + Value summary table.',
-        '   • Copy as Excel Row (TSV Columns)  — pastes all 12 descriptors across tab-separated columns.',
-        '   • Detailed Molecule Info Window... — inspect all 12 descriptors with a live 2D thumbnail, double-click any row to copy a single value, or export Markdown / JSON.'
+        '   • Excel Table (With Header) copies a header and one data row.',
+        '   • Excel Row (TSV) copies the 12 columns without a header.',
+        '   • Copy the CAS Number from its row, or choose Markdown or JSON to include CAS in your summary.'
     ) 0x6E760F 0xF4FBF9
 
     # =========================================================================
@@ -449,10 +449,10 @@ try {
     Add-ChapterHeading $doc '5.' 'Pre-Submission Polish: ACS B&W Style Presets, Vector SVG & Troubleshooting' $true
 
     Add-CalloutBox $doc 'Hands-On Exercise 4 — Convert This Entire Playbook to ACS Monochrome!' @(
-        '1. Click empty paragraph text (no selection), then click [SMILES] -> [Style Presets v] -> [ACS Journal (1996 B&W)].',
+        '1. Click empty paragraph text (no selection), then choose [ACS Journal (1996 B&W)] in the [Styles] grid.',
         '2. Scroll back through Chapters 1-3: every 2D molecule and reaction scheme is now crisp ACS 1996 black-and-white line art (with STYLE: metadata kept across double-click edits)!',
         '3. Click [Style Presets] top button (or Right-Click -> Edit Style...) to preview all 9 presets (incl. ACS Color, Textbook All-C, Exam / Full H), weight, CIP stereo, or SMARTS highlights live.',
-        '4. For Adobe Illustrator / Inkscape artwork: select ANY styled figure -> click [Copy SVG] -> press Ctrl+V for WYSIWYG vector artwork matching your applied style.'
+        '4. For Illustrator or Inkscape, select a styled figure, open the [Copy PNG] arrow, choose [Copy Vector SVG] and paste.'
     ) 0x6E760F 0xF4FBF9
 
     Add-Para $doc 'Quick Troubleshooting Reference (Built-In Offline Guide)' 11 $true $false 0x1E293B 8 5 | Out-Null

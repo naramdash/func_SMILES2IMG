@@ -1,4 +1,4 @@
-# =============================================================================
+﻿# =============================================================================
 # 4. COMMON EDITORS & DIALOGS OVER LIVE OFFICE (4 Features + Core Screenshots)
 # =============================================================================
 if ($Section -eq 'All' -or $Section -eq 'Common') {
@@ -38,12 +38,12 @@ if ($Section -eq 'All' -or $Section -eq 'Common') {
 
         # --- 4.3 common-molecule-info ---
         $c = Start-FeatureClip -Id 'common-molecule-info' -HostApp 'common' -MainHwnd $wHwnd -OfficePid $wPid `
-            -TitleEn 'Detailed Molecule Info Window & 5 Copy Formats' `
-            -TitleKo '상세 분자 정보 창 (Molecule Info) & 5가지 서식 내보내기' `
+            -TitleEn 'Molecule Info, CAS Number & Six Copy Formats' `
+            -TitleKo '분자 정보: CAS Number와 6가지 복사 서식' `
             -CaptionEn 'Inspect calculated property rows with a 2D preview and copy 12-column TSV, Multi-Line, Markdown, or JSON.' `
             -CaptionKo '2D 미리보기와 함께 계산된 물성 행을 확인하고 12열 TSV·마크다운·JSON으로 즉시 복사합니다.'
         $c.Snap(8, $ptWMolInfo.X, $ptWMolInfo.Y)
-        $c.ClickAt($ptWMolInfo.X, $ptWMolInfo.Y, 'Click [Molecule Info] to inspect calculated properties and export formats.', '리본의 [Molecule Info]를 클릭해 물성과 복사 서식을 확인합니다.')
+        $c.ClickAt($ptWMolInfo.X, $ptWMolInfo.Y, 'Click [Molecule Info] to see local properties and CAS Number.', '리본의 [Molecule Info]를 클릭해 로컬 물성과 CAS Number를 확인합니다.')
         $c.RunWithModal('Molecule Info', 2200, {
             Show-LiveMoleculeInfoOverHost -OwnerHwnd $wHwnd -SmilesOrKet $aspirinSmiles -HoldMs 2200
         }, 'Live MoleculeInfoDialog with GDI+ property icons and multi-format copy export.', 'GDI+ 벡터 아이콘과 다중 서식 복사 버튼을 갖춘 실제 Molecule Info 대화상자입니다.', @())

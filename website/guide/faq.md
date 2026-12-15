@@ -13,16 +13,16 @@ Answers to common workflow questions about styling, vector SVG copy, property ta
   - Custom background & bond ink color: `=SMILES2IMG(A2, "bg=white ink=#1E40AF")`
 
 ### Q. Can I copy lossless vector graphics (`.svg`) or ChemDraw CDXML?
-Yes! Select any molecule cell or picture and click **`[SMILES]` ➔ `[Copy SVG ∨]`** on the ribbon (primary click copies **WYSIWYG vector SVG** preserving your applied style and SMARTS highlight for Adobe Illustrator or Inkscape without pixelation; click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`**; also available under right-click ➔ **`Chemical Structure`**).
+Select a structure, open the **Copy PNG** arrow on the **SMILES** ribbon, and choose **Copy Vector SVG**. The exported graphic preserves the style and highlights. Click **Copy PNG** for transparent PNG. For ChemDraw CDXML and Ketcher KET, open the **Copy SMILES** arrow. These commands are also under **Chemical Structure** on right-click.
 
 ## 2. Molecular Property Export
 
 ### Q. How do I copy Molecular Weight, Formula, LogP, and TPSA info into a table at once?
-**Right-click** any molecule ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** and choose your format:
-* **`Copy All Summary (Text)`:** Copies a **2-row table (Headers + Data)**—ideal for starting a new table in Excel or Word.
-* **`Copy as Excel Row (TSV Columns)`:** Copies **only the 12 data columns (no header)**—ideal for appending rows into an existing table.
-* **`Copy as Multi-Line List`:** Ready to paste as bullet points into PowerPoint slide text boxes.
-* **`Copy as Markdown Table` / JSON:** Great for Notion, GitHub, and electronic lab notebooks (inside **`Detailed Molecule Info Window...`**, choose a format from the bottom dropdown and click **`Copy All`**, or double-click any individual property row to copy it).
+Click **Molecule Info** on the ribbon or choose **Chemical Structure → Molecule Info...** from the right-click menu. Select a format at the bottom and click **Copy All**.
+* **`Excel Table (With Header)`:** Copies a **2-row table (Headers + Data)**—ideal for starting a new table in Excel or Word.
+* **`Excel Row (TSV)`:** Copies **only the 12 data columns (no header)**—ideal for appending rows into an existing table.
+* **`Multi-Line List`:** Ready to paste as bullet points into PowerPoint slide text boxes.
+* **`Markdown Table` / JSON:** Great for Notion, GitHub, and electronic lab notebooks (inside **`Molecule Info`**, choose a format from the bottom dropdown and click **`Copy All`**, or double-click any individual property row to copy it).
 
 ## 3. Privacy, Updates & Compatibility
 

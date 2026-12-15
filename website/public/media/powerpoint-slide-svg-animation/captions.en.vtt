@@ -1,11 +1,11 @@
 WEBVTT
 
-00:00:01.000 --> 00:00:01.320
-Select the KET scheme and click [Copy SVG] on the [SMILES] ribbon.
+00:00:01.000 --> 00:00:01.637
+Select the KET scheme and choose Copy Vector SVG from the Copy PNG arrow.
 
-00:00:01.350 --> 00:00:01.720
+00:00:01.667 --> 00:00:02.137
 Paste the scalable SVG graphic onto the slide and run Convert to Shape.
 
-00:00:01.750 --> 00:00:03.000
+00:00:02.167 --> 00:00:03.330
 Converted SVG paths are now native PowerPoint vector shapes—recolored and grouped by stage for animation.
 

@@ -85,14 +85,28 @@ public static partial class WordStructureManager
 
     public static void CopySelectedMoleculeSvg(MSWord.Application app)
     {
-        GetSelectionTexts(app, out var altText, out var title, out var selectedText);
-        var targetData = MoleculeActionHelper.ResolveStructureOrText(ExtractStructure(altText, title), ExtractSmiles(title, altText), selectedText);
+        var (targetData, style, highlight) = GetGraphicSelection(app, resolvePubChem: true);
         MoleculeActionHelper.CopySvgWithStyle(
-            targetData,
-            StructureMetadata.ExtractStyle(title, altText),
-            StructureMetadata.ExtractHighlight(title, altText),
+            targetData, style, highlight,
             "Could not render SVG from the selected structure or text.");
     }
+
+    public static void CopySelectedMoleculePng(MSWord.Application app)
+    {
+        var (targetData, style, highlight) = GetGraphicSelection(app, resolvePubChem: false);
+        MoleculeActionHelper.CopyPngImage(targetData, style, highlight, "Could not render PNG from the selected structure or text.");
+    }
+
+    private static (string? Structure, string? Style, string? Highlight) GetGraphicSelection(MSWord.Application app, bool resolvePubChem)
+    {
+        GetSelectionTexts(app, out var altText, out var title, out var selectedText);
+        var targetData = MoleculeActionHelper.ResolveStructureOrText(
+            ExtractStructure(altText, title), ExtractSmiles(title, altText), selectedText, resolvePubChem);
+        return (targetData, StructureMetadata.ExtractStyle(title, altText), StructureMetadata.ExtractHighlight(title, altText));
+    }
+
+    public static void CopySelectedMoleculeCas(MSWord.Application app) =>
+        MoleculeActionHelper.CopyCasNumber(resolvePubChem => GetSelectedMoleculeInfo(app, resolvePubChem));
 
     public static void CopySelectedMoleculeInfo(MSWord.Application app) => ShowSelectedMoleculeInfo(app);
 

@@ -68,6 +68,7 @@ public static class MoleculePropertyCalculator
         {
             CompoundName = compoundName,
             IupacName = iupacName,
+            CasNumber = source.CasNumber,
             IsMacromolecule = source.IsMacromolecule,
             HasQueryOrDummyAtoms = source.HasQueryOrDummyAtoms,
             Formula = source.Formula,

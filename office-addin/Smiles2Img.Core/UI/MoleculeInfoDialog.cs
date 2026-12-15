@@ -30,6 +30,7 @@ public sealed class MoleculeInfoDialog : Form
     ];
 
     private readonly MoleculeInfo _info;
+    private readonly string? _documentKey;
     private readonly float _dpiScale;
     private readonly Label _lblStatus;
     private readonly ComboBox _cboFormat;
@@ -45,12 +46,14 @@ public sealed class MoleculeInfoDialog : Form
     private Image? _previewImage;
     private int _copiedRowIndex = -1;
     private int _nameRowIndex;
+    private DataGridViewRow? _casRow;
 
     public MoleculeInfoDialog(MoleculeInfo info, string? title = null)
     {
         if (info == null) throw new ArgumentNullException(nameof(info));
         // Clone so optional online PubChem/RCSB enrichment never mutates a shared MoleculePropertyCalculator LRU entry.
-        _info = CompoundInfoResolver.AttachLocalCompoundName(info).Clone();
+        _documentKey = NetworkPolicyManager.ActiveDocumentKey;
+        _info = CompoundInfoResolver.AttachIdentifiers(info).Clone();
 
         bool isCompactEntity = _info.IsReaction || _info.IsMacromolecule || _info.HasQueryOrDummyAtoms;
         _dpiScale = DialogHelper.ConfigureStandardForm(
@@ -69,11 +72,8 @@ public sealed class MoleculeInfoDialog : Form
         var picPreview = BuildPreviewPictureBox(out _previewMenu);
         var headerContainer = DialogHelper.CreateHeaderStrip(_dpiScale, heading, subheading, rightVisual: picPreview);
 
-        bool canOfferPubChemLookup = !_info.IsReaction &&
-                                     !_info.IsMacromolecule &&
-                                     !_info.HasQueryOrDummyAtoms &&
-                                     !string.IsNullOrWhiteSpace(_info.Smiles) &&
-                                     string.IsNullOrWhiteSpace(_info.CompoundName);
+        bool canOfferPubChemLookup = _info.CanHaveCasNumber &&
+            (string.IsNullOrWhiteSpace(_info.SubstanceName) || string.IsNullOrWhiteSpace(_info.CasNumber));
         bool canOfferPdbLookup = _info.IsMacromolecule &&
                                  !string.IsNullOrWhiteSpace(_info.Smiles) &&
                                  _info.Smiles.StartsWith("PDB:", StringComparison.OrdinalIgnoreCase) &&
@@ -176,11 +176,11 @@ public sealed class MoleculeInfoDialog : Form
     private Label BuildStatusLabel(bool canOfferPubChemLookup, bool canOfferPdbLookup)
     {
         string defaultStatusText = "Double-click any row, click Copy, or press Ctrl+C / Enter to copy a value.";
-        if ((canOfferPubChemLookup || canOfferPdbLookup) && !NetworkPolicyManager.CanUsePubChem)
+        if ((canOfferPubChemLookup || canOfferPdbLookup) && !NetworkPolicyManager.CanUsePubChemForDocument(_documentKey))
         {
             defaultStatusText = NetworkPolicyManager.IsPolicyLocked
                 ? $"Offline Mode ({NetworkPolicyManager.PolicyLockReason}) — local properties shown."
-                : "Online Lookup is OFF — enable it on the SMILES ribbon to look up unlisted names.";
+                : "Online Lookup is OFF — enable it on the SMILES ribbon to look up names and CAS numbers.";
         }
 
         return new Label
@@ -215,22 +215,22 @@ public sealed class MoleculeInfoDialog : Form
         btnLookupOnline = null;
         if (canOfferPubChemLookup || canOfferPdbLookup)
         {
-            string lookupLabel = canOfferPdbLookup ? "Lookup PDB Title" : "Lookup Name on PubChem";
+            string lookupLabel = canOfferPdbLookup ? "Lookup PDB Title" : "Lookup Name && CAS on PubChem";
             btnLookupOnline = DialogHelper.CreateStandardButton(
                 lookupLabel,
-                (int)((canOfferPdbLookup ? 132 : 168) * _dpiScale),
+                (int)((canOfferPdbLookup ? 132 : 204) * _dpiScale),
                 btnH,
                 new Padding(0, 0, (int)(8 * _dpiScale), 0));
             btnLookupOnline.Name = "btnLookupPubChem";
-            bool onlineAllowed = NetworkPolicyManager.CanUsePubChem;
+            bool onlineAllowed = NetworkPolicyManager.CanUsePubChemForDocument(_documentKey);
             btnLookupOnline.Enabled = onlineAllowed;
             _toolTip.SetToolTip(
                 btnLookupOnline,
                 onlineAllowed
                     ? (canOfferPdbLookup
                         ? "Queries RCSB PDB REST API for macromolecule title and weight"
-                        : "Sends SMILES to NCBI PubChem REST API to resolve common and IUPAC names")
-                    : NetworkPolicyManager.GetPubChemBlockedMessage("Online lookup"));
+                        : "Sends SMILES to PubChem to look up missing names and CAS numbers")
+                    : NetworkPolicyManager.GetPubChemBlockedMessage("Online lookup", _documentKey));
             actionFlow.Controls.Add(btnLookupOnline);
         }
 
@@ -364,24 +364,30 @@ public sealed class MoleculeInfoDialog : Form
     private void PopulatePropertyRows(bool canOfferPubChemLookup)
     {
         string nameVal;
-        if (!string.IsNullOrWhiteSpace(_info.CompoundName))
-            nameVal = _info.CompoundName;
+        if (!string.IsNullOrWhiteSpace(_info.SubstanceName))
+            nameVal = _info.SubstanceName;
         else if (!canOfferPubChemLookup)
             nameVal = "(Unregistered or hypothetical compound)";
         else if (NetworkPolicyManager.IsPolicyLocked)
             nameVal = "(Offline — disabled by administrator policy)";
-        else if (!NetworkPolicyManager.IsOnlineEnabled)
+        else if (!NetworkPolicyManager.IsOnlineEnabledForDocument(_documentKey))
             nameVal = "(Offline — not in local catalog)";
         else if (!NetworkPolicyManager.AllowPubChemLookup)
             nameVal = "(PubChem Lookup disabled in About -> Network & Privacy)";
         else
-            nameVal = "(Not in local catalog — click Lookup Name on PubChem)";
+            nameVal = "(Not in local catalog — use the PubChem lookup button)";
 
-        AddPropertyRow("Substance Name", nameVal, _info.CompoundName);
+        AddPropertyRow("Substance Name", nameVal, _info.SubstanceName);
         _nameRowIndex = 0;
 
         if (!string.IsNullOrWhiteSpace(_info.IupacName) && !string.Equals(_info.IupacName, _info.CompoundName, StringComparison.OrdinalIgnoreCase))
             AddPropertyRow("IUPAC Name", _info.IupacName, _info.IupacName);
+
+        if (_info.CanHaveCasNumber)
+        {
+            AddPropertyRow("CAS Number", _info.CasNumber, _info.CasNumber);
+            _casRow = _dgv.Rows[_dgv.Rows.Count - 1];
+        }
 
         if (!_info.IsReaction && !_info.HasQueryOrDummyAtoms)
         {
@@ -509,9 +515,9 @@ public sealed class MoleculeInfoDialog : Form
 
     private async Task LookupOnlineAsync(Button btnLookupOnline, bool canOfferPdbLookup)
     {
-        if (!NetworkPolicyManager.CanUsePubChem)
+        if (!NetworkPolicyManager.CanUsePubChemForDocument(_documentKey))
         {
-            SetStatus(NetworkPolicyManager.GetPubChemBlockedMessage("Online lookup"), UiTheme.WarningText);
+            SetStatus(NetworkPolicyManager.GetPubChemBlockedMessage("Online lookup", _documentKey), UiTheme.WarningText);
             return;
         }
 
@@ -547,38 +553,51 @@ public sealed class MoleculeInfoDialog : Form
             }
             else
             {
-                var (compoundName, iupacName) = await Task.Run(() => PubChemResolver.ResolveCompound(_info.Smiles));
+                bool missingName = string.IsNullOrWhiteSpace(_info.SubstanceName);
+                bool missingCas = string.IsNullOrWhiteSpace(_info.CasNumber);
+                var resolved = await Task.Run(() => CompoundInfoResolver.AttachIdentifiers(_info, true, _documentKey));
                 if (IsDisposed) return;
 
-                var resolvedName = !string.IsNullOrWhiteSpace(compoundName) ? compoundName : iupacName;
-                if (!string.IsNullOrWhiteSpace(resolvedName))
+                bool foundName = missingName && !string.IsNullOrWhiteSpace(resolved.SubstanceName);
+                bool foundCas = missingCas && !string.IsNullOrWhiteSpace(resolved.CasNumber);
+                if (foundName)
                 {
-                    _info.CompoundName = resolvedName;
-                    _info.IupacName = iupacName;
-
-                    UpdateRowWithCopy(_nameRowIndex, "Substance Name", resolvedName, resolvedName);
-                    if (!string.IsNullOrWhiteSpace(iupacName) &&
-                        !string.Equals(iupacName, resolvedName, StringComparison.OrdinalIgnoreCase))
+                    _info.CompoundName = resolved.CompoundName;
+                    _info.IupacName = resolved.IupacName;
+                    UpdateRowWithCopy(_nameRowIndex, "Substance Name", resolved.SubstanceName, resolved.SubstanceName);
+                    if (!string.IsNullOrWhiteSpace(resolved.IupacName) &&
+                        !string.Equals(resolved.IupacName, resolved.SubstanceName, StringComparison.OrdinalIgnoreCase))
                     {
-                        InsertDynamicRow(_nameRowIndex + 1, "IUPAC Name", iupacName, iupacName);
+                        InsertDynamicRow(_nameRowIndex + 1, "IUPAC Name", resolved.IupacName, resolved.IupacName);
                     }
-
-                    btnLookupOnline.Visible = false;
-                    SetStatus("Resolved substance name from PubChem (cached locally for 30 days).", UiTheme.SuccessText);
                 }
-                else
+                else if (missingName)
                 {
                     _dgv.Rows[_nameRowIndex].Cells[_colVal.Index].Value = "(Unregistered or hypothetical compound)";
-                    btnLookupOnline.Enabled = true;
-                    SetStatus("No matching compound name found on PubChem.", UiTheme.WarningText);
                 }
+
+                if (foundCas && _casRow != null)
+                {
+                    _info.CasNumber = resolved.CasNumber;
+                    UpdateRowWithCopy(_casRow.Index, "CAS Number", resolved.CasNumber, resolved.CasNumber);
+                }
+
+                bool complete = (!missingName || foundName) && (!missingCas || foundCas);
+                btnLookupOnline.Visible = !complete;
+                btnLookupOnline.Enabled = NetworkPolicyManager.CanUsePubChemForDocument(_documentKey);
+                if (complete)
+                    SetStatus("PubChem identifiers are available in the local cache.", UiTheme.SuccessText);
+                else if (foundName || foundCas)
+                    SetStatus(foundCas ? "CAS Number found. PubChem returned no name." : "Name found. PubChem returned no CAS Number.", UiTheme.WarningText);
+                else
+                    SetStatus("PubChem returned no matching name or CAS Number.", UiTheme.WarningText);
             }
         }
         catch
         {
             if (!IsDisposed)
             {
-                btnLookupOnline.Enabled = NetworkPolicyManager.CanUsePubChem;
+                btnLookupOnline.Enabled = NetworkPolicyManager.CanUsePubChemForDocument(_documentKey);
                 SetStatus("Online lookup failed — check network connection and try again.", UiTheme.ErrorText);
             }
         }
@@ -696,12 +715,9 @@ public sealed class MoleculeInfoDialog : Form
     {
         try
         {
-            var pngBytes = MoleculeRenderer.Render(_info.Smiles, new RenderOptions { Background = "white" });
-            using var ms = new MemoryStream(pngBytes);
-            using var img = Image.FromStream(ms);
-            if (SafeClipboard.SetImage(img))
+            if (MoleculeActionHelper.TryCopyPngImage(_info.Smiles))
             {
-                SetStatus("Copied 2D structure preview as PNG Image.", UiTheme.SuccessText);
+                SetStatus("Copied 2D structure preview as transparent PNG.", UiTheme.SuccessText);
                 MoleculeNotification.NotifyCopied("PNG Image", _info.SubstanceName ?? _info.Formula ?? "Structure preview");
                 return;
             }

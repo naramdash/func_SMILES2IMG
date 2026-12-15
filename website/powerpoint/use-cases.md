@@ -6,9 +6,9 @@ Explore 5 practical ways **`func_SMILES2IMG`** elevates chemistry slides and pos
 | :--- | :--- | :--- |
 | [**1. Conference Talk & 3D Motion**](#conference-talk) | Match dark templates cleanly and animate native `.glb` 3D protein fly-ins via Morph | `[Style Presets]`, `[3D Structure (Mol*)]` |
 | [**2. Weekly Lab Meeting SAR Grid**](#sar-review) | Convert candidate TextBoxes in-place and keep 4-card layouts aligned between tweaks | `[Paste Structure]`, Double-Click |
-| [**3. A0 Posters & Print Handouts**](#a0-posters) | Paste scalable `SVG` paths onto A0 canvases and switch a deck copy to ACS B&W | `[Copy SVG ∨]`, `[ACS Journal (1996 B&W)]` |
-| [**4. Mechanism Seminar & Q&A Notes**](#qa-seminar) | Move `KET` schemes from Word/Excel onto dark slides and preload Q&A Speaker Notes | `[Copy SVG ∨ ➔ Copy KET]`, `Multi-Line List` |
-| [**5. Step-by-Step SVG Animation**](#svg-step-animation) | Split pasted SVG drawings into native PowerPoint shapes for custom highlight & click build | `[Copy SVG ∨]` ➔ `Convert to Shape` |
+| [**3. A0 Posters & Print Handouts**](#a0-posters) | Paste scalable `SVG` paths onto A0 canvases and switch a deck copy to ACS B&W | `[Copy PNG ∨]`, `[ACS Journal (1996 B&W)]` |
+| [**4. Mechanism Seminar & Q&A Notes**](#qa-seminar) | Move `KET` schemes from Word/Excel onto dark slides and preload Q&A Speaker Notes | `[Copy SMILES ∨ ➔ Copy KET]`, `Multi-Line List` |
+| [**5. Step-by-Step SVG Animation**](#svg-step-animation) | Split pasted SVG drawings into native PowerPoint shapes for custom highlight & click build | `[Copy PNG ∨]` ➔ `[Copy Vector SVG]` ➔ `Convert to Shape` |
 
 ---
 
@@ -37,7 +37,7 @@ Assemble aligned 4–8 analog comparison slides and tweak substituents for next 
 
 1. **Convert TextBoxes In-Place:** Lay out 4 candidate cards with TextBoxes containing SMILES or compound names (`Aspirin`, `Caffeine`, `Paracetamol`), select each TextBox border, and click **`[SMILES]` ➔ `[Paste Structure]`**.
 2. **Unify Visual Style:** Run **`[SMILES]` ➔ `[Style Presets]`** (`Dark Mode` or `Standard Color`; ungroup cards first if grouped with `Ctrl+G`).
-3. **Add Computed ADME Footnotes:** Click each candidate and choose **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** to paste Formula, MW, LogP, TPSA, and `Fsp3` beneath the card.
+3. **Add Computed ADME Footnotes:** Click each candidate and choose **`[Molecule Info]` ➔ `[Multi-Line List]`** to paste Formula, MW, LogP, TPSA, and `Fsp3` beneath the card.
 4. **Update Without Re-Aligning:** **Double-click** any card's structure in Normal view to modify R-groups in Ketcher—its card center and footprint stay locked automatically.
 
 * **Next:** [**2. Dark Mode, Cards, Deck Restyle**](/powerpoint/dark-mode) · [**1. 2D Structures & Reaction Slides**](/powerpoint/slides-structures) · Playbook **Slides 3 & 4**
@@ -50,7 +50,7 @@ Avoid jagged bitmaps when printing **90 × 120 cm A0 conference posters** at 300
 
 <FeatureMedia id="powerpoint-slide-batch-style" />
 
-1. **Paste Scalable Vector `SVG`:** Select any 2D molecule or reaction scheme (or highlight SMILES/name text inside a TextBox), click the top of **`[SMILES]` ➔ `[Copy SVG ∨]`**, and press <kbd>Ctrl</kbd> + <kbd>V</kbd> onto your PowerPoint A0 poster (Office 2019+/365) or into **Adobe Illustrator / Inkscape**.
+1. **Paste Scalable Vector `SVG`:** Select any 2D molecule or reaction scheme (or highlight SMILES/name text inside a TextBox), choose **`[SMILES]` ➔ `[Copy PNG ∨]` ➔ `[Copy Vector SVG]`**, and press <kbd>Ctrl</kbd> + <kbd>V</kbd> onto your PowerPoint A0 poster (Office 2019+/365) or into **Adobe Illustrator / Inkscape**.
 2. **Export Monochrome Handouts:** Save a copy of your dark deck, click empty canvas so nothing is selected, and run **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** before exporting to PDF.
 
 * **Next:** [**4. A0 Posters (SVG), Q&A, Podium Sharing**](/powerpoint/publishing-qa) · [**2. Dark Mode, Cards, Deck Restyle**](/powerpoint/dark-mode) · Playbook **Slides 7 & 8**
@@ -63,9 +63,9 @@ Bring `KET` reaction schemes directly over from your Word paper onto dark semina
 
 <FeatureMedia id="powerpoint-slide-reaction" />
 
-1. **Reuse Paper Schemes:** Select any `KET` reaction scheme in Word (or Reaction SMILES cell in Excel) and click **`[SMILES]` ➔ `[Copy SVG ∨]` ➔ `[Copy KET]`**. Switch to PowerPoint, click **`[Paste Structure]`**, and run **`[Style Presets]` ➔ `[Dark Mode]`** *(apply PowerPoint animations after finishing chemical edits)*.
-2. **Preload Q&A Speaker Notes:** Click **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** on key compounds and paste into **Speaker Notes** so exact values appear privately in Presenter View.
-3. **Inspect All 12 Descriptors Live:** After finishing full-screen slides (<kbd>Esc</kbd>), click any structure and open **`[Molecule Info]` ➔ `[Detailed Molecule Info Window...]`** to show calculated properties side by side.
+1. **Reuse Paper Schemes:** Select any `KET` reaction scheme in Word (or Reaction SMILES cell in Excel) and click **`[SMILES]` ➔ `[Copy SMILES ∨]` ➔ `[Copy KET]`**. Switch to PowerPoint, click **`[Paste Structure]`**, and run **`[Style Presets]` ➔ `[Dark Mode]`** *(apply PowerPoint animations after finishing chemical edits)*.
+2. **Preload Q&A Speaker Notes:** Click **`[Molecule Info]` ➔ `[Multi-Line List]`** on key compounds and paste into **Speaker Notes** so exact values appear privately in Presenter View.
+3. **Inspect All 12 Descriptors Live:** After finishing full-screen slides (<kbd>Esc</kbd>), click any structure and open **`[Molecule Info]`** to show calculated properties side by side.
 
 ::: tip Cross-App Suite Handoff
 Screen libraries in [**Excel Use Cases**](/excel/use-cases) ➔ draft manuscripts in [**Word Use Cases**](/word/use-cases) ➔ bring those exact `KET` schemes and `SMILES` directly into your PowerPoint slides and posters.
@@ -82,7 +82,7 @@ Reveal multi-step reaction mechanisms stage by stage on click or recolor key rea
 <FeatureMedia id="powerpoint-slide-svg-animation" />
 
 1. **Finalize Chemistry First:** Finish all bonds, arrows, and labels in **Ketcher 2D**, then select the slide shape (or highlight a SMILES string).
-2. **Paste as SVG Graphic:** Click the top of **`[SMILES]` ➔ `[Copy SVG ∨]`** and press <kbd>Ctrl</kbd> + <kbd>V</kbd> onto the slide.
+2. **Paste as SVG Graphic:** choose **`[SMILES]` ➔ `[Copy PNG ∨]` ➔ `[Copy Vector SVG]`** and press <kbd>Ctrl</kbd> + <kbd>V</kbd> onto the slide.
 3. **Convert SVG Into Native Shapes:** Right-click the pasted SVG ➔ **Group ➔ Ungroup** (or **Graphics Format ➔ Convert to Shape**) to split every bond line, arrow, and atom letter into individual vector objects.
 4. **Recolor & Animate Stages:** Color key bonds or leaving groups using **Shape Outline / Fill**, re-group (<kbd>Ctrl</kbd> + <kbd>G</kbd>) Reactants, Arrow/Reagents, and Product separately, and apply **Appear** or **Wipe (From Left)** animations in sequence.
 

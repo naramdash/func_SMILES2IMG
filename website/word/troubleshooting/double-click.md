@@ -15,7 +15,7 @@ Every `func_SMILES2IMG` picture embeds a chemical tag inside **Alt Text** (`SMIL
 
 * **Co-authors without the add-in:** Embedded 2D PNGs and 3D `.glb` models display and print identically on **macOS**, Windows, and Word Online—no `func_SMILES2IMG` installation needed on the reader's machine.
 * **Round-trip editing survives reviews:** Because chemical tags live inside standard `.docx` **Alt Text** and `CustomXMLParts`, your colleagues can edit prose or track changes on macOS, and double-click editing still works when you reopen the file on Windows ([Document Sharing](/guide/troubleshooting/document-sharing)).
-* **Vector Illustrator / ChemDraw / KET export:** Select any scheme and run **`[SMILES]` ➔ `[Copy SVG ∨]`** to copy editable vector SVG paths (or click **`∨`** for `Copy CDXML` / `Copy KET`).
+* **Vector Illustrator / ChemDraw / KET export:** Select any scheme and run **`[SMILES]` ➔ `[Copy PNG ∨]` ➔ `[Copy Vector SVG]`** to copy editable vector SVG paths or open **`[Copy SMILES ∨]`** for `Copy CDXML` and `Copy KET`.
 
 ## 3. Alternative Ways to Re-Open the Editor
 

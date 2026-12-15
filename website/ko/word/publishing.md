@@ -22,12 +22,12 @@ ACS, RSC, Wiley, Elsevier, Nature 등 학술지나 특허청 제출 전, Microso
 **Graphical Abstract(TOC)** 나 `Figure 1A–C` 같은 복합 Figure를 **Adobe Illustrator**나 **Inkscape**에서 정밀 편집해야 할 때:
 
 1. Word 문서의 2D 구조식 또는 KET 반응식 그림을 클릭합니다(또는 본문의 SMILES 텍스트를 드래그 선택).
-2. 상단 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭합니다(적용된 스타일과 하이라이트가 반영된 **WYSIWYG 벡터 SVG** 복사; **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** · **`Copy KET (Ketcher)`** 선택 가능, 우클릭 ➔ **`Chemical Structure`** 동일 지원).
+2. 구조를 선택하고 **[SMILES] → Copy PNG 화살표 → Copy Vector SVG**를 선택하세요. 선택한 구조의 스타일과 하이라이트가 반영됩니다. 투명 PNG는 **Copy PNG** 버튼으로, ChemDraw CDXML·Ketcher KET는 **Copy SMILES** 화살표에서 복사합니다. 우클릭 **Chemical Structure**에서도 지원합니다.
 3. Illustrator, Inkscape, 또는 최신 Microsoft 365 문서에 <kbd>Ctrl</kbd> + <kbd>V</kbd>로 붙여넣으면 비트맵이 아닌 편집 가능한 벡터 패스(Path)로 들어갑니다.
 
 ### Step 3. Supporting Information(SI) 식별자 · 물성 오타 없이 추출
 
-* **SI 화합물 특성 블록:** 원고 안 구조식 그림을 선택하고 **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** 를 누르면 화학식, 평균 분자량, HRMS 정밀질량(`Da`), LogP, TPSA, SMILES, InChI, InChIKey가 정리된 줄바꿈 목록이 복사됩니다.
+* **SI 화합물 특성 블록:** 원고 안 구조식 그림을 선택하고 **`[Molecule Info]` ➔ `[Multi-Line List]`** 를 누르면 화학식, 평균 분자량, HRMS 정밀질량(`Da`), LogP, TPSA, SMILES, InChI, InChIKey가 정리된 줄바꿈 목록이 복사됩니다.
 * **투고 시스템 입력용 식별자:** 투고 포털에서 SMILES·InChI·InChIKey 제출을 요구할 때는 그림을 선택하고 **`[Copy SMILES ∨]`** (`Copy SMILES`, `Copy InChI`, `Copy InChIKey`)를 눌러 즉시 복사하세요.
 
 ### Step 4. 공동저자(Mac) · 심사위원 `.docx` 호환성 확인
@@ -36,11 +36,11 @@ ACS, RSC, Wiley, Elsevier, Nature 등 학술지나 특허청 제출 전, Microso
 * **교정본 회신 후에도 재편집 유지:** 화학 메타데이터가 그림 **대체 텍스트(Alt Text)** 와 `CustomXMLParts`에 함께 저장되므로, Mac을 쓰는 공동저자가 본문을 수정해 돌려보내더라도 Windows에서 다시 열면 더블클릭 편집 기능이 그대로 동작합니다.
 
 ::: tip 논문 반응식을 PowerPoint 다크모드 발표 자료로 옮기기
-논문 발표 슬라이드를 준비 중이라면 Word의 KET 반응식을 선택해 **`[SMILES]` ➔ `[Copy SVG ∨]` ➔ `[Copy KET (Ketcher)]`** 를 누른 뒤, PowerPoint로 이동해 **`[Paste Structure]`** ➔ **`[Style Presets ∨]` ➔ `[Dark Slide (Pastel Color)]`** 또는 **`[Dark Slide (Pure White)]`** 를 실행하세요. 화살표와 촉매 주석까지 다크 슬라이드용 선화로 즉시 전환됩니다.
+논문 발표 슬라이드를 준비 중이라면 Word의 KET 반응식을 선택해 **`[SMILES]` ➔ `[Copy SMILES ∨]` ➔ `[Copy KET (Ketcher)]`** 를 누른 뒤, PowerPoint로 이동해 **`[Paste Structure]`** ➔ **`[Style Presets ∨]` ➔ `[Dark Slide (Pastel Color)]`** 또는 **`[Dark Slide (Pure White)]`** 를 실행하세요. 화살표와 촉매 주석까지 다크 슬라이드용 선화로 즉시 전환됩니다.
 :::
 
 ## 관련 가이드
 
 - [**2. 화합물 표(SAR) & 실험 물성(SI)**](/ko/word/tables-properties) — 열 너비 고정 SAR 표 구성 및 `Molecule Info` 12종 물성 추출
-- [**스타일 & 출력 상세 매뉴얼**](/ko/editor/publishing) — 라이브 **Style Editor**, `Style Presets` 9종 프리셋 및 `Molecule Info` 5가지 복사 서식 전체 예시
+- [**스타일 & 출력 상세 매뉴얼**](/ko/editor/publishing) — 라이브 **Style Editor**, `Style Presets` 9종 프리셋 및 `Molecule Info` 6가지 복사 서식 전체 예시
 - [**문서 공유 가이드**](/ko/guide/troubleshooting/document-sharing) — macOS·추가 기능 없는 PC에서의 `.docx` / `.pptx` / `.xlsx` 동작 방식

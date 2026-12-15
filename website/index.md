@@ -10,6 +10,9 @@ hero:
       text: Get Started
       link: /guide/
     - theme: alt
+      text: Install Preview
+      link: /guide/install#preview-install
+    - theme: alt
       text: View on GitHub
       link: https://github.com/naramdash/func_SMILES2IMG
 

@@ -104,28 +104,37 @@ public static partial class PowerPointStructureManager
 
     public static void CopySelectedMoleculeSvg(MSPowerPoint.Application app)
     {
-        GetSelectedShapeOrText(app, out var shape, out var selectedText);
-        var targetData = ResolveTargetData(shape, selectedText, structureFirst: true);
+        var (targetData, style, highlight) = GetGraphicSelection(app, resolvePubChem: true);
         if (string.IsNullOrEmpty(targetData))
         {
             MoleculeNotification.NotifyWarning("SVG Vector", "Please select a molecular structure picture or text first.");
             return;
         }
-        string? style = null, hl = null;
-        if (shape != null)
-        {
-            var meta = ReadShapeMetadata(shape);
-            style = meta.ResolveStyle();
-            hl = meta.ResolveHighlight();
-        }
         MoleculeActionHelper.CopySvgWithStyle(
-            targetData,
-            style,
-            hl,
+            targetData, style, highlight,
             "Could not generate SVG vector image from the selected structure.",
             title: "SVG Vector",
             successMessage: "Vector graphic copied to clipboard");
     }
+
+    public static void CopySelectedMoleculePng(MSPowerPoint.Application app)
+    {
+        var (targetData, style, highlight) = GetGraphicSelection(app, resolvePubChem: false);
+        MoleculeActionHelper.CopyPngImage(targetData, style, highlight, "Could not render PNG from the selected structure or text.");
+    }
+
+    private static (string? Structure, string? Style, string? Highlight) GetGraphicSelection(MSPowerPoint.Application app, bool resolvePubChem)
+    {
+        GetSelectedShapeOrText(app, out var shape, out var selectedText);
+        var targetData = ResolveTargetData(shape, selectedText, structureFirst: true, resolvePubChem: resolvePubChem);
+        if (shape == null || string.IsNullOrEmpty(targetData))
+            return (targetData, null, null);
+        var meta = ReadShapeMetadata(shape);
+        return (targetData, meta.ResolveStyle(), meta.ResolveHighlight());
+    }
+
+    public static void CopySelectedMoleculeCas(MSPowerPoint.Application app) =>
+        MoleculeActionHelper.CopyCasNumber(resolvePubChem => GetSelectedMoleculeInfo(app, resolvePubChem));
 
     public static void CopySelectedMoleculeInfo(MSPowerPoint.Application app) => ShowSelectedMoleculeInfo(app);
 

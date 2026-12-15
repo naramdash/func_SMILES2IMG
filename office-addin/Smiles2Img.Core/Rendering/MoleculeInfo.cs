@@ -19,6 +19,7 @@ public sealed partial class MoleculeInfo
 {
     public string CompoundName { get; set; } = "";
     public string IupacName { get; set; } = "";
+    public string CasNumber { get; set; } = "";
     public string SubstanceName => !string.IsNullOrWhiteSpace(CompoundName) ? CompoundName : IupacName;
     public string Formula { get; set; } = "";
     public double MolecularWeight { get; set; }
@@ -37,6 +38,8 @@ public sealed partial class MoleculeInfo
     public string Smiles { get; set; } = "";
     public bool IsReaction { get; set; }
     public bool IsMacromolecule { get; set; }
+    internal bool CanHaveCasNumber =>
+        !IsReaction && !IsMacromolecule && !HasQueryOrDummyAtoms && !string.IsNullOrWhiteSpace(Smiles);
 
     private readonly object _inchiSync = new();
     private string _inchi = "";
@@ -54,6 +57,7 @@ public sealed partial class MoleculeInfo
         {
             CompoundName = CompoundName,
             IupacName = IupacName,
+            CasNumber = CasNumber,
             Formula = Formula,
             MolecularWeight = MolecularWeight,
             ExactMass = ExactMass,

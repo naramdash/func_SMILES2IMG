@@ -7,7 +7,7 @@
 | [**1. 유기 합성 ELN · 당량 칭량**](#synthesis-eln) | 시약명·CAS만으로 SMILES, 구조식, 분자량, 칭량 `mg` 자동 계산 | `=NAME2SMILES`, `=SMILES2MW` |
 | [**2. Hit-to-Lead SAR 선별**](#sar-triage) | 기준 쿼리 셀(`$B$2`)로 부분구조 필터·하이라이트·LogP 동시 선별 | `=SMILES.MATCH`, `[highlight]` |
 | [**3. 시약 재고 · 중복 화합물 제거**](#deduplication) | 표기 순서가 다른 SMILES를 `InChIKey` 로 표준화해 중복 검출·병합 | `=SMILES2INCHIKEY` |
-| [**4. 스타일 일괄 통일 · 보고서 연동**](#office-handoff) | 선별한 화합물 표를 클릭 한 번으로 흑백/다크 변환해 Word·PPT로 바로 이동 | `[Style Presets]`, `[Copy SVG ∨]` |
+| [**4. 스타일 일괄 통일 · 보고서 연동**](#office-handoff) | 선별한 화합물 표를 클릭 한 번으로 흑백/다크 변환해 Word·PPT로 바로 이동 | `[Style Presets]`, `[Copy SMILES ∨]` |
 | [**5. R-그룹 유도체 자동 조합**](#rgroup-enumeration) | `SUBSTITUTE` 치환기 조합만으로 구조식·MW·화학식 오프라인 산출 | `=SUBSTITUTE`, `=SMILES2IMG` |
 | [**6. 드롭다운 리드 비교 · FILTER 보드**](#dynamic-comparison) | `XLOOKUP`·`FILTER` 로 인셀 구조식 이미지를 동적으로 추출·비교 (365+) | `=XLOOKUP`, `=FILTER` |
 
@@ -91,9 +91,9 @@
 <FeatureMedia id="excel-ribbon-tools" />
 
 1. **스타일 일괄 통일 또는 라이브 편집:** 상위 히트만 필터링한 뒤 **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** (또는 상단 **`[Style Presets]`** 버튼으로 라이브 프리뷰 편집기 열기)를 적용하면 기존 셀별 `label=`, `rot=`, `align=`, `hl-color=` 및 3번째 `[highlight]` 인수를 보존한 채 테마만 일괄 변환됩니다.
-2. **물성 표 · WYSIWYG SVG · CDXML · KET 복사:** 분자 셀 우클릭 ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** 로 12열 TSV/Markdown 요약을 복사하거나, **`Copy SVG ∨`** 에서 스타일이 반영된 Illustrator/Inkscape SVG·ChemDraw CDXML·Ketcher KET를 복사합니다.
+2. **물성 표 · WYSIWYG SVG · CDXML · KET 복사:** 분자 셀 우클릭 ➔ **`Chemical Structure` ➔ `Molecule Info...`** 로 12열 TSV/Markdown 요약을 복사하거나, **`Copy PNG ∨`** 에서 스타일이 반영된 Illustrator/Inkscape SVG를 복사합니다. ChemDraw CDXML과 Ketcher KET는 **`Copy SMILES ∨`** 에서 복사합니다.
 3. **Word · PowerPoint 연동:**
-   - **Word 논문 표로:** 물성 행을 복사해 붙이거나, 구조식 셀에서 **`[Copy SMILES ∨]`** / **`[Copy SVG ∨]` ➔ `[Copy KET]`** 후 Word에서 **`[Paste Structure]`** 를 누르세요 ([Word 활용 사례](/ko/word/use-cases)).
+   - **Word 논문 표로:** 물성 행을 복사해 붙이거나, 구조식 셀에서 **`[Copy SMILES]`** / **`[Copy SMILES ∨]` ➔ `[Copy KET]`** 후 Word에서 **`[Paste Structure]`** 를 누르세요 ([Word 활용 사례](/ko/word/use-cases)).
    - **PowerPoint 발표로:** 셀에서 복사 후 슬라이드에 **`[Paste Structure]`** ➔ **`[Style Presets ∨]` ➔ `[Dark Slide (Pastel Color)]`** 또는 **`[Dark Slide (Pure White)]`** 를 적용하세요 ([PowerPoint 활용 사례](/ko/powerpoint/use-cases)).
 
 * **관련 가이드:** [**스타일 프리셋 · TSV · 3D**](/ko/excel/tools-export) · [**리본 · 우클릭 메뉴**](/ko/excel/ribbon) · Playbook **Tab 9**

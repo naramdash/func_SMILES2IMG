@@ -51,8 +51,8 @@ Draw complete synthesis schemes with reaction arrows (`➔`), `+` signs, reagent
 ## 4. Double-Click Re-Editing & Cross-App Migration
 
 * **Layout-Safe Replacement:** Double-clicking any inline or floating 2D picture reopens Ketcher 2D. Pressing <kbd>Ctrl</kbd> + <kbd>Enter</kbd> swaps the updated image at the exact original width and wrapping mode without disrupting surrounding text.
-* **From Excel to Word:** Select a formula cell in Excel (`=SMILES2IMG(...)`, including `=SMILES2IMG(INCHI2SMILES(...))`), click **`[Copy SMILES ∨]`** or **`[Copy SVG ∨]` ➔ `[Copy KET]`**, then place your cursor in Word and click **`[Paste Structure]`**.
-* **From ChemDraw to Word (and Back):** Select any molecule or reaction scheme in ChemDraw Desktop, press <kbd>Ctrl</kbd> + <kbd>C</kbd>, and click **`[Paste Structure]`** in Word to insert a double-click-editable `KET` picture preserving 2D coordinates and reaction arrows. To send a Word structure back to ChemDraw, click **`[Copy SVG ∨]` ➔ `[Copy CDXML (ChemDraw)]`** and press <kbd>Ctrl</kbd> + <kbd>V</kbd> directly in ChemDraw.
+* **From Excel to Word:** Select a formula cell in Excel (`=SMILES2IMG(...)`, including `=SMILES2IMG(INCHI2SMILES(...))`), click **`[Copy SMILES]`** or **`[Copy SMILES ∨]` ➔ `[Copy KET]`**, then place your cursor in Word and click **`[Paste Structure]`**.
+* **From ChemDraw to Word (and Back):** Select any molecule or reaction scheme in ChemDraw Desktop, press <kbd>Ctrl</kbd> + <kbd>C</kbd>, and click **`[Paste Structure]`** in Word to insert a double-click-editable `KET` picture preserving 2D coordinates and reaction arrows. To send a Word structure back to ChemDraw, click **`[Copy SMILES ∨]` ➔ `[Copy CDXML (ChemDraw)]`** and press <kbd>Ctrl</kbd> + <kbd>V</kbd> directly in ChemDraw.
 
 ## Related Guides
 

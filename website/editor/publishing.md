@@ -38,55 +38,59 @@ When submitting a paper to a journal, formatting a thesis or grant figure, creat
 
 <FeatureMedia id="word-ch6-publication-finish" />
 
-## 2. 🖼️ Copy WYSIWYG Vector SVG, ChemDraw CDXML & Ketcher KET (`Copy SVG ∨`)
+## 2. Copy Transparent PNG, Vector SVG, CDXML and KET
 
 Standard screenshots (PNG/JPG bitmaps) blur or pixelate when zoomed in on large conference posters or high-DPI journal proofs.  
-Click the top face of **`[SMILES] ➔ [Copy SVG ∨]`** (or right-click ➔ **`Chemical Structure ➔ Copy Vector SVG`**) to copy a **WYSIWYG scalable vector graphic (`SVG`)** that reflects your cell's `[style]`/`[highlight]` (including referenced cells like `$D$1`) or your Word/PowerPoint shape's saved `STYLE:`/`HL:` metadata. Click the **`∨`** dropdown for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`**:
+Select a structure, open the **Copy PNG** arrow on the **SMILES** ribbon, and choose **Copy Vector SVG**. The exported graphic preserves the style and highlights. Click **Copy PNG** for transparent PNG. For ChemDraw CDXML and Ketcher KET, open the **Copy SMILES** arrow. These commands are also under **Chemical Structure** on right-click.
 
 | Target Format & Application | How It Works & Why It's Better |
 | :--- | :--- |
-| **Adobe Illustrator / Inkscape (`Copy SVG`)** | Press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste editable vector paths and atom labels directly onto your artboard—customize bond thickness, colors, or layout freely. |
-| **Conference Posters & Web (`Copy SVG`)** | Scale structures up to A0 print sizes without pixelation, or paste raw `<svg>...</svg>` XML straight into VS Code / HTML. |
-| **ChemDraw (`Copy SVG ∨ ➔ Copy CDXML`)** | Registers native binary **CDX** (`ChemDraw Interchange Format`), UTF-8 **CDXML**, optional **MDLCT**, and plain `<CDXML>` text on the Windows clipboard in one click—press <kbd>Ctrl</kbd> + <kbd>V</kbd> directly in ChemDraw Desktop for an editable structure (or paste `<CDXML>` text into code editors). Works in reverse too: press <kbd>Ctrl</kbd> + <kbd>C</kbd> in ChemDraw and click **`Paste Structure`** in Excel, Word, or PowerPoint. |
-| **Word / PowerPoint Canvas (`Copy SVG ∨ ➔ Copy KET`)** | Copies lossless Ketcher JSON (`KET`) to move reaction schemes and exact 2D layouts between Word, PowerPoint, and Ketcher. |
+| **Adobe Illustrator / Inkscape (`Copy Vector SVG`)** | Press <kbd>Ctrl</kbd> + <kbd>V</kbd> to paste editable vector paths and atom labels directly onto your artboard—customize bond thickness, colors, or layout freely. |
+| **Conference Posters & Web (`Copy Vector SVG`)** | Scale structures up to A0 print sizes without pixelation, or paste raw `<svg>...</svg>` XML straight into VS Code / HTML. |
+| **Office slides and documents (`Copy Image (PNG)`)** | Copies a transparent PNG with the selected style and highlights. A PowerPoint slide keeps its own background. Legacy bitmap consumers use an opaque white fallback, or dark slate with either Dark Slide preset. |
+| **ChemDraw (`Copy SMILES ∨ ➔ Copy CDXML`)** | Registers native binary **CDX** (`ChemDraw Interchange Format`), UTF-8 **CDXML**, optional **MDLCT**, and plain `<CDXML>` text on the Windows clipboard in one click—press <kbd>Ctrl</kbd> + <kbd>V</kbd> directly in ChemDraw Desktop for an editable structure (or paste `<CDXML>` text into code editors). Works in reverse too: press <kbd>Ctrl</kbd> + <kbd>C</kbd> in ChemDraw and click **`Paste Structure`** in Excel, Word, or PowerPoint. |
+| **Word / PowerPoint Canvas (`Copy SMILES ∨ ➔ Copy KET`)** | Copies lossless Ketcher JSON (`KET`) to move reaction schemes and exact 2D layouts between Word, PowerPoint, and Ketcher. |
 
 <FeatureMedia id="powerpoint-slide-svg-animation" />
 
-## 3. 🔬 Molecule Info Window & 5 Multi-Format Exports
+## 3. Molecule Info and Six Copy Formats
 
-**Right-click** any chemical cell or picture ➔ **`Chemical Structure ➔ Copy Molecule Info`** (or click **`[Molecule Info]`** on the ribbon) to inspect calculated properties and copy them in the format your document needs. Clicking **`Detailed Molecule Info Window...`** opens a standard Windows dialog with a 2D structure thumbnail preview, row **`Copy`** buttons, and a bottom format selector:
+Click **Molecule Info** on the ribbon or choose **Chemical Structure → Molecule Info...** from the right-click menu. The dialog opens directly with per-row **Copy** buttons, a 2D preview menu, and a summary format selector.
 
 <FeatureMedia id="common-molecule-info" />
 
 ### Key Calculated Properties at a Glance
-1. **Substance Name:** Built-in 115-compound catalog & local 30-day cache resolve instantly offline (`Aspirin`); for unlisted compounds, `Molecule Info` never auto-uploads your SMILES—click the explicit **`[Lookup Name on PubChem]`** button inside the dialog (active when `[SMILES] ➔ [Online Lookup]` is `ON`) to query PubChem on demand.
+1. **Substance Name:** Built-in 115-compound catalog & local 30-day cache resolve instantly offline (`Aspirin`); for unlisted compounds, `Molecule Info` never auto-uploads your SMILES—click the explicit **`[Lookup Name & CAS on PubChem]`** button inside the dialog (active when `[SMILES] ➔ [Online Lookup]` is `ON`) to query PubChem on demand.
 2. **Chemical Formula:** Standard Hill notation (`C9H8O4`)
 3. **Molecular Weight (MW):** Standard weight (`180.16 g/mol`)
 4. **Monoisotopic Exact Mass:** High-resolution MS mass (`180.0423 Da`)
 5. **LogP & TPSA:** Octanol/water partition (`1.31`) & polar surface area (`63.60 Å²`)
 6. **Rings, Aromaticity & 3D Complexity:** Heavy Atoms (`13`), Total Rings (`1`), Aromatic Rings (`1`), and Fraction Csp3 (`Fsp3: 0.11`)
 7. **Standard Identifiers:** Canonical SMILES, IUPAC InChI, and 27-character InChIKey
+8. **CAS Number:** Copy the row or use **Copy SMILES → Copy CAS Number**. The built-in catalog and 30-day local cache work offline. Aspirin copies as `50-78-2`. If the number is missing locally, the copy command can query PubChem only when allowed for the current file. Reactions, query structures, and macromolecules are excluded from CAS lookup.
 
 ::: tip Reliable Guardrails for Queries & Unavailable Descriptors
 For query / R-group (`*`, `[R1]`) structures, multi-component reaction schemes, or transition-metal / organometallic complexes whose Crippen LogP or Ertl TPSA cannot be parameterized, `Molecule Info` displays `—` (and leaves the corresponding column empty in 12-column TSV exports) rather than printing misleading `0.00` values.
 :::
 
-### 📋 5 Copy Formats Tailored to Where You're Pasting
+### 📋 6 Copy Formats Tailored to Where You're Pasting
 
-#### ① Start a New Table — 12-Column Header + Data Row (`Copy All Summary (Text)`)
+Select a format at the bottom of **Molecule Info** and click **Copy All**. Multi-Line List, Markdown Table, JSON and Compact Summary include CAS when available. The two Excel formats use the existing 12 columns.
+
+#### ① Start a New Table — 12-Column Header + Data Row (`Excel Table (With Header)`)
 Copies a **2-row table (12 headers on Row 1 + 12 values on Row 2)** as both TSV text and a formatted HTML table. Paste into an empty Excel range or Word page to create a complete 12-column table in one step:
 ```text
 Name	Formula	MW (g/mol)	Exact Mass	LogP	TPSA (Å²)	Heavy Atoms	Rings	Aromatic Rings	Fsp3	SMILES	InChIKey
 Aspirin	C9H8O4	180.16	180.0423	1.31	63.6	13	1	1	0.11	CC(=O)Oc1ccccc1C(=O)O	BSYNRYMUTXBXSQ-UHFFFAOYSA-N
 ```
 
-#### ② Append to an Existing Table — 12-Column Data Row Only (`Copy as Excel Row (TSV Columns)`)
+#### ② Append to an Existing Table — 12-Column Data Row Only (`Excel Row (TSV)`)
 Copies **only the 12 tab-separated values without headers**. **Pressing <kbd>Ctrl</kbd> + <kbd>V</kbd> in the next empty row of an Excel sheet or Word/PowerPoint table automatically splits each property into its own adjacent cell!**
 ```text
 Aspirin	C9H8O4	180.16	180.0423	1.31	63.6	13	1	1	0.11	CC(=O)Oc1ccccc1C(=O)O	BSYNRYMUTXBXSQ-UHFFFAOYSA-N
 ```
 
-#### ③ PowerPoint Slides & Experimental Summaries (`Copy as Multi-Line List`)
+#### ③ PowerPoint Slides & Experimental Summaries (`Multi-Line List`)
 Paste straight into any presentation text box or report for a clean multi-line summary:
 ```text
 Substance Name: Aspirin
@@ -104,7 +108,7 @@ InChI: InChI=1S/C9H8O4/c1-6(10)13-8-5-3-2-4-7(8)9(11)12/h2-5H,1H3,(H,11,12)
 InChIKey: BSYNRYMUTXBXSQ-UHFFFAOYSA-N
 ```
 
-#### ④ Notion · GitHub · Electronic Lab Notebooks (`Copy as Markdown Table`)
+#### ④ Notion · GitHub · Electronic Lab Notebooks (`Markdown Table`)
 ```markdown
 | Property | Value |
 | :--- | :--- |
@@ -124,11 +128,12 @@ InChIKey: BSYNRYMUTXBXSQ-UHFFFAOYSA-N
 ```
 
 #### ⑤ Python & Data Pipelines (`Export as JSON`)
-Inside the **Detailed Molecule Info Window**, select **JSON** from the format dropdown at the bottom and click **`Copy All`** (or right-click any row ➔ **`Copy All (JSON)`**) to copy a structured JSON object containing all calculated descriptors:
+Inside the **Molecule Info dialog**, select **JSON** from the format dropdown at the bottom and click **`Copy All`** (or right-click any row ➔ **`Copy All (JSON)`**) to copy a structured JSON object containing all calculated descriptors:
 ```json
 {
   "name": "Aspirin",
   "iupacName": "2-acetyloxybenzoic acid",
+  "casNumber": "50-78-2",
   "formula": "C9H8O4",
   "molecularWeight": 180.16,
   "exactMass": 180.0423,
@@ -145,7 +150,7 @@ Inside the **Detailed Molecule Info Window**, select **JSON** from the format dr
 ```
 
 ::: tip 6th Option in the Detailed Window: `Compact Summary`
-The bottom format dropdown in **`Detailed Molecule Info Window...`** also includes **`Compact Summary`**, which copies a single pipe-delimited line (`Name: Aspirin | Formula: C9H8O4 | MW: 180.16 g/mol | ...`) for inline notes, commit messages, or log entries.
+The bottom format dropdown in **`Molecule Info`** also includes **`Compact Summary`**, which copies a single pipe-delimited line (`Name: Aspirin | Formula: C9H8O4 | MW: 180.16 g/mol | ...`) for inline notes, commit messages, or log entries.
 :::
 
 ## 🚀 Continue Exploring

@@ -13,16 +13,16 @@
   - 원하는 배경·선 색상 지정: `=SMILES2IMG(A2, "bg=white ink=#1E40AF")`
 
 ### Q. Adobe Illustrator/Inkscape용 벡터(`.svg`)나 ChemDraw용 CDXML로 복사할 수 있나요?
-네! 분자 셀이나 그림을 선택하고 상단 리본 **`[SMILES]` ➔ `[Copy SVG ∨]`** 상단을 클릭하면 현재 스타일과 하이라이트가 그대로 반영된 **WYSIWYG 벡터 SVG**로 복사되며, 아래 **`∨`** 드롭다운에서 **`Copy CDXML (ChemDraw)`** 또는 **`Copy KET (Ketcher)`** 도 선택할 수 있습니다(우클릭 ➔ **`Chemical Structure`** 메뉴에서도 동일 지원).
+구조를 선택하고 **[SMILES] → Copy PNG 화살표 → Copy Vector SVG**를 선택하세요. 선택한 구조의 스타일과 하이라이트가 반영됩니다. 투명 PNG는 **Copy PNG** 버튼으로, ChemDraw CDXML·Ketcher KET는 **Copy SMILES** 화살표에서 복사합니다. 우클릭 **Chemical Structure**에서도 지원합니다.
 
 ## 2. 분자 물성 표 복사
 
 ### Q. 분자량, 화학식, LogP, TPSA 정보를 표로 한 번에 복사하려면?
-분자 셀이나 그림을 **우클릭 ➔ `Chemical Structure` ➔ `Copy Molecule Info`** 메뉴에서 원하는 서식을 고르세요:
-* **`Copy All Summary (Text)`:** **머리글(Header) + 데이터** 2줄 표로 복사되어 새 표를 만들 때 적합합니다.
-* **`Copy as Excel Row (TSV Columns)`:** **데이터 행만** 12개 칸으로 복사되어 기존 표 아래에 이어 붙일 때 씁니다.
-* **`Copy as Multi-Line List`:** PowerPoint 슬라이드 텍스트 상자에 글머리 기호로 붙여넣기 좋습니다.
-* **`Copy as Markdown Table` / JSON:** Notion, GitHub, 연구노트용 (`Detailed Molecule Info Window...` 하단 드롭다운에서 서식 선택 후 **`[Copy All]`** 또는 개별 행 더블클릭 복사 가능).
+리본에서 **Molecule Info**를 클릭하거나 우클릭해 **Chemical Structure → Molecule Info...**를 선택하세요. 하단에서 서식을 선택하고 **Copy All**을 누릅니다.
+* **`Excel Table (With Header)`:** **머리글(Header) + 데이터** 2줄 표로 복사되어 새 표를 만들 때 적합합니다.
+* **`Excel Row (TSV)`:** **데이터 행만** 12개 칸으로 복사되어 기존 표 아래에 이어 붙일 때 씁니다.
+* **`Multi-Line List`:** PowerPoint 슬라이드 텍스트 상자에 글머리 기호로 붙여넣기 좋습니다.
+* **`Markdown Table` / JSON:** Notion, GitHub, 연구노트용 (`Molecule Info` 하단 드롭다운에서 서식 선택 후 **`[Copy All]`** 또는 개별 행 더블클릭 복사 가능).
 
 ## 3. 보안 · 호환성 · 업데이트
 

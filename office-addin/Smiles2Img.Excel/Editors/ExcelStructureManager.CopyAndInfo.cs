@@ -104,43 +104,56 @@ public static partial class ExcelStructureManager
     {
         try
         {
-            var app = (MSExcel.Application)ExcelDnaUtil.Application;
-            var targetShape = GetSelectedShape(app);
-            string? targetData;
-            string? style = null;
-            string? hl = null;
-
-            if (targetShape != null)
-            {
-                targetData = ExtractStructure(targetShape) ?? ExtractSmiles(targetShape);
-                string? title = null, alt = null;
-                try { title = targetShape.Title; } catch { }
-                try { alt = targetShape.AlternativeText; } catch { }
-                style = StructureMetadata.ExtractStyle(title, alt);
-                hl = StructureMetadata.ExtractHighlight(title, alt);
-            }
-            else if (app.ActiveCell is MSExcel.Range cell)
-            {
-                targetData = ExtractKetFromCell(cell) ?? ExtractSmilesFromCell(cell);
-                if (app.ActiveSheet is MSExcel.Worksheet sheet)
-                    TryExtractCellStyleAndHighlight(sheet, cell, out style, out hl);
-            }
-            else
-            {
-                targetData = null;
-            }
-
-            MoleculeActionHelper.CopySvgWithStyle(
-                targetData,
-                style,
-                hl,
-                "Could not render SVG from the selected cell or object.");
+            var (targetData, style, highlight) = GetGraphicSelection(resolvePubChem: true);
+            MoleculeActionHelper.CopySvgWithStyle(targetData, style, highlight, "Could not render SVG from the selected cell or object.");
         }
         catch (Exception ex)
         {
             MoleculeNotification.NotifyWarning("Copy SVG", "Error copying SVG: " + ex.Message);
         }
     }
+
+    [ExcelCommand(Name = "CopySelectedMoleculePngCommand")]
+    public static void CopySelectedMoleculePngCommand()
+    {
+        try
+        {
+            var (targetData, style, highlight) = GetGraphicSelection(resolvePubChem: false);
+            MoleculeActionHelper.CopyPngImage(targetData, style, highlight, "Could not render PNG from the selected cell or object.");
+        }
+        catch (Exception ex)
+        {
+            MoleculeNotification.NotifyWarning("PNG Image", "Error copying PNG: " + ex.Message);
+        }
+    }
+
+    private static (string? Structure, string? Style, string? Highlight) GetGraphicSelection(bool resolvePubChem)
+    {
+        var app = (MSExcel.Application)ExcelDnaUtil.Application;
+        var shape = GetSelectedShape(app);
+        if (shape != null)
+        {
+            var targetData = ExtractStructure(shape) ?? ExtractSmiles(shape);
+            string? title = null, alt = null;
+            try { title = shape.Title; } catch { }
+            try { alt = shape.AlternativeText; } catch { }
+            return (targetData, StructureMetadata.ExtractStyle(title, alt), StructureMetadata.ExtractHighlight(title, alt));
+        }
+
+        if (app.ActiveCell is MSExcel.Range cell)
+        {
+            var targetData = ExtractKetFromCell(cell, resolvePubChem) ?? ExtractSmilesFromCell(cell, resolvePubChem: resolvePubChem);
+            string? style = null, highlight = null;
+            if (app.ActiveSheet is MSExcel.Worksheet sheet)
+                TryExtractCellStyleAndHighlight(sheet, cell, out style, out highlight);
+            return (targetData, style, highlight);
+        }
+
+        return (null, null, null);
+    }
+
+    [ExcelCommand(Name = "CopySelectedMoleculeCasCommand")]
+    public static void CopySelectedMoleculeCasCommand() => MoleculeActionHelper.CopyCasNumber(GetExcelMoleculeInfo);
 
     public static MoleculeInfo? GetSelectedMoleculeInfo(MSExcel.Application app, bool resolvePubChem = false)
     {

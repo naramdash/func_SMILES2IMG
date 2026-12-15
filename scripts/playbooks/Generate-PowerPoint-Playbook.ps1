@@ -217,7 +217,7 @@ try {
     # SLIDE 2: Complete [SMILES] Ribbon & Right-Click Menu Reference
     # =========================================================================
     Write-Host '[2/8] Building Slide 2: Complete Ribbon & Menu Cheat Sheet...' -ForegroundColor Yellow
-    $s2 = New-DarkSlide $pres 'Slide 2 · Quick Reference' 'PowerPoint [SMILES] Ribbon & 3-Level Context Menu' 'Everything you need on one slide — no web documentation required' `
+    $s2 = New-DarkSlide $pres 'Slide 2 · Quick Reference' 'PowerPoint [SMILES] Ribbon & Context Menu' 'Everything you need on one slide — no web documentation required' `
         'Use Slide 2 as your built-in command cheat sheet. Every command on the top [SMILES] Ribbon tab is also accessible via Right-Click -> Chemical Structure >.'
 
     $tblShape = $s2.Shapes.AddTable(10, 4, 36, 106, 888, 392)
@@ -231,12 +231,12 @@ try {
         @('Insert Structure',  'Insert / Edit Structure',    'Ribbon / Double-Click',      'Open Ketcher 2D to sketch or re-edit selected molecule/reaction in place'),
         @('Insert Structure',  '3D Structure (Mol*)',        'Ribbon -> [SMILES]',         'Open local .pdb/.cif offline, or toggle [Online Lookup] ON for 1CRN/4HHB/6LU7'),
         @('Insert Structure',  'Paste Structure',            'Ribbon / Right-Click',       'Convert selected TextBox (SMILES/InChI/CDXML/KET/Name) or clipboard in-place'),
-        @('Structure Tools',   'Copy SMILES v (InChI · Key)', 'Ribbon SplitButton / Menu',  'Click top for Canonical SMILES; click v for IUPAC InChI or 27-char InChIKey'),
-        @('Structure Tools',   'Copy SVG v (CDXML · KET)',   'Ribbon SplitButton / Menu', 'Click top for WYSIWYG Vector SVG (with style/highlight); click v for CDXML or KET'),
-        @('Structure Tools',   'Molecule Info',              'Ribbon / Right-Click',       'Instant local 12 descriptors + opt-in PubChem lookup; TSV/List/Markdown/JSON'),
-        @('Structure Tools',   'Style Presets v (Editor)',   'Ribbon / Right-Click',       'Click top for Live-Preview Style Editor (13 keys); click v for 9 presets (ACS B&W/Color, Patent, Textbook, Exam, Slide, Dark)'),
+        @('Structure Tools',   'Copy SMILES',                'Ribbon button / arrow',    'Click for SMILES. Open the arrow for InChI, InChIKey, CAS (Aspirin 50-78-2 offline), CDXML or KET'),
+        @('Structure Tools',   'Copy PNG',     'Ribbon button / arrow',         'Click for a styled transparent PNG; arrow for vector SVG'),
+        @('Structure Tools',   'Molecule Info',              'Ribbon / Right-Click',      'Opens local properties and CAS; optional PubChem lookup; TSV/List/Markdown/JSON'),
+        @('Styles',            'Customize Style / Presets',  'Ribbon / Right-Click',      'Open live Style Editor or apply one of nine presets from the grid'),
         @('Network',           'Online Lookup (Default OFF)','Ribbon -> Toggle',           'Gates PubChem, Mol* remote fetch & updates per presentation via CustomXMLParts (Env/GPO lockable)'),
-        @('Right-Click/About', 'Context Menu · About',       'Right-Click / About Tab',    '3-level Chemical Structure menu; About -> Network & Privacy & Clear Cache')
+        @('Right-Click/About', 'Context Menu · About',       'Right-Click / About Tab',    'Chemical Structure offers direct copy commands and Molecule Info')
     )
     for ($r = 1; $r -le 10; $r++) {
         for ($c = 1; $c -le 4; $c++) {
@@ -362,7 +362,7 @@ try {
     # =========================================================================
     Write-Host '[7/8] Building Slide 7: Live Q&A Molecule Info & Style Presets Lab...' -ForegroundColor Yellow
     $s7 = New-DarkSlide $pres 'Slide 7 · Hands-On Lab' 'Live Conference Q&A (Molecule Info) & Style Presets' 'Inspect exact descriptors mid-talk or customize your entire presentation theme with live preview' `
-        'Exercise 1: Select Ibuprofen on the left and click [Molecule Info] to inspect MW, Exact Mass, LogP, TPSA, and Fsp3 live. Exercise 2: Click [Style Presets] (or Right-Click -> Edit Style...) to open the live-preview Style Editor, or use [Style Presets v] to switch the deck across 9 presets (Dark Slide, Presentation Bold, ACS B&W/Color, Patent, Textbook, Exam / Expanded)!'
+        'Exercise 1: Select Ibuprofen on the left and click [Molecule Info] to inspect MW, Exact Mass, LogP, TPSA, and Fsp3 live. Exercise 2: Click [Customize Style] (or Right-Click -> Edit Style...) to open the live-preview Style Editor, or use the nine preset icons in [Styles] (Dark Slide, Presentation Bold, ACS B&W/Color, Patent, Textbook, Exam / Expanded)!'
 
     [void](Add-Card $s7 36 114 448 374 $C_CARD_DARK $C_CARD_LINE)
     Add-Text $s7 56 128 408 26 '1. LIVE Q&A — SELECT IBUPROFEN -> CLICK [MOLECULE INFO]' 10.5 $true $C_SKY | Out-Null
@@ -403,12 +403,12 @@ try {
         @{
             Title = '2. Large A0 Conference Poster Export'
             Color = $C_SKY
-            Body  = "• Never scale low-res screenshots onto an A0/A1 poster.`r`r• Right-click any slide molecule -> Chemical Structure -> Copy Vector SVG (or Ribbon [Copy SVG]).`r`r• Press Ctrl+V straight into Adobe Illustrator, Inkscape, or CorelDRAW for resolution-independent vector artwork."
+            Body  = "• Never scale low-res screenshots onto an A0/A1 poster.`r`r• Right-click any slide molecule -> Chemical Structure -> Copy Vector SVG (or Copy Vector SVG under the Copy PNG arrow).`r`r• Press Ctrl+V straight into Adobe Illustrator, Inkscape, or CorelDRAW for resolution-independent vector artwork."
         },
         @{
             Title = '3. Built-In Quick Troubleshooting'
             Color = $C_CORAL
-            Body  = "• White box on dark slide?`r  Run [Style Presets v] -> [Dark Slide (Pastel Color)] or [Dark Slide (Pure White)].`r`r• Mol* Fetch button disabled?`r  Toggle [SMILES] -> [Online Lookup] ON, or use [Open File...] for local .pdb/.cif offline.`r`r• Missing [SMILES] tab / 3D GLB?`r  Check COM Add-ins; GLB needs PPT 2019+/365."
+            Body  = "• White box on dark slide?`r  In the Styles grid, choose [Dark Slide (Pastel Color)] or [Dark Slide (Pure White)].`r`r• Mol* Fetch button disabled?`r  Toggle [SMILES] -> [Online Lookup] ON, or use [Open File...] for local .pdb/.cif offline.`r`r• Missing [SMILES] tab / 3D GLB?`r  Check COM Add-ins; GLB needs PPT 2019+/365."
         }
     )
     for ($i = 0; $i -lt 3; $i++) {

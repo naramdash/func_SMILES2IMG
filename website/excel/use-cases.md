@@ -7,7 +7,7 @@ Explore 6 practical ways **`func_SMILES2IMG`** turns Microsoft Excel into a self
 | [**1. Synthesis ELN & Stoichiometry**](#synthesis-eln) | Auto-fill SMILES, structures, MW, and mg weights from names or CAS | `=NAME2SMILES`, `=SMILES2MW` |
 | [**2. Hit-to-Lead SAR Triage**](#sar-triage) | Highlight query scaffolds and screen transparent ADME thresholds live | `=SMILES.MATCH`, `[highlight]` |
 | [**3. Reagent & Library Deduplication**](#deduplication) | Normalize vendor SMILES variations into `InChIKey` for `COUNTIF` & `XLOOKUP` | `=SMILES2INCHIKEY` |
-| [**4. Style Presets & Office Handoff**](#office-handoff) | Restyle screened tables in one click and reuse structures in Word/PPT | `[Style Presets]`, `[Copy SVG ∨]` |
+| [**4. Style Presets & Office Handoff**](#office-handoff) | Restyle screened tables in one click and reuse structures in Word/PPT | `[Style Presets]`, `[Copy SMILES ∨]` |
 | [**5. R-Group Analog Enumeration**](#rgroup-enumeration) | Swap R-groups with `SUBSTITUTE` and preview analog structures & properties offline | `=SUBSTITUTE`, `=SMILES2IMG` |
 | [**6. Dynamic Lead Comparison & FILTER**](#dynamic-comparison) | Compare in-cell structure images dynamically via `XLOOKUP` and `FILTER` (365+) | `=XLOOKUP`, `=FILTER` |
 
@@ -91,9 +91,9 @@ Normalize screened compound sheets to journal or dark-mode themes in one click, 
 <FeatureMedia id="excel-ribbon-tools" />
 
 1. **Apply Style Preset or Open Live Editor:** Filter down to top hits and click **`[SMILES]` ➔ `[Style Presets ∨]` ➔ `[ACS Journal (1996 B&W)]`** (or click **`[Style Presets]`** top button to customize all 13 keys with live preview) while preserving per-cell `label=`, `rot=`, `align=`, `hl-color=`, and the 3rd `[highlight]` argument.
-2. **Copy Properties, WYSIWYG SVG, CDXML & KET:** Right-click any molecule cell ➔ **`Chemical Structure` ➔ `Copy Molecule Info`** for a 12-column TSV/Markdown summary, or use **`Copy SVG ∨`** for styled Illustrator/Inkscape SVG, ChemDraw CDXML, or Ketcher KET.
+2. **Copy Properties, SVG, CDXML & KET:** Right-click any molecule cell and choose **`Chemical Structure` ➔ `Molecule Info...`** for a 12-column TSV/Markdown summary. Use **`Copy PNG ∨`** for styled Illustrator/Inkscape SVG and **`Copy SMILES ∨`** for ChemDraw CDXML and Ketcher KET.
 3. **Hand Off Without Redrawing:**
-   - **To Word:** Copy filtered table rows into Word, or click **`[Copy SMILES ∨]`** / **`[Copy SVG ∨]` ➔ `[Copy KET]`** and run **`[Paste Structure]`** ([Word Use Cases](/word/use-cases)).
+   - **To Word:** Copy filtered table rows into Word, or click **`[Copy SMILES]`** / **`[Copy SMILES ∨]` ➔ `[Copy KET]`** and run **`[Paste Structure]`** ([Word Use Cases](/word/use-cases)).
    - **To PowerPoint:** Paste hits onto slides with **`[Paste Structure]`**, then apply **`[Style Presets ∨]` ➔ `[Dark Slide (Pastel Color)]`** or **`[Dark Slide (Pure White)]`** ([PowerPoint Use Cases](/powerpoint/use-cases)).
 
 * **Next:** [**Style Presets, TSV, 3D**](/excel/tools-export) · [**Ribbon & Context Menus**](/excel/ribbon) · Playbook **Tab 9**

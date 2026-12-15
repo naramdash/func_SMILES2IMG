@@ -18,7 +18,7 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         $ptInsertSmiles = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Insert / Edit Structure', 'Insert / Edit'))
         $ptMolstar      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('3D Structure (Mol*)'))
         $ptPaste        = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Paste Structure'))
-        $ptCopySvg      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Copy SVG'))
+        $ptCopySvg      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Copy PNG'))
         $ptMolInfo      = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Molecule Info'))
         $ptBatch        = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Style Presets'))
         $ptDiag         = [LiveCaptureEngine]::FindControlRelativeCenter($xHwnd, @('Diagnostics'))
@@ -245,12 +245,16 @@ if ($Section -eq 'All' -or $Section -eq 'Excel' -or $Section -eq 'UseCases') {
         # --- 1.6 excel-ribbon-tools ---
         Select-ExcelCell $excel $ws 'C2' 350
         $c = Start-FeatureClip -Id 'excel-ribbon-tools' -HostApp 'excel' -MainHwnd $xHwnd -OfficePid $xPid `
-            -TitleEn 'Excel Ribbon Tools: Copy SVG, Style Presets & About func_SMILES2IMG' `
-            -TitleKo 'Excel 리본 도구: SVG 복사, Style Presets, About func_SMILES2IMG' `
+            -TitleEn 'Excel Ribbon Tools: Copy PNG, Styles & About func_SMILES2IMG' `
+            -TitleKo 'Excel 리본 도구: 구조 복사, Styles, About func_SMILES2IMG' `
             -CaptionEn 'Restyle sheet structures to ACS B&W, copy vector SVG, or inspect diagnostics and About.' `
             -CaptionKo '시트 전체를 ACS 흑백 스타일로 일괄 전환하고 SVG 복사와 정보 창을 확인합니다.'
         $c.Snap(4, $ptCopySvg.X, $ptCopySvg.Y)
-        $c.ClickAt($ptCopySvg.X, $ptCopySvg.Y, 'Click Copy SVG to copy lossless vector graphics for Illustrator.', 'Copy SVG를 눌러 Illustrator용 벡터 그래픽을 복사합니다.')
+        $c.ClickAt($ptCopySvg.X, $ptCopySvg.Y, 'From the Copy PNG arrow, choose Copy Vector SVG.', 'Copy PNG 화살표에서 Copy Vector SVG를 선택합니다.')
+        if ([LiveCaptureEngine]::SetRibbonSplitButtonExpanded($xHwnd, 'Copy PNG', $true)) {
+            $c.Snap(5, $ptCopySvg.X, $ptCopySvg.Y)
+            [void][LiveCaptureEngine]::SetRibbonSplitButtonExpanded($xHwnd, 'Copy PNG', $false)
+        }
         [void]$excel.Run('CopySelectedMoleculeSvgCommand')
         Start-Sleep -Milliseconds 400
         $c.Snap(4, $ptCopySvg.X, $ptCopySvg.Y)

@@ -15,7 +15,7 @@ Troubleshooting for Mol\* `.glb` 3D protein insertion, `.pptx` file size limits,
 `func_SMILES2IMG` identifies editable slide objects via **`Shape.Tags`** (`KET`, `SMILES`, `MOLSTAR`) and **`Alt Text`**, plus `CustomXMLParts` for 3D Mol\* camera states.
 
 * **Plain Screenshot or Copied Bitmap / Off-Canvas Click:** External images lack chemical tags and open PowerPoint Format Picture instead. Re-insert via **`[Insert / Edit Structure]`** or **`[Paste Structure]`**. *(Note: double-click editing applies on the Normal view slide canvas.)*
-* **SVG Converted to Shapes:** Once an SVG pasted via **`[Copy SVG ∨]`** is ungrouped (`Convert to Shape`), its chemical link is replaced by raw vector polygons—always keep an untouched original copy on a backup slide.
+* **SVG Converted to Shapes:** Once an SVG pasted via **`[Copy PNG ∨]` ➔ `[Copy Vector SVG]`** is ungrouped (`Convert to Shape`), its chemical link is replaced by raw vector polygons—always keep an untouched original copy on a backup slide.
 * **Verify Tags & Alternative Open Methods:** Right-click the shape ➔ **View Alt Text** to confirm `SMILES:`, `KET:`, or `MOLSTAR:` is intact. You can always select the shape and click **`[SMILES]` ➔ `[Insert / Edit Structure]`** (2D) or **`[3D Structure (Mol*)]`** (3D). If the `[SMILES]` tab itself is missing, check [Missing Ribbon Tab](/guide/troubleshooting/ribbon-tab).
 
 ## 3. Presenting on Conference Podium PCs or macOS {#sharing}

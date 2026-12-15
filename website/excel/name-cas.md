@@ -34,7 +34,7 @@ To protect proprietary research, **`[SMILES]` ➔ `[Online Lookup]` defaults to 
 | **Biomolecules & Amino Acids** | `Glucose`, `Vitamin C`, `Citric Acid`, `Glycine`, `Alanine`, `Dopamine`, `Serotonin`, `Epinephrine`, `Cholesterol` | `=SMILES2IMG(NAME2SMILES("Caffeine"))` |
 
 ::: tip Works with Every Shared `[style]` & `[highlight]` Option
-`=SMILES2IMG(NAME2SMILES(...))` uses the exact same `[style]` and `[highlight]` arguments and supports lossless `Style Presets` rewriting, `Copy SMILES`, `Copy SVG`, and `Molecule Info`:
+`=SMILES2IMG(NAME2SMILES(...))` uses the exact same `[style]` and `[highlight]` arguments and supports lossless `Style Presets` rewriting, `Copy SMILES`, `Copy Vector SVG`, and `Molecule Info`:
 * ACS 1996 monochrome: `=SMILES2IMG(NAME2SMILES(A2), "preset=acs")`
 * Dark Slide pastel CPK: `=SMILES2IMG(NAME2SMILES(A2), "preset=dark bg=#1E293B")`
 * Highlighting carboxylic acids: `=SMILES2IMG(NAME2SMILES(A2), , "C(=O)[OH]")`

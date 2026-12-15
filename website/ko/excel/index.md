@@ -46,4 +46,4 @@ Microsoft Excel에서 **`func_SMILES2IMG`** 를 사용하면 셀 수식으로 2D
 | **구조식 이미지** | [**SMILES · InChI 브리지**](/ko/excel/structures) · [**시약명 · 용매 · CAS**](/ko/excel/name-cas) · [**반응식 SMILES**](/ko/excel/reactions) · [**스타일 · 하이라이트**](/ko/excel/styles-reactions) | `=SMILES2IMG`, `=SMILES2IMG.FLOAT`, `=NAME2SMILES`, `=CAS2SMILES`, `=INCHI2SMILES` |
 | **물성 · 3D 지표** | [**화학식 · 분자량 · 정밀질량**](/ko/excel/properties) · [**LogP · TPSA · 3D**](/ko/excel/lipinski-adme) | `=SMILES2MW`, `=SMILES2LOGP`, `=SMILES2TPSA`, `=SMILES2FSP3` |
 | **SAR · 식별자** | [**부분구조 검색 (SMARTS)**](/ko/excel/sar) · [**표기법 변환 · InChIKey**](/ko/excel/data-sdf) | `=SMILES.MATCH`, `=CAS2SMILES`, `=SMILES2CAS`, `=CAS2NAME`, `=NAME2CAS`, `=SMILES2INCHIKEY` |
-| **시트 도구 · 3D** | [**스타일 프리셋 · TSV · 3D**](/ko/excel/tools-export) · [**리본 · 우클릭 메뉴**](/ko/excel/ribbon) | `[Copy SMILES ∨]`, `[Copy SVG ∨]`, `[Style Presets ∨]`, `[3D Structure (Mol*)]` |
+| **시트 도구 · 3D** | [**스타일 프리셋 · TSV · 3D**](/ko/excel/tools-export) · [**리본 · 우클릭 메뉴**](/ko/excel/ribbon) | `[Copy SMILES ∨]`, `[Copy PNG ∨]`, `[Style Presets ∨]`, `[3D Structure (Mol*)]` |

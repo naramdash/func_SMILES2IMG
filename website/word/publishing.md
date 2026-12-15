@@ -22,12 +22,12 @@ When colored internal drafts need strict monochrome line art for journal submiss
 Standard bitmaps pixelate when resized or edited inside **Adobe Illustrator**, **Inkscape**, or **CorelDRAW** for a **Table of Contents (TOC) / Graphical Abstract** or multi-panel `Figure 1A–C`:
 
 1. Click any 2D structure or KET reaction scheme in your Word manuscript (or highlight a SMILES string in prose).
-2. Click **`[SMILES]` ➔ `[Copy SVG ∨]`** (primary click copies **WYSIWYG vector SVG** honoring your figure's applied style & highlight; click **`∨`** for **`Copy CDXML (ChemDraw)`** or **`Copy KET (Ketcher)`**; also available via right-click ➔ **`Chemical Structure`**).
+2. Select a structure, open the **Copy PNG** arrow on the **SMILES** ribbon, and choose **Copy Vector SVG**. The exported graphic preserves the style and highlights. Click **Copy PNG** for transparent PNG. For ChemDraw CDXML and Ketcher KET, open the **Copy SMILES** arrow. These commands are also under **Chemical Structure** on right-click.
 3. Press <kbd>Ctrl</kbd> + <kbd>V</kbd> inside Illustrator, Inkscape, or modern Microsoft 365 documents—every bond path, wedge, and atom label pastes as editable vector paths.
 
 ### Step 3: Extract Supporting Information (SI) Identifiers Without Typos
 
-* **Characterization & HRMS Blocks:** Select each new compound in your manuscript and click **`[Molecule Info]` ➔ `[Copy as Multi-Line List]`** to paste clean Hill Formula, Average MW, Monoisotopic Exact Mass (`Da`), LogP, TPSA, SMILES, InChI, and InChIKey lines straight into your Supporting Information.
+* **Characterization & HRMS Blocks:** Select each new compound in your manuscript and click **`[Molecule Info]` ➔ `[Multi-Line List]`** to paste clean Hill Formula, Average MW, Monoisotopic Exact Mass (`Da`), LogP, TPSA, SMILES, InChI, and InChIKey lines straight into your Supporting Information.
 * **Single Identifiers for Submission Forms:** Use **`[Copy SMILES ∨]`** (`Copy SMILES`, `Copy InChI`, `Copy InChIKey`) on the ribbon whenever journal portals ask for machine-readable compound strings.
 
 ### Step 4: Verify Co-Author, macOS & PDF Sharing
@@ -36,7 +36,7 @@ Standard bitmaps pixelate when resized or edited inside **Adobe Illustrator**, *
 * **Round-Trip Editing Survives Co-Author Reviews:** Because chemical tags remain stored in picture **Alt Text** and `CustomXMLParts`, your co-authors can edit surrounding text or track changes on Mac, and when you reopen the `.docx` on Windows, double-click editing still works.
 
 ::: tip Reuse Your Manuscript Schemes in PowerPoint
-Preparing a group meeting or conference deck from your paper? Click any KET reaction scheme in Word, press **`[SMILES]` ➔ `[Copy SVG ∨]` ➔ `[Copy KET (Ketcher)]`**, switch to PowerPoint, click **`[Paste Structure]`**, and run **`[Style Presets ∨]` ➔ `[Dark Slide (Pastel Color)]`** or **`[Dark Slide (Pure White)]`**—your entire synthesis scheme transforms cleanly onto your dark slides.
+Preparing a group meeting or conference deck from your paper? Click any KET reaction scheme in Word, press **`[SMILES]` ➔ `[Copy SMILES ∨]` ➔ `[Copy KET (Ketcher)]`**, switch to PowerPoint, click **`[Paste Structure]`**, and run **`[Style Presets ∨]` ➔ `[Dark Slide (Pastel Color)]`** or **`[Dark Slide (Pure White)]`**—your entire synthesis scheme transforms cleanly onto your dark slides.
 :::
 
 ## Related Guides

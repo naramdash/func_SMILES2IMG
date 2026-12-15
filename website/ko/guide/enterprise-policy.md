@@ -8,7 +8,7 @@ IT 관리자는 Excel, Word, PowerPoint 전체에서 `func_SMILES2IMG`의 **`Onl
 
 | 차단 항목 (외부 네트워크) | 계속 사용 가능 (100% 로컬 실행) |
 | :--- | :--- |
-| PubChem 이름 / CAS 조회 (`=NAME2SMILES`, `=SMILES2NAME`, `=CAS2SMILES`, `=SMILES2CAS`, `=CAS2NAME`, `=NAME2CAS`, `Molecule Info` ➔ `[Lookup Name on PubChem]`) | RDKit 물성 계산, SMARTS 검색, InChI/InChIKey 변환 |
+| PubChem 이름 / CAS 조회 (`=NAME2SMILES`, `=SMILES2NAME`, `=CAS2SMILES`, `=SMILES2CAS`, `=CAS2NAME`, `=NAME2CAS`, `Molecule Info` ➔ `[Lookup Name & CAS on PubChem]`) | RDKit 물성 계산, SMARTS 검색, InChI/InChIKey 변환 |
 | RCSB PDB / PDBe / AlphaFold에서의 Mol\* 원격 다운로드 | Indigo 2D 렌더링, Ketcher 2D 편집, Style Presets, 벡터 SVG · CDXML · KET 복사 |
 | GitHub 업데이트 확인 (`About` ➔ `[Check for Updates]`) | 내장 115종 화합물 사전 & 30일 로컬 캐시 |
 | | 내 PC의 로컬 Mol\* `.pdb` / `.cif` / `.sdf` 파일 열기 |

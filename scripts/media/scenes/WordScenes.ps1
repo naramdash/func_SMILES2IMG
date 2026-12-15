@@ -28,7 +28,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         $ptInsert   = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Insert / Edit Structure'))
         $ptMolstar  = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('3D Structure (Mol*)'))
         $ptPaste    = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Paste Structure'))
-        $ptCopySvg  = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Copy SVG'))
+        $ptCopySvg  = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Copy PNG'))
         $ptMolInfo  = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Molecule Info'))
         $ptBatch    = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Style Presets'))
 
@@ -280,7 +280,11 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         Start-Sleep -Milliseconds 900
         $c.Snap(6, $ptBatch.X, $ptBatch.Y)
         $c.CaptureShot(@())
-        $c.ClickAt($ptCopySvg.X, $ptCopySvg.Y, 'Select any figure and click [Copy SVG] for Adobe Illustrator.', '그림을 선택하고 [Copy SVG]로 Illustrator용 무손실 벡터를 복사합니다.')
+        $c.ClickAt($ptCopySvg.X, $ptCopySvg.Y, 'Select a figure and choose Copy Vector SVG from the Copy PNG arrow.', '그림을 선택하고 Copy PNG 화살표에서 Copy Vector SVG를 고릅니다.')
+        if ([LiveCaptureEngine]::SetRibbonSplitButtonExpanded($wHwnd, 'Copy PNG', $true)) {
+            $c.Snap(5, $ptCopySvg.X, $ptCopySvg.Y)
+            [void][LiveCaptureEngine]::SetRibbonSplitButtonExpanded($wHwnd, 'Copy PNG', $false)
+        }
         $doc.InlineShapes.Item(1).Range.Select()
         [void]$wordObj.ExecuteRibbonAction('OnCopySvg')
         $c.Snap(6, -1, -1)
@@ -295,7 +299,7 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         $word.ActiveWindow.VerticalPercentScrolled = 0
         Start-Sleep -Milliseconds 400
         $c = Start-FeatureClip -Id 'word-ribbon-tools' -HostApp 'word' -MainHwnd $wHwnd -OfficePid $wPid `
-            -TitleEn 'Word Ribbon: [SMILES] Insert, Copy SVG, Molecule Info & Style Presets' `
+            -TitleEn 'Word Ribbon: [SMILES] Insert, Copy SMILES, Copy PNG, Molecule Info & Styles' `
             -TitleKo 'Word 리본: [SMILES] 구조 삽입 · SVG 복사 · 물성 · 스타일 프리셋' `
             -CaptionEn 'Explore every command on the Microsoft Word [SMILES] ribbon tab.' `
             -CaptionKo 'Microsoft Word 상단 [SMILES] 리본 탭의 주요 도구를 한눈에 확인합니다.'
@@ -305,9 +309,21 @@ if ($Section -eq 'All' -or $Section -eq 'Word' -or $Section -eq 'UseCases') {
         $c.MoveTo($ptMolstar.X, $ptMolstar.Y, 6)
         $c.MoveTo($ptPaste.X, $ptPaste.Y, 6)
         $c.AddCue(1.2, 'Paste Structure converts selected SMILES or clipboard data in place.', 'Paste Structure로 선택 텍스트나 클립보드 SMILES를 제자리에서 구조식으로 변환합니다.')
+        $ptCopySmiles = [LiveCaptureEngine]::FindControlRelativeCenter($wHwnd, @('Copy SMILES'))
+        $c.MoveTo($ptCopySmiles.X, $ptCopySmiles.Y, 6)
+        if ([LiveCaptureEngine]::SetRibbonSplitButtonExpanded($wHwnd, 'Copy SMILES', $true)) {
+            $c.AddCue(1.5, 'Open the Copy SMILES arrow for InChI, InChIKey, CAS, ChemDraw CDXML, and Ketcher KET.', 'Copy SMILES 화살표에서 InChI·InChIKey·CAS·ChemDraw CDXML·Ketcher KET를 복사합니다.')
+            $c.Snap(18, $ptCopySmiles.X, $ptCopySmiles.Y)
+            [void][LiveCaptureEngine]::SetRibbonSplitButtonExpanded($wHwnd, 'Copy SMILES', $false)
+        }
         $c.MoveTo($ptCopySvg.X, $ptCopySvg.Y, 6)
+        if ([LiveCaptureEngine]::SetRibbonSplitButtonExpanded($wHwnd, 'Copy PNG', $true)) {
+            $c.AddCue(1.5, 'Click Copy PNG for a transparent PNG, or open its arrow for vector SVG.', 'Copy PNG 버튼은 투명 PNG를, 화살표는 벡터 SVG를 복사합니다.')
+            $c.Snap(18, $ptCopySvg.X, $ptCopySvg.Y)
+            [void][LiveCaptureEngine]::SetRibbonSplitButtonExpanded($wHwnd, 'Copy PNG', $false)
+        }
         $c.MoveTo($ptMolInfo.X, $ptMolInfo.Y, 6)
-        $c.AddCue(1.2, 'Copy SVG, Molecule Info, Style Presets, and About func_SMILES2IMG.', 'Copy SVG, Molecule Info, Style Presets, About func_SMILES2IMG를 바로 실행합니다.')
+        $c.AddCue(1.2, 'Copy SMILES, Copy PNG, Molecule Info, Styles, and About func_SMILES2IMG.', 'Copy SMILES, Copy PNG, Molecule Info, Styles, About func_SMILES2IMG를 바로 실행합니다.')
         $c.MoveTo($ptBatch.X, $ptBatch.Y, 6)
         $c.MoveTo($ptAboutW.X, $ptAboutW.Y, 6)
         $c.CaptureShot(@())

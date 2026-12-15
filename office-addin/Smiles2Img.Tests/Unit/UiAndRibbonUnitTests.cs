@@ -232,18 +232,6 @@ internal static partial class UiAndRibbonUnitTests
                 $"{hostName}: Structure Tools exposes Copy SMILES <splitButton> with Copy InChI and Copy InChIKey dropdown items");
             Check(!doc.Descendants().Any(e => e.Name.LocalName == "button" && (string?)e.Attribute("id") == "btnCopyInchi"),
                 $"{hostName}: standalone top-level Copy InChI button removed in favor of Copy SMILES dropdown");
-            Check(doc.Descendants().Any(e => e.Name.LocalName == "splitButton" &&
-                                             (string?)e.Attribute("size") == "large" &&
-                                             e.Elements().Any(b => b.Name.LocalName == "button" &&
-                                                                   (string?)b.Attribute("label") == "Copy SVG" &&
-                                                                   (string?)b.Attribute("onAction") == "OnCopySvg" &&
-                                                                   (string?)b.Attribute("imageMso") == "CopyPicture") &&
-                                             e.Elements().Any(m => m.Name.LocalName == "menu" &&
-                                                                   m.Elements().Any(c => (string?)c.Attribute("onAction") == "OnCopyCdxml" && (string?)c.Attribute("imageMso") == "Copy") &&
-                                                                   m.Elements().Any(k => (string?)k.Attribute("onAction") == "OnCopyKet" && (string?)k.Attribute("imageMso") == "SmartArtEditIn2D"))),
-                $"{hostName}: Structure Tools exposes Copy SVG <splitButton> with Copy CDXML and Copy KET (SmartArtEditIn2D) dropdown items");
-            Check(!doc.Descendants().Any(e => e.Name.LocalName == "button" && (string?)e.Attribute("id") == "btnCopyKet"),
-                $"{hostName}: standalone top-level Copy KET button removed in favor of Copy SVG dropdown");
             Check(doc.Descendants().Any(e => e.Name.LocalName == "toggleButton" &&
                                              (string?)e.Attribute("id") == RibbonXmlBuilder.OnlineLookupToggleId &&
                                              (string?)e.Attribute("onAction") == "OnToggleOnlineLookup" &&
@@ -676,6 +664,7 @@ internal static partial class UiAndRibbonUnitTests
         Check(SafeClipboard.ContainsText() && SafeClipboard.GetText() == summary, "SafeClipboard.GetText round-trip");
         Check(SafeClipboard.SetTextAndHtml(ccoInfo.FormatMultiLine(), ccoInfo.FormatHtmlTable()), "SafeClipboard.SetTextAndHtml succeeds");
         Check(SafeClipboard.ContainsHtml(), "Clipboard contains DataFormats.Html");
+        VerifyTransparentPngClipboard();
 
         // Win32 multi-format ChemDraw clipboard round-trip (CDX + CDXML + MDLCT + CF_UNICODETEXT)
         Check(StructureConverter.TryConvertToChemDrawPayloads("CC(=O)Oc1ccccc1C(=O)O", out var aspCdx, out var aspCdxml, out var aspMdlct) &&
@@ -741,6 +730,31 @@ internal static partial class UiAndRibbonUnitTests
             "MolstarSessionManager.FormatTitle formats valid PDB and default title consistently");
 
         PassSuite("Unit: WinForms Dialogs (AboutDialog, MoleculeInfoDialog), GDI+ UiIcons & SafeClipboard");
+    }
+
+    private static void VerifyTransparentPngClipboard()
+    {
+        const string aspirin = "CC(=O)Oc1ccccc1C(=O)O";
+        foreach (var (style, fallbackColor) in new[]
+        {
+            ("bg=white", System.Drawing.Color.White),
+            ("preset=dark-mono bg=white", System.Drawing.Color.FromArgb(0x1E, 0x29, 0x3B))
+        })
+        {
+            Check(MoleculeActionHelper.TryCopyPngImage(aspirin, style, "c1ccccc1"), $"Copy PNG with {style}");
+            var data = System.Windows.Forms.Clipboard.GetDataObject()!;
+            foreach (var format in new[] { "PNG", "image/png" })
+            {
+                using var stream = (MemoryStream)data.GetData(format, false)!;
+                byte[] bytes = stream.ToArray();
+                Check(bytes.Take(4).SequenceEqual(new byte[] { 0x89, 0x50, 0x4e, 0x47 }), $"{format} has a native PNG header");
+                using var png = new System.Drawing.Bitmap(stream);
+                Check(png.GetPixel(0, 0).A == 0, $"{format} retains a transparent corner for {style}");
+            }
+            Check(data.GetDataPresent(System.Windows.Forms.DataFormats.Bitmap, false), "Clipboard has a legacy bitmap");
+            using var bitmap = (System.Drawing.Bitmap)data.GetData(System.Windows.Forms.DataFormats.Bitmap, false)!;
+            Check(bitmap.GetPixel(0, 0).ToArgb() == fallbackColor.ToArgb(), $"Clipboard bitmap has the opaque fallback for {style}");
+        }
     }
 
     private static void RunSemVerComparisonTests()
